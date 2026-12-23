@@ -1,0 +1,33 @@
+4 deux mots 4 [--leak-check]
+false false -1 -1
+true
+true 10
+true
+notes : 3 [un|deux €|trois]
+true
+remplacé true
+true
+true
+vidé : 0 []
+journal : 3 [1. a|2. b|3. c]
+false
+false
+false
+true
+false
+false
+false
+windows : 3 [première||trois]
+19 true true
+latin1 : 2 [�t�|fin]
+vide : 0 []
+3 3 0
+absent : illisible
+true
+20000
+true
+false
+autre
+true
+true false
+1

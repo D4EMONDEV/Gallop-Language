@@ -1,0 +1,531 @@
+gallop
+    ! Gallop 0.1.0
+    !
+    ! Usage :
+    !   gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
+    !   gallop build fichier.gp [-o nom]   produit un exécutable natif
+    !   gallop check fichier.gp            vérifie sans compiler
+    !   gallop tokens fichier.gp           affiche le découpage en mots et symboles
+    !   gallop tree fichier.gp             affiche l'arbre syntaxique
+    !   gallop types fichier.gp            affiche le programme avec tous ses types
+    !   gallop emit-c fichier.gp           affiche le code C généré
+    !
+    ! Options, à placer avant le fichier avec « run » :
+    !   -o NOM         nom de l'exécutable
+    !   --debug        sans optimisation, avec symboles pour gdb
+    !   --leak-check   signale en fin d'exécution les objets jamais libérés
+    !   --version      affiche la version
+    !
+    ! Environnement :
+    !   GALLOP_CC      compilateur C à utiliser (cc par défaut)
+    !   GALLOP_CFLAGS  options supplémentaires pour ce compilateur
+    = 2
+
+gallop --help
+    Gallop 0.1.0
+
+    Usage :
+      gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
+      gallop build fichier.gp [-o nom]   produit un exécutable natif
+      gallop check fichier.gp            vérifie sans compiler
+      gallop tokens fichier.gp           affiche le découpage en mots et symboles
+      gallop tree fichier.gp             affiche l'arbre syntaxique
+      gallop types fichier.gp            affiche le programme avec tous ses types
+      gallop emit-c fichier.gp           affiche le code C généré
+
+    Options, à placer avant le fichier avec « run » :
+      -o NOM         nom de l'exécutable
+      --debug        sans optimisation, avec symboles pour gdb
+      --leak-check   signale en fin d'exécution les objets jamais libérés
+      --version      affiche la version
+
+    Environnement :
+      GALLOP_CC      compilateur C à utiliser (cc par défaut)
+      GALLOP_CFLAGS  options supplémentaires pour ce compilateur
+    = 0
+
+gallop -h
+    Gallop 0.1.0
+
+    Usage :
+      gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
+      gallop build fichier.gp [-o nom]   produit un exécutable natif
+      gallop check fichier.gp            vérifie sans compiler
+      gallop tokens fichier.gp           affiche le découpage en mots et symboles
+      gallop tree fichier.gp             affiche l'arbre syntaxique
+      gallop types fichier.gp            affiche le programme avec tous ses types
+      gallop emit-c fichier.gp           affiche le code C généré
+
+    Options, à placer avant le fichier avec « run » :
+      -o NOM         nom de l'exécutable
+      --debug        sans optimisation, avec symboles pour gdb
+      --leak-check   signale en fin d'exécution les objets jamais libérés
+      --version      affiche la version
+
+    Environnement :
+      GALLOP_CC      compilateur C à utiliser (cc par défaut)
+      GALLOP_CFLAGS  options supplémentaires pour ce compilateur
+    = 0
+
+gallop help
+    Gallop 0.1.0
+
+    Usage :
+      gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
+      gallop build fichier.gp [-o nom]   produit un exécutable natif
+      gallop check fichier.gp            vérifie sans compiler
+      gallop tokens fichier.gp           affiche le découpage en mots et symboles
+      gallop tree fichier.gp             affiche l'arbre syntaxique
+      gallop types fichier.gp            affiche le programme avec tous ses types
+      gallop emit-c fichier.gp           affiche le code C généré
+
+    Options, à placer avant le fichier avec « run » :
+      -o NOM         nom de l'exécutable
+      --debug        sans optimisation, avec symboles pour gdb
+      --leak-check   signale en fin d'exécution les objets jamais libérés
+      --version      affiche la version
+
+    Environnement :
+      GALLOP_CC      compilateur C à utiliser (cc par défaut)
+      GALLOP_CFLAGS  options supplémentaires pour ce compilateur
+    = 0
+
+gallop --version
+    Gallop 0.1.0
+    = 0
+
+gallop run --version
+    Gallop 0.1.0
+    = 0
+
+gallop --absent
+    ! gallop: option inconnue « --absent » ; voir gallop --help
+    = 1
+
+gallop -
+    ! gallop: option inconnue « - » ; voir gallop --help
+    = 1
+
+gallop ''
+    ! gallop: commande inconnue «  » ; voir gallop --help
+    = 1
+
+gallop absent bon.gp
+    ! gallop: commande inconnue « absent » ; voir gallop --help
+    = 1
+
+gallop run
+    ! gallop: fichier manquant : gallop run fichier.gp
+    = 1
+
+gallop run ''
+    ! gallop: «  » n'est pas un fichier .gp
+    = 1
+
+gallop build bon.gp -o
+    ! gallop: « -o » doit être suivi d'un nom
+    = 1
+
+gallop -o
+    ! gallop: « -o » doit être suivi d'un nom
+    = 1
+
+gallop run -o x bon.gp
+    ! gallop: « -o » ne s'utilise qu'avec « build »
+    = 1
+
+gallop check -o x bon.gp
+    ! gallop: « -o » ne s'utilise qu'avec « build »
+    = 1
+
+gallop check bon.gp lit.gp
+    ! gallop: argument en trop « lit.gp »
+    = 1
+
+gallop help bon.gp
+    Gallop 0.1.0
+
+    Usage :
+      gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
+      gallop build fichier.gp [-o nom]   produit un exécutable natif
+      gallop check fichier.gp            vérifie sans compiler
+      gallop tokens fichier.gp           affiche le découpage en mots et symboles
+      gallop tree fichier.gp             affiche l'arbre syntaxique
+      gallop types fichier.gp            affiche le programme avec tous ses types
+      gallop emit-c fichier.gp           affiche le code C généré
+
+    Options, à placer avant le fichier avec « run » :
+      -o NOM         nom de l'exécutable
+      --debug        sans optimisation, avec symboles pour gdb
+      --leak-check   signale en fin d'exécution les objets jamais libérés
+      --version      affiche la version
+
+    Environnement :
+      GALLOP_CC      compilateur C à utiliser (cc par défaut)
+      GALLOP_CFLAGS  options supplémentaires pour ce compilateur
+    = 0
+
+gallop run .gp
+    ! gallop: « .gp » n'est pas un fichier .gp
+    = 1
+
+gallop run sous/.gp
+    ! gallop: « sous/.gp » n'est pas un fichier .gp
+    = 1
+
+gallop run bon.txt
+    ! gallop: « bon.txt » n'est pas un fichier .gp
+    = 1
+
+gallop run absent.gp
+    ! gallop: fichier introuvable : « absent.gp »
+    = 1
+
+gallop run dossier.gp
+    ! gallop: fichier introuvable : « dossier.gp »
+    = 1
+
+gallop run ferme.gp
+    ! gallop: impossible de lire « ferme.gp » (droits d'accès ?)
+    = 1
+
+gallop run bon.gp/x.gp
+    ! gallop: fichier introuvable : « bon.gp/x.gp »
+    = 1
+
+gallop run bon.gp
+    bon
+    = 0
+
+gallop run ./bon.gp
+    bon
+    = 0
+
+gallop run bon.gp --debug
+    ! gallop: argument en trop « --debug » : les options de gallop se placent avant le fichier
+    = 1
+
+gallop run bon.gp x
+    ! gallop: argument en trop « x » : pour en recevoir, déclarez « method main(args: string[]) »
+    = 1
+
+gallop --debug run bon.gp
+    bon
+    = 0
+
+gallop run bom.gp
+    = 0
+
+gallop run 'mon jeu.gp'
+    0
+    ! fin
+    = 3
+
+gallop run 'mon jeu.gp' 'deux mots' '' --help 'é'
+    4 deux mots||--help|é
+    ! fin
+    = 3
+
+gallop run --leak-check 'mon jeu.gp' -o x
+    2 -o|x
+    ! fin
+    = 3
+
+gallop run --leak-check fuite.gp
+    ! fuite mémoire : 1 objet(s) « string » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Noeud » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Arbre[] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
+    = 0
+
+gallop run lit.gp
+    une ligne!
+    = 0
+
+gallop run sans.gp
+    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    = 1
+
+gallop check sans.gp
+    = 0
+
+gallop types sans.gp
+    fichier sans.gp, module sans
+      voit f() => void de sans.gp
+    f() => void 1:8+1
+      bloc 1:13+1
+    = 0
+
+gallop emit-c sans.gp
+    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    = 1
+
+gallop build sans.gp
+    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    = 1
+
+gallop tree faux.gp
+    méthode main 1:8+4
+      type void 1:1+6
+      bloc 1:35+1
+        let x 1:17+16 1:21+1
+          type int 1:24+3
+          décimal 1.5 1:30+3
+    = 0
+
+gallop run faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
+    = 1
+
+gallop types faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
+    = 1
+
+gallop build faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
+    = 1
+
+gallop run attention.gp
+    ! attention: « bon » est déjà importé
+    !   --> attention.gp:2:8
+    !  2 | import bon;
+    !    |        ^~~
+    = 0
+
+gallop check attention.gp
+    ! attention: « bon » est déjà importé
+    !   --> attention.gp:2:8
+    !  2 | import bon;
+    !    |        ^~~
+    = 0
+
+gallop check pleins.gp
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:2:5
+    !  2 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:3:5
+    !  3 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:4:5
+    !  4 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:5:5
+    !  5 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:6:5
+    !  6 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:7:5
+    !  7 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:8:5
+    !  8 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !   --> pleins.gp:9:5
+    !  9 |     absent();
+    !    |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:10:5
+    !  10 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:11:5
+    !  11 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:12:5
+    !  12 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:13:5
+    !  13 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:14:5
+    !  14 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:15:5
+    !  15 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:16:5
+    !  16 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:17:5
+    !  17 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:18:5
+    !  18 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:19:5
+    !  19 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:20:5
+    !  20 |     absent();
+    !     |     ^~~~~~
+    ! erreur: méthode inconnue « absent »
+    !    --> pleins.gp:21:5
+    !  21 |     absent();
+    !     |     ^~~~~~
+    ! gallop: trop d'erreurs, arrêt de la compilation
+    = 1
+
+gallop run --debug tombe.gp
+    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie ?)
+    = 139
+
+gallop run tue.gp 9
+    ! gallop: programme interrompu : arrêté par le système (mémoire insuffisante ?)
+    = 137
+
+gallop run tue.gp 15
+    ! gallop: programme interrompu : arrêt demandé par un autre programme
+    = 143
+
+gallop run tue.gp 6
+    ! gallop: programme interrompu : arrêt d'urgence
+    = 134
+
+gallop run tue.gp 2
+    = 0
+
+gallop run tue.gp 13
+    = 141
+
+gallop run panique.gp
+    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
+    = 101
+
+gallop check sous/importe.gp
+    ! erreur: fichier introuvable : « sous/bon.gp » ; les imports partent du dossier de importe.gp : donnez plutôt à gallop le fichier principal du programme
+    !   --> sous/importe.gp:1:8
+    !  1 | import bon;
+    !    |        ^~~
+    ! 1 erreur
+    = 1
+
+gallop --leak-check emit-c --debug bon.gp
+    (le runtime)
+
+    static void gp_method_main_1(void);
+
+    static gp_string gp_literal_0 = {{GP_IMMORTAL, 1, &gp_type_string}, 3, 3, 0, 0, "bon"};
+
+    static void gp_method_main_1(void) {
+    #line 1 "bon.gp"
+        gp_println((&gp_literal_0));
+    }
+
+    int main(void) {
+        gp_method_main_1();
+        gp_report_leaks((gp_type *const[]){&gp_type_string}, 1);
+        return 0;
+    }
+    = 0
+
+gallop build bon.gp
+    + bon
+    = 0
+
+gallop build 'mon jeu.gp'
+    + mon jeu
+    = 0
+
+gallop build bon.gp -o -x
+    + -x
+    = 0
+
+gallop build bon.gp -o 'sous/y z'
+    + sous/y z
+    = 0
+
+gallop build bon.gp -o absent/y
+    ! gallop: la compilation native a échoué
+    = 1
+
+gallop build ./-tiret.gp
+    + -tiret
+    = 0
+
+gallop check -tiret.gp
+    ! gallop: option inconnue « -tiret.gp » ; voir gallop --help
+    = 1
+
+gallop build bon.gp -o ''
+    ! gallop: la compilation native a échoué
+    = 1
+
+gallop build --debug sous/../lit.gp
+    + lit
+    = 0
+
+GALLOP_CC=absent gallop run bon.gp
+    ! gallop: impossible de lancer « absent »
+    ! gallop: la compilation native a échoué
+    = 1
+
+GALLOP_CC='' gallop run bon.gp
+    bon
+    = 0
+
+GALLOP_CC=false gallop run bon.gp
+    ! gallop: la compilation native a échoué
+    = 1
+
+GALLOP_CC=echo GALLOP_CFLAGS='' gallop run bon.gp
+    -std=gnu17 -fwrapv -w -O2 /provisoire/gallop-X/programme.c -o /provisoire/gallop-X/programme -lm
+    ! gallop: impossible de lancer « /provisoire/gallop-X/programme »
+    = 127
+
+GALLOP_CC=echo GALLOP_CFLAGS='  -DA  -DB ' gallop build bon.gp
+    -std=gnu17 -fwrapv -w -O2 -DA -DB /provisoire/gallop-X/programme.c -o bon -lm
+    = 0
+
+GALLOP_CC=echo GALLOP_CFLAGS='' gallop build --debug bon.gp
+    -std=gnu17 -fwrapv -w -O0 -g /provisoire/gallop-X/programme.c -o bon -lm
+    = 0
+
+TMPDIR=/absent gallop run bon.gp
+    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
+    = 1
+
+TMPDIR=sous gallop run bon.gp
+    bon
+    = 0
+
+NO_COLOR='' gallop check faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
+    = 1

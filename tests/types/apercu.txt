@@ -1,0 +1,132 @@
+fichier apercu.gp, module apercu
+  voit Forme de apercu.gp
+  voit P de apercu.gp
+  voit estPair(x: int) => bool de apercu.gp
+  voit main() => void de apercu.gp
+enum Forme 1:6+5
+  cas Rond 1:14+4
+    donnée r: double 1:19+1
+  cas Vide 1:31+4
+class P avec références 2:7+1
+  champ nom: string 3:9+3
+    interpolation : string 3:23+9
+      texte "a" : string 3:23+3
+      caractère 98 : char 3:29+3
+  champ n: float 4:9+1
+    décimal 2.0 : float 4:20+1
+  f(x: int) => int 5:17+1
+    bloc 5:39+1
+      return 5:29+8
+        variable x 5:19+1 : int 5:36+1
+  essai() => void 6:12+5
+    bloc 15:5+1
+      var total: int, partagée 7:13+5
+        entier 0 : int 7:21+1
+      let g: (int) => int 8:13+1
+        fonction avec this : (int) => int 8:17+1
+          paramètre x: int 8:17+1
+          appel .f(x: int) => int : int 8:17+1
+            this : P 8:17+1
+            variable x 8:17+1 : int 8:17+1
+      let h: double[] 9:13+1
+        appel intégré map : double[] 9:17+24
+          tableau : double[] 9:17+8
+            décimal 3.0 : double 9:18+1
+            décimal 4.5 : double 9:21+3
+          fonction : double 9:30+10
+            paramètre x: double 9:30+1
+            binaire * : double 9:35+5
+              variable x 9:30+1 : double 9:35+1
+              décimal 2.0 : double 9:39+1
+      expression 10:9+29
+        appel intégré sort : void 10:9+29
+          appel intégré filter : int[] 10:9+22
+            tableau : int[] 10:9+6
+              entier 1 : int 10:10+1
+              entier 2 : int 10:13+1
+            fonction : bool 10:23+7
+              paramètre x: int 10:23+7
+              appel estPair(x: int) => bool de apercu.gp : bool 10:23+7
+                variable x 10:23+7 : int 10:23+7
+      let k: (int) => double? 11:13+1
+        fonction : (int) => double? 11:35+51
+          garde total 7:13+5
+          paramètre x: int 11:35+1
+          bloc 11:85+1
+            affectation + 11:42+10
+              variable total 7:13+5 : int 11:42+5
+              variable x 11:35+1 : int 11:51+1
+            return 11:54+29
+              if en valeur : double? 11:61+22
+                binaire > : bool 11:65+5
+                  variable x 11:35+1 : int 11:65+1
+                  entier 1 : int 11:69+1
+                adaptation : double? 11:72+1
+                  adaptation : double 11:72+1
+                    variable x 11:35+1 : int 11:72+1
+                null : double? 11:79+4
+      choix 12:9+5
+        match 12:9+5
+          cas Rond : Forme 12:16+13
+            décimal 1.0 : double 12:27+1
+          cas 12:33+4
+            motif Rond 12:33+7
+              donnée r: double 12:38+1
+            expression 12:44+25
+              appel intégré println : void 12:44+25
+                interpolation : string 12:52+16
+                  binaire + : double 12:52+16
+                    binaire + : double 12:52+9
+                      variable r 12:38+1 : double 12:52+1
+                      adaptation : double 12:56+5
+                        variable total 7:13+5 : int 12:56+5
+                    adaptation : double 12:64+4
+                      appel d'une valeur : int 12:64+4
+                        variable g 8:13+1 : (int) => int 12:64+1
+                        entier 1 : int 12:66+1
+          cas 12:71+4
+            motif Vide 12:71+4
+            instructions, sans suite 12:79+1
+              bloc 12:89+1
+                return 12:81+6
+      parcours 13:9+3
+        élément c: char 13:18+1
+        champ nom : string 13:23+3
+          this : P 13:23+3
+        bloc 13:82+1
+          affectation + 13:30+6
+            champ n : float 13:30+1
+              this : P 13:30+1
+            décimal 1.0 : float 13:35+1
+          if, sans suite 13:38+2
+            binaire == : bool 13:42+8
+              variable c 13:18+1 : char 13:42+1
+              caractère 97 : char 13:47+3
+            bloc 13:61+1
+              break 13:54+5
+            instructions, sans suite 13:68+1
+              bloc 13:80+1
+                continue 13:70+8
+      expression 14:9+16
+        appel .f(x: int) => int : int 14:9+16
+          this : P 14:9+4
+          longueur : int 14:16+8
+            variable h 9:13+1 : double[] 14:16+1
+estPair(x: int) => bool 17:22+7
+  bloc 17:59+1
+    return 17:40+17
+      binaire == : bool 17:47+10
+        binaire % : int 17:47+5
+          variable x 17:30+1 : int 17:47+1
+          entier 2 : int 17:51+1
+        entier 0 : int 17:56+1
+main() => void, point d'entrée 18:8+4
+  bloc 18:58+1
+    expression 18:17+22
+      appel .essai() => void : void 18:17+22
+        objet P : P 18:17+14
+          champ nom 18:21+3
+            texte "x" : string 18:26+3
+    while, sans suite 18:41+5
+      true : bool 18:48+4
+      bloc 18:56+1

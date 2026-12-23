@@ -1,0 +1,4 @@
+build/
+/gallop
+/archive/compilateur-c/gallop
+/compiler/runtime.gp

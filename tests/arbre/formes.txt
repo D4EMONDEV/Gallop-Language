@@ -1,0 +1,145 @@
+import outils.texte 1:8+12
+enum Forme 3:6+5
+  cas Point 3:14+5
+  cas Cercle 3:21+6
+    donnée rayon 3:28+5
+      type double 3:35+6
+class Compte private 5:15+6
+  champ var solde 6:9+5
+    type dictionnaire? 6:16+12
+      type int 6:16+3
+      type string 6:20+6
+    null 6:31+4
+  champ weak var parent 7:14+6
+    type Compte? 7:22+7
+  constructeur Compte 8:5+11
+    type void 8:5+11
+    paramètre n 8:17+1
+      type int 8:20+3
+    bloc 8:50+1
+      affectation = 8:27+21
+        champ solde 8:27+10 8:32+5
+          this 8:27+4
+        dictionnaire 8:40+8
+          texte "é" 8:41+3
+          nom n 8:46+1
+méthode f 11:35+1
+  type tableau 11:8+25
+    type fonction 11:8+23
+      type int 11:10+3
+      type string 11:15+6
+      type bool 11:26+4
+  paramètre x 11:37+1
+    type int 11:40+3
+  bloc 24:1+1
+    let a 12:5+52 12:9+1
+      binaire || 12:13+44
+        binaire && 12:13+35
+          binaire == 12:13+29
+            binaire - 12:13+24
+              binaire + 12:13+14
+                entier -1 12:13+2
+                binaire % 12:18+9
+                  binaire * 12:18+5
+                    entier 2 12:18+1
+                    entier 3 12:22+1
+                  entier 4 12:26+1
+              binaire - 12:30+7
+                entier 5 12:31+1
+                entier 6 12:35+1
+            entier 7 12:41+1
+          unaire ! 12:46+2
+            nom b 12:47+1
+        binaire < 12:52+5
+          nom c 12:52+1
+          nom d 12:56+1
+    expression 13:5+15
+      appel d'une valeur 13:5+15
+        indice 13:5+12
+          appel .c 13:5+9 13:10+1
+            non null 13:5+4
+              champ b 13:5+3 13:7+1
+                nom a 13:5+1
+            entier 1 13:12+1
+          entier 2 13:15+1
+        entier 3 13:18+1
+    affectation - 14:5+3
+      nom x 14:5+1
+      entier 1 14:6+2
+    for 15:5+3
+      rien
+      rien
+      rien
+      bloc 15:23+1
+        break 15:16+5
+    parcours k 16:5+3 16:14+1
+      valeur v 16:17+1
+      nom d 16:22+1
+      bloc 16:47+1
+        expression 16:27+18
+          appel println 16:27+18 16:27+7
+            interpolation 16:35+9
+              texte "é" 16:36+1
+              nom k 16:39+1
+              texte "\n" 16:41+2
+    if 17:5+2
+      nom a 17:9+1
+      bloc 17:22+1
+        return 17:14+6
+      if 17:29+2
+        nom b 17:33+1
+        bloc 17:37+1
+        instructions 17:44+1
+          bloc 17:57+1
+            expression 17:46+9
+              appel f 17:46+9 17:46+1
+                fonction 17:48+6
+                  paramètre y 17:48+1
+                  nom y 17:53+1
+    choix 18:5+5
+      match 18:5+5
+        nom x 18:12+1
+        cas 19:9+5
+          motif Forme.Cercle() 19:9+15
+            donnée r 19:22+1
+          motif null 19:26+4
+          affectation / 19:34+13
+            nom x 19:34+1
+            conversion int 19:39+8
+              décimal 2.5 19:43+3
+        else 20:9+4
+          instructions 20:17+1
+            bloc 20:75+1
+              let p 20:19+54 20:23+1
+                match 20:27+5
+                  nom x 20:34+1
+                  cas 20:39+1
+                    motif valeur 20:39+2
+                      entier -3 20:39+2
+                    caractère 97 20:45+3
+                  else 20:50+4
+                    objet P 20:58+12 20:58+1
+                      champ x 20:62+1
+                        entier 1 20:65+3
+    let s 22:5+57 22:9+1
+      if en valeur 22:13+49
+        nom a 22:17+1
+        entier 1 22:20+1
+        if en valeur 22:27+35
+          nom b 22:31+1
+          entier 2 22:34+1
+          binaire + 22:41+21
+            entier 1 22:41+1
+            if en valeur 22:45+17
+              nom c 22:50+1
+              entier 3 22:53+1
+              entier 4 22:60+1
+    expression 23:5+32
+      appel sort 23:5+32 23:5+4
+        fonction 23:10+26
+          paramètre p 23:11+1
+            type P 23:14+1
+          paramètre q 23:17+1
+          bloc 23:35+1
+            return 23:25+8
+              nom p 23:32+1

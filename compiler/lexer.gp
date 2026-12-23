@@ -1,0 +1,341 @@
+// Le lexer : texte -> jetons.
+import source;
+import token;
+
+class Lexer {
+    let source: Source;
+    let text: string;
+    let keywords: Kind[string] = keywordTable();
+    let symbols: Kind[string] = symbolTable();
+    let tokens: Token[] = [];
+    // Une entrée par ${ ouvert : nombre d'accolades { encore ouvertes dedans.
+    let inserts: int[] = [];
+    var pos: int = 0;
+
+    constructor(source: Source) {
+        this.source = source;
+        text = source.text;
+    }
+
+    // Caractère à une certaine distance de la position ; de code 0 après la fin.
+    method(char) peek(offset: int) {
+        let i = pos + offset;
+        return if (i < text.length) text[i] else '\0';
+    }
+
+    method(bool) atEnd() { return pos >= text.length; }
+
+    method error(start: int, message: string) { source.error(start, pos - start, message); }
+
+    method add(kind: Kind, start: int) {
+        tokens.push(Token { kind: kind, start: start, length: pos - start });
+    }
+
+    method(Token[]) run() {
+        while (!atEnd()) {
+            let c = peek(0);
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { pos++; }
+            else if (c == '/' && peek(1) == '/') { skipLine(); }
+            else if (c == '/' && peek(1) == '*') { skipBlock(); }
+            else if (c == '"') {
+                pos++;
+                add(Kind.StringStart, pos - 1);
+                readString(pos - 1);
+            }
+            else if (c == '\'') { readCharacter(); }
+            else if (isDigit(c)) { readNumber(); }
+            else if (isLetter(c)) { readName(); }
+            else { readSymbol(); }
+        }
+        if (inserts.length > 0) {
+            source.error(text.length, 0, "interpolation « \${ » non terminée");
+        }
+        add(Kind.End, pos);
+        return tokens;
+    }
+
+    method skipLine() {
+        while (!atEnd() && peek(0) != '\n') { pos++; }
+    }
+
+    method skipBlock() {
+        let start = pos;
+        pos += 2;
+        while (!atEnd()) {
+            if (peek(0) == '*' && peek(1) == '/') {
+                pos += 2;
+                return;
+            }
+            pos++;
+        }
+        source.error(start, 2, "commentaire non terminé : « */ » manquant");
+    }
+
+    method skipName() {
+        while (isLetter(peek(0)) || isDigit(peek(0))) { pos++; }
+    }
+
+    method readName() {
+        let start = pos;
+        skipName();
+        let word = text.substring(start, pos);
+        tokens.push(Token {
+            kind: keywords.get(word, Kind.Name), start: start, length: pos - start, text: word
+        });
+    }
+
+    method readNumber() {
+        let start = pos;
+        var base = 10;
+        if (peek(0) == '0') {
+            if (peek(1) == 'x' || peek(1) == 'X') { base = 16; }
+            if (peek(1) == 'b' || peek(1) == 'B') { base = 2; }
+        }
+        if (base != 10) { pos += 2; }
+
+        // La valeur occupe 64 bits sans signe : au-delà de la moitié, un int la voit négative.
+        let limit = match (base) { 2 => 9223372036854775807; 16 => 1152921504606846975; else => 1844674407370955161; };
+        let lastDigit = match (base) { 2 => 1; 16 => 15; else => 5; };
+        var value = 0;
+        var overflow = false;
+        var isDecimal = false;
+        var digits = ""; // sans les « _ »
+        while (true) {
+            let c = peek(0);
+            if (c != '_') {
+                let digit = hexValue(c);
+                if (digit < 0 || digit >= base) { break; }
+                if (value < 0 || value > limit || (value == limit && digit > lastDigit)) { overflow = true; }
+                value = value * base + digit;
+                digits += c;
+            }
+            pos++;
+        }
+        if (base == 10) {
+            if (peek(0) == '.' && isDigit(peek(1))) {
+                isDecimal = true;
+                digits += '.';
+                pos++;
+                while (isDigit(peek(0)) || peek(0) == '_') {
+                    if (peek(0) != '_') { digits += peek(0); }
+                    pos++;
+                }
+            }
+            let signed = peek(1) == '+' || peek(1) == '-';
+            if ((peek(0) == 'e' || peek(0) == 'E') && (isDigit(peek(1)) || (signed && isDigit(peek(2))))) {
+                isDecimal = true;
+                digits += 'e';
+                pos++;
+                if (signed) {
+                    digits += peek(0);
+                    pos++;
+                }
+                while (isDigit(peek(0))) {
+                    digits += peek(0);
+                    pos++;
+                }
+            }
+        }
+        if (isLetter(peek(0)) || isDigit(peek(0)) || digits == "") {
+            skipName();
+            error(start, "nombre invalide « ${text.substring(start, pos)} »");
+            return;
+        }
+        if (!isDecimal) {
+            tokens.push(Token { kind: Kind.Integer, start: start, length: pos - start, integer: value });
+            if (overflow) { error(start, "entier trop grand pour le type int (64 bits)"); }
+            return;
+        }
+        let decimal = digits.toDouble();
+        if (decimal == null) {
+            add(Kind.Decimal, start);
+            error(start, "nombre trop grand pour le type double");
+        } else {
+            tokens.push(Token { kind: Kind.Decimal, start: start, length: pos - start, decimal: decimal });
+        }
+    }
+
+    // Lit un échappement et renvoie le caractère désigné, ou null après une erreur.
+    method(char?) readEscape() {
+        let start = pos;
+        pos++; // saute « \ »
+        let c = peek(0);
+        if (c == '\n' || c == '\0') { return null; } // l'appelant signalera la fin
+        pos++;
+        match (c) {
+            'n' => return '\n';
+            't' => return '\t';
+            'r' => return '\r';
+            '0' => return '\0';
+            '\\', '"', '\'', '$' => return c;
+            'u' => {
+                let code = readCode();
+                if (code == null) {
+                    error(start, "échappement Unicode invalide ; forme attendue : \\u{1F40E}");
+                }
+                return code;
+            }
+            else => {
+                error(start, "échappement inconnu ; valides : \\n \\t \\r \\0 \\\\ \\\" \\' \\$ \\u{...}");
+                return null;
+            }
+        }
+    }
+
+    // La partie {1F40E} d'un échappement Unicode.
+    method(char?) readCode() {
+        if (peek(0) != '{') { return null; }
+        pos++;
+        var code = 0;
+        var digits = 0;
+        while (hexValue(peek(0)) >= 0 && digits < 7) {
+            code = code * 16 + hexValue(peek(0));
+            digits++;
+            pos++;
+        }
+        let isValid = code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF);
+        if (digits == 0 || peek(0) != '}' || !isValid) { return null; }
+        pos++;
+        return char(code);
+    }
+
+    // Lit le contenu d'une chaîne jusqu'au " final ou jusqu'à un ${.
+    method readString(open: int) {
+        let start = pos;
+        var content = "";
+        while (true) {
+            let c = peek(0);
+            if (atEnd() || c == '\n') {
+                source.error(open, 1, "chaîne non terminée : « \" » manquant");
+                while (inserts.length > 0) { inserts.pop(); }
+                return;
+            }
+            if (c == '"' || (c == '$' && peek(1) == '{')) {
+                if (content != "") {
+                    tokens.push(Token {
+                        kind: Kind.StringText, start: start, length: pos - start, text: content
+                    });
+                }
+                if (c == '"') {
+                    pos++;
+                    add(Kind.StringEnd, pos - 1);
+                } else {
+                    pos += 2;
+                    add(Kind.InsertStart, pos - 2);
+                    inserts.push(0);
+                }
+                return;
+            }
+            if (c == '\\') {
+                let escaped = readEscape();
+                if (escaped != null) { content += escaped; }
+            } else {
+                checkEncoding(c);
+                content += c;
+                pos++;
+            }
+        }
+    }
+
+    // readFile remplace chaque octet qui n'est pas de l'UTF-8 par ce caractère.
+    method checkEncoding(c: char) {
+        if (c == '\u{FFFD}') { source.error(pos, 1, "octet invalide : le fichier doit être en UTF-8"); }
+    }
+
+    // 'a', '\n', 'é'
+    method readCharacter() {
+        let start = pos;
+        let errorsBefore = source.report.errors;
+        pos++;
+        var first: char? = null;
+        var count = 0;
+        while (!atEnd() && peek(0) != '\n' && peek(0) != '\'') {
+            var c: char? = null;
+            if (peek(0) == '\\') {
+                c = readEscape();
+            } else {
+                checkEncoding(peek(0));
+                c = peek(0);
+                pos++;
+            }
+            if (first == null) { first = c; }
+            count++;
+        }
+        let closed = peek(0) == '\'';
+        if (closed) { pos++; }
+        let code = if (first != null) int(first) else 0;
+        tokens.push(Token { kind: Kind.Character, start: start, length: pos - start, integer: code });
+
+        if (source.report.errors > errorsBefore) { return; }
+        if (!closed) {
+            source.error(start, 1, "caractère non terminé : « ' » manquant");
+        } else if (count == 0) {
+            error(start, "caractère vide ; pour un texte vide, utilisez \"\"");
+        } else if (count > 1) {
+            error(start, "un seul caractère entre apostrophes ; pour un texte, utilisez \"...\"");
+        }
+    }
+
+    method readSymbol() {
+        let start = pos;
+        // Les symboles de deux caractères d'abord : « == » n'est pas deux « = ».
+        var kind = if (pos + 2 <= text.length) symbols[text.substring(pos, pos + 2)] else null;
+        if (kind != null) {
+            pos += 2;
+            add(kind, start);
+            return;
+        }
+        let c = peek(0);
+        pos++;
+        kind = symbols["${c}"];
+        if (kind == null) {
+            source.error(start, 1, unexpected(c));
+            return;
+        }
+        if (inserts.length > 0) {
+            let last = inserts.length - 1;
+            if (kind == Kind.LeftBrace) { inserts[last] += 1; }
+            if (kind == Kind.RightBrace) {
+                if (inserts[last] == 0) { // cette accolade ferme le ${
+                    inserts.pop();
+                    add(Kind.InsertEnd, start);
+                    readString(start);
+                    return;
+                }
+                inserts[last] -= 1;
+            }
+        }
+        add(kind, start);
+    }
+}
+
+private method(string) unexpected(c: char) {
+    let hex = "0123456789ABCDEF";
+    if (c < ' ') { return "octet inattendu 0x${hex[int(c) / 16]}${hex[int(c) % 16]}"; }
+    return match (c) {
+        '“', '”', '«', '»' => "guillemet typographique ; utilisez \" pour les chaînes";
+        '\u{A0}', '\u{202F}' => "espace insécable dans le code ; utilisez un espace normal";
+        '\u{FFFD}' => "octet invalide : le fichier doit être en UTF-8";
+        else => "caractère inattendu « ${c} »";
+    };
+}
+
+// --- Caractères ---------------------------------------------------------------------
+
+private method(bool) isDigit(c: char) { return c >= '0' && c <= '9'; }
+
+// Valeur d'un chiffre en base 16 ; -1 si ce n'en est pas un.
+private method(int) hexValue(c: char) {
+    if (isDigit(c)) { return int(c) - int('0'); }
+    if (c >= 'a' && c <= 'f') { return int(c) - int('a') + 10; }
+    if (c >= 'A' && c <= 'F') { return int(c) - int('A') + 10; }
+    return -1;
+}
+
+// Les lettres accentuées et non latines sont acceptées dans un nom ; les espaces spéciaux et la
+// ponctuation typographique (guillemets courbes...) ne le sont pas.
+private method(bool) isLetter(c: char) {
+    if (c < '\u{80}') { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
+    return (c >= '\u{C0}' && c < '\u{2000}' && c != '×' && c != '÷' && c != '\u{37E}')
+        || (c >= '\u{3040}' && c < '\u{E000}');
+}

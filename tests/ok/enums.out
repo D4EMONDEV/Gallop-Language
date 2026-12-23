@@ -1,0 +1,17 @@
+Ouest Nord true true Nord Légendaire int32_t Unique
+Ouest
+direction forme int
+Est Ouest Sud Nord 4
+Est 1 true
+Nord Est true
+true
+Sud true
+5.0 8.0 8.0 16.0
+ét true
+groupe 4
+20.0
+1 2 3 5 8 9 | 1 2 3 | []
+150000
+Ouest true
+abé
+false
