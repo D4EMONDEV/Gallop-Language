@@ -1,0 +1,362 @@
+// --- Nombres à virgule --------------------------------------------------------------------------------
+// Un nombre est écrit avec le moins de chiffres possible, et relu tel quel. La plupart passent par un chemin court ; les autres demandent
+// un calcul exact, sur de grands entiers : leur longueur, puis leurs parts de 32 bits, chacune dans 8 octets, la plus faible d'abord.
+
+private let TENS = [1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+private let BIG_ROOM = 2048;                // de la place pour 255 parts
+private let MAX_REAL = 1.7976931348623157e308;
+
+private method(int) firstBig() {
+    if (Engine.numbers == 0) { Engine.numbers = take(3 * BIG_ROOM); }
+    return Engine.numbers;
+}
+
+private method setBig(a: int, n: int) {
+    poke(a + 8, n & 0xFFFFFFFF);
+    poke(a + 16, n >>> 32);
+    poke(a, if (n >>> 32 != 0) 2 else if (n != 0) 1 else 0);
+}
+
+// a = a * n + more, où n et more tiennent sur 32 bits.
+private method timesBig(a: int, n: int, more: int) {
+    let length = peek(a);
+    var carry = more;
+    for (let i in 1..length) {
+        let part = peek(a + i * 8) * n + carry;
+        poke(a + i * 8, part & 0xFFFFFFFF);
+        carry = part >>> 32;
+    }
+    if (carry != 0) {
+        poke(a + 8 + length * 8, carry);
+        poke(a, length + 1);
+    }
+}
+
+// a = a * 5 puissance n.
+private method timesFives(a: int, n: int) {
+    var left = n;
+    while (left >= 13) { timesBig(a, 1_220_703_125, 0); left -= 13; }
+    var small = 1;
+    while (left > 0) { small *= 5; left--; }
+    if (small > 1) { timesBig(a, small, 0); }
+}
+
+private method shiftBig(a: int, bits: int) {
+    let length = peek(a);
+    if (length == 0 || bits == 0) { return; }
+    let parts = bits >> 5;
+    let more = bits & 31;
+    if (parts > 0) {
+        for (let i in length..1 by -1) { poke(a + (i + parts) * 8, peek(a + i * 8)); }
+        fillBytes(a + 8, 0, parts * 8);
+        poke(a, length + parts);
+    }
+    if (more > 0) { timesBig(a, 1 << more, 0); }
+}
+
+private method(int) bitsOfBig(a: int) { return peek(a) * 32 - 31 + highestOne(peek(a + peek(a) * 8)); }
+
+private method(int) compareBig(a: int, b: int) {
+    let length = peek(a);
+    if (length != peek(b)) { return if (length < peek(b)) -1 else 1; }
+    for (let i in length..1 by -1) {
+        let x = peek(a + i * 8);
+        let y = peek(b + i * 8);
+        if (x != y) { return if (x < y) -1 else 1; }
+    }
+    return 0;
+}
+
+private method trimBig(a: int) {
+    var length = peek(a);
+    while (length > 0 && peek(a + length * 8) == 0) { length--; }
+    poke(a, length);
+}
+
+// a / b, qui tient sur 64 bits ; il ne reste dans a que le reste. b n'est pas nul.
+private method(int) divideBig(a: int, b: int) {
+    // Le premier bit de b doit être à 1 pour que ses 32 bits de tête suffisent à deviner chaque part du résultat, à 2 près.
+    let spare = 31 - highestOne(peek(b + peek(b) * 8));
+    timesBig(a, 1 << spare, 0);
+    timesBig(b, 1 << spare, 0);
+    let length = peek(b);
+    let head = peek(b + length * 8);
+    var result = 0;
+    for (let step in 2..0 by -1) {
+        // Les parts de a de rang step + 1 et plus, comparées à b.
+        let top = length + step;
+        let high = if (top + 1 <= peek(a)) peek(a + top * 8 + 8) else 0;
+        let next = if (top <= peek(a)) peek(a + top * 8) else 0;
+        var guess = min(divideWhole(high << 32 | next, head), 0xFFFFFFFF);
+        result = result << 32;
+        if (guess == 0) { continue; }
+        var carry = 0;
+        for (let i in 1..length) {
+            let part = peek(b + i * 8) * guess + carry;
+            carry = part >>> 32;
+            let at = a + (i + step) * 8;
+            let left = peek(at) - (part & 0xFFFFFFFF);
+            poke(at, left & 0xFFFFFFFF);
+            if (left < 0) { carry++; }
+        }
+        var rest = high - carry;
+        while (rest < 0) {              // un de trop
+            guess--;
+            carry = 0;
+            for (let i in 1..length) {
+                let at = a + (i + step) * 8;
+                let part = peek(at) + peek(b + i * 8) + carry;
+                poke(at, part & 0xFFFFFFFF);
+                carry = part >>> 32;
+            }
+            rest += carry;
+        }
+        if (top + 1 <= peek(a)) { poke(a + top * 8 + 8, 0); }
+        result = result | guess;
+    }
+    trimBig(a);
+    return result;
+}
+
+// Au plus près, et le résultat pair s'il est juste au milieu. Il reste `a` d'une division par b.
+private method(int) roundBig(q: int, a: int, b: int) {
+    timesBig(a, 2, 0);
+    let side = compareBig(a, b);
+    return if (side > 0 || side == 0 && (q & 1) == 1) q + 1 else q;
+}
+
+// Les `count` premiers chiffres de v, qui est positif, comme un entier. Range l'exposant du premier dans Engine.exponent.
+private method(int) digitsOf(v: double, count: int) {
+    let bits = bitsOf(v);
+    let raw = bits >>> 52;
+    let whole = if (raw == 0) bits else bits & (1 << 52) - 1 | 1 << 52;
+    let power = max(raw, 1) - 1075;
+    // Un peu moins que l'exposant décimal, parfois.
+    var exponent = floorReal(double(power + highestOne(whole)) * 0.30102999566398120);
+    let limit = powerInt(10, count, "");
+    let a = firstBig();
+    let b = a + BIG_ROOM;
+    while (true) {
+        let k = exponent - count + 1;
+        setBig(a, whole);
+        setBig(b, 1);
+        if (k < 0) { timesFives(a, -k); } else { timesFives(b, k); }
+        if (power > k) { shiftBig(a, power - k); } else { shiftBig(b, k - power); }
+        let q = roundBig(divideBig(a, b), a, b);
+        if (q < limit) { Engine.exponent = exponent; return q; }
+        exponent++;
+    }
+}
+
+// Le nombre à virgule le plus proche de a * 10 puissance `exponent`, où a est un grand entier que l'on ne garde pas. `size` : 8, ou 4 pour
+// un « float ».
+private method(double) nearestReal(a: int, exponent: int, size: int) {
+    if (peek(a) == 0) { return 0.0; }
+    let width = if (size == 8) 53 else 24;
+    let least = if (size == 8) -1074 else -149;
+    let b = a + BIG_ROOM;
+    setBig(b, 1);
+    if (exponent > 0) { timesFives(a, exponent); } else { timesFives(b, -exponent); }
+    let shift = min(width - bitsOfBig(a) + bitsOfBig(b), exponent - least);
+    if (shift > 0) { shiftBig(a, shift); } else { shiftBig(b, -shift); }
+    var power = exponent - shift;           // celui du dernier bit
+    var q = divideBig(a, b);
+    if (q >> width != 0) {                  // un bit de trop
+        let isExact = peek(a) == 0;
+        let isHalf = (q & 1) == 1;
+        q = q >> 1;
+        power++;
+        if (isHalf && (!isExact || (q & 1) == 1)) { q++; }
+    } else { q = roundBig(q, a, b); }
+    if (size == 4) { return double(q) * realOf(power + 1023 << 52); }
+    if (q >> 53 != 0) { q = q >> 1; power++; }
+    if (q >> 52 == 0) { return realOf(q); }
+    return realOf(if (power > 971) 0x7FF << 52 else power + 1075 << 52 | q & (1 << 52) - 1);
+}
+
+private method(double) readBack(digits: int, exponent: int, size: int) {
+    if (size == 8 && digits < 1 << 53 && exponent >= -22 && exponent <= 22) {       // un seul calcul, donc un seul arrondi
+        return if (exponent < 0) double(digits) / TENS[-exponent] else double(digits) * TENS[exponent];
+    }
+    let a = firstBig();
+    setBig(a, digits);
+    return nearestReal(a, exponent, size);
+}
+
+private method addWords(text: string) { addText(addressOf(text)); }
+
+// Les chiffres de n, avec une virgule avant les k derniers.
+private method addDigits(n: int, k: int) {
+    let end = room() + 1060;
+    var at = end;
+    var left = n;
+    for (let i in 0..<k) {
+        at--;
+        poke1(at, 48 + left % 10);
+        left /= 10;
+    }
+    at--;
+    poke1(at, 46);
+    addInt(left);
+    addBytes(at, end - at);
+}
+
+private method addDouble(x: double) { addReal(x, 8); }
+private method addFloat(x: float) { addReal(double(x), 4); }
+
+private method addReal(x: double, size: int) {
+    if (x != x) { addWords("nan"); return; }
+    if (bitsOf(x) < 0) { addChar(45); }
+    let v = abs(x);
+    if (v > MAX_REAL) { addWords("inf"); return; }
+    if (v == 0.0) { addWords("0.0"); return; }
+    if (size == 8 && v >= 1e-5 && v < 1e15) {
+        // Presque tous ont peu de décimales : un entier de 15 chiffres au plus, divisé par une puissance de dix, les redonne.
+        for (let k in 1..19) {
+            let whole = v * TENS[k] + 4503599627370496.0 - 4503599627370496.0;       // au plus près
+            if (whole >= 1e15) { break; }
+            if (whole / TENS[k] == v) { addDigits(int(whole), k); return; }
+        }
+    }
+    // Un nombre écrit avec 15 chiffres, 6 pour un « float », se retrouve toujours ainsi : inutile d'en essayer moins, sauf tout près de 0.
+    let most = if (size == 8) 17 else 9;
+    var count = if (v < (if (size == 8) 1e-290 else 1e-36)) 1 else if (size == 8) 15 else 6;
+    var digits = 0;
+    while (true) {
+        digits = digitsOf(v, count);
+        if (count == most || readBack(digits, Engine.exponent - count + 1, size) == v) { break; }
+        count++;
+    }
+    let exponent = Engine.exponent;
+    while (count > 1 && digits % 10 == 0) { digits /= 10; count--; }
+    if (exponent < -5 || exponent >= 16) {
+        if (count == 1) { addInt(digits); } else { addDigits(digits, count - 1); }
+        addChar(101);
+        addChar(if (exponent < 0) 45 else 43);
+        if (abs(exponent) < 10) { addChar(48); }
+        addInt(abs(exponent));
+        return;
+    }
+    if (count - 1 > exponent) {
+        let decimals = count - 1 - exponent;
+        if (decimals <= 18) { addDigits(digits, decimals); return; }
+        addWords("0.");
+        for (let i in count..<decimals) { addChar(48); }
+        addInt(digits);
+        return;
+    }
+    if (size == 4) { addInt(int(v)); }          // un entier, que le « float » garde exactement
+    else {
+        addInt(digits);
+        for (let i in count - 1..<exponent) { addChar(48); }
+    }
+    addWords(".0");
+}
+
+private method(double?) parseReal(s: int) {
+    let end = s + 40 + peek(s + 16);
+    var at = s + 40;
+    let isNegative = peek1(at) == 45;
+    if (isNegative || peek1(at) == 43) { at++; }
+    let a = firstBig();
+    poke(a, 0);
+    var count = 0;          // les chiffres lus
+    var kept = 0;           // ceux que l'on garde, sans les 0 du début
+    var small = 0;          // les premiers, tant qu'ils tiennent
+    var exponent = 0;
+    var hasPoint = false;
+    var hasMore = false;    // un des chiffres laissés de côté n'est pas 0
+    while (true) {
+        let c = peek1(at);
+        if (c == 46 && !hasPoint) { hasPoint = true; at++; continue; }
+        if (c < 48 || c > 57) { break; }
+        count++;
+        at++;
+        if (hasPoint) { exponent--; }
+        if (kept == 0 && c == 48) { continue; }
+        if (kept >= 800) {
+            exponent++;
+            if (c != 48) { hasMore = true; }
+            continue;
+        }
+        kept++;
+        if (kept <= 18) { small = small * 10 + c - 48; continue; }
+        if (kept == 19) { setBig(a, small); }
+        timesBig(a, 10, c - 48);
+    }
+    if (count == 0) { return null; }
+    if (at < end && (peek1(at) == 101 || peek1(at) == 69)) {
+        at++;
+        let isLess = peek1(at) == 45;
+        if (isLess || peek1(at) == 43) { at++; }
+        var written = 0;
+        let first = at;
+        while (peek1(at) >= 48 && peek1(at) <= 57) {
+            if (written < 1 << 40) { written = written * 10 + peek1(at) - 48; }
+            at++;
+        }
+        if (at == first) { return null; }
+        exponent += if (isLess) -written else written;
+    }
+    if (at != end) { return null; }
+    var v = 0.0;
+    if (kept == 0 || kept + exponent < -330) { v = 0.0; }
+    else if (kept + exponent > 310) { return null; }
+    else if (kept <= 18) { v = readBack(small, exponent, 8); }
+    else {
+        if (hasMore) { timesBig(a, 10, 1); exponent--; }
+        v = nearestReal(a, exponent, 8);
+    }
+    if (v > MAX_REAL) { return null; }
+    return if (isNegative) -v else v;
+}
+
+// --- Calcul --------------------------------------------------------------------------------------------
+
+// Tronque vers zéro ; hors limites, le plus grand ou le plus petit des int ; nan donne 0. L'instruction du processeur donne le plus petit
+// des int dans tous ces cas.
+private method(int) clampReal(x: double) {
+    if (x >= 9223372036854775808.0) { return ~(1 << 63); }
+    return if (x != x) 0 else 1 << 63;
+}
+
+private method(int) floorReal(x: double) {
+    let n = int(x);
+    return if (double(n) > x && n > 1 << 63) n - 1 else n;
+}
+private method(int) ceilReal(x: double) {
+    let n = int(x);
+    return if (double(n) < x && n < ~(1 << 63)) n + 1 else n;
+}
+// Au plus près ; juste au milieu, en s'éloignant de zéro.
+private method(int) roundReal(x: double) {
+    let n = int(x);
+    if (abs(x) >= 4503599627370496.0 || x != x) { return n; }       // déjà un entier
+    let rest = x - double(n);
+    return if (rest >= 0.5) n + 1 else if (rest <= -0.5) n - 1 else n;
+}
+
+private method(int) powerInt(x: int, n: int, where: string) {
+    if (n < 0) { panic("exposant négatif (${n}) dans un « pow » de deux int", where); }
+    var result = 1;
+    var base = x;
+    var left = n;
+    while (left > 0) {
+        if ((left & 1) == 1) { result *= base; }
+        base *= base;
+        left = left >> 1;
+    }
+    return result;
+}
+
+private method(double) readReal(list: int, at: int, size: int, isLittle: bool, where: string) {
+    checkRealWidth(size, where);
+    let bits = readInt(list, at, size, isLittle, where);
+    return if (size == 8) realOf(bits) else shortRealOf(bits);
+}
+
+private method addRealBytes(list: int, x: double, size: int, isLittle: bool, where: string) {
+    checkRealWidth(size, where);
+    if (size == 4 && abs(x) <= MAX_REAL && abs(double(float(x))) > MAX_REAL) { panic("${x} ne tient pas sur 4 octets", where); }
+    addWhole(list, if (size == 8) bitsOf(x) else shortBitsOf(x), size, isLittle, where);
+}

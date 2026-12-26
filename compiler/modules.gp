@@ -3,6 +3,7 @@ import ast;
 import externs;
 import lexer;
 import draw_c;
+import engine;
 import graphics;
 import json_c;
 import json_text;
@@ -36,6 +37,7 @@ class Loader {
     let openFiles: string[string];  // le texte des fichiers qu'un éditeur est en train de modifier, par leur chemin
     let modules: Module[] = [];
     var needsLibrary: bool = false;
+    var isNative: bool = false;         // en code machine : le moteur fait aussi partie du programme
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -85,7 +87,7 @@ class Loader {
         let text = (if (needsLibrary) libraryText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
             + (if (isServer) serverText() else "") + (if (used.any(isGraphics)) graphicsText() else "")
-            + (if (used.any(isJson)) jsonText() else "");
+            + (if (used.any(isJson)) jsonText() else "") + (if (isNative) engineText() else "");
         if (text != "") { addLibrary(text); }
         return modules;
     }
@@ -106,6 +108,7 @@ class Loader {
                 "gallop_net.h" => networkCode();
                 "gallop_task.h" => taskCode();
                 "gallop_draw.h" => drawCode();
+                "machine.h" => "";            // écrit par le générateur de code machine
                 else => windowCode();
             };
         }

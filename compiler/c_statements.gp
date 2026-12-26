@@ -5,6 +5,7 @@ import c_names;
 import c_output;
 import c_writer;
 import declarations;
+import ownership;
 import type;
 import typed;
 

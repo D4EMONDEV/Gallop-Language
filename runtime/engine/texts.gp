@@ -1,0 +1,373 @@
+// --- Textes -------------------------------------------------------------------------------------
+// Toujours valides en UTF-8. Longueurs et indices sont en caractères pour le programme, en octets ici : 16, les octets ; 24, les
+// caractères, ou -1 s'ils n'ont pas été comptés ; 32, la dernière position lue, le caractère puis l'octet sur 32 bits chacun ; 40, le
+// texte, suivi d'un octet nul.
+
+private let ONES = 0x0101010101010101;
+
+private method(int) newText(length: int) {
+    let at = newObject(length + 41, textType());
+    poke(at + 16, length);
+    poke(at + 24, -1);
+    poke(at + 32, 0);
+    poke1(at + 40 + length, 0);
+    return at;
+}
+
+private method(int) textOf(from: int, count: int) {
+    let at = newText(count);
+    copyWords(at + 40, from, count);
+    return at;
+}
+
+private method(int) countOnes(n: int) {
+    let pairs = n - (n >>> 1 & 0x5555555555555555);
+    let fours = (pairs & 0x3333333333333333) + (pairs >>> 2 & 0x3333333333333333);
+    return ((fours + (fours >>> 4) & 0x0F0F0F0F0F0F0F0F) * ONES) >>> 56;
+}
+
+private method(int?) firstOne(n: int) { return if (n == 0) null else lowestOne(n); }
+
+// Compte les caractères d'un texte : tous les octets, sauf ceux qui en continuent un.
+private method(int) countChars(s: int) {
+    let length = peek(s + 16);
+    var n = length;
+    var i = 0;
+    while (i + 8 <= length) {
+        let block = peek(s + 40 + i);
+        let inside = block >>> 7 & ~block >>> 6 & ONES;
+        if (inside != 0) { n -= (inside * ONES) >>> 56; }
+        i += 8;
+    }
+    while (i < length) {
+        if (peek1(s + 40 + i) & 0xC0 == 0x80) { n--; }
+        i++;
+    }
+    poke(s + 24, n);
+    return n;
+}
+
+private method(int) lengthOf(s: int) { return if (peek(s + 24) >= 0) peek(s + 24) else countChars(s); }
+
+private method(int) charSize(first: int) { return if (first < 0x80) 1 else if (first < 0xE0) 2 else if (first < 0xF0) 3 else 4; }
+
+// Le caractère qui commence ici.
+private method(int) readChar(at: int) {
+    let c = peek1(at);
+    if (c < 0x80) { return c; }
+    if (c < 0xE0) { return (c & 0x1F) << 6 | peek1(at + 1) & 0x3F; }
+    if (c < 0xF0) { return (c & 0x0F) << 12 | (peek1(at + 1) & 0x3F) << 6 | peek1(at + 2) & 0x3F; }
+    return (c & 0x07) << 18 | (peek1(at + 1) & 0x3F) << 12 | (peek1(at + 2) & 0x3F) << 6 | peek1(at + 3) & 0x3F;
+}
+
+private method(int) sizeOfChar(c: int) { return if (c < 0x80) 1 else if (c < 0x800) 2 else if (c < 0x10000) 3 else 4; }
+
+// Écrit ce caractère ici, et renvoie sa taille.
+private method(int) writeChar(at: int, c: int) {
+    if (c < 0x80) { poke1(at, c); return 1; }
+    if (c < 0x800) {
+        poke1(at, 0xC0 | c >> 6);
+        poke1(at + 1, 0x80 | c & 63);
+        return 2;
+    }
+    if (c < 0x10000) {
+        poke1(at, 0xE0 | c >> 12);
+        poke1(at + 1, 0x80 | c >> 6 & 63);
+        poke1(at + 2, 0x80 | c & 63);
+        return 3;
+    }
+    poke1(at, 0xF0 | c >> 18);
+    poke1(at + 1, 0x80 | c >> 12 & 63);
+    poke1(at + 2, 0x80 | c >> 6 & 63);
+    poke1(at + 3, 0x80 | c & 63);
+    return 4;
+}
+
+// La taille du caractère qui commence ici, 0 s'il n'est pas valide. `left` : les octets qui restent.
+private method(int) checkChar(at: int, left: int) {
+    let c = peek1(at);
+    let n = if (c < 0x80) 1 else if (c >= 0xC2 && c < 0xE0) 2 else if (c >= 0xE0 && c < 0xF0) 3 else if (c >= 0xF0 && c < 0xF5) 4 else 0;
+    if (n == 0 || n > left) { return 0; }
+    for (let i in 1..<n) { if (peek1(at + i) & 0xC0 != 0x80) { return 0; } }
+    let next = if (n > 1) peek1(at + 1) else 0;
+    if (c == 0xE0 && next < 0xA0 || c == 0xED && next >= 0xA0 || c == 0xF0 && next < 0x90 || c == 0xF4 && next >= 0x90) { return 0; }
+    return n;
+}
+
+private method(int) toChar(code: int, where: string) {
+    if (code < 0 || code > 0x10FFFF || code >= 0xD800 && code < 0xE000) { panic("ce code n'est pas un caractère Unicode", where); }
+    return code;
+}
+
+// Un texte venu de l'extérieur : un octet qui n'est pas de l'UTF-8 valide est remplacé par U+FFFD.
+private method(int) textFromBytes(from: int, count: int) {
+    var size = 0;
+    var chars = 0;
+    var i = 0;
+    while (i < count) {
+        while (count - i >= 8 && peek(from + i) & 0x80 * ONES == 0) { i += 8; size += 8; chars += 8; }     // huit lettres simples
+        if (i == count) { break; }
+        let n = checkChar(from + i, count - i);
+        size += if (n > 0) n else 3;
+        i += max(n, 1);
+        chars++;
+    }
+    let s = newText(size);
+    poke(s + 24, chars);
+    if (size == count) { copyWords(s + 40, from, count); return s; }       // tout est valide : chaque remplacement aurait allongé le texte
+    var to = s + 40;
+    i = 0;
+    while (i < count) {
+        let n = checkChar(from + i, count - i);
+        if (n > 0) { copyWords(to, from + i, n); to += n; i += n; }
+        else { to += writeChar(to, 0xFFFD); i++; }
+    }
+    return s;
+}
+
+private method(bool) sameBytes(a: int, b: int, count: int) {
+    var i = 0;
+    while (i + 8 <= count) {
+        if (peek(a + i) != peek(b + i)) { return false; }
+        i += 8;
+    }
+    while (i < count) {
+        if (peek1(a + i) != peek1(b + i)) { return false; }
+        i++;
+    }
+    return true;
+}
+
+private method(bool) sameText(a: int, b: int) {
+    return a == b || peek(a + 16) == peek(b + 16) && sameBytes(a + 40, b + 40, peek(a + 16));
+}
+
+// Où commence le caractère i, avec 0 <= i <= longueur.
+private method(int) placeOfChar(s: int, i: int) {
+    let chars = lengthOf(s);
+    if (chars == peek(s + 16)) { return i; }
+    if (i == chars) { return peek(s + 16); }
+    let last = peek(s + 32);
+    var c = last >>> 32;
+    var at = last & 0xFFFFFFFF;
+    if (i < c / 2) { c = 0; at = 0; }
+    while (c < i) { at += charSize(peek1(s + 40 + at)); c++; }
+    while (c > i) {
+        at--;
+        while (peek1(s + 40 + at) & 0xC0 == 0x80) { at--; }
+        c--;
+    }
+    if (at <= 0xFFFFFFFF) { poke(s + 32, c << 32 | at); }
+    return at;
+}
+
+private method(int) charAt(s: int, i: int, where: string) {
+    let chars = lengthOf(s);
+    if (!isBelow(i, chars)) { panicIndex(i, chars, where); }
+    return if (chars == peek(s + 16)) peek1(s + 40 + i) else readChar(s + 40 + placeOfChar(s, i));
+}
+
+private method(int) substring(s: int, start: int, end: int, where: string) {
+    if (start < 0 || end < start || end > lengthOf(s)) { panic("substring(${start}, ${end}) hors limites (longueur ${lengthOf(s)})", where); }
+    let from = placeOfChar(s, start);
+    return textOf(s + 40 + from, placeOfChar(s, end) - from);
+}
+
+// Le même texte, avec une référence de plus.
+private method(int) again(s: int) {
+    poke4(s, peek4(s) + 1);
+    return s;
+}
+
+// Où se trouve x dans s à partir de l'octet `from`, ou -1.
+private method(int) findBytes(s: int, x: int, from: int) {
+    let size = peek(x + 16);
+    if (size == 0) { return from; }
+    let last = peek(s + 16) - size;
+    let first = peek1(x + 40);
+    let all = first * ONES;
+    var i = from;
+    while (i <= last) {
+        // Huit octets à la fois, tant que le premier de x n'y est pas.
+        while (i + 8 <= last) {
+            let block = peek(s + 40 + i) ^ all;
+            if ((block - ONES) & ~block & 0x80 * ONES != 0) { break; }
+            i += 8;
+        }
+        if (peek1(s + 40 + i) == first && sameBytes(s + 40 + i, x + 40, size)) { return i; }
+        i++;
+    }
+    return -1;
+}
+
+private method(int?) placeOfText(s: int, x: int) {
+    let at = findBytes(s, x, 0);
+    if (at < 0) { return null; }
+    if (peek(s + 24) == peek(s + 16)) { return at; }
+    var n = 0;
+    for (let i in 0..<at) { if (peek1(s + 40 + i) & 0xC0 != 0x80) { n++; } }
+    return n;
+}
+
+private method(bool) containsText(s: int, x: int) { return findBytes(s, x, 0) >= 0; }
+private method(bool) startsWithText(s: int, x: int) { return peek(x + 16) <= peek(s + 16) && sameBytes(s + 40, x + 40, peek(x + 16)); }
+private method(bool) endsWithText(s: int, x: int) {
+    let more = peek(s + 16) - peek(x + 16);
+    return more >= 0 && sameBytes(s + 40 + more, x + 40, peek(x + 16));
+}
+
+private method(bool) isBlank(c: int) { return c == 32 || c == 9 || c == 10 || c == 13; }
+
+private method(int) trimText(s: int) {
+    var from = 0;
+    var to = peek(s + 16);
+    while (from < to && isBlank(peek1(s + 40 + from))) { from++; }
+    while (to > from && isBlank(peek1(s + 39 + to))) { to--; }
+    return if (to - from < peek(s + 16)) textOf(s + 40 + from, to - from) else again(s);
+}
+
+private method(int) splitText(s: int, separator: int, type: int, where: string) {
+    let size = peek(separator + 16);
+    if (size == 0) { panic("« split » avec un séparateur vide", where); }
+    let list = newList(type, 0, 8);
+    var from = 0;
+    while (true) {
+        let at = findBytes(s, separator, from);
+        pushWord(list, textOf(s + 40 + from, (if (at < 0) peek(s + 16) else at) - from));
+        if (at < 0) { return list; }
+        from = at + size;
+    }
+}
+
+private method(int) replaceText(s: int, x: int, by: int, isFirst: bool, where: string) {
+    let size = peek(x + 16);
+    if (size == 0) { panic(if (isFirst) "« replaceFirst » cherche un texte vide" else "« replace » cherche un texte vide", where); }
+    var at = findBytes(s, x, 0);
+    if (at < 0) { return again(s); }
+    let start = Engine.textTop;
+    var from = 0;
+    while (at >= 0) {
+        addBytes(s + 40 + from, at - from);
+        addBytes(by + 40, peek(by + 16));
+        from = at + size;
+        at = if (isFirst) -1 else findBytes(s, x, from);
+    }
+    addBytes(s + 40 + from, peek(s + 16) - from);
+    return endText(start);
+}
+
+// Complète s avec le caractère `fill` pour atteindre `width` caractères. `side` : 0, texte à gauche ; 1, au centre ; 2, à droite. Un texte
+// déjà assez long reste entier.
+private method(int) alignText(s: int, width: int, fill: int, side: int) {
+    let extra = width - lengthOf(s);
+    if (extra <= 0) { return again(s); }
+    let size = sizeOfChar(fill);
+    if (extra > 1 << 44) { panic(TOO_BIG, null); }
+    let to = newText(peek(s + 16) + extra * size);
+    let before = if (side == 0) 0 else if (side == 1) extra / 2 else extra;
+    var at = to + 40;
+    for (let i in 0..<before) { at += writeChar(at, fill); }
+    copyWords(at, s + 40, peek(s + 16));
+    at += peek(s + 16);
+    for (let i in before..<extra) { at += writeChar(at, fill); }
+    poke(to + 24, width);
+    return to;
+}
+
+// Ajoute un texte à la fin d'un autre, dont l'appelant cède la référence. Si personne d'autre ne partage celui-ci, il est agrandi sur
+// place : on ne recopie pas tout à chaque ajout.
+private method(int) appendPart(s: int, from: int, count: int, chars: int, isFree: bool) {
+    let old = peek(s + 16);
+    let total = if (peek(s + 24) >= 0 && chars >= 0) peek(s + 24) + chars else -1;
+    var to = s;
+    if (isFree && peek4(s) == 1) {
+        let kind = peek4(s + 4) & 0xFF;
+        let wanted = kindOf(old + count + 41);
+        if (kind != wanted) {
+            to = widen(s, sizeOfKind(kind), old + 40, old + count + 41);
+            poke4(to + 4, peek4(to + 4) - kind + wanted);
+        }
+        copyWords(to + 40 + old, from, count);
+        poke(to + 16, old + count);
+        poke1(to + 40 + old + count, 0);
+    } else {
+        to = newText(old + count);
+        copyWords(to + 40, s + 40, old);
+        copyWords(to + 40 + old, from, count);
+        release(s);
+    }
+    poke(to + 24, total);
+    return to;
+}
+private method(int) appendText(s: int, more: int) { return appendPart(s, more + 40, peek(more + 16), peek(more + 24), s != more); }
+private method(int) appendChar(s: int, c: int) {
+    let size = writeChar(room() + 1024, c);
+    return appendPart(s, room() + 1024, size, 1, true);
+}
+
+private method(int) joinTexts(list: int, separator: int) {
+    let start = Engine.textTop;
+    let count = peek(list + 16);
+    for (let i in 0..<count) {
+        if (i > 0) { addText(separator); }
+        addText(peek(peek(list + 32) + i * 8));
+    }
+    return endText(start);
+}
+
+private method(int) bytesOf(s: int, type: int) {
+    let count = peek(s + 16);
+    let list = newList(type, count, 8);
+    let to = peek(list + 32);
+    for (let i in 0..<count) { poke(to + i * 8, peek1(s + 40 + i)); }
+    return list;
+}
+
+private method(int) lettersOf(s: int, type: int) {
+    let list = newList(type, lengthOf(s), 4);
+    var to = peek(list + 32);
+    var i = 0;
+    while (i < peek(s + 16)) {
+        poke4(to, readChar(s + 40 + i));
+        i += charSize(peek1(s + 40 + i));
+        to += 4;
+    }
+    return list;
+}
+
+// Tout le texte doit former un entier : ni espace, ni autre caractère, ni débordement.
+private method(int?) parseInt(s: int) { return parseIntIn(s, 10, ""); }
+
+private method(int?) parseIntIn(s: int, base: int, where: string) {
+    if (base < 2 || base > 36) { panic("« toInt » attend une base de 2 à 36, pas ${base}", where); }
+    let length = peek(s + 16);
+    let sign = if (length > 0) peek1(s + 40) else 0;
+    var i = if (sign == 45 || sign == 43) 1 else 0;
+    if (i == length) { return null; }
+    // En base 2 et 16, les 64 bits d'un nombre négatif se relisent aussi : c'est ainsi que toBinary et toHex l'écrivent.
+    let last = if (i == 0 && (base == 2 || base == 16)) -1 else ~(1 << 63) + (if (sign == 45) 1 else 0);
+    var n = 0;
+    while (i < length) {
+        let c = peek1(s + 40 + i);
+        let d = if (c >= 48 && c <= 57) c - 48 else if (c >= 97 && c <= 122) c - 87 else if (c >= 65 && c <= 90) c - 55 else 99;
+        if (d >= base || isBelow(divideWhole(last - d, base), n)) { return null; }
+        n = n * base + d;
+        i++;
+    }
+    return if (sign == 45) -n else n;
+}
+
+// Les 64 bits de cet entier, en base 2 (un bit par chiffre) ou 16 (quatre), complétés par des 0 jusqu'à `width` chiffres.
+private method(int) writeDigits(n: int, bits: int, width: int) {
+    let size = max(if (n != 0) (highestOne(n) + bits) / bits else 1, width);
+    if (size > 1 << 47) { panic(TOO_BIG, null); }
+    let s = newText(size);
+    var left = n;
+    for (let i in size - 1..0 by -1) {
+        let d = left & (1 << bits) - 1;
+        poke1(s + 40 + i, if (d < 10) 48 + d else 87 + d);
+        left = left >>> bits;
+    }
+    poke(s + 24, size);
+    return s;
+}

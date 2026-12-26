@@ -1,0 +1,349 @@
+// Le programme sous forme d'instructions simples, entre l'arbre typé et le code machine.
+//
+// Chaque méthode devient une suite d'instructions sur des registres imaginaires, aussi nombreux que l'on veut : m_registers.gp
+// leur donne ensuite de vrais registres, et m_x64.gp écrit les octets. Rien ici ne dépend du processeur.
+//
+// Un registre contient un nombre, une adresse, ou un nombre à virgule. Ce qui est plus grand (struct, tableau de taille fixe,
+// int?) reste en mémoire, dans un emplacement de la méthode, et le registre en contient l'adresse.
+
+enum Step {
+    Nothing,
+    Number,                 // to = n
+    Real,                   // to = le nombre à virgule dont les bits sont n ; size : 4 ou 8
+    Copy,                   // to = a
+    Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero,    // to = a, b ; b vaut NONE : le nombre n
+    Divide, Modulo,         // de même, une fois écartés 0 et -1
+    DivideWhole, ModuloWhole,   // de même, sans signe
+    MultiplyHigh,           // les 64 bits du haut de a × b, sans signe
+    Negate, Invert,         // to = -a, ~a
+    LowestBit, HighestBit,  // le rang du premier et du dernier bit à 1 de a, qui n'est pas nul
+    RealAdd, RealSubtract, RealMultiply, RealDivide,    // size : 4 ou 8
+    RealNegate, SquareRoot,
+    ToReal,                 // d'un entier à un nombre à virgule de `size` octets
+    ToWhole,                // l'inverse, sans la virgule ; hors limites, le plus petit entier
+    Resize,                 // d'un nombre à virgule de `size` octets à l'autre taille
+    BitsToReal, RealToBits, // les mêmes bits, vus autrement
+    Load,                   // to = la mémoire à a + b × scale + n, sur `size` octets ; négatif : avec son signe
+    Store,                  // la mémoire à a + b × scale + n = c, sur `size` octets
+    StoreNumber,            // de même, avec le nombre c
+    AddNumber,              // ajoute le nombre c à la mémoire
+    CountDown,              // enlève 1 au nombre rangé à a + n, et va à l'étiquette c s'il vaut alors 0
+    Address,                // to = a + b × scale + n
+    Function,               // to = l'adresse de la fonction n
+    Call,                   // to = la fonction n, avec les arguments c
+    CallAt,                 // to = la fonction dont a est l'adresse, avec les arguments c
+    System,                 // to = un appel du système, avec les arguments c
+    MoveBytes, FillBytes,   // copie, ou remplit avec l'octet b, les c octets à partir de a
+    Label,                  // l'étiquette n
+    Jump,                   // va à l'étiquette n
+    Branch,                 // va à l'étiquette c si a, test, b (ou n)
+    BranchReal,             // de même entre nombres à virgule ; n vaut 1 : si la comparaison est fausse, comme avec nan
+    SetIf, SetIfReal,       // to = 1 si a, test, b ; sinon 0
+    Return,                 // renvoie a, ou rien
+    Stop,                   // n'arrive jamais ici
+}
+
+// Les comparaisons. Les quatre dernières ne regardent pas le signe.
+enum Test { Equal, NotEqual, Less, GreaterEqual, LessEqual, Greater, Below, AboveEqual, BelowEqual, Above }
+
+method(Test) opposite(t: Test) {
+    return match (t) {
+        Equal => Test.NotEqual; NotEqual => Test.Equal; Less => Test.GreaterEqual; GreaterEqual => Test.Less;
+        LessEqual => Test.Greater; Greater => Test.LessEqual; Below => Test.AboveEqual; AboveEqual => Test.Below;
+        BelowEqual => Test.Above; Above => Test.BelowEqual;
+    };
+}
+
+// La même comparaison, une fois ses deux côtés échangés.
+method(Test) swapped(t: Test) {
+    return match (t) {
+        Less => Test.Greater; Greater => Test.Less; LessEqual => Test.GreaterEqual; GreaterEqual => Test.LessEqual;
+        Below => Test.Above; Above => Test.Below; BelowEqual => Test.AboveEqual; AboveEqual => Test.BelowEqual;
+        Equal, NotEqual => t;
+    };
+}
+
+let NONE = -1;
+
+struct Ins {
+    step: Step;
+    to: int = NONE;
+    a: int = NONE;
+    b: int = NONE;
+    c: int = NONE;
+    n: int = 0;
+    size: int = 8;
+    scale: int = 1;
+    test: Test = Test.Equal;
+}
+
+// Où commence une adresse : un registre, un emplacement de la méthode, ou un bloc de données. Les deux derniers se notent par
+// des nombres négatifs.
+private let FIRST_SLOT = -2;
+private let FIRST_BLOCK = -1_000_000_000;
+
+method(int) slotBase(slot: int) { return FIRST_SLOT - slot; }
+method(int) blockBase(block: int) { return FIRST_BLOCK - block; }
+method(bool) isSlot(base: int) { return base <= FIRST_SLOT && base > FIRST_BLOCK; }
+method(bool) isBlock(base: int) { return base <= FIRST_BLOCK; }
+method(int) slotOf(base: int) { return FIRST_SLOT - base; }
+method(int) blockOf(base: int) { return FIRST_BLOCK - base; }
+
+// Un endroit de la mémoire.
+struct Spot {
+    base: int;
+    index: int = NONE;
+    scale: int = 1;
+    offset: int = 0;
+
+    method(Spot) plus(more: int) { return this with { offset: offset + more }; }
+}
+
+// Une fonction en cours d'écriture.
+class Routine {
+    let name: string;
+    let id: int;
+    let params: int[] = [];         // les registres imaginaires qui les reçoivent
+    var code: Ins[] = [];
+    private let aways: Ins[][] = []; // ce qui ne sert presque jamais, écrit après tout le reste
+    let lists: int[][] = [];        // les arguments des appels
+    let reals: bool[] = [];         // ce registre contient un nombre à virgule
+    let numbers: int?[] = [];       // le nombre que contient un registre, s'il ne change jamais
+    let slots: int[] = [];          // la taille de chaque emplacement
+    let depths: int[] = [];         // pour chaque étiquette : le nombre de boucles autour
+    var depth: int = 0;
+    var isLeft: bool = false;       // la suite n'est jamais atteinte
+
+    method(int) register(isReal: bool) {
+        reals.push(isReal);
+        numbers.push(null);
+        return reals.length - 1;
+    }
+    method(int) register() { return register(false); }
+
+    method(int) slot(size: int) { slots.push(size); return slots.length - 1; }
+
+    method(int) label() { depths.push(depth); return depths.length - 1; }
+
+    method emit(i: Ins) {
+        if (isLeft && !(i.step is Label)) { return; }
+        isLeft = i.step is Jump || i.step is Return || i.step is Stop;
+        code.push(i);
+    }
+
+    // --- Nombres ---
+
+    method(int) number(n: int) {
+        let to = register();
+        numbers[to] = n;
+        emit(Ins { step: Step.Number, to: to, n: n });
+        return to;
+    }
+    method(int) real(value: double, size: int) {
+        let to = register(true);
+        let bits: int[] = [];
+        bits.pushLittleDouble(value, size);
+        emit(Ins { step: Step.Real, to: to, n: bits.littleIntAt(0, size), size: size });
+        return to;
+    }
+
+    // Le nombre que contient ce registre, s'il tient dans une instruction.
+    method(int?) small(r: int) {
+        let n = if (r >= 0) numbers[r] else null;
+        return if (n != null && n >= -0x80000000 && n <= 0x7FFFFFFF) n else null;
+    }
+
+    method copy(to: int, from: int) { if (to != from) { emit(Ins { step: Step.Copy, to: to, a: from }); } }
+    method(int) copyOf(from: int) {
+        let to = register(reals[from]);
+        emit(Ins { step: Step.Copy, to: to, a: from });
+        return to;
+    }
+
+    method(int) apply(step: Step, a: int, b: int) {
+        let to = register();
+        applyTo(to, step, a, b);
+        return to;
+    }
+
+    method applyTo(to: int, step: Step, a: int, b: int) {
+        let n = small(b);
+        if (n != null && !(step is MultiplyHigh)) { emit(Ins { step: step, to: to, a: a, n: n }); return; }
+        let isEither = step is Add || step is Multiply || step is And || step is Or || step is Xor;
+        let first = if (isEither) small(a) else null;
+        if (first != null) { emit(Ins { step: step, to: to, a: b, n: first }); return; }
+        emit(Ins { step: step, to: to, a: a, b: b });
+    }
+    method(int) applyNumber(step: Step, a: int, n: int) {
+        let to = register();
+        emit(Ins { step: step, to: to, a: a, n: n });
+        return to;
+    }
+
+    method(int) alone(step: Step, a: int) {
+        let to = register();
+        emit(Ins { step: step, to: to, a: a });
+        return to;
+    }
+
+    method(int) applyReal(step: Step, a: int, b: int, size: int) {
+        let to = register(true);
+        emit(Ins { step: step, to: to, a: a, b: b, size: size });
+        return to;
+    }
+    method(int) aloneReal(step: Step, a: int, size: int) { return applyReal(step, a, NONE, size); }
+    method(int) wholeOf(a: int, size: int) {
+        let to = register();
+        emit(Ins { step: Step.ToWhole, to: to, a: a, size: size });
+        return to;
+    }
+
+    // --- Mémoire ---
+
+    method(int) load(from: Spot, size: int, isReal: bool) {
+        let to = register(isReal);
+        loadTo(to, from, size);
+        return to;
+    }
+    method(int) load(from: Spot, size: int) { return load(from, size, false); }
+    method(int) load(from: Spot) { return load(from, 8, false); }
+    method loadTo(to: int, from: Spot, size: int) {
+        emit(Ins { step: Step.Load, to: to, a: from.base, b: from.index, scale: from.scale, n: from.offset, size: size });
+    }
+
+    method store(to: Spot, value: int, size: int) {
+        let n = small(value);
+        if (n != null) { storeNumber(to, n, size); return; }
+        emit(Ins { step: Step.Store, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: value, size: size });
+    }
+    method store(to: Spot, value: int) { store(to, value, 8); }
+    method storeNumber(to: Spot, n: int, size: int) {
+        emit(Ins { step: Step.StoreNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size });
+    }
+    method addNumber(to: Spot, n: int, size: int) {
+        emit(Ins { step: Step.AddNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size });
+    }
+
+    method(int) address(of: Spot) {
+        if (of.base >= 0 && of.index == NONE && of.offset == 0) { return of.base; }
+        let to = register();
+        emit(Ins { step: Step.Address, to: to, a: of.base, b: of.index, scale: of.scale, n: of.offset });
+        return to;
+    }
+
+    // L'adresse de cette fonction.
+    method(int) function(number: int) {
+        let to = register();
+        emit(Ins { step: Step.Function, to: to, n: number });
+        return to;
+    }
+
+    // --- Appels ---
+
+    method(int) list(args: int[]) { lists.push(args); return lists.length - 1; }
+
+    method call(to: int, function: int, args: int[]) { emit(Ins { step: Step.Call, to: to, n: function, c: list(args) }); }
+    method callAt(to: int, code: int, args: int[]) { emit(Ins { step: Step.CallAt, to: to, a: code, c: list(args) }); }
+
+    // --- Sauts ---
+
+    method place(label: int) {
+        depths[label] = depth;
+        emit(Ins { step: Step.Label, n: label });
+    }
+    method jump(label: int) { emit(Ins { step: Step.Jump, n: label }); }
+
+    method branch(test: Test, a: int, b: int, label: int) {
+        let n = small(b);
+        if (n != null) { branchNumber(test, a, n, label); return; }
+        let first = small(a);
+        if (first != null) { branchNumber(swapped(test), b, first, label); return; }
+        emit(Ins { step: Step.Branch, test: test, a: a, b: b, c: label });
+    }
+    method branchNumber(test: Test, a: int, n: int, label: int) {
+        emit(Ins { step: Step.Branch, test: test, a: a, n: n, c: label });
+    }
+    method branchReal(test: Test, a: int, b: int, label: int, size: int, isNot: bool) {
+        emit(Ins { step: Step.BranchReal, test: test, a: a, b: b, c: label, size: size, n: if (isNot) 1 else 0 });
+    }
+
+    method(int) setIf(test: Test, a: int, b: int) {
+        let to = register();
+        let n = small(b);
+        if (n != null) { emit(Ins { step: Step.SetIf, test: test, to: to, a: a, n: n }); return to; }
+        let first = small(a);
+        if (first != null) { emit(Ins { step: Step.SetIf, test: swapped(test), to: to, a: b, n: first }); return to; }
+        emit(Ins { step: Step.SetIf, test: test, to: to, a: a, b: b });
+        return to;
+    }
+    method(int) setIfReal(test: Test, a: int, b: int, size: int) {
+        let to = register();
+        emit(Ins { step: Step.SetIfReal, test: test, to: to, a: a, b: b, size: size });
+        return to;
+    }
+
+    method leave(value: int) { emit(Ins { step: Step.Return, a: value }); }
+    method stop() { emit(Ins { step: Step.Stop }); }
+
+    method countDown(at: Spot, size: int, label: int) {
+        emit(Ins { step: Step.CountDown, a: at.base, n: at.offset, size: size, c: label });
+    }
+
+    // Écrit à l'écart ce que fait `action`, à partir de cette étiquette : une erreur, un objet à détruire.
+    method away(label: int, action: () => void) {
+        let outer = code;
+        let wasLeft = isLeft;
+        let around = depth;
+        code = [];
+        isLeft = false;
+        depth = -1;
+        place(label);
+        action();
+        aways.push(code);
+        code = outer;
+        isLeft = wasLeft;
+        depth = around;
+    }
+
+    // Tout est écrit : ce qui était à l'écart prend sa place, à la fin.
+    method finish() {
+        if (!isLeft) { stop(); }
+        for (let part in aways) { code.pushAll(part); }
+        aways.clear();
+    }
+
+    // Pour comprendre un programme mal traduit : ses instructions, une par ligne.
+    method(string) toText() {
+        let lines = ["${name}(${params.map(p => "r${p}").join(", ")})"];
+        let place = (base: int) => if (isBlock(base)) "données ${blockOf(base)}" else if (isSlot(base)) "place ${slotOf(base)}" else "r${base}";
+        for (let i, x in code) {
+            if (x.step is Label) { lines.push("${x.n}:"); continue; }
+            var t = "  ${i.alignRight(4)}  ${x.step}";
+            if (x.to != NONE) { t += " r${x.to} ="; }
+            if (x.a != NONE) { t += " " + place(x.a); }
+            if (x.b != NONE) { t += " r${x.b} × ${x.scale}"; }
+            t += " n ${x.n} ${x.size}";
+            if (x.step is Branch || x.step is SetIf || x.step is BranchReal || x.step is SetIfReal) { t += " ${x.test}"; }
+            if (x.step is Call || x.step is CallAt || x.step is System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
+            else if (x.c != NONE) { t += " c ${x.c}"; }
+            lines.push(t);
+        }
+        return lines.join("\n") + "\n";
+    }
+}
+
+// Un bloc de données : un texte écrit dans le programme, la description d'un type, un champ « static ».
+class DataBlock {
+    let bytes: int[] = [];
+    let links: Link[] = [];             // les adresses qu'il contient
+    let isFixed: bool = false;          // ne change jamais
+    let align: int = 8;
+    var empty: int = 0;                 // sinon, sa taille, tout étant à zéro
+    var place: int = 0;                 // son adresse, une fois le programme rangé
+}
+
+struct Link {
+    at: int;
+    base: int = NONE;                   // un autre bloc
+    function: int = NONE;               // ou une fonction
+}

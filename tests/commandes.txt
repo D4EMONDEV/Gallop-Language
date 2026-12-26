@@ -26,6 +26,7 @@ gallop
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
+    !   --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
     !   --version      affiche la version
     !   --             ce qui suit va au programme
     !
@@ -62,6 +63,7 @@ gallop --help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
+      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
@@ -98,6 +100,7 @@ gallop -h
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
+      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
@@ -134,6 +137,7 @@ gallop help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
+      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
@@ -186,6 +190,7 @@ gallop ''
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
+    !   --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
     !   --version      affiche la version
     !   --             ce qui suit va au programme
     !
@@ -254,6 +259,7 @@ gallop help bon.gp
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
+      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
@@ -2160,4 +2166,72 @@ NO_COLOR='' gallop check faux.gp
     !  1 | method main() { let x: int = 1.5; }
     !    |                              ^~~
     ! 1 erreur
+    = 1
+
+GALLOP_CC=absent gallop run --native bon.gp
+    bon
+    = 0
+
+GALLOP_CC=absent gallop build --native bon.gp
+    + bon
+    = 0
+
+gallop build bon.gp --native -o 'sous/y z'
+    + sous/y z
+    = 0
+
+gallop build --native bon.gp -o absent/y
+    ! gallop: impossible d'écrire « absent/y » (disque plein ?)
+    = 1
+
+gallop run --native 'mon jeu.gp' 'deux mots' '' --help 'é'
+    4 deux mots||--help|é
+    ! fin
+    = 3
+
+gallop run --native panique.gp
+    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
+    = 101
+
+gallop run --native --leak-check fuite.gp
+    ! fuite mémoire : 1 objet(s) « string » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Noeud » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Arbre[] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
+    = 0
+
+gallop run --native lance.gp
+    fin de b
+    = 4
+
+gallop run --native faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
+    = 1
+
+gallop run --native reseau.gp
+    ! gallop: pas encore en code machine : le réseau (reseau.gp:3)
+    = 1
+
+gallop check --native bon.gp
+    ! gallop: « --native » ne s'utilise qu'avec « run » et « build »
+    = 1
+
+gallop test --native teste.gp
+    ! gallop: « --native » ne s'utilise qu'avec « run » et « build »
+    = 1
+
+gallop run --native --debug bon.gp
+    ! gallop: « --debug » n'existe pas encore avec « --native »
+    = 1
+
+TMPDIR=/absent gallop run --native bon.gp
+    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
     = 1

@@ -3102,7 +3102,7 @@ Il faut donc un compilateur Gallop pour construire le compilateur Gallop. Le pro
   après laquelle rien ne s'exécute. C'est tout ce que la génération de C a besoin de savoir.
 - `make test` donne aussi au compilateur 5 700 textes et programmes tirés au hasard, corrects ou abîmés, d'un ou
   de plusieurs fichiers. Il ne doit jamais s'arrêter brusquement ni oublier un objet, et le C produit doit être
-  valide. `tests/commandes.txt` montre ce que donnent 150 lignes de commande.
+  valide. `tests/commandes.txt` montre ce que donnent 164 lignes de commande.
 - `make test` met aussi le réseau à l'épreuve, avec `tests/reseau.py`, sans sortir de l'ordinateur : de faux sites, bien élevés ou non, avec ou sans
   https, puis un serveur écrit en Gallop face à des visiteurs qui envoient n'importe quoi ou s'arrêtent en route.
 - `make test` vérifie de même les fenêtres, avec `tests/fenetre.py`, sans écran ni haut-parleur : un petit fichier en C joue le rôle de l'utilisateur, et des
@@ -3138,18 +3138,68 @@ Deux essais, gardés dans [archive/essais-code-machine](../archive/essais-code-m
 
 Les étapes, dans l'ordre :
 
-1. Combler d'abord les manques du langage que ce travail a montrés.
-2. Écrire le générateur de code machine à côté de celui du C, qui reste celui de `gallop` pendant tout ce temps.
-3. Réécrire en Gallop les fichiers `runtime/*.h` : la mémoire, les textes, l'affichage des nombres, les fichiers, puis les tâches, le réseau, les dessins et les
-   fenêtres. Ce qui touche à la mémoire brute reste réservé à ces fichiers : un programme n'y a pas accès.
-4. Rendre ce code rapide. Sans cette étape, un long calcul serait plus lent qu'aujourd'hui, car GCC optimise beaucoup.
-5. Retirer le C, une fois que les mêmes tests passent des deux façons, et que le compilateur se construit lui-même par la nouvelle.
+1. Combler d'abord les manques du langage que ce travail a montrés. **Fait** : un [objet comme clé](#dictionnaires), [`is`](#un-seul-cas), `last()`, les nombres
+   à virgule en [octets](#lire-et-écrire-des-octets) et `makeExecutable`. Le compilateur s'en sert lui-même.
+2. Écrire le générateur de code machine à côté de celui du C, qui reste celui de `gallop` pendant tout ce temps. **Fait**, pour tout ce que le moteur sait faire.
+3. Réécrire en Gallop les fichiers `runtime/*.h`. **Fait** pour la mémoire, les textes, les tableaux, les dictionnaires, l'affichage et la lecture des nombres, les
+   calculs, le hasard, l'heure et les fichiers. Il reste les tâches, le JSON, le réseau, les dessins et les fenêtres.
+4. Rendre ce code rapide.
+5. Retirer le C, une fois que les mêmes tests passent des deux façons.
 
 Les blocs `extern` nommeront alors la bibliothèque elle-même : `extern "libz.so.1" { method(string) zlibVersion(); }` marchera sans compilateur C. Un `.h` ou un
 `.c` restera possible, et seuls les programmes qui en contiennent auront besoin d'un compilateur C. **Ce n'est pas encore fait.**
 
-Les manques trouvés à la première étape sont comblés : un [objet comme clé](#dictionnaires), [`is`](#un-seul-cas), `last()`, les nombres à virgule en
-[octets](#lire-et-écrire-des-octets) et `makeExecutable`. Le compilateur s'en sert lui-même.
+### Essayer le code machine
+
+L'option `--native`, dont le nom est provisoire, construit un programme sans aucun compilateur C :
+
+```text
+$ gallop build --native jeu.gp
+$ gallop run --native jeu.gp
+```
+
+- Le programme fait exactement la même chose que d'habitude, messages d'erreur, numéros de ligne et code de fin compris. L'exécutable n'a besoin de rien d'autre
+  que Linux, sur un processeur x86-64 : 2 ko pour « Bonjour ». `gallop run --native` marche donc sur un ordinateur où aucun compilateur C n'est installé.
+- Il se construit en deux centièmes de seconde, au lieu de deux ou trois dixièmes.
+- Ce qui n'est pas encore possible est refusé, avec la ligne du programme qui s'en sert :
+  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du JSON, du réseau, des dessins, des fenêtres et des blocs `extern`.
+  `gallop test` et `--debug` ne connaissent pas non plus cette option.
+- Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux du C sur le dernier de leurs 16 ou 17 chiffres, dans moins
+  d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
+- Le code n'est pas encore optimisé : un programme prend de 1 à 3 fois le temps de celui de GCC, avec autant de mémoire.
+
+| Programme | par le C | `--native` |
+|---|---|---|
+| nombres premiers | 0,15 s | 0,15 s |
+| trier un tableau | 0,09 s | 0,11 s |
+| mouvement des planètes | 0,12 s | 0,15 s |
+| multiplier des matrices | 0,22 s | 0,33 s |
+| compter dans un dictionnaire | 0,35 s | 0,51 s |
+| créer et libérer des objets | 0,16 s | 0,25 s |
+| lire un gros fichier | 0,18 s | 0,31 s |
+| assembler des textes | 0,32 s | 0,54 s |
+| fonctions rangées dans des variables | 0,07 s | 0,19 s |
+| une méthode qui s'appelle elle-même | 0,15 s | 0,44 s |
+
+### Du programme au processeur
+
+| Étape | Fichiers | Rôle |
+|---|---|---|
+| instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent du même arbre vérifié que le C, et des mêmes règles de propriété des objets, [ownership.gp](../compiler/ownership.gp) |
+| registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
+| code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
+| exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
+
+Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine.h"` de `machine.gp` lui permet de lire
+une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+vont dans son exécutable.
+
+- `make machine` vérifie tout cela. Les programmes de `tests/ok/` et de `tests/panique/` doivent donner le même résultat des deux façons, sans objet oublié ;
+  [tests/pas-encore.txt](../tests/pas-encore.txt) donne ceux qui doivent être refusés, et pourquoi. Le compilateur, construit en code machine par lui-même, doit se
+  reproduire à l'octet près, et écrire le même C que l'autre.
+- [m_random.gp](../compiler/m_random.gp) éprouve les trois dernières étapes seules : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
+  l'exécutable doit donner les mêmes nombres.
+- La variable `GALLOP_TRACE`, si elle existe, montre les instructions simples de chaque méthode et l'adresse où elle commence, pour chercher une faute du générateur.
 
 ## Pourquoi générer du C
 
@@ -3158,7 +3208,7 @@ leurs optimisations, de toutes leurs architectures et de gdb. Le générateur
 ([c_program.gp](../compiler/c_program.gp)) lit un arbre déjà vérifié et ne prend aucune décision de typage :
 le remplacer par LLVM ou par un assembleur maison ne touchera pas aux autres phases.
 
-`gallop run`, `build` et `test` ont donc besoin d'un compilateur C ; `gallop check`, l'éditeur et un programme déjà construit, non. Gallop essaie `cc`, puis `gcc`,
+`gallop run`, `build` et `test` ont donc besoin d'un compilateur C, sauf avec [`--native`](#essayer-le-code-machine) ; `gallop check`, l'éditeur et un programme déjà construit, non. Gallop essaie `cc`, puis `gcc`,
 puis `clang`. `GALLOP_CC` en impose un autre, qui est alors le seul essayé. S'il n'y en a aucun, le message donne la commande à taper sur ce système :
 
 ```text

@@ -13,11 +13,12 @@ import declarations;
 import display;
 import externs;
 import json_c;
+import source;
 import type;
 import typed;
 
 // Note les méthodes que cette classe remplace, dans celles dont elle hérite.
-private method markReplaced(c: TypeSymbol) {
+method markReplaced(c: TypeSymbol) {
     for (let m in c.methods) { if (m.decl.isAbstract) { m.isReplaced = true; } }
     for (let parent in c.line().slice(1)) {
         for (let m in parent.methods) {
@@ -693,7 +694,7 @@ class ProgramWriter {
 }
 
 // Une valeur de ce type peut-elle garder un objet en vie ? `seen` : les types déjà examinés.
-private method(bool) mayHoldObject(type: Type, seen: Type[]) {
+method(bool) mayHoldObject(type: Type, seen: Type[]) {
     if (!hasRefs(type) || seen.contains(type)) { return false; }
     seen.push(type);
     let symbol = type.symbol;

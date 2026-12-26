@@ -23,6 +23,7 @@ import c_output;
 import conversions;
 import declarations;
 import display;
+import ownership;
 import source;
 import type;
 import typed;
@@ -80,13 +81,6 @@ struct Place {
     // Vérification d'indice à écrire juste avant l'accès. Elle ne peut pas être faite plus tôt : dans t[i] = f(),
     // f peut raccourcir le tableau.
     check: string?;
-}
-
-struct SourceFile {
-    path: string;
-    text: string;
-    places: Places;
-    isLibrary: bool;                        // fourni par le langage
 }
 
 class Writer {
@@ -535,35 +529,9 @@ class Writer {
         return "gp_part_text(${t}.data, ${t}.len)";
     }
 
-    // Le texte de cette valeur, s'il est connu d'avance.
-    private method(string?) knownText(v: Value) {
-        return match (v.kind) {
-            Text(value) => value;
-            Character(code) => "${char(code)}";
-            Constant(symbol) => if (let value = symbol.value) knownText(value) else null;
-            else => null;
-        };
-    }
-
     // Le C compare alors les octets sur place, sans appeler de fonction.
     private method(string) compareKnown(text: string, known: string) {
         return "gp_string_is(${text}, ${quotedC(known)}, ${byteLength(known)})";
-    }
-
-    // Colle ensemble les textes connus d'avance qui se suivent.
-    private method(Value[]) joined(parts: Value[], type: Type) {
-        let found: Value[] = [];
-        var known: string? = null;
-        for (let part in parts) {
-            let text = knownText(part);
-            if (text == null) {
-                if (known != null) { found.push(Value { span: part.span, type: type, kind: ValueKind.Text(known) }); }
-                known = null;
-                found.push(part);
-            } else { known = (known ?? "") + text; }
-        }
-        if (known != null) { found.push(Value { span: parts[0].span, type: type, kind: ValueKind.Text(known) }); }
-        return found;
     }
 
     method(Code) writeInsert(given: Value[], type: Type) {
@@ -1357,48 +1325,3 @@ class Writer {
         return if (isOptional) moveTo(underlying(type), code, text + ".value") else Code { text: text, isOwned: code.isOwned };
     }
 }
-
-// Évaluer cette expression ne peut exécuter aucun code du programme, ni rien modifier : ce qui est lu avant elle reste valable.
-method(bool) isSimple(v: Value) {
-    if (isAlone(v)) { return true; }
-    return match (v.kind) {
-        Field(base, field) => !field.isWeak() && isSimple(base);
-        Length(base) => isSimple(base);
-        Index(base, index) => isSimple(base) && isSimple(index);
-        Unary(_, operand) => isSimple(operand);
-        Binary(_, left, right) => isSimple(left) && isSimple(right);
-        Convert(value) => isSimple(value);
-        else => false;
-    };
-}
-
-// Le T que contient cette valeur T?, si c'est tout ce qu'elle fait ; sinon, elle-même.
-private method(Value) contentOrSelf(v: Value) {
-    return if (v.kind is Adapt(inner) && inner.type == underlying(v.type)) inner else v;
-}
-
-// Une constante ou une variable : la lire deux fois donne deux fois la même chose.
-private method(bool) isAlone(v: Value) {
-    return match (v.kind) {
-        Integer, Decimal, Boolean, Character, Text, Null, This, Super, Constant => true;
-        Local(variable) => !variable.isWeak;
-        Static(symbol) => !symbol.isWeak();
-        Case(_, args) => args.length == 0;
-        else => false;
-    };
-}
-
-private method(bool) isPlace(v: Value) {
-    return match (v.kind) { Local, This, Field, Index, Static => true; else => false; };
-}
-
-method(bool) isWeakPlace(v: Value) {
-    return match (v.kind) {
-        Local(variable) => variable.isWeak;
-        Field(_, field) => field.isWeak();
-        Static(symbol) => symbol.isWeak();
-        else => false;
-    };
-}
-
-private method(Type[]) paramsOf(type: Type) { return if (type.shape is Function(params, _)) params else []; }

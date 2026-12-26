@@ -1,0 +1,7 @@
+# GitHub prend les fichiers .gp pour du Gnuplot. Il n'affiche que les langages de sa propre liste, où Gallop n'est pas encore : la barre
+# des langages est donc laissée vide, plutôt que de faire croire que le projet est écrit en C et en Python.
+* -linguist-detectable
+*.gp linguist-language=Gallop
+
+# Produit par le compilateur : inutile de le relire ligne à ligne.
+bootstrap/gallop.c linguist-generated

@@ -13,7 +13,10 @@
 //                       marquée « //! texte », et aucune autre ; le texte, s'il n'est pas vide, est dans le message
 //   tests/essais/X.gp   est lancé par « gallop test », qui doit afficher exactement X.out ; X.err comme pour tests/ok
 //
-// usage : gallop run tests/run.gp COMPILATEUR [--sanitize | --threads] [filtre]
+// usage : gallop run tests/run.gp COMPILATEUR [--sanitize | --threads | --native] [filtre]
+//
+// --native lance tests/ok et tests/panique en code machine, sans compilateur C. Les programmes dont parle tests/pas-encore.txt
+// doivent être refusés, avec un message qui dit pourquoi ; tous les autres doivent donner le même résultat que d'habitude.
 //
 // --threads ne lance que les programmes de tests/ok qui ont des tâches, avec ThreadSanitizer : il signale deux tâches qui
 // touchent à la même mémoire sans s'attendre.
@@ -39,6 +42,7 @@ struct Runner {
     gallop: string[];
     root: string;       // le chemin complet du dossier tests
     settings: string[];
+    later: string[string]? = null;  // avec --native : les programmes qui ne sont pas encore possibles ainsi, et ce qui leur manque
 
     method(Outcome) gallopRun(words: string[], settings: string[], typed: string?) {
         return Launch { command: gallop + words, folder: root, settings: this.settings + settings, typed: typed }.run();
@@ -51,6 +55,7 @@ struct Runner {
 
     // Ce qui ne va pas ; null si tout va bien.
     method(string?) check(job: Job) {
+        if (let later = this.later) { return checkMachine(job, later[job.path.substring(root.length + 1, job.path.length)]); }
         return match (job.kind) {
             Ok => checkOk(job.path);
             Errors => checkErrors(job.path);
@@ -60,9 +65,19 @@ struct Runner {
         };
     }
 
+    method(string?) checkMachine(job: Job, missing: string?) {
+        if (missing == null) { return if (job.kind is Panic) checkPanic(job.path) else checkOk(job.path); }
+        let r = gallopRun(["run", "--native", "${job.path}.gp"], [], "/dev/null");
+        return if (r.code == 1 && r.out == "" && r.err.startsWith("gallop: pas encore en code machine : ${missing} (")) null
+            else "code ${r.code}, attendu « pas encore en code machine : ${missing} », d'après tests/pas-encore.txt\n${r.err}";
+    }
+
+    // Les options de « gallop run », puis ce programme.
+    method(string[]) running(path: string) { return ["run", "--leak-check"] + (if (later == null) [] else ["--native"]) + ["${path}.gp"]; }
+
     method(string?) checkOk(path: string) {
         let folder = createTempFolder()!;
-        let words = ["run", "--leak-check", "${path}.gp"];
+        let words = running(path);
         for (let a in readLines("${path}.args") ?? []) { words.push(a.replace("$TMP", folder)); }
         // « exit » arrête le programme sans libérer les objets : ce n'est pas une fuite.
         let settings = if (fileExists("${path}.code")) ["ASAN_OPTIONS=detect_leaks=0"] else [];
@@ -90,7 +105,7 @@ struct Runner {
         let marked = readLines("${path}.gp")!.find(l => l.contains("//! "))!;
         let expected = marked.split("//! ")[1].trim();
         // Un arrêt sur erreur ne libère pas les objets : ce n'est pas une fuite.
-        let r = gallopRun(["run", "${path}.gp"], ["ASAN_OPTIONS=detect_leaks=0"], null);
+        let r = gallopRun(running(path), ["ASAN_OPTIONS=detect_leaks=0"], null);
         return if (r.code == 101 && r.err.contains(expected)) null else "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}";
     }
 
@@ -183,12 +198,22 @@ method(bool) isWord(c: char) { return match (c) { 'a'..'z', 'A'..'Z', '0'..'9', 
 method(int) main(args: string[]) {
     let words = args.filter(a => !a.startsWith("--"));
     if (words.length == 0) {
-        eprintln("usage : gallop run tests/run.gp compilateur [--sanitize | --threads] [filtre]");
+        eprintln("usage : gallop run tests/run.gp compilateur [--sanitize | --threads | --native] [filtre]");
         return 2;
     }
     let isThreaded = args.contains("--threads");
+    let isMachine = args.contains("--native");
     let pattern = if (words.length > 1) words[1] else "";
-    let runner = Runner { gallop: [fullPath(words[0]) ?? words[0]], root: fullPath("tests")!, settings: ["NO_COLOR=1", "LC_ALL=C.UTF-8"] };
+    var runner = Runner { gallop: [fullPath(words[0]) ?? words[0]], root: fullPath("tests")!, settings: ["NO_COLOR=1", "LC_ALL=C.UTF-8"] };
+    if (isMachine) {
+        let later: string[string] = [];
+        for (let line in readLines("tests/pas-encore.txt")!) {
+            let name = line.split(' ')[0];
+            if (!fileExists("tests/${name}.gp")) { eprintln("tests/pas-encore.txt : « ${name} » n'existe pas"); return 1; }
+            later[name] = line.replaceFirst("${name} ", "");
+        }
+        runner.later = later;
+    }
     if (args.contains("--sanitize")) {
         runner.settings.push("GALLOP_CFLAGS=-g -fsanitize=address,undefined -fno-sanitize-recover=all");
     }
@@ -205,7 +230,8 @@ method(int) main(args: string[]) {
             let path = "${runner.root}/${folder}/${name}";
             if (!name.endsWith(".gp") || !path.contains(pattern)) { continue; }
             let job = Job { kind: kind, path: path.substring(0, path.length - 3) };
-            if (!isThreaded || kind == Kind.Ok && hasTasks(job.path)) { jobs.push(job); }
+            if (isThreaded && !(kind == Kind.Ok && hasTasks(job.path)) || isMachine && kind != Kind.Ok && kind != Kind.Panic) { continue; }
+            jobs.push(job);
         }
     }
     var failed = 0;

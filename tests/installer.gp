@@ -85,7 +85,7 @@ method(int) main(args: string[]) {
     checks.check("rien de provisoire", first.leftovers() == 0, "${listFolder("${first.home}/tmp") ?? []}");
     let version = first.run(["${local}/bin/gallop", "--version"]).out;
     checks.check("la bonne version", version.startsWith("Gallop ") && r.out.contains(version.trim()), version);
-    checks.check("les documents", fileExists("${share}/docs/guide.md") && fileExists("${share}/examples/tour.gp")
+    checks.check("les documents", fileExists("${share}/LICENSE") && fileExists("${share}/docs/guide.md") && fileExists("${share}/examples/tour.gp")
         && fileExists("${share}/applications/budget/main.gp"), first.content());
     checks.check("l'extension", (readFile("${first.home}/code.txt") ?? "") == "--install-extension ${share}/gallop.vsix --force\n",
         readFile("${first.home}/code.txt") ?? "rien");

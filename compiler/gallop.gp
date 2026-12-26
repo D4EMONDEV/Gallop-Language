@@ -9,6 +9,7 @@ import declarations;
 import externs;
 import lexer;
 import lsp;
+import m_program;
 import modules;
 import parser;
 import project;
@@ -48,6 +49,7 @@ method(string) usage() {
         "  -o NOM         nom de l'exécutable",
         "  --debug        sans optimisation, avec symboles pour gdb",
         "  --leak-check   signale en fin d'exécution les objets jamais libérés",
+        "  --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi",
         "  --version      affiche la version",
         "  --             ce qui suit va au programme",
         "",
@@ -65,6 +67,7 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
+    var isNative: bool = false;     // en code machine, sans passer par le C
 
     // Le code de fin s'il n'y a rien de plus à faire.
     method(int?) read(args: string[]) {
@@ -76,6 +79,7 @@ class CommandLine {
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
+            else if (a == "--native") { isNative = true; }
             else if (a == "-o") {
                 i++;
                 if (i == args.length) { return fail("« -o » doit être suivi d'un nom"); }
@@ -116,6 +120,8 @@ method(int) main(args: string[]) {
     if (most == null) { return fail("commande inconnue « ${command} » ; voir gallop --help"); }
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
+    if (request.isNative && command != "run" && command != "build") { return fail("« --native » ne s'utilise qu'avec « run » et « build »"); }
+    if (request.isNative && request.isDebug) { return fail("« --debug » n'existe pas encore avec « --native »"); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
     if (["new", "add", "remove", "update", "packages", "publish"].contains(command)) { return manage(command, words); }
     if (words.length == 0) { return runProject(request); }
@@ -223,6 +229,7 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
     let command = request.command;
     let args = request.programArgs;
     let path = loader.modules[0].source.path;
+    loader.isNative = request.isNative;
     let program = Declarations(loader.run());
     var typed: TypedProgram? = null;
     if (report.errors == 0) {
@@ -250,6 +257,11 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
             "les options de gallop se placent avant le fichier"
             else "pour en recevoir, déclarez « method main(args: string[]) »"));
         return null;
+    }
+    if (request.isNative) {
+        try { build.bytes = Generator(program, typed, request.isLeakCheck).run(); }
+        catch (e: NotYet) { fail("${e}"); return null; }
+        return "";
     }
     build.links = linkOptions(program.modules);
     build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.length > 0);
@@ -280,6 +292,7 @@ private let SPLITS = "exec 2>/dev/null; \"$0\" --version | grep -q 'Free Softwar
 class Build {
     let isDebug: bool;
     var code: string = "";
+    var bytes: int[] = [];          // ou l'exécutable lui-même, sans passer par le C
     var links: string[] = [];       // voir linkOptions
     var usesC: bool = false;        // il a des blocs « extern »
 
@@ -290,8 +303,14 @@ class Build {
         let source = "${folder}/programme.c";
         let exe = if (args != null) "${folder}/programme" else output;
         var exitCode = 0;
-        if (!writeFile(source, code)) { exitCode = fail("impossible d'écrire « ${source} » (disque plein ?)"); }
-        else if (folderExists(exe)) { exitCode = fail("« ${exe} » est déjà un dossier ; donnez un autre nom avec -o"); }
+        if (folderExists(exe)) { exitCode = fail("« ${exe} » est déjà un dossier ; donnez un autre nom avec -o"); }
+        else if (bytes.length > 0) {
+            // Un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher.
+            deleteFile(exe);
+            if (!writeBytes(exe, bytes) || !makeExecutable(exe)) { exitCode = fail("impossible d'écrire « ${exe} » (disque plein ?)"); }
+            else if (args != null) { exitCode = launch(exe, args); }
+        }
+        else if (!writeFile(source, code)) { exitCode = fail("impossible d'écrire « ${source} » (disque plein ?)"); }
         else if (let reason = compile(source, exe)) { exitCode = fail(reason); }
         else if (args != null) { exitCode = launch(exe, args); }
         deleteFile(source);

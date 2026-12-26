@@ -1,6 +1,7 @@
 # make            construit ./gallop
 # make test       lance toutes les vérifications
 # make unit       lance seulement les tests du compilateur, en quelques secondes
+# make machine    lance seulement les tests du code machine
 # make compare    montre ce qui a changé depuis la version de bootstrap/
 # make sanitize   relance les tests avec ASan et UBSan (compilateur et programmes)
 # make bootstrap  adopte la version actuelle comme point de départ des prochaines constructions
@@ -12,8 +13,8 @@ CC      ?= cc
 PREFIX  ?= $(HOME)/.local
 EMBEDDED := compiler/runtime.gp compiler/library.gp compiler/network.gp compiler/network_c.gp \
             compiler/graphics.gp compiler/draw_c.gp compiler/window_c.gp compiler/tasks.gp compiler/task_c.gp \
-            compiler/server.gp compiler/json_text.gp compiler/json_c.gp
-SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp,$(wildcard compiler/*.gp))
+            compiler/server.gp compiler/json_text.gp compiler/json_c.gp compiler/engine.gp
+SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp compiler/m_random.gp,$(wildcard compiler/*.gp))
 export GALLOP_CC ?= $(CC)
 
 # Le compilateur est écrit en Gallop : il faut donc un compilateur Gallop pour le construire. C'est `build/seed`, fait à
@@ -75,9 +76,16 @@ compiler/json_c.gp: runtime/gallop_json.h tools/embed.gp | build/seed
 	build/seed run tools/embed.gp $< jsonCode > build/json_c.gp
 	mv build/json_c.gp $@
 
+# Le moteur des programmes en code machine : ses fichiers s'ajoutent l'un à l'autre, machine.gp d'abord.
+ENGINE := runtime/engine/machine.gp $(filter-out runtime/engine/machine.gp,$(sort $(wildcard runtime/engine/*.gp)))
+compiler/engine.gp: $(ENGINE) tools/embed.gp | build/seed
+	cat $(ENGINE) > build/engine_all.gp
+	build/seed run tools/embed.gp build/engine_all.gp engineText > build/engine.gp
+	mv build/engine.gp $@
+
 # Les vérifications écrites en Gallop se lancent avec la version précédente, build/seed : une faute de la nouvelle ne peut pas
 # leur faire dire que tout va bien.
-test: self unit
+test: self unit machine
 	build/seed run tests/run.gp ./gallop
 	build/seed run tests/guide.gp ./gallop
 	python3 tests/compiler.py ./gallop --avant build/seed
@@ -99,6 +107,16 @@ self: gallop
 	$(CC) -O0 -std=gnu17 -fwrapv -w build/self/gallop.c -o build/self/gallop -lm
 	build/self/gallop emit-c compiler/gallop.gp | cmp - build/self/gallop.c
 
+# Le code machine, sans compilateur C : les mêmes programmes doivent donner les mêmes résultats, et le compilateur construit ainsi doit se
+# reproduire à l'octet près, puis écrire le même C que l'autre.
+machine: self
+	build/seed run tests/run.gp ./gallop --native
+	./gallop run compiler/m_random.gp 300
+	./gallop build --native compiler/gallop.gp -o build/self/native
+	build/self/native build --native compiler/gallop.gp -o build/self/again
+	cmp build/self/native build/self/again
+	build/self/native emit-c compiler/gallop.gp | cmp - build/self/gallop.c
+
 compare: gallop
 	python3 tests/compiler.py ./gallop --avant build/seed --strict
 
@@ -111,6 +129,7 @@ sanitize: gallop
 	GALLOP_CFLAGS="$(SAN)" ./gallop build compiler/gallop.gp -o build/san/gallop
 	GALLOP_CFLAGS="$(SAN)" ./gallop test --debug --leak-check compiler/tests.gp
 	build/seed run tests/run.gp build/san/gallop --sanitize
+	build/seed run tests/run.gp build/san/gallop --native
 	build/seed build tests/guide.gp -o build/guide
 	GALLOP_CFLAGS="$(SAN)" build/guide build/san/gallop
 	python3 tests/compiler.py ./gallop --sanitize
@@ -151,4 +170,4 @@ test-installer: installer
 clean:
 	rm -rf build dist gallop
 
-.PHONY: test unit self compare bootstrap sanitize threads install install-vscode installer test-installer clean
+.PHONY: test unit self machine compare bootstrap sanitize threads install install-vscode installer test-installer clean

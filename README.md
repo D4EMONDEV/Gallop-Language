@@ -1,7 +1,7 @@
 # Gallop
 
 Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
-Le compilateur est écrit en Gallop et produit des exécutables natifs.
+Le compilateur est écrit en Gallop, comme presque tout ce projet, et produit des exécutables natifs.
 
 ```gallop
 class Player {
@@ -113,7 +113,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop lsp` | répond à un [éditeur de texte](#dans-vs-code), qui le lance lui-même |
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
-dans gdb. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
+dans gdb. `--leak-check` signale les objets jamais libérés. `--native`, encore à l'essai, [se passe du compilateur C](docs/decisions.md#essayer-le-code-machine). `make install` copie `gallop` dans
 `~/.local/bin`.
 
 ## De vrais programmes
@@ -148,6 +148,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs
 | `runtime/graphics.gp`, `runtime/gallop_draw.h`, `runtime/gallop_win.h` | le dessin, les fenêtres et les sons, de même |
 | `runtime/json.gp`, `runtime/gallop_json.h` | le [JSON](docs/decisions.md#json), de même |
 | `runtime/tasks.gp`, `runtime/gallop_task.h` | les tâches, de même ; `runtime/server.gp`, le serveur web, s'en sert |
+| `runtime/engine/` | le moteur des programmes en [code machine](docs/decisions.md#du-programme-au-processeur), écrit en Gallop : il remplacera les fichiers `.h` |
 | `bootstrap/gallop.c` | le compilateur déjà traduit en C, pour construire le premier `gallop` |
 | `examples/`, `tests/` | exemples et tests |
 | `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), et le paquet `elements` dont ils se servent (listes, onglets, graphiques) |
@@ -161,14 +162,15 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs
 
 ```bash
 make unit
+make machine
 make test
 make sanitize
 make threads
 make test-installer
 ```
 
-`make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop.
-`make test` les lance aussi, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
+`make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop, et `make machine` ceux du
+[code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. `make sanitize` relance les mêmes tests avec
 AddressSanitizer et UBSan, sur le compilateur et sur les programmes générés. `make threads` cherche avec ThreadSanitizer deux
 [tâches](docs/decisions.md#tâches) qui toucheraient à la même mémoire. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
@@ -182,3 +184,11 @@ Après un changement du langage, `make bootstrap` adopte la nouvelle version pou
 - [Apprendre Gallop](docs/guide.md) : un guide qui part de zéro, avec un aide-mémoire
 - [Spécification 0.1](docs/specification-0.1.md)
 - [Décisions d'implémentation](docs/decisions.md) : ce que la spécification laissait ouvert
+
+## Licence
+
+Gallop est distribué sous [licence MIT](LICENSE) : chacun peut l'utiliser, le modifier et le redistribuer, même dans un produit payant,
+en gardant le texte de cette licence et le nom de son auteur.
+
+Les programmes que vous écrivez en Gallop sont à vous. Un exécutable emporte un peu du code de Gallop, celui qui le fait tourner : vous
+pouvez le distribuer sous la licence de votre choix, sans joindre celle de Gallop.

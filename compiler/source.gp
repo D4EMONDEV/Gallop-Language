@@ -1,4 +1,5 @@
 // Un fichier source, et les messages à son sujet.
+import display;
 
 // Portion d'un fichier, en caractères.
 struct Span {
@@ -181,4 +182,12 @@ test "arrête de noter après vingt erreurs" {
     check(source.report.isFull());
     check(source.report.errors == MAX_ERRORS);
     check(source.report.messages.length == MAX_ERRORS);
+}
+
+// Un fichier du programme, pour les générateurs.
+struct SourceFile {
+    path: string;
+    text: string;
+    places: Places;
+    isLibrary: bool;                        // fourni par le langage
 }
