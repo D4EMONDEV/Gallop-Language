@@ -1,0 +1,11 @@
+✓ calcule
+✓ un premier compte
+✓ un autre compte : le test repart de zéro
+✓ chaque valeur n'est calculée qu'une fois
+✓ une valeur vérifiée n'est plus null
+✓ struct, enum, tableau et date
+✓ dans une boucle, un match ou une fonction
+✓ s'arrête avant la fin
+✓ vide
+✓ un nom avec "guillemets", 100 %s, \ et été
+10 tests réussis

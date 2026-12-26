@@ -1,0 +1,23 @@
+vide [] ? rien true []
+GRANDE ["cuisine"] la porte la porte true ["cave": 3]
+la porte se ferme
+GRANDE ["cuisine", "grenier"] la porte la porte true ["cave": 3, "grenier": 4]
+GRANDE ["cuisine"] la porte la porte true ["cave": 3]
+la porte se ferme
+la porte se ferme
+GRANDE ["cuisine", "salon"] la porte la porte true ["cave": 3]
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+la porte se ferme
+[]
+["cuisine"]
+la porte se ferme

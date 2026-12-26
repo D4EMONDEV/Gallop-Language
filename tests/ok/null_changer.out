@@ -1,0 +1,24 @@
+cher Zoé
+cher  B
+cher chef
+cher 5
+cher 7
+cher 8
+cher 1
+cher 3
+moi
+cher ami
+Zoé B, chef, 40, 8, Point { x: 11 }, [8, 20, 3], [[1, 2], [9, 4]], ["a": 1, "b": 3], 40
+ami!, Zoé B, premier
+fin de ami!
+fin de Zoé B
+fin de premier
+---
+null
+---
+moi
+31
+5
+100
+fin de un
+fin de fin

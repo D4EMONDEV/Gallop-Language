@@ -1,0 +1,153 @@
+  né Base 40
+Muet 40 7
+  fin 40
+  né Base 50
+Muet 50 7
+  né Base 50
+  né Base 1050
+  fin 1050
+  Milieu 50 4 p
+Trop { n: 5 }
+gardé : Muet 50 7 m
+gardé : Recu Milieu 50 4 p R
+  fin 50
+  né Base 990
+  fin 990
+  né Base 990
+  fin 990
+  né Base 990
+  fin 990
+  Milieu -1 4 x
+  né Base 990
+  fin 990
+Base -1 -
+Milieu -1 4 M
+Milieu -1 4  B
+Milieu -1 4 x Bx
+Recu Milieu -1 4  R
+  fin -1
+  fin -1
+  fin -1
+  fin -1
+  fin -1
+  né Base 0
+  né Base 0
+  né Base 1000
+  fin 1000
+  né Base 0
+  né Base 1000
+  fin 1000
+  né Base 0
+  né Base 1000
+  fin 1000
+  Milieu 0 4 x
+  né Base 0
+  né Base 1000
+  fin 1000
+Base 0 -
+Milieu 0 4 M
+Milieu 0 4  B
+Milieu 0 4 x Bx
+Recu Milieu 0 4  R
+  fin 0
+  fin 0
+  fin 0
+  fin 0
+  fin 0
+  né Base 10
+  né Base 10
+  né Base 1010
+  fin 1010
+  né Base 10
+  né Base 1010
+  fin 1010
+  né Base 10
+  né Base 1010
+  fin 1010
+  Milieu 10 1 x
+  né Base 10
+  né Base 1010
+  fin 1010
+Base 10 -
+Milieu 10 1 M
+Milieu 10 1  B
+Milieu 10 1 x Bx
+Recu Milieu 10 1  R
+  fin 10
+  fin 10
+  fin 10
+  fin 10
+  fin 10
+  né Base 20
+  né Base 20
+  né Base 1020
+  fin 1020
+  né Base 20
+  né Base 1020
+  fin 1020
+  né Base 20
+  né Base 1020
+  fin 1020
+  Milieu 20 102 x
+  né Base 20
+  né Base 1020
+  fin 1020
+Base 20 -
+Milieu 20 102 M
+Milieu 20 102  B
+Milieu 20 102 x Bx
+Recu Milieu 20 102  R
+  fin 20
+  fin 20
+  fin 20
+  fin 20
+  fin 20
+  né Base 30
+  né Base 30
+  né Base 1030
+  fin 1030
+  né Base 30
+  né Base 1030
+  fin 1030
+  né Base 30
+  né Base 1030
+  fin 1030
+  Milieu 30 130 x
+  né Base 30
+  né Base 1030
+  fin 1030
+Base 30 -
+Milieu 30 130 M
+Milieu 30 130  B
+Milieu 30 130 x Bx
+Recu Milieu 30 130  R
+  fin 30
+  fin 30
+  fin 30
+  fin 30
+  fin 30
+  né Base 40
+  né Base 40
+  né Base 1040
+  fin 1040
+  né Base 40
+  né Base 1040
+  fin 1040
+  né Base 40
+  né Base 1040
+  fin 1040
+  Milieu 40 4 x
+  né Base 40
+  né Base 1040
+  fin 1040
+Base 40 -
+Milieu 40 4 M
+Milieu 40 4  B
+Milieu 40 4 x Bx
+Recu Milieu 40 4  R
+  fin 40
+  fin 40
+  fin 40
+  fin 40
+  fin 40
+  fin 50

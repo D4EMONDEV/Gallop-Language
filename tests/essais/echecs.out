@@ -1,0 +1,97 @@
+essais/echecs.gp
+  ✗ un nombre
+      essais/echecs.gp:20 : check(aire(3, 4) == 13)
+      à gauche : 12
+      à droite : 13
+  ✗ un nombre et un décimal
+      essais/echecs.gp:21 : check(n > 3.5)
+      à gauche : 3.0
+      à droite : 3.5
+  ✗ un décimal
+      essais/echecs.gp:22 : check(0.1 + 0.2 == 0.3)
+      à gauche : 0.30000000000000004
+      à droite : 0.3
+  ✗ un texte
+      essais/echecs.gp:23 : check(nom + "\n" == "\"Max\"")
+      à gauche : "Zoé\n"
+      à droite : "\"Max\""
+  ✗ un caractère
+      essais/echecs.gp:24 : check("été"[0] != 'é')
+      à gauche : 'é'
+      à droite : 'é'
+  ✗ un booléen
+      essais/echecs.gp:25 : check(ok == true)
+      à gauche : false
+      à droite : true
+  ✗ un enum
+      essais/echecs.gp:26 : check(Sens.Nord == Sens.Sud)
+      à gauche : Nord
+      à droite : Sud
+  ✗ un enum avec données
+      essais/echecs.gp:27 : check(Forme.Rond(1.5) == Forme.Vide)
+      à gauche : Rond(1.5)
+      à droite : Vide
+  ✗ une struct
+      essais/echecs.gp:28 : check(Point { x: 1 } == Point { x: 1, nom: "a" })
+      à gauche : Point { x: 1, nom: null, ... }
+      à droite : Point { x: 1, nom: "a", ... }
+  ✗ un tableau de taille fixe
+      essais/echecs.gp:29 : check(t == ["a", "c"])
+      à gauche : ["a", "b"]
+      à droite : ["a", "c"]
+  ✗ une date
+      essais/echecs.gp:30 : check(date(2026, 12, 25) <= date(2026, 12, 24, 20, 30))
+      à gauche : 2026-12-25 00:00:00
+      à droite : 2026-12-24 20:30:00
+  ✗ un objet qui a un texte
+      essais/echecs.gp:31 : check(Compte { nom: "a" } == Compte { nom: "b" })
+      à gauche : Compte de a
+      à droite : Compte de b
+  ✗ un objet sans texte
+      essais/echecs.gp:32 : check(b != b)
+  ✗ null
+      essais/echecs.gp:34 : check(d["Max"] != null)
+      à gauche : null
+  ✗ pas null
+      essais/echecs.gp:35 : check(null == d["Zoé"])
+      à droite : 12
+  ✗ une condition sans comparaison
+      essais/echecs.gp:36 : check("Zoé".startsWith("M") || !true)
+  ✗ une seule condition
+      essais/echecs.gp:37 : check(ok)
+  ✗ sur plusieurs lignes
+      essais/echecs.gp:40 : check(aire(3, 4) > 13)
+      à gauche : 12
+      à droite : 13
+une ligne
+un début
+  ✗ la première des deux
+      essais/echecs.gp:48 : check(1 > 2)
+      à gauche : 1
+      à droite : 2
+  ✗ au deuxième tour, dans une fonction
+      essais/echecs.gp:55 : check(x < 2)
+      à gauche : 2
+      à droite : 2
+  ✗ une erreur d'exécution
+      essais/echecs.gp:60 : indice 1 hors limites (longueur 1)
+  ✗ une valeur null
+      essais/echecs.gp:61 : valeur null utilisée avec « ! »
+  ✗ une récursion sans fin
+      accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+  ✗ un arrêt brutal
+      arrêt brutal (signal 15)
+  ✗ arrêté par le système
+      arrêté par le système (mémoire insuffisante ?)
+une ligne
+  ✓ une ligne finie
+un début
+sans fin de ligne
+  ✓ et celui-ci réussit
+essais/echecs/joueur.gp
+  ✓ un nombre
+  ✗ ne descend pas sous zéro
+      essais/echecs/joueur.gp:11 : check(j.vie == -20)
+      à gauche : 0
+      à droite : -20
+3 tests réussis, 26 échecs

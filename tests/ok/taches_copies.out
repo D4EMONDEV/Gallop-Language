@@ -1,0 +1,27 @@
+Rex 5Rex 10
+ouaf Rex miaou Tom/ouaf Milou true
+Point { x: 1, y: 2, nom: "é" } [Point { x: 7, y: 1, nom: null }, Point { x: 7, y: 1, nom: "changé" }, Point { x: 7, y: 1, nom: null }] ["un": Point { x: 1, y: 1, nom: "d" }, "deux": Point { x: 2, y: 2, nom: null }] [Cle { x: 5, mot: "é" }: "clé"] é [["a", "b"], ["z"], ["c"]]
+clé
+pp
+n 2
+résultat
+12
+0 1 Point { x: 7, y: 1, nom: null } 1 [["a", "b"], [], ["c"]]
+Rex 11 Rex 1 2 2 résultat résultat
+false 1,1,1 true
+true
+a+b
+[Point { x: 6, y: 1, nom: null }, Point { x: 8, y: 2, nom: "q" }]
+["4"]
+["xx", "yy", "zz"]
+["B", "A"]
+true 2
+500
+["n° 16": "16 ans", "n° 17": "17 ans", "n° 18": "18 ans", "n° 19": "19 ans", "n° 20": "20 ans", "nouveau": "n° 1616 ans"]
+PEUT-ÊTRE true [Point { x: 1, y: 2, nom: "PEUT-ÊTRE" }, null, Point { x: 3, y: 4, nom: "LÀ" }]
+PEUT-ÊTRE
+true
+[]
+- Rex
+- Milou
+- Rex

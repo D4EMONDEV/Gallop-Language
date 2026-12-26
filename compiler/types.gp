@@ -2,7 +2,6 @@
 import ast;
 import declarations;
 import display;
-import modules;
 import source;
 import type;
 import typed;
@@ -30,30 +29,58 @@ class TypePrinter {
     method show(typed: TypedProgram) {
         for (let scope in program.scopes) {
             let m = scope.module;
+            if (m.isLibrary) { continue; }
             println("fichier ${m.file}, module ${m.name}");
             for (let i in m.imports) {
                 if (i != null) { println("  importe ${program.modules[i].file}"); }
             }
             for (let t in scope.types) { println("  voit ${t.label} de ${t.module.file}"); }
+            for (let c in scope.constants) { println("  voit ${c.name()} de ${c.module.file}"); }
             for (let f in scope.methods) { println("  voit ${describe(f)} de ${f.module.file}"); }
+            for (let f in scope.added) { println("  voit ${describe(f)} de ${f.module.file}"); }
         }
-        for (let t in typed.types) { show(t); }
-        for (let m in typed.methods) { show(m, if (m.symbol == program.main) ", point d'entrée" else ""); }
+        for (let c in typed.constants) {
+            if (c.module.isLibrary) { continue; }
+            here = places[c.module.rank];
+            let isForeign = c.decl.header != null;
+            node("constante ${c.name()}: ${typeName(c.type)}${if (isForeign) ", lue en C" else ""}", c.decl.name.span);
+            if (!isForeign) { inside(() => show(c.value)); }
+        }
+        for (let t in typed.templates) { if (!t.symbol.module.isLibrary) { show(t); } }
+        for (let t in typed.types) { if (!t.symbol.module.isLibrary) { show(t); } }
+        for (let m in typed.openMethods) { show(m, ""); }
+        for (let m in typed.foreign) {
+            if (m.decl.isValue || m.module.isLibrary) { continue; }
+            here = places[m.module.rank];
+            node("${describe(m)}, écrite en C", m.decl.name.span);
+        }
+        for (let m in typed.methods.filter(m => !m.symbol.module.isLibrary)) { show(m, if (m.symbol == program.main) ", point d'entrée" else ""); }
+        for (let t in typed.tests) { show(t, ""); }
     }
 
     method show(t: TypedType) {
         let s = t.symbol;
         here = places[s.module.rank];
-        let word = match (s.decl.kind) { Class => "class"; Struct => "struct"; Enum => "enum"; };
-        node("${word} ${s.label}${if (s.hasRefs) " avec références" else ""}", s.decl.name.span);
+        let word = kindText(s.decl.kind);
+        let isGeneric = if (s.isTemplate()) " générique" else "";
+        node("${word}${isGeneric} ${s.label}${if (s.hasRefs) " avec références" else ""}"
+            + (if (s.decl.header != null) ", du C" else ""), s.decl.name.span);
         inside(() => {
+            if (s.parent != null) { node("hérite de ${s.parent!.label}", s.parent!.decl.name.span); }
+            for (let i in s.interfaces) { node("implémente ${i.label}", i.decl.name.span); }
+            for (let m in program.signAll(s.methods)) { if (m.decl.body == null) { node("demande ${describe(m)}", m.decl.name.span); } }
+            for (let m in program.signAll(s.inherited)) { node("reçoit ${describe(m)} de ${m.owner!.label}", m.decl.name.span); }
             for (let c in s.cases) {
                 node("cas ${c.name.text}", c.name.span);
                 inside(() => { for (let f in c.fields) { show("donnée", f, null); } });
             }
-            for (let f in s.fields) { show("champ", f, t.defaults[f.index]); }
+            for (let c in s.statics) {
+                node("static ${bindingText(c.decl.binding)} ${c.name()}: ${typeName(c.type)}", c.decl.name.span);
+                inside(() => show(c.value));
+            }
+            for (let f in s.ownFields()) { show("champ", f, t.defaults[f.index]); }
             for (let m in t.constructors) { show(m, ""); }
-            for (let m in t.methods) { show(m, ""); }
+            for (let m in t.methods) { show(m, if (m.symbol.decl.isStatic) ", static" else ""); }
         });
     }
 
@@ -64,7 +91,9 @@ class TypePrinter {
 
     method show(m: TypedMethod, role: string) {
         here = places[m.symbol.module.rank];
-        node("${describe(m.symbol)}${role}", m.symbol.decl.name.span);
+        let effect = if (m.symbol.changedAt != null) ", modifie la struct" else "";
+        let decl = m.symbol.decl;
+        node("${if (decl.isTest) "test ${quoted(decl.name.text)}" else describe(m.symbol)}${role}${effect}", decl.name.span);
         inside(() => show(m.body));
     }
 
@@ -81,6 +110,11 @@ class TypePrinter {
 
     method show(statement: TypedStmt?) {
         if (statement == null) { println("${margin}rien"); } else { show(statement); }
+    }
+
+    method show(range: TypedRange) {
+        node("suite ${if (range.isExclusive) "..<" else ".."}", range.span);
+        inside(() => { show(range.first); show(range.last); if (range.step != null) { show(range.step); } });
     }
 
     method show(value: Value?) {
@@ -105,6 +139,10 @@ class TypePrinter {
                 node("expression", span);
                 inside(() => show(value));
             }
+            Super(target, args) => {
+                node("constructeur parent ${describe(target)}", span);
+                inside(() => { for (let a in args) { show(a); } });
+            }
             Nested(block) => {
                 node("instructions${end}", span);
                 inside(() => show(block));
@@ -128,9 +166,17 @@ class TypePrinter {
             ForEach(variable, second, values, body) => {
                 node("parcours", span);
                 inside(() => {
-                    show("élément", variable);
+                    show(if (second != null) "indice ou clé" else "élément", variable);
                     if (second != null) { show("valeur", second); }
                     show(values);
+                    show(body);
+                });
+            }
+            ForRange(variable, range, body) => {
+                node("parcours", span);
+                inside(() => {
+                    show("élément", variable);
+                    show(range);
                     show(body);
                 });
             }
@@ -142,6 +188,21 @@ class TypePrinter {
                 node("return", span);
                 if (value != null) { inside(() => show(value)); }
             }
+            Throw(value) => {
+                node("throw", span);
+                inside(() => show(value));
+            }
+            Try(body, handlers, last) => {
+                node("try${end}", span);
+                inside(() => {
+                    show(body);
+                    for (let h in handlers) {
+                        show("catch", h.variable);
+                        inside(() => show(h.body));
+                    }
+                    if (last != null) { node("finally", last.close); inside(() => show(last)); }
+                });
+            }
             Break => node("break", span);
             Continue => node("continue", span);
         }
@@ -151,8 +212,7 @@ class TypePrinter {
         node("match", choice.span);
         inside(() => {
             show(choice.value);
-            for (var i = 0; i < choice.arms.length; i++) {
-                let arm = choice.arms[i];
+            for (let i, arm in choice.arms) {
                 node(if (arm.isElse) "else" else "cas", arm.span);
                 let value = if (choice.values.length > 0) choice.values[i] else null;
                 inside(() => {
@@ -170,6 +230,12 @@ class TypePrinter {
             Value(value) => {
                 node("motif valeur", p.span);
                 inside(() => show(value));
+            }
+            Range(first, last) => node("motif de ${first} à ${last}", p.span);
+            Type(symbol, name) => {
+                node("motif ${symbol.label}", p.span);
+                let variable = name?.variable;
+                if (variable != null) { inside(() => show("objet", variable)); }
             }
             Case(which, bindings) => {
                 node("motif ${which.name.text}", p.span);
@@ -196,20 +262,25 @@ class TypePrinter {
         match (v.kind) {
             Invalid => node("valeur incorrecte", v);
             Integer(value) => node("entier ${value}", v);
-            Decimal(value) => node("décimal ${value}", v);
+            Decimal(value) => node("décimal ${if (v.type == program.types.floatType) "${float(value)}" else "${value}"}", v);
             Boolean(value) => node("${value}", v);
             Character(code) => node("caractère ${code}", v);
             Text(value) => node("texte ${quoted(value)}", v);
             Null => node("null", v);
             This => node("this", v);
+            Super => node("super", v);
             Local(variable) => node("variable ${variable.name} ${here.of(variable.span)}", v);
+            Constant(symbol) => node("constante ${symbol.label()} de ${symbol.module.file}", v);
+            Static(symbol) => node("static ${symbol.label()}", v);
             Insert(parts) => show("interpolation", v, parts);
             Field(base, field) => show("champ ${field.decl.name.text}", v, [base]);
             Length(base) => show("longueur", v, [base]);
+            Access(_, value, result) => show("accès si non null", v, [value, result]);
             Call(receiver, target, args) => {
                 let isGlobal = receiver == null && !target.decl.isConstructor;
+                let owner = target.owner;
                 node("appel ${if (receiver != null) "." else ""}${describe(target)}"
-                    + "${if (isGlobal) " de ${target.module.file}" else ""}", v);
+                    + (if (!isGlobal) "" else if (owner != null) ", static, de ${owner.label}" else " de ${target.module.file}"), v);
                 inside(() => {
                     if (receiver != null) { show(receiver); }
                     showAll(args);
@@ -222,15 +293,20 @@ class TypePrinter {
                     showAll(args);
                 });
             }
+            Random(range) => {
+                node("nombre au hasard", v);
+                if (range != null) { inside(() => show(range)); }
+            }
             Apply(callee, args) => {
                 node("appel d'une valeur", v);
                 inside(() => { show(callee); showAll(args); });
             }
             List(elements) => show("tableau", v, elements);
+            Repeat(value, count) => show("tableau rempli", v, [value, count]);
             Map(keys, values) => {
                 node("dictionnaire", v);
                 inside(() => {
-                    for (var i = 0; i < keys.length; i++) { show(keys[i]); show(values[i]); }
+                    for (let i, key in keys) { show(key); show(values[i]); }
                 });
             }
             Index(base, index) => show("indice", v, [base, index]);
@@ -243,6 +319,24 @@ class TypePrinter {
                     }
                 });
             }
+            With(base, fields, _) => {
+                node("copie", v);
+                inside(() => {
+                    show(base);
+                    for (let f in fields) {
+                        node("champ ${f.name.text}", f.name.span);
+                        inside(() => show(f.value));
+                    }
+                });
+            }
+            Let(variable, value) => {
+                show("nom", variable);
+                inside(() => show(value));
+            }
+            Is(value, pattern) => {
+                node("is", v);
+                inside(() => { show(value); show(pattern); });
+            }
             Case(which, args) => show("cas ${which.name.text}", v, args);
             Match(choice) => {
                 node("choix", v);
@@ -251,6 +345,10 @@ class TypePrinter {
             If(condition, values) => {
                 node("if en valeur", v);
                 inside(() => { show(condition); showAll(values); });
+            }
+            Otherwise(_, value, values) => {
+                node("valeur si null", v);
+                inside(() => { show(value); showAll(values); });
             }
             Lambda(lambda) => {
                 node("fonction${if (lambda.usesThis) " avec this" else ""}", v);
@@ -279,11 +377,12 @@ class TypePrinter {
 
 private method(string) describe(m: MethodSymbol) {
     let params: string[] = [];
-    for (var i = 0; i < m.params.length; i++) {
-        params.push("${m.decl.params[i].name.text}: ${typeName(m.params[i])}");
+    for (let i, param in m.params) {
+        params.push("${m.decl.params[i].name.text}: ${typeName(param)}");
     }
     let name = if (m.decl.isConstructor) "constructor" else m.decl.name.text;
-    return "${name}(${params.join(", ")}) => ${typeName(m.result)}";
+    let types = if (m.args.length > 0) "<${m.args.map(t => typeName(t)).join(", ")}>" else "";
+    return "${hostText(m)}${name}${types}(${params.join(", ")}) => ${typeName(m.result)}";
 }
 
 method showTypes(program: Declarations, typed: TypedProgram) {

@@ -17,13 +17,13 @@ method main() {
 method suite(q: Dir?, s: string?, f: Forme, d: Dir, x: double) {
     match (q) { Nord, Sud, Est => {} } //! ne traite pas : null
     match (s) { null => {} } //! doit se terminer par « else »
-    match (x) { else => {} } //! examine un enum, int, char, string ou bool, pas « double »
+    match (x) { else => {} } //! examine un enum, une interface, une classe, int, char, string ou bool, pas « double »
     match (d) { Nord => {} Nord => {} else => {} } //! ce cas est déjà traité plus haut
     match (d) { Nord => {} else => {} Sud => {} } //! « else » doit être le dernier cas
     match (1) { 1 => {} 2, 1 => {} else => {} } //! ce cas est déjà traité plus haut
     match ("a") { "a", "b", "a" => {} else => {} } //! ce cas est déjà traité plus haut
     match (1) { 'a' => {} else => {} } //! ce motif est de type « char », mais la valeur examinée est de type « int »
-    match (1) { x => {} else => {} } //! doit être une valeur constante, pas un nom
+    match (1) { x => {} else => {} } //! un motif sur « int » est une valeur ou une constante ; « x » n'en est pas une
     match (d) { null => {} else => {} } //! n'est jamais null
     match (d) { "a" => {} else => {} } //! ce motif est de type « string »
     match (d) { Haut => {} else => {} } //! n'a pas de cas « Haut »

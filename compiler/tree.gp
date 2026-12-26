@@ -3,6 +3,9 @@ import ast;
 import display;
 import source;
 
+// Le fichier C d'où vient ce qui est annoncé dans un bloc « extern ».
+private method(string) originText(header: Extern?) { return if (header != null) " du C (${header.file.text})" else ""; }
+
 // Un nœud par ligne, sous celui qui le contient : description ligne:colonne+longueur
 class TreePrinter {
     let places: Places;
@@ -26,39 +29,80 @@ class TreePrinter {
 
     method show(program: Program) {
         for (let name in program.imports) { node("import ${name.text}", name.span); }
+        for (let e in program.externs) {
+            node("extern ${e.file.text}", e.file.span);
+            inside(() => { for (let l in e.libraries) { node("bibliothèque ${l.text}", l.span); } });
+        }
+        for (let c in program.constants) { show("constante", c); }
         for (let type in program.types) { show(type); }
         for (let m in program.methods) { show(m); }
+        for (let m in program.added) { show(m); }
+        for (let t in program.tests) {
+            node("test ${quoted(t.name.text)}", t.name.span);
+            inside(() => show(t.body!));
+        }
+    }
+
+    method show(what: string, c: Constant) {
+        node("${what} ${c.name.text}${visibilityText(c.isPrivate, c.isProtected)}${originText(c.header)}", c.name.span);
+        inside(() => {
+            if (c.type != null) { show(c.type!); }
+            if (c.header == null) { show(c.value); }
+        });
     }
 
     method show(type: TypeDecl) {
-        let word = match (type.kind) { Class => "class"; Struct => "struct"; Enum => "enum"; };
-        node("${word} ${type.name.text}${if (type.isPrivate) " private" else ""}", type.name.span);
+        let word = kindText(type.kind);
+        node("${word} ${type.name.text}${if (type.isPrivate) " private" else ""}${if (type.isAbstract) " abstract" else ""}"
+            + originText(type.header), type.name.span);
         inside(() => {
+            for (let p in type.params) { node("type à choisir ${p.text}", p.span); }
+            let parent = type.parent;
+            if (parent != null) {
+                node("hérite de ${parent.text}", parent.span);
+                showTypes(parent.types);
+            }
+            for (let i in type.interfaces) {
+                node("implémente ${i.text}", i.span);
+                showTypes(i.types);
+            }
             for (let c in type.cases) {
                 node("cas ${c.name.text}", c.name.span);
                 inside(() => { for (let f in c.fields) { show("donnée", f); } });
             }
+            for (let c in type.statics) { show("champ static ${bindingText(c.binding)}", c); }
             for (let f in type.fields) { show("champ ${bindingText(f.binding)}", f); }
             for (let m in type.constructors) { show(m); }
+            if (type.cleanup != null) { show(type.cleanup!); }
             for (let m in type.methods) { show(m); }
         });
     }
 
     method show(what: string, field: Field) {
-        node("${what} ${field.name.text}", field.name.span);
+        node("${what} ${field.name.text}${visibilityText(field.isPrivate, field.isProtected)}", field.name.span);
         inside(() => {
             show(field.type);
+            let json = field.json;
+            if (json != null) { node("nom en JSON ${json.text}", json.span); }
             if (field.value != null) { show(field.value!); }
         });
     }
 
     method show(m: Method) {
-        let word = if (m.isConstructor) "constructeur" else "méthode";
-        node("${word} ${m.name.text}${if (m.isPrivate) " private" else ""}", m.name.span);
+        let word = if (m.isConstructor) "constructeur ${m.name.text}" else if (m.isDestructor()) "destructeur"
+            else "méthode ${m.name.text}";
+        node("${word}${visibilityText(m.isPrivate, m.isProtected)}${if (m.isStatic) " static" else ""}"
+            + "${if (m.isAbstract) " abstract" else ""}${if (m.isOverride) " override" else ""}${originText(m.header)}", m.name.span);
         inside(() => {
+            for (let p in m.typeParams) { node("type à choisir ${p.text}", p.span); }
+            let host = m.host;
+            if (host != null) {
+                node("ajoutée à", host.span);
+                inside(() => show(host));
+            }
             show(m.result);
             for (let p in m.params) { show(p); }
-            show(m.body);
+            if (m.body != null) { show(m.body!); }
         });
     }
 
@@ -68,17 +112,41 @@ class TreePrinter {
         if (type != null) { inside(() => show(type)); }
     }
 
+    // Les types écrits entre < et >, après un nom.
+    method showTypes(types: TypeRef[]?) {
+        if (types != null) { inside(() => { for (let t in types) { show(t); } }); }
+    }
+
     method show(type: TypeRef) {
         let mark = if (type.isNullable) "?" else "";
         match (type.shape) {
-            Named(name) => node("type ${name}${mark}", type.span);
+            Named(name, args) => {
+                node("type ${name}${mark}", type.span);
+                showTypes(args);
+            }
             List(element) => {
                 node("type tableau${mark}", type.span);
+                inside(() => show(element));
+            }
+            Fixed(element, size) => {
+                node("type tableau de ${size}${mark}", type.span);
                 inside(() => show(element));
             }
             Map(value, key) => {
                 node("type dictionnaire${mark}", type.span);
                 inside(() => { show(value); show(key); });
+            }
+            Brackets(element, items) => {
+                node("type à crochets${mark}", type.span);
+                inside(() => {
+                    show(element);
+                    for (let b in items) {
+                        let size = b.size;
+                        let owner = b.owner;
+                        node(if (size != null) "taille ${size}"
+                            else "nom ${if (owner != null) "${owner}." else ""}${b.name!}", b.span);
+                    }
+                });
             }
             Function(params, result) => {
                 node("type fonction${mark}", type.span);
@@ -151,6 +219,10 @@ class TreePrinter {
                     show(body);
                 });
             }
+            ForRange(name, range, body) => {
+                node("parcours ${name.text}", span, name);
+                inside(() => { show(range); show(body); });
+            }
             Match(choice) => {
                 node("choix", span);
                 inside(() => show(choice));
@@ -159,9 +231,32 @@ class TreePrinter {
                 node("return", span);
                 if (value != null) { inside(() => show(value)); }
             }
+            Throw(value) => {
+                node("throw", span);
+                inside(() => show(value));
+            }
+            Try(body, handlers, last) => {
+                node("try", span);
+                inside(() => {
+                    show(body);
+                    for (let h in handlers) {
+                        node("catch ${h.name.text}", h.span, h.name);
+                        inside(() => {
+                            if (h.type != null) { show(h.type!); }
+                            show(h.body);
+                        });
+                    }
+                    if (last != null) { node("finally", last.close); inside(() => show(last)); }
+                });
+            }
             Break => node("break", span);
             Continue => node("continue", span);
         }
+    }
+
+    method show(range: Range) {
+        node("suite ${if (range.isExclusive) "..<" else ".."}", range.span);
+        inside(() => { show(range.first); show(range.last); if (range.step != null) { show(range.step); } });
     }
 
     method show(choice: Choice) {
@@ -185,9 +280,14 @@ class TreePrinter {
                 node("motif valeur", pattern.span);
                 inside(() => show(value));
             }
-            Case(owner, name, bindings) => {
+            Range(range) => {
+                node("motif suite", pattern.span);
+                inside(() => show(range));
+            }
+            Case(owner, name, bindings, types) => {
                 let text = if (owner != null) "${owner}.${name}" else name;
                 node("motif ${text}${if (bindings != null) "()" else ""}", pattern.span);
+                showTypes(types);
                 if (bindings != null) {
                     inside(() => { for (let b in bindings) { node("donnée ${b.text}", b.span); } });
                 }
@@ -209,7 +309,12 @@ class TreePrinter {
             Text(value) => node("texte ${quoted(value)}", span);
             Null => node("null", span);
             This => node("this", span);
+            Super => node("super", span);
             Variable(name) => node("nom ${name}", span);
+            Generic(name) => {
+                node("type ${name.text}", span);
+                showTypes(name.types);
+            }
             Insert(parts) => {
                 node("interpolation", span);
                 inside(() => showAll(parts));
@@ -218,8 +323,18 @@ class TreePrinter {
                 node("champ ${name.text}", span, name);
                 inside(() => show(base));
             }
+            Access(base, name, args) => {
+                node("${if (args != null) "appel" else "champ"} ?.${name.text}", span, name);
+                showTypes(name.types);
+                inside(() => {
+                    show(base);
+                    if (args != null) { showAll(args); }
+                });
+            }
+            Range(range) => show(range);
             Call(receiver, name, args) => {
                 node("appel ${if (receiver != null) "." else ""}${name.text}", span, name);
+                showTypes(name.types);
                 inside(() => {
                     if (receiver != null) { show(receiver); }
                     showAll(args);
@@ -233,10 +348,14 @@ class TreePrinter {
                 node("tableau", span);
                 inside(() => showAll(elements));
             }
+            Repeat(value, count) => {
+                node("tableau rempli", span);
+                inside(() => { show(value); show(count); });
+            }
             Map(keys, values) => {
                 node("dictionnaire", span);
                 inside(() => {
-                    for (var i = 0; i < keys.length; i++) { show(keys[i]); show(values[i]); }
+                    for (let i, key in keys) { show(key); show(values[i]); }
                 });
             }
             Index(base, index) => {
@@ -245,12 +364,31 @@ class TreePrinter {
             }
             Object(name, fields) => {
                 node("objet ${name.text}", span, name);
+                showTypes(name.types);
                 inside(() => {
                     for (let f in fields) {
                         node("champ ${f.name.text}", f.name.span);
                         inside(() => show(f.value));
                     }
                 });
+            }
+            With(base, fields) => {
+                node("copie", span);
+                inside(() => {
+                    show(base);
+                    for (let f in fields) {
+                        node("champ ${f.name.text}", f.name.span);
+                        inside(() => show(f.value));
+                    }
+                });
+            }
+            Let(name, value) => {
+                node("nom ${name.text}", span, name);
+                inside(() => show(value));
+            }
+            Is(value, pattern) => {
+                node("is", span);
+                inside(() => { show(value); show(pattern); });
             }
             Match(choice) => show(choice);
             If(condition, first, second) => {

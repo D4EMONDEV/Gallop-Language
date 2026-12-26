@@ -1,0 +1,16 @@
+Sud Est Ouest Ouest vers Est
+true false true 1
+vers Sud, vers Ouest
+alors vers EstEst ; vers Ouest
+cercle 2.0+point+cercle 1.0 15.0 3 cercle 2.0+point+cercle 1.0
+rien à faire pour cercle 2.0
+27.0 4 0.0
+gardé : cercle 2.0+point+cercle 1.0 cercle 5.0+cercle 2.0 cercle 5.0+cercle 2.0+point+cercle 1.0
+l'objet!/point
+la variable! point
+sans direction
+Ouest
+Sud
+3
+vers Sud
+Été

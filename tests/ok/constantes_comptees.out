@@ -1,0 +1,13 @@
+["janvier", "février", "mars"] [1.5, 2.0, 3.0] [1.0, 2.5]
+[[1, 2], [3, 4], [5, 6]] [[1.0, 2.0], [3.5, 4.0]] [[[1], [2]], [[3], [4]]]
+[0, 0, 0, 0, 0, 0] [[false, false, false, false], [false, false, false, false], [false, false, false, false]] [[0, 0], [7, 8]]
+[Nord, Est] ['a', 'é'] [[1, 2], [3, 4]] [[[1, 2], [3, 4], [5, 6]], [[1, 2], [3, 4], [5, 6]]]
+[1, 2] ["3 mois", "ab", "février"] ["janvier", "février", "mars"] [1.0, 2.0] [42]
+double[3] double[2] double[2][2] int[2][2][1] string[3]
+["lundi", "mardi"] 3 ["lundi"]
+3 6 7 2 false
+1. janvier
+2. février
+3. mars
+["autre", "février", "mars"] janvier 4 false 4
+Ligne { cases: [0, 0, 0] }

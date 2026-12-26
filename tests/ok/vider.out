@@ -1,0 +1,12 @@
+[] 0 0 -1
+une fois 0
+[4]
+-mi(0) -do(0) | ré 0
+un deux 0
+Zoé [12] 0 false -1 []
+100 [57]
+true ["n1 20 20": [20]]
+[Point { x: 2, nom: "c" }: "deux"]
+20 7 210 Case { a: 20, b: 40, c: 60, d: 80 }
+true
+carnet 0 -ré(0) 

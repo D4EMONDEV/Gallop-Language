@@ -1,0 +1,28 @@
+Max (9)
+[1, 2, 3]
+["n1", "n2", "n3"]
+1.5
+Fois
+<3 2 1>
+<2.5 5.0 7.5>
+fin 2.5
+fin 5.0
+fin 7.5
+<1! 2! 3!>
+fin 1!
+fin 2!
+fin 3!
+liste
+liste
+Boite { contenu: "b", vus: [1, 0, 0] }
+true
+[1, 2, 5, 8]
+Noeud(Noeud(Noeud(Vide, 1, Vide), 2, Vide), 5, Noeud(Vide, 8, Vide))
+5 c 2.5
+16 16 1
+3
+true
+[1, 2]
+fin 3
+fin 2
+fin 1

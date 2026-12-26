@@ -1,0 +1,38 @@
+✓ réussi
+✗ nombre
+    essais/null.gp:16 : check(["Zoé": 12]["Zoé"] == 13)
+    à gauche : 12
+    à droite : 13
+✗ absent
+    essais/null.gp:17 : check(["Zoé": 12]["Max"] == 13)
+    à gauche : null
+    à droite : 13
+✗ différent
+    essais/null.gp:18 : check(id<string>("a") != "a")
+    à gauche : "a"
+    à droite : "a"
+✗ deux null
+    essais/null.gp:19 : check(id<string>(null) != id<string>(null))
+    à gauche : null
+    à droite : null
+✗ décimal
+    essais/null.gp:20 : check(id<int>(3) == 3.5)
+    à gauche : 3.0
+    à droite : 3.5
+✗ struct
+    essais/null.gp:21 : check(id<Point>(Point { x: 1 }) == Point { x: 2 })
+    à gauche : Point { x: 1 }
+    à droite : Point { x: 2 }
+✗ tableau
+    essais/null.gp:22 : check([1] == id<int[]>(null))
+    à gauche : [1]
+    à droite : null
+✗ chaîne
+    essais/null.gp:23 : check(Objet { }.ami?.nom.length == 3)
+    à gauche : null
+    à droite : 3
+✗ suite
+    essais/null.gp:24 : check(id<Objet>(Objet { })?.liste.length == 3)
+    à gauche : 1
+    à droite : 3
+1 test réussi, 9 échecs

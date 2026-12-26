@@ -1,0 +1,176 @@
+true 0.0 -1 -1 [] Clavier
+avant show : false []
+true true true true false [éa]
+true false []
+false false 2 : true 1 : true false
+true true false
+false false
+0
+Autre titre true
+0.1
+true
+false
+false true
+32 42 true true true false false 2.5
+50 60 false false true true 0.0
+false false false
+100 50 200 100 true
+5 -15
+0 0
+0 255 255 0
+255 255
+début                  false [Zoé] []
+sans champ             false [Zoé] []
+enfonce                false [Zoé] []
+relâche                true [Zoé] []
+après                  false [Zoé] []
+enfonce                false [Zoé] []
+relâche à côté         false [Zoé] []
+d'un seul coup         true [Zoé] []
+clic à la fin du nom   false [Zoé] []
+texte                  false [Zoé!] []
+gauche                 false [Zoé!] []
+accent                 false [Zoéé!] []
+efface avant           false [Zoé!] []
+efface encore          false [Zo!] []
+efface après           false [Zo] []
+rien après             false [Zo] []
+clic au début          false [Zo] []
+texte au début         false [Mme Zo] []
+fin                    false [Mme Zo] []
+début du champ         false [Mme Zo] []
+rien avant             false [Mme Zo] []
+tab                    false [Mme Zo] []
+texte plus long        false [Mme Zo] [Aix en Provence, France]
+coller                 false [Mme Zo] [Aix en Provence, Francecollé ici]
+clic ailleurs          false [Mme Zo] [Aix en Provence, Francecollé ici]
+sans champ             false [Mme Zo] [Aix en Provence, Francecollé ici]
+tab, sans champ        false [Mme Zo] [Aix en Provence, Francecollé ici]
+début                AAAA. [AAAABBBB] [AB]
+clic à gauche        AAAA. [AAAABBBB] [AB]
+texte                AAAA. [AéAAABBBB] [AB]
+clic à droite        AAAA. [AéAAABBBB] [AB]
+texte                AAAAB [AéAAoABBBB] [AB]
+efface               AAAA. [AéAAABBBB] [AB]
+efface               AAAB. [AéAABBBB] [AB]
+fin                  BBBB. [AéAABBBB] [AB]
+clic, défilé         BBBB. [AéAABBBB] [AB]
+efface après         ABBB. [AéAABBB] [AB]
+gauche               ABBB. [AéAABBB] [AB]
+gauche               AABB. [AéAABBB] [AB]
+droite               AABB. [AéAABBB] [AB]
+fin, texte           BBBAB [AéAABBBo] [AB]
+raccourci            AB... [AB] [AB]
+tab                  AB... [AB] [AB]
+à la fin             AB... [AB] [ABo]
+tab                  AB... [AB] [ABo]
+premier champ        ABA.. [ABo] [ABo]
+enfonce dehors       ABA.. [ABo] [ABo]
+relâche dessus       ABA.. [ABo] [ABo]
+false
+true true true
+début                  [BB BBB B] ......... [BBBBBB] .....
+enfonce                [BB BBB B] ......... [BBBBBB] .....
+glisse                 [BB BBB B] .#####... [BBBBBB] .....
+glisse dehors          [BB BBB B] .######## [BBBBBB] .....
+glisse de l'autre côté [BB BBB B] #........ [BBBBBB] .....
+glisse plus bas        [BB BBB B] .####.... [BBBBBB] .....
+relâche                [BB BBB B] .####.... [BBBBBB] .....
+bouge sans choisir     [BB BBB B] .####.... [BBBBBB] .....
+remplace               [BABB B] ......... [BBBBBB] .....
+deux clics             [BABB B] ####..... [BBBBBB] .....
+efface après           [ B] ......... [BBBBBB] .....
+trois clics            [ B] ###...... [BBBBBB] .....
+efface tout            [] ......... [BBBBBB] .....
+texte                  [AB AB] ......... [BBBBBB] .....
+maj gauche             [AB AB] .....#... [BBBBBB] .....
+une frappe par image   [AB AB] ....##... [BBBBBB] .....
+maj début              [AB AB] ######... [BBBBBB] .....
+maj droite             [AB AB] .#####... [BBBBBB] .....
+maj fin                [AB AB] ......... [BBBBBB] .....
+maj début              [AB AB] ######... [BBBBBB] .....
+droite, au bord        [AB AB] ......... [BBBBBB] .....
+maj gauche             [AB AB] .....#... [BBBBBB] .....
+maj gauche             [AB AB] ....##... [BBBBBB] .....
+gauche, au bord        [AB AB] ......... [BBBBBB] .....
+écrit là               [AB BAB] ......... [BBBBBB] .....
+l'efface               [AB AB] ......... [BBBBBB] .....
+fin                    [AB AB] ......... [BBBBBB] .....
+ctrl gauche            [AB AB] ......... [BBBBBB] .....
+ctrl gauche            [AB AB] ......... [BBBBBB] .....
+ctrl droite            [AB AB] ......... [BBBBBB] .....
+ctrl a                 [AB AB] ######... [BBBBBB] .....
+ctrl c                 [AB AB] ######... [BBBBBB] .....
+AB AB
+fin                    [AB AB] ......... [BBBBBB] .....
+rien à copier          [AB AB] ......... [BBBBBB] .....
+AB AB
+ctrl v                 [AB ABAB AB] ......... [BBBBBB] .....
+ctrl effacer           [AB ABAB ] ......... [BBBBBB] .....
+ctrl a                 [AB ABAB ] ######### [BBBBBB] .....
+ctrl x                 [] ......... [BBBBBB] .....
+[AB ABAB ]
+autre champ            [] ......... [BBBBBB] .....
+maj clic               [] ......... [BBBBBB] ###..
+maj clic, moins loin   [] ......... [BBBBBB] #....
+enfonce                [] ......... [BBBBBB] .....
+défile                 [] ......... [BBBBBB] .###.
+défile encore          [] ......... [BBBBBB] ####.
+au bout                [] ......... [BBBBBB] ####.
+défile avant           [] ......... [BBBBBB] #....
+défile avant           [] ......... [BBBBBB] ##...
+défile avant           [] ......... [BBBBBB] ##...
+texte raccourci        [] ......... [B] #....
+tab, sans autre champ  [] ......... [B] .....
+retour                 [] ......... [B] .....
+noir
+rouge rouge blanc blanc bleu bleu
+noir rouge rouge blanc bleu bleu noir
+noir rouge rouge blanc bleu noir
+true false
+false
+true false false true false
+true
+[a] false 0.0 [bé] true true 1.0 21
+[a] false 0.0 [bé] true true 2.0 21
+[] [] false 0.0
+false true
+false false
+après un geste : aussitôt aussitôt aussitôt attend attend
+sans durée : aussitôt aussitôt
+un geste : aussitôt [é] true 50 60
+puis : [] false true aussitôt
+l'autre fenêtre : aussitôt aussitôt
+5
+fermée : aussitôt true aussitôt
+false aussitôt
+après close : aussitôt
+bas : true true true ; z : false false
+bas : true false false ; z : false false
+bas : true false true ; z : false true
+bas : true false false ; z : false false
+bas : false false false ; z : false false
+true true true
+aucun              ["", "", ""] false
+  tape x           ["", "", ""] false
+focusField         ["", "", ""] true
+  tape a           ["", "a", ""] true
+Tab                ["", "a", ""] true
+  tape b           ["", "a", "b"] true
+Maj+Tab            ["", "a", "b"] true
+  tape c           ["", "ac", "b"] true
+Maj+Tab            ["", "ac", "b"] true
+  tape d           ["d", "ac", "b"] true
+Maj+Tab, premier   ["d", "ac", "b"] true
+  tape e           ["de", "ac", "b"] true
+focusField         ["de", "ac", "b"] true
+  tape f           ["de", "ac", "bf"] true
+il disparaît       ["de", "ac", "bf"] false
+  tape g           ["de", "ac", "bf"] false
+il revient         ["de", "ac", "bf"] false
+  tape h           ["de", "ac", "bf"] false
+clic               ["de", "ac", "bf"] true
+les deux           ["de", "ac", "bf"] true
+  tape i           ["de", "aci", "bf"] true
+30 images : true
+fin du jeu : 31

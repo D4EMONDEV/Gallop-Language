@@ -7,8 +7,7 @@ method(int) main(args: string[]) {
         eprintln("Usage : gallop run examples/verifie.gp commandes.txt");
         return 1;
     }
-    let choisi = getEnv("SHELL");
-    let shell = if (choisi != null) choisi else "sh";
+    let shell = getEnv("SHELL") ?? "sh";
     let echecs: string[] = [];
     for (let ligne in lignes) {
         if (ligne.trim() == "") { continue; }

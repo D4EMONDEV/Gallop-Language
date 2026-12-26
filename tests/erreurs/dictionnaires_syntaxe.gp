@@ -5,6 +5,6 @@ method main() {
     let d: int[string = []; //! « ] » attendu après le type des clés
     for (let k, in a) {} //! mot-clé
     for (let k, v of a) {} //! « in » attendu
-    let e: int[3] = []; //! les tableaux de taille fixe n'existent pas encore
+    let e: int[-3] = []; //! type attendu
     let f = [:]; //! expression attendue
 }

@@ -1,6 +1,8 @@
 // Le texte C produit, et les littéraux tels que le C les écrit.
 import type;
 
+let VERSION = "Gallop 0.1.0";
+
 class Output {
     let lines: string[] = [];
     var margin: string = "";
@@ -15,17 +17,7 @@ class Output {
     method(string) text() { return if (lines.length > 0) lines.join("\n") + "\n" else ""; }
 }
 
-// Les octets d'un caractère en UTF-8.
-method(int[]) bytesOf(c: char) {
-    let code = int(c);
-    if (code < 0x80) { return [code]; }
-    let last = 0x80 + code % 64;
-    if (code < 0x800) { return [0xC0 + code / 64, last]; }
-    let middle = 0x80 + code / 64 % 64;
-    if (code < 0x10000) { return [0xE0 + code / 4096, middle, last]; }
-    return [0xF0 + code / 262144, 0x80 + code / 4096 % 64, middle, last];
-}
-
+// Le nombre d'octets de ce texte en UTF-8.
 method(int) byteLength(text: string) {
     var length = 0;
     for (let c in text) {
@@ -41,7 +33,7 @@ method(string) quotedC(text: string) {
     for (let c in text) {
         if (c == '\n') { result += "\\n"; }
         else if (c < ' ' || c > '~' || c == '"' || c == '\\' || c == '?') {
-            for (let b in bytesOf(c)) { result += "\\${b / 64}${b / 8 % 8}${b % 8}"; }
+            for (let b in "${c}".toBytes()) { result += "\\${b / 64}${b / 8 % 8}${b % 8}"; }
         } else { result += c; }
     }
     return result + '"';
@@ -53,8 +45,44 @@ method(string) intText(value: int) {
 }
 
 method(string) decimalText(value: double, type: Type) {
-    return match (type.shape) {
-        Float => "((float)${value})";
-        else => if (value < 0) "(${value})" else "${value}";
-    };
+    let text = if (value != value) "NAN" else if (value - value == 0.0) "${value}"
+        else if (value > 0) "INFINITY" else "-INFINITY";
+    return if (type.shape is Float) "((float)${text})" else if (text.startsWith("-")) "(${text})" else text;
+}
+
+test "compte les octets d'un texte" {
+    check(byteLength("aé€😀") == 10);
+}
+
+test "écrit un texte pour le C" {
+    check(quotedC("Bonjour !") == "\"Bonjour !\"");
+    check(quotedC("a\nb") == "\"a\\nb\"");
+    check(quotedC("\"\\") == "\"\\042\\134\"");
+    check(quotedC("??=") == "\"\\077\\077=\"");             // « ??= » serait un trigraphe
+    check(quotedC("é1") == "\"\\303\\2511\"");              // le 1 ne fait pas partie du code
+}
+
+test "écrit un nombre pour le C" {
+    check(intText(42) == "42LL");
+    check(intText(-1) == "(-1LL)");
+    check(intText(-9223372036854775808) == "INT64_MIN");
+    let types = Types();
+    check(decimalText(0.5, types.doubleType) == "0.5");
+    check(decimalText(-0.5, types.doubleType) == "(-0.5)");
+    check(decimalText(2.0, types.floatType) == "((float)2.0)");
+    check(decimalText(1.0 / 0.0, types.doubleType) == "INFINITY");
+    check(decimalText(-1.0 / 0.0, types.doubleType) == "(-INFINITY)");
+}
+
+test "décale et raccourcit le texte produit" {
+    let out = Output { };
+    check(out.text() == "");
+    out.write("if (x) {");
+    out.indent();
+    out.write("y();");
+    out.unindent();
+    out.write("}");
+    check(out.text() == "if (x) {\n    y();\n}\n");
+    out.shorten(1);
+    check(out.text() == "if (x) {\n");
 }

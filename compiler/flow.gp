@@ -2,6 +2,7 @@
 // null, et quels champs un constructeur a déjà remplis. Seules les variables locales et les paramètres sont
 // suivis : un champ peut être modifié par n'importe quel appel.
 import ast;
+import conversions;
 import declarations;
 import source;
 import type;
@@ -29,6 +30,7 @@ class Narrowed {
 class Flow {
     let program: Declarations;
     var owner: TypeSymbol? = null;      // type dont une méthode est en cours d'analyse
+    var self: Type? = null;             // celui de « this » : le même, ou string, int[]... pour une méthode qu'on y ajoute
     var isConstructor: bool = false;
     var lambda: Lambda? = null;         // fonction x => ... en cours d'analyse
     var scope: Variable[] = [];         // variables visibles, de la plus ancienne à la plus récente
@@ -40,15 +42,19 @@ class Flow {
     var initTarget: Expr? = null;       // cible de l'affectation simple en cours
     var storedValue: Expr? = null;      // valeur rangée telle quelle dans le champ `storedField`
     var storedField: int = 0;
+    let setFields: int[] = [];          // tous les champs affectés jusqu'ici, sur n'importe quel chemin
+    var needsSuper: bool = false;       // il n'a pas encore appelé le constructeur de la classe parente
 
     method enter(owner: TypeSymbol?, isConstructor: bool, params: Variable[]) {
         this.owner = owner;
+        self = owner?.type;
         this.isConstructor = isConstructor;
         lambda = null;
         scope = params.copy();
+        needsSuper = isConstructor && owner != null && owner.needsSuper();
         if (isConstructor && owner != null) {
             // Un champ « var » de type T? vaut null au départ ; un « let » doit être explicite.
-            isSet = owner.fields.map(f => f.decl.value != null || (f.isVar() && isNullable(f.type)));
+            isSet = owner.fields.map(f => !isFromParent(f) && (f.decl.value != null || f.isVar() && isNullable(f.type)));
             mayBeSet = owner.fields.map(f => false);
         }
     }
@@ -84,7 +90,7 @@ class Flow {
         let set = s.isSet;
         let maybe = s.mayBeSet;
         if (set == null || maybe == null) { return; }
-        for (var i = 0; i < set.length; i++) {
+        for (let i in 0..<set.length) {
             isSet[i] = isSet[i] && set[i];
             mayBeSet[i] = mayBeSet[i] || maybe[i];
         }
@@ -99,10 +105,7 @@ class Flow {
         match (s.kind) {
             Assign(target, op, value) => {
                 if (op != null) { return; }
-                match (target.kind) {
-                    Variable(name) => { for (let v in scope) { if (v.name == name) { v.isNonnull = false; } } }
-                    else => {}
-                }
+                if (target.kind is Variable(name)) { for (let v in scope) { if (v.name == name) { v.isNonnull = false; } } }
             }
             Nested(block) => forgetAssigned(block);
             If(condition, body, otherwise) => {
@@ -116,19 +119,45 @@ class Flow {
                 forgetAssigned(body);
             }
             ForEach(name, second, values, body) => forgetAssigned(body);
+            ForRange(name, range, body) => forgetAssigned(body);
             Match(choice) => {
                 for (let arm in choice.arms) {
                     let body = arm.body;
                     if (body != null) { forgetAssigned(body); }
                 }
             }
-            Let, Evaluate, Return, Break, Continue => {}
+            Try(body, handlers, last) => {
+                forgetAssigned(body);
+                for (let h in handlers) { forgetAssigned(h.body); }
+                if (last != null) { forgetAssigned(last); }
+            }
+            Let, Evaluate, Return, Break, Continue, Throw => {}
         }
     }
 
     method forgetAssignedSince(s: Snapshot) {
-        for (var i = 0; i < s.assigns.length; i++) {
-            if (scope[i].assignCount != s.assigns[i]) { scope[i].isNonnull = false; }
+        for (let i, count in s.assigns) {
+            if (scope[i].assignCount != count) { scope[i].isNonnull = false; }
+        }
+    }
+
+    // Une erreur a pu interrompre n'importe où ce qui suivait `s` : on ne sait plus rien de ce qui y est affecté.
+    // `first` : le nombre de champs déjà affectés.
+    method interrupt(s: Snapshot, first: int) {
+        restore(s);
+        forgetAssignedSince(s);
+        for (let i in first..<setFields.length) { mayBeSet[setFields[i]] = true; }
+    }
+
+    // Ajoute à ce que l'on sait les effets d'un bloc « finally » analysé à part, de `start` à `end`.
+    method apply(start: Snapshot, end: Snapshot) {
+        for (let i, count in end.assigns) { if (start.assigns[i] != count) { scope[i].isNonnull = end.nonnull[i]; } }
+        let set = end.isSet;
+        let maybe = end.mayBeSet;
+        if (set == null || maybe == null) { return; }
+        for (let i in 0..<set.length) {
+            isSet[i] = isSet[i] || set[i];
+            mayBeSet[i] = mayBeSet[i] || maybe[i];
         }
     }
 
@@ -137,13 +166,21 @@ class Flow {
         match (condition.kind) {
             Unary(op, operand) => { if (op == Op.Not) { assume(operand, !truth); } }
             Binary(op, left, right) => {
-                if (op == (if (truth) Op.And else Op.Or)) {
+                if (op == (if (truth) Op.And else Op.Or) || op == (if (truth) Op.BitAnd else Op.BitOr)) {
                     assume(left, truth);
                     assume(right, truth);
                 } else if (op == (if (truth) Op.NotEqual else Op.Equal)) {
                     if (isNullLiteral(right)) { assumeNonnull(left); }
                     else if (isNullLiteral(left)) { assumeNonnull(right); }
+                } else if (op == (if (truth) Op.Equal else Op.NotEqual)) {      // x == 3 : x n'est donc pas null
+                    if (!mayBeNull(bareOf(right))) { assumeNonnull(left); }
+                    if (!mayBeNull(bareOf(left))) { assumeNonnull(right); }
                 }
+            }
+            Let(_, value) => { if (truth) { assumeNonnull(value); } }
+            Is(value, pattern) => {     // aucun autre motif que null ne reconnaît null
+                let isNull = pattern.kind is Null;
+                if (truth != isNull) { assumeNonnull(value); }
             }
             else => {}
         }
@@ -153,6 +190,7 @@ class Flow {
         match (v.kind) {
             Convert(value) => assumeNonnull(value);
             Adapt(value) => assumeNonnull(value);
+            Access(_, value, _) => assumeNonnull(value);        // si a?.b n'est pas null, a non plus
             Local(variable) => { if (isNullable(variable.type) && !variable.isWeak) { variable.isNonnull = true; } }
             else => {}
         }
@@ -165,7 +203,7 @@ class Flow {
         let variable = localOf(v);
         if (variable == null || !variable.isVar || v.type == variable.type) { return; }
         v.type = variable.type;
-        for (var i = narrowed.length - 1; i >= 0; i--) {
+        for (let i in narrowed.length - 1..0 by -1) {
             if (narrowed[i].variable == variable && narrowed[i].span.start == v.span.start) {
                 narrowed[i].isSettled = true;
                 return;
@@ -176,15 +214,14 @@ class Flow {
     method checkNarrowed(n: Narrowed) {
         if (n.isSettled || !n.variable.writtenByLambda) { return; }
         program.error(n.span, "cette valeur de type « ${typeName(n.variable.type)} » peut redevenir null : une "
-            + "fonction « => » écrite plus loin la modifie ; copiez-la dans une variable « let » pour la tester, ou "
-            + "utilisez « ! »");
+            + "fonction « => » écrite plus loin la modifie ; testez-la en la nommant, if (let x = ...), ou utilisez « ! »");
         n.isSettled = true;
     }
 
     // À la fin d'une boucle : lectures faites depuis `first`, des `visible` variables déclarées avant elle.
     method checkNarrowedInLoop(first: int, visible: int) {
-        for (var i = first; i < narrowed.length; i++) {
-            for (var j = 0; j < visible; j++) {
+        for (let i in first..<narrowed.length) {
+            for (let j in 0..<visible) {
                 if (scope[j] == narrowed[i].variable) { checkNarrowed(narrowed[i]); }
             }
         }
@@ -198,13 +235,13 @@ class Flow {
     // --- Variables ---
 
     method(Variable?) find(name: string) {
-        for (var i = scope.length - 1; i >= 0; i--) { if (scope[i].name == name) { return scope[i]; } }
+        for (let i in scope.length - 1..0 by -1) { if (scope[i].name == name) { return scope[i]; } }
         return null;
     }
 
     // `start` : début de la portée où deux variables ne peuvent pas porter le même nom.
     method(Variable) add(name: Name, type: Type, start: int) {
-        for (var i = start; i < scope.length; i++) {
+        for (let i in start..<scope.length) {
             if (scope[i].name == name.text) {
                 program.error(name.span, "« ${name.text} » est déjà déclarée dans ce bloc");
                 program.here.module.source.note(scope[i].span, "première déclaration ici");
@@ -228,6 +265,16 @@ class Flow {
         }
     }
 
+    // Ce que déclare `owner`, ou la méthode elle-même, n'est-il ici qu'une copie, car une tâche les sépare ?
+    method(bool) isCopied(owner: Lambda?) {
+        var f = lambda;
+        while (f != null && f != owner) {
+            if (f.isTask) { return true; }
+            f = f.outer;
+        }
+        return false;
+    }
+
     method(Value) read(variable: Variable, span: Span) {
         use(variable);
         return newValue(span, variable.type, ValueKind.Local(variable));
@@ -245,17 +292,40 @@ class Flow {
     // relire ceux qui sont prêts. « this » ne peut donc pas s'échapper, et aucun autre code ne voit un champ non
     // initialisé.
 
-    method(string?) missingFields() { // null si l'objet est complet
+    // Ce champ reçoit-il sa valeur du constructeur de la classe parente ?
+    method(bool) isFromParent(field: FieldSymbol) { return owner!.needsSuper() && field.index < owner!.firstField; }
+
+    // Le constructeur de la classe parente vient d'être appelé : ses champs sont prêts.
+    method callSuper() {
+        needsSuper = false;
+        for (let i in 0..<owner!.firstField) { isSet[i] = true; }
+    }
+
+    method(string?) missingFields() { // null si aucun champ n'attend sa valeur
         let names: string[] = [];
-        for (let f in owner!.fields) { if (!isSet[f.index]) { names.push(f.decl.name.text); } }
+        for (let f in owner!.fields) { if (!isSet[f.index] && !isFromParent(f)) { names.push(f.decl.name.text); } }
         return if (names.length > 0) names.join(", ") else null;
     }
 
+    // Ce qu'il faut faire avant de pouvoir se servir de l'objet ; null s'il est complet.
+    method(string?) whatMissing() {
+        if (needsSuper) { return "appelez d'abord le constructeur de « ${owner!.parent!.name()} » : super(...)"; }
+        let missing = missingFields();
+        return if (missing != null) "donnez d'abord une valeur à : ${missing}" else null;
+    }
+
+    // Pendant le constructeur d'une classe « abstract », l'objet n'a pas encore les méthodes qu'elle demande.
+    method checkAbstract(span: Span) {
+        let wanted = owner!.callable().find(m => m.decl.isAbstract);
+        if (wanted == null) { return; }
+        program.error(span, "« ${owner!.name()} » est « abstract » : dans son constructeur, l'objet ne sait pas encore faire "
+            + "« ${signature(wanted)} » ; seuls ses champs sont utilisables");
+    }
+
     method checkComplete(span: Span) {
-        let missing = if (inConstructor()) missingFields() else null;
-        if (missing != null) {
-            program.error(span, "l'objet n'est pas encore complet ; donnez d'abord une valeur à : ${missing}");
-        }
+        if (!inConstructor()) { return; }
+        let missing = whatMissing();
+        if (missing != null) { program.error(span, "l'objet n'est pas encore complet ; ${missing}"); } else { checkAbstract(span); }
     }
 
     // Une fonction x => ... qui utilise « this » garde l'objet : il doit déjà être complet.
@@ -266,21 +336,26 @@ class Flow {
             f.usesThis = true;
             f = f.outer;
         }
-        let missing = if (isConstructor) missingFields() else null;
-        if (missing != null) {
-            program.error(span, "l'objet n'est pas encore complet et une fonction « => » l'utilise ; donnez d'abord "
-                + "une valeur à : ${missing}");
-        }
+        if (!isConstructor) { return; }
+        let missing = whatMissing();
+        if (missing == null) { checkAbstract(span); }
+        else { program.error(span, "l'objet n'est pas encore complet et une fonction « => » l'utilise ; ${missing}"); }
     }
 
     // `source` : l'expression qui lit ce champ de « this ».
     method checkFieldRead(source: Expr?, field: FieldSymbol, span: Span) {
-        if (!inConstructor() || (source != null && source == initTarget) || isSet[field.index]) { return; }
+        if (!inConstructor() || isSet[field.index]) { return; }
+        if (isFromParent(field)) {
+            program.error(span, "« ${field.decl.name.text} » vient de « ${owner!.parent!.name()} » ; appelez d'abord son constructeur : "
+                + "super(...)");
+            return;
+        }
+        if (source != null && source == initTarget) { return; }
         program.error(span, "le champ « ${field.decl.name.text} » est lu avant d'avoir reçu une valeur");
     }
 }
 
-method(bool) isNullLiteral(v: Value) { return match (v.kind) { Null => true; else => false; }; }
+method(bool) isNullLiteral(v: Value) { return v.kind is Null; }
 
 // La variable lue par cette expression, ou null.
-method(Variable?) localOf(v: Value) { return match (v.kind) { Local(variable) => variable; else => null; }; }
+method(Variable?) localOf(v: Value) { return if (v.kind is Local(variable)) variable else null; }

@@ -6,7 +6,6 @@ import token;
 private method(string) describe(token: Token) {
     return match (token.kind) {
         Name => "nom ${token.text}";
-        Reserved => "réservé ${token.text}";
         Integer => "entier ${token.integer}";
         Decimal => "décimal ${token.decimal}";
         Character => "caractère ${token.integer}";

@@ -1,0 +1,49 @@
+au début : écran 0, Décembre 2026, 0 opérations, reste 0,00 €
+Ctrl+N : écran 0, Décembre 2026, 0 opérations, reste 0,00 € | dépense 24/12/2026 [42,5] [Marché] [] Choisissez une catégorie.
+sans catégorie : écran 0, Décembre 2026, 0 opérations, reste 0,00 € | dépense 24/12/2026 [42,5] [Marché] [] Choisissez une catégorie.
+catégorie : écran 0, Décembre 2026, 0 opérations, reste 0,00 € | dépense 24/12/2026 [42,5] [Marché] [Courses] 
+Entrée : écran 0, Décembre 2026, 1 opérations, reste -42,50 €
+    24/12/2026 Marché | Courses | -42,50
+devinée : écran 0, Décembre 2026, 1 opérations, reste -42,50 € | dépense 25/12/2026 [8] [marché] [Courses] 
+Échap : écran 0, Décembre 2026, 1 opérations, reste -42,50 €
+revenu : écran 0, Décembre 2026, 1 opérations, reste -42,50 € | revenu 01/12/2026 [1850] [] [] Choisissez une catégorie.
+chaque mois : écran 0, Décembre 2026, 1 opérations, reste -42,50 € | revenu 01/12/2026 [1850] [] [Salaire] ↻ 
+Enregistrer : écran 0, Décembre 2026, 2 opérations, reste 1 807,50 €
+    01/12/2026 Salaire | Salaire | 1 850,00 | chaque 1
+double clic : écran 0, Décembre 2026, 2 opérations, reste 1 807,50 € | dépense 24/12/2026 [42,50] [Marché] [Courses] 
+modifiée : écran 0, Décembre 2026, 2 opérations, reste 1 800,00 €
+supprimée : écran 0, Décembre 2026, 1 opérations, reste 1 850,00 €
+Ctrl+Z : écran 0, Décembre 2026, 2 opérations, reste 1 800,00 €
+Ctrl+Z encore : écran 0, Décembre 2026, 2 opérations, reste 1 807,50 €
+Ctrl+Y deux fois : écran 0, Décembre 2026, 1 opérations, reste 1 850,00 €
+dans le fichier : 2
+Suppr dans la recherche : écran 0, Décembre 2026, 2 opérations, reste 1 800,00 €
+recherche : sal ["Salaire"]
+après Suppr : écran 0, Décembre 2026, 2 opérations, reste 1 800,00 €
+effacée : []
+une catégorie : [Courses]
+la même : []
+flèche : écran 0, Janvier 2027, 2 opérations, reste 1 800,00 €
+deux mois avant : écran 0, Novembre 2026, 2 opérations, reste 0,00 €
+une année avant : écran 1, Novembre 2025, 2 opérations, reste 0,00 €
+clic sur décembre : écran 0, Décembre 2026, 2 opérations, reste 1 800,00 €
+{"nom":"Courses","couleur":0,"limite":30000,"revenu":false}
+Courses
+{"nom":"Santé et courses","couleur":4,"limite":30000,"revenu":false} ["Santé et courses", "Salaire"]
+["Nouvelle dépense", "Nouvelle dépense (2)"]
+10 catégories
+11 catégories
+Import { ajoutees: 2, dejaLa: 0, ignorees: [] }
+changé ailleurs : écran 2, Décembre 2026, 4 opérations, reste 1 684,00 €
+relu tout seul : écran 2, Décembre 2026, 5 opérations, reste 1 674,00 €
+renoncé : 5
+importé : écran 2, Décembre 2026, 7 opérations, reste 1 614,00 €
+une deuxième fois : écran 2, Décembre 2026, 7 opérations, reste 1 614,00 €
+Ctrl+Z : écran 2, Décembre 2026, 5 opérations, reste 1 674,00 €
+true
+true true
+true true
+la ligne 8, et dans l'autre liste -1
+toujours là
+true
+false false

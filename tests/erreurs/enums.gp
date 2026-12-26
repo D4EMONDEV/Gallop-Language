@@ -1,6 +1,7 @@
 enum Dir { Nord, Sud }
 enum Forme { Point, Cercle(rayon: double, n: int) }
 enum Vide {} //! doit avoir au moins un cas
+enum SansCas { method f() {} } //! doit avoir au moins un cas
 enum Double { A, B, A } //! « Double » a déjà un cas « A »
 enum Donnees { C(x: int, x: int) } //! « C » a déjà une donnée « x »
 enum Inconnu { C(x: Truc) } //! type inconnu « Truc »

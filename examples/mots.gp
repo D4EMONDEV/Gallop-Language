@@ -1,28 +1,19 @@
 // Compte les mots d'un texte tapé au clavier. Ligne vide ou Ctrl-D pour terminer.
 
-method(string) nettoie(mot: string) {
-    var propre = "";
-    for (let c in mot) {
-        if (!".,;:!?".contains(c)) {
-            propre += c;
-        }
-    }
-    return propre;
-}
+// Ce mot sans sa ponctuation. Un texte se parcourt comme un tableau de caractères.
+method(string) string.nettoie() { return filter(c => !".,;:!?".contains(c)); }
 
 method main() {
     let comptes: int[string] = [];
 
     println("Tape un texte :");
-    var ligne = readLine("> ");
-    while (ligne != null && ligne != "") {
+    while (let ligne = readLine("> ") && ligne != "") {
         for (let brut in ligne.split(' ')) {
-            let mot = nettoie(brut);
+            let mot = brut.nettoie();
             if (mot != "") {
                 comptes[mot] = comptes.get(mot, 0) + 1;
             }
         }
-        ligne = readLine("> ");
     }
 
     // Les plus fréquents d'abord ; à égalité, dans l'ordre alphabétique.

@@ -3,7 +3,7 @@ class Maillon {
     var suivant: Maillon?;
 }
 
-method(Maillon?) liste(valeurs: int[]) {
+public method(Maillon?) liste(valeurs: int[]) {
     var tête: Maillon? = null;
     for (var i = valeurs.length - 1; i >= 0; i--) { tête = Maillon { valeur: valeurs[i], suivant: tête }; }
     return tête;

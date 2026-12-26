@@ -1,0 +1,35 @@
+finally gardien 4
+  (fin de gardien 4)
+4, reste 6
+manque 34
+finally gardien 40
+  (fin de gardien 40)
+-34, reste 6
+autre : CompteFerme { nom: "Zoé", raison: "clos" }
+finally gardien 1
+  (fin de gardien 1)
+0
+vide à 5
+704
+1 2 3 4 remonté
+a
+ab
+abc
+valeur 
+remplacée : code 1
+remplacée : code 2
+entier 5, autre a, autre [1.5]
+ABC défaut
+3
+  (fichier de 3 fermé)
+taille -3
+2
+  (Vide { } dans un destructeur)
+code 5 false 5
+Interne { cause: Vide { }, notes: ["a", "b"] }, true
+2
+1 rien
+0:Interne { cause: Vide { }, notes: ["a", "b"] } | 1:Vide { } | ok | 3:code 9
+sans rien
+ni erreur
+  (fin de Zoé)

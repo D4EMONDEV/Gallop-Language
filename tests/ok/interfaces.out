@@ -1,0 +1,39 @@
+Rex : Ouaf
+  Rex rapporte la balle, case 6, le jour
+Félix : Miaou
+  il dort, le jour
+Milou : Ouaf
+  Milou rapporte la balle, case 6, le jour
+Hibou : Hou
+  Hou, la nuit
+6 Ouaf Ouaf
+true false true
+personne, Médor rapporte la balle, case 0, personne
+Milou rapporte la balle, case 6
+Hou Ouaf
+Rex : Ouaf
+Miaou
+Rex nage 2.5 m, le poisson nage 25.0 m
+un animal : Ouaf
+autre chose
+true false
+Rex : Ouaf
+Bref Rex
+chien
+6 true true
+le maillon 3, un noeud, un noeud
+6.5 6.0 3
+p 2 -5
+-1 7 4
+3
+3 true
+2,0,-1
+2,1
+30 1
+true
+3 -1
+0
+peut-être un maillon, peut-être un noeud, maillon 1.0
+true true false
+true
+aucune classe

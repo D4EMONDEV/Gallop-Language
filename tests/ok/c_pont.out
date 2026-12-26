@@ -1,0 +1,28 @@
+["Léa (7)", "Max (40)", "Zoé (12)"] Max (40) true
+Léa (7) Noé (1) Léa (7) Noé (1)
+["Ana (3) 7", "en plus (6) 6"]
+7 8 Point { x: 1.0, y: 2.0 } Pont é 15
+8 true true
+Point { x: 2.0, y: 1.5 } 7.0 -1.0
+9.0 true
+Fiche { nom: "Zoé", age: 42, ou: Point { x: 2.0, y: 1.0 }, notes: [1, 2, 0], ok: false, lettre: 'b' }
+personne
+6 [3.0, 4.0]
+[Point { x: 2.0, y: 1.0 }, Point { x: 4.0, y: 1.0 }] ["Zoé", "impair", "Zoé"]
+310 10 20
+coucou 1 Point { x: 3.0, y: 4.0 } nul
+rien
+true oui � non b 1.5
+Zoé|
+Chlo|
+abcd|
+zzzzzz|
+|
+101 � � 😀
+[false, true] ['A', 'B'] 4 1.5
+0
+Zoé true 7
+["é", "aller"] [Case { x: 3, y: 4 }, Case { x: 1, y: 2 }] true
+3
+[libre]
+[libre]

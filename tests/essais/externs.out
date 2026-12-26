@@ -1,0 +1,9 @@
+✓ cbrt
+✗ atoi
+    essais/externs.gp:6 : check(atoi("12") == 13)
+    à gauche : 12
+    à droite : 13
+✗ une valeur null arrête ce test
+    essais/externs.gp:3 : « getenv » a renvoyé null, mais son résultat est « string » ; écrivez « string? »
+✓ la suite continue
+2 tests réussis, 2 échecs

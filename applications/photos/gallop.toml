@@ -1,0 +1,6 @@
+name = "photos"
+version = "1.0.0"
+description = "Mes photos : un dossier rangé par année et par mois, sans doublon."
+
+[packages]
+elements = { path = "../elements" }

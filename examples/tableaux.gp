@@ -21,11 +21,11 @@ method(int) total(values: int[]) {
 // Crible d'Ératosthène.
 method(int[]) primes(limit: int) {
     var composite: bool[] = [];
-    for (var i = 0; i <= limit; i++) {
+    for (let i in 0..limit) {
         composite.push(false);
     }
     let found: int[] = [];
-    for (var i = 2; i <= limit; i++) {
+    for (let i in 2..limit) {
         if (composite[i]) {
             continue;
         }
@@ -48,6 +48,11 @@ method main() {
     let other = scores.copy();
     same.push(99);
     println("scores : ${scores.length}, copie : ${other.length}");
+
+    // pushAll ajoute tout un tableau, ou une suite, au même ; « + » en fait un nouveau.
+    other.pushAll([50, 60]);
+    println("${other}, puis ${[0] + other + [100]}");
+    println([[1, 2], [3], []].flatten());
 
     let team = [Player("Épona", 100), Player("Jolly", 80)];
     for (let player in team) {

@@ -14,7 +14,7 @@ method main() {
     let j: int[] = ["a": 1]; //! « int[] » attendu, « int[string] » reçu
     let k: int[string] = ["a": 2.5]; //! valeur de dictionnaire : « int » attendu, « double » reçu
     let l: int[string] = [1: 2]; //! clé de dictionnaire : « string » attendu, « int » reçu
-    for (let u, v in [1, 2]) {} //! seul un dictionnaire se parcourt avec deux variables, pas « int[] »
+    for (let u, v in ["b"]) { u = 1; let w: int = v; } //! n'est pas modifiable | variable « w » : « int » attendu, « string » reçu
     for (let u, u in ["k": 1]) {} //! « u »
     for (let u, v in ["k": 1]) { u = "a"; } //! n'est pas modifiable
     let m = ["k": K {}];

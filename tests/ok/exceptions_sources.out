@@ -1,0 +1,30 @@
+champ : Vide { }
+défaut : Vide { }
+constructeur : Vide { }
+texte : Vide { }
+texte seul : Vide { }
+contenu : Vide { }
+3
+interface : Vide { }
+fonction : Vide { }
+0
+élément : Vide { }
+autre : Vide { }
+relance : Vide { }
+  corps
+finally : Vide { }
+rien : passe
+plus tard : Autre { }
+compté
+arrêté à 2
+de même à 2
+compté
+texte 0
+remplacé : passe
+remplacé : Autre { }
+  encore là : local
+local
+  parti
+intérieur
+gardé : Vide { }
+a!

@@ -1,0 +1,10 @@
+✗ paire
+    essais/generiques.gp:8 : check(Paire { a: 1, b: 2 }.retourne() == Paire { a: 1, b: 2 })
+    à gauche : Paire { a: 2, b: 1 }
+    à droite : Paire { a: 1, b: 2 }
+✓ pile
+✗ plus grand
+    essais/generiques.gp:17 : check(plusGrand(['a', 'z']) == 'y')
+    à gauche : 'z'
+    à droite : 'y'
+1 test réussi, 2 échecs

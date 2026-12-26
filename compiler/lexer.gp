@@ -2,14 +2,40 @@
 import source;
 import token;
 
+// Un ${ ouvert, et le texte dont il fait partie.
+struct Insert {
+    start: int;
+    braces: int;        // accolades { encore ouvertes dedans
+    block: Block?;      // null dans une chaîne d'une seule ligne
+}
+
+// Un texte entre """, sur plusieurs lignes. Le décalage à retirer de chacune n'est connu qu'aux """ de fin.
+class Block {
+    let open: int;                  // position des """ de début
+    let parts: BlockPart[] = [];
+    var hasError: bool = false;     // une seule erreur par texte : les suivantes en découlent souvent
+}
+
+// Ce qui va dans un même jeton StringText.
+struct BlockPart {
+    token: Token;
+    lines: BlockLine[];
+}
+
+struct BlockLine {
+    start: int;
+    margin: string?;    // espaces et tabulations au début de la ligne ; null pour la suite d'une ligne après un ${...}
+    isBlank: bool;      // rien après la marge
+    text: string;
+}
+
 class Lexer {
     let source: Source;
     let text: string;
     let keywords: Kind[string] = keywordTable();
     let symbols: Kind[string] = symbolTable();
     let tokens: Token[] = [];
-    // Une entrée par ${ ouvert : nombre d'accolades { encore ouvertes dedans.
-    let inserts: int[] = [];
+    let inserts: Insert[] = [];
     var pos: int = 0;
 
     constructor(source: Source) {
@@ -37,6 +63,7 @@ class Lexer {
             if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { pos++; }
             else if (c == '/' && peek(1) == '/') { skipLine(); }
             else if (c == '/' && peek(1) == '*') { skipBlock(); }
+            else if (atQuotes()) { openBlock(); }
             else if (c == '"') {
                 pos++;
                 add(Kind.StringStart, pos - 1);
@@ -207,7 +234,14 @@ class Lexer {
             let c = peek(0);
             if (atEnd() || c == '\n') {
                 source.error(open, 1, "chaîne non terminée : « \" » manquant");
-                while (inserts.length > 0) { inserts.pop(); }
+                while (inserts.length > 0) {
+                    let block = inserts.pop().block;
+                    if (block != null) { // la suite de ce texte n'est pas du code
+                        block.hasError = true;
+                        readBlock(block, false);
+                        return;
+                    }
+                }
                 return;
             }
             if (c == '"' || (c == '$' && peek(1) == '{')) {
@@ -222,7 +256,7 @@ class Lexer {
                 } else {
                     pos += 2;
                     add(Kind.InsertStart, pos - 2);
-                    inserts.push(0);
+                    inserts.push(Insert { start: pos - 2, braces: 0, block: null });
                 }
                 return;
             }
@@ -234,6 +268,150 @@ class Lexer {
                 content += c;
                 pos++;
             }
+        }
+    }
+
+    // --- Textes sur plusieurs lignes ---
+
+    method(bool) atQuotes() { return peek(0) == '"' && peek(1) == '"' && peek(2) == '"'; }
+    method(bool) atInsert() { return peek(0) == '$' && peek(1) == '{'; }
+
+    // Une fin de ligne à cette distance ? Celles de Windows deviennent un simple \n.
+    method(bool) atLineEnd(offset: int) {
+        return peek(offset) == '\n' || peek(offset) == '\r' && peek(offset + 1) == '\n';
+    }
+
+    method skipBlanks() {
+        while (peek(0) == ' ' || peek(0) == '\t') { pos++; }
+    }
+
+    method blockError(block: Block, start: int, length: int, message: string) {
+        if (!block.hasError) { source.error(start, length, message); }
+        block.hasError = true;
+    }
+
+    method openBlock() {
+        let block = Block { open: pos };
+        pos += 3;
+        skipBlanks();
+        let isOpening = atEnd() || atLineEnd(0);
+        if (!isOpening && inserts.length > 0) {
+            let insert = inserts.last();
+            if (insert.block != null) { // ce sont plutôt les """ de fin du texte autour
+                source.error(insert.start, 2, "interpolation « \${ » non terminée : « } » manquant");
+                inserts.pop();
+                add(Kind.StringEnd, block.open);
+                return;
+            }
+        }
+        if (!isOpening) { blockError(block, pos, 1, "après « \"\"\" », le texte commence à la ligne suivante"); }
+        tokens.push(Token { kind: Kind.StringStart, start: block.open, length: 3 });
+        if (atLineEnd(0)) {
+            skipLineEnd();
+            readBlock(block, true);
+        } else {
+            readBlock(block, false);
+        }
+    }
+
+    method skipLineEnd() { pos += if (peek(0) == '\r') 2 else 1; }
+
+    // Lit un texte jusqu'aux """ de fin ou jusqu'à un ${. `atLine` : la position est au début d'une ligne.
+    method readBlock(block: Block, atLine: bool) {
+        let start = pos;
+        let lines: BlockLine[] = [];
+        var isLine = atLine;
+        while (true) {
+            let from = pos;
+            var margin: string? = null;
+            if (isLine) {
+                skipBlanks();
+                let indent = text.substring(from, pos);
+                if (atQuotes()) {
+                    endPart(block, start, from, lines);
+                    finishBlock(block, indent);
+                    closeBlock();
+                    return;
+                }
+                margin = indent;
+            }
+            let isBlank = atLineEnd(0);
+            lines.push(BlockLine {
+                start: from, margin: margin, isBlank: isBlank, text: readBlockText(block)
+            });
+            if (atLineEnd(0)) {
+                skipLineEnd();
+                isLine = true;
+                continue;
+            }
+            if (atEnd()) {
+                blockError(block, block.open, 3, "texte non terminé : « \"\"\" » manquant");
+                while (inserts.length > 0) { inserts.pop(); }
+                return;
+            }
+            endPart(block, start, pos, lines);
+            if (atInsert()) {
+                inserts.push(Insert { start: pos, braces: 0, block: block });
+                pos += 2;
+                add(Kind.InsertStart, pos - 2);
+            } else {
+                blockError(block, pos, 3, "les « \"\"\" » de fin se placent seuls au début d'une ligne ; "
+                    + "pour les écrire dans le texte : \\\"\"\"");
+                closeBlock();
+            }
+            return;
+        }
+    }
+
+    // La suite de la ligne, jusqu'à sa fin, un ${ ou des """.
+    method(string) readBlockText(block: Block) {
+        var content = "";
+        while (!atEnd() && !atLineEnd(0) && !atInsert() && !atQuotes()) {
+            let c = peek(0);
+            if (c == '\\' && atLineEnd(1)) {
+                blockError(block, pos, 1, "« \\ » en fin de ligne ; pour écrire ce signe : \\\\");
+                pos++;
+            } else if (c == '\\') {
+                let escaped = readEscape();
+                if (escaped != null) { content += escaped; }
+            } else {
+                checkEncoding(c);
+                content += c;
+                pos++;
+            }
+        }
+        return content;
+    }
+
+    method endPart(block: Block, start: int, end: int, lines: BlockLine[]) {
+        if (end == start) { return; }
+        let token = Token { kind: Kind.StringText, start: start, length: end - start };
+        tokens.push(token);
+        block.parts.push(BlockPart { token: token, lines: lines });
+    }
+
+    method closeBlock() {
+        pos += 3;
+        add(Kind.StringEnd, pos - 3);
+    }
+
+    // Retire de chaque ligne le décalage des """ de fin. Une ligne vide peut être plus courte.
+    method finishBlock(block: Block, indent: string) {
+        for (let part in block.parts) {
+            var content = "";
+            for (let i, line in part.lines) {
+                let margin = line.margin;
+                if (margin != null && i > 0) { content += '\n'; }
+                if (margin != null && margin.startsWith(indent)) {
+                    content += margin.substring(indent.length);
+                } else if (margin != null && !line.isBlank) {
+                    blockError(block, line.start, margin.length, if (indent.startsWith(margin))
+                        "cette ligne est moins décalée que les « \"\"\" » de fin ; déplacez-la vers la droite, ou eux vers la gauche"
+                        else "cette ligne et les « \"\"\" » de fin ne sont pas décalés par les mêmes espaces et tabulations");
+                }
+                content += line.text;
+            }
+            part.token.text = content;
         }
     }
 
@@ -282,6 +460,18 @@ class Lexer {
         var kind = if (pos + 2 <= text.length) symbols[text.substring(pos, pos + 2)] else null;
         if (kind != null) {
             pos += 2;
+            if (kind == Kind.Otherwise && peek(0) == '=') {
+                pos++;
+                kind = Kind.OtherwiseAssign;
+            }
+            if (kind == Kind.ShiftLeft && peek(0) == '=') {
+                pos++;
+                kind = Kind.ShiftLeftAssign;
+            }
+            if (kind == Kind.To && peek(0) == '<') {
+                pos++;
+                kind = Kind.Until;
+            }
             add(kind, start);
             return;
         }
@@ -294,15 +484,15 @@ class Lexer {
         }
         if (inserts.length > 0) {
             let last = inserts.length - 1;
-            if (kind == Kind.LeftBrace) { inserts[last] += 1; }
+            if (kind == Kind.LeftBrace) { inserts[last].braces += 1; }
             if (kind == Kind.RightBrace) {
-                if (inserts[last] == 0) { // cette accolade ferme le ${
-                    inserts.pop();
+                if (inserts[last].braces == 0) { // cette accolade ferme le ${
+                    let block = inserts.pop().block;
                     add(Kind.InsertEnd, start);
-                    readString(start);
+                    if (block != null) { readBlock(block, false); } else { readString(start); }
                     return;
                 }
-                inserts[last] -= 1;
+                inserts[last].braces -= 1;
             }
         }
         add(kind, start);
@@ -310,8 +500,7 @@ class Lexer {
 }
 
 private method(string) unexpected(c: char) {
-    let hex = "0123456789ABCDEF";
-    if (c < ' ') { return "octet inattendu 0x${hex[int(c) / 16]}${hex[int(c) % 16]}"; }
+    if (c < ' ') { return "octet inattendu 0x${int(c).toHex(2).toUpper()}"; }
     return match (c) {
         '“', '”', '«', '»' => "guillemet typographique ; utilisez \" pour les chaînes";
         '\u{A0}', '\u{202F}' => "espace insécable dans le code ; utilisez un espace normal";
@@ -322,15 +511,20 @@ private method(string) unexpected(c: char) {
 
 // --- Caractères ---------------------------------------------------------------------
 
-private method(bool) isDigit(c: char) { return c >= '0' && c <= '9'; }
+method(bool) isDigit(c: char) { return c >= '0' && c <= '9'; }
 
 // Valeur d'un chiffre en base 16 ; -1 si ce n'en est pas un.
 private method(int) hexValue(c: char) {
-    if (isDigit(c)) { return int(c) - int('0'); }
-    if (c >= 'a' && c <= 'f') { return int(c) - int('a') + 10; }
-    if (c >= 'A' && c <= 'F') { return int(c) - int('A') + 10; }
-    return -1;
+    return match (c) {
+        '0'..'9' => int(c) - int('0');
+        'a'..'f' => int(c) - int('a') + 10;
+        'A'..'F' => int(c) - int('A') + 10;
+        else => -1;
+    };
 }
+
+// Une lettre ou un chiffre d'un nom.
+method(bool) isInName(c: char) { return isLetter(c) || isDigit(c); }
 
 // Les lettres accentuées et non latines sont acceptées dans un nom ; les espaces spéciaux et la
 // ponctuation typographique (guillemets courbes...) ne le sont pas.

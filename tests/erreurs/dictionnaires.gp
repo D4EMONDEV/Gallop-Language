@@ -12,6 +12,6 @@ method main() {
     ages.get("a", null); //! valeur par défaut de « get »
     ages.contains(1); //! clé de « contains » : « string » attendu
     ages.truc(); //! « int[string] » n'a pas de méthode « truc »
-    println(ages); //! ne peut pas être affichée
+    println(ages["a"]); //! ne peut pas être affichée ; testez d'abord
     println(ages.keys); //! « keys » est une méthode
 }

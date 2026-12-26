@@ -1,0 +1,77 @@
+champs
+  sans limite
+  13 true
+  Max est encore là
+  au revoir Max
+  ami Zoé
+  au revoir Zoé
+enchaîne
+  au revoir Ana
+  court ou absent
+  Ana et Bob
+  au revoir Bob
+  au revoir Ana
+  4 2
+  sinon 10
+  vide
+  au revoir x
+  passe x
+  au revoir x
+  au revoir ok
+  trouvé ok rien
+boucles
+  32  16  8  4  2  1
+  d
+  reste c
+  au revoir tour 0
+  tour 1
+  au revoir tour 1
+  au revoir tour 2
+  garde 11
+  garde 5
+  garde 2
+valeurs
+  10 -1
+  DEVISE 3 DE LÉA
+  au revoir origine
+  origine
+  4
+  12
+  Point { x: 1, y: 2, nom: "origine" }
+  au revoir Léa
+erreurs
+  devise 1 de essai 1 ok 2
+  au revoir essai 1
+  au revoir essai 2
+  sinon
+  au revoir essai 3
+  trop : 3
+  au revoir essai 4
+  trop : 4
+  au revoir sauvé 2
+  sauvé 2
+  tout : 3
+  au revoir v1
+  au revoir v2
+  non devise 1 de v2ok 2
+  au revoir v3
+  trop : 3
+rangée
+  Léo 1
+  Léo 2
+  personne
+  Léo
+  au revoir Léo
+  Zoé Max
+  Léo 1
+  Léo 2
+  LéoZoé
+  Léo
+  au revoir Léo
+  au revoir Zoé
+  au revoir Max
+suivi
+  3 3
+  abc!
+  dehors
+  dehors

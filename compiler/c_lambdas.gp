@@ -3,6 +3,7 @@
 // Chacune devient une fonction C et un objet gp_func qui garde les variables utilisées. Une variable qui ne change
 // jamais y est copiée. Une « var » est partagée : elle vit alors dans une boîte, un petit objet du tas, et se lit comme
 // un champ d'objet, car n'importe quel appel peut la modifier.
+import c_copy;
 import c_output;
 import c_statements;
 import c_writer;
@@ -18,7 +19,7 @@ class Lambdas {
         let isKeeping = l.captures.length > 0 || l.usesThis;
         writeFunction(v, l, name, isKeeping);
         if (!isKeeping) { // rien à garder : un seul objet suffit
-            w.lambdaTypes.write("static gp_func ${name}_value = {{GP_IMMORTAL, 1, &${name}_type}, "
+            w.lambdaTypes.write("static gp_func ${name}_value = {{GP_IMMORTAL, GP_WEAK, &${name}_type}, "
                 + "(void (*)(void))${name}_code};");
             return Code { text: "(&${name}_value)" };
         }
@@ -29,7 +30,8 @@ class Lambdas {
         w.emit("${name} *${f} = gp_alloc(sizeof(${name}), &${name}_type);");
         w.emit("${f}->base.code = (void (*)(void))${name}_code;");
         if (l.usesThis) {
-            w.emit("gp_retain(self);");
+            w.become();
+            w.retain(w.self!, "self");
             w.emit("${f}->self = self;");
         }
         for (let c in l.captures) {
@@ -64,14 +66,25 @@ class Lambdas {
         let temps = w.temps;
         let locals = w.locals;
         let inConstructor = w.inConstructor;
+        let isPart = w.isPart;
+        let scope = w.scope;
+        let buffers = w.buffers;
+        let caught = w.caught;
+        let outerResult = w.result;
         w.temps = [];
         w.locals = [];
         w.inConstructor = false;
+        w.isPart = false;
+        w.scope = null;
+        w.buffers = [];
+        w.caught = [];
+        w.result = if (isVoid(result)) null else result;
 
         w.out = w.lambdaTypes;
         if (isKeeping) { writeKept(l, name); }
         let label = quotedC("fonction (${w.here.path}:${w.lineOf(v.span)})");
-        w.emit("static gp_type ${name}_type = {${label}, ${if (isKeeping) "${name}_drop" else "NULL"}, 0};");
+        let ending = if (isKeeping) CopyWriter { writer: w }.describe(name, "${name}_remap") else "";
+        w.emit("static gp_type ${name}_type = {${label}, ${if (isKeeping) "${name}_drop" else "NULL"}, 0${ending}};");
         let header = "static ${w.names.type(result)}${name}_code(${params(l)})";
         w.emit("${header};");
         w.infos.push(name);
@@ -81,7 +94,7 @@ class Lambdas {
         w.emit("${header} {");
         code.indent();
         // Les variables gardées sont empruntées à la fonction, que l'appelant garde en vie.
-        if (l.usesThis) { w.emit("${w.names.symbol(w.owner!)} *self = ((${name} *)env)->self;"); }
+        if (l.usesThis) { w.emit("${w.names.type(w.self!)}self = ((${name} *)env)->self;"); }
         for (let c in l.captures) { w.emit("${captured(c)} = ((${name} *)env)->${w.names.variable(c)};"); }
         let block = l.statements;
         if (block != null) {
@@ -98,6 +111,11 @@ class Lambdas {
         w.temps = temps;
         w.locals = locals;
         w.inConstructor = inConstructor;
+        w.isPart = isPart;
+        w.scope = scope;
+        w.buffers = buffers;
+        w.caught = caught;
+        w.result = outerResult;
     }
 
     method writeBody(body: Value, result: Type) {
@@ -123,20 +141,32 @@ class Lambdas {
         w.emit("typedef struct {");
         w.out.indent();
         w.emit("gp_func base;");
-        if (l.usesThis) { w.emit("${w.names.symbol(w.owner!)} *self;"); }
+        if (l.usesThis) { w.emit("${w.names.type(w.self!)}self;"); }
         for (let c in l.captures) { w.emit("${captured(c)};"); }
         w.out.unindent();
         w.emit("} ${name};");
         w.emit("static void ${name}_drop(void *object) {");
         w.out.indent();
         w.emit("${name} *f = object;");
-        if (l.usesThis) { w.emit("gp_release(f->self);"); }
-        for (let c in l.captures) {
+        let kept = l.captures.copy();
+        kept.sortBy(c => -c.number); // la dernière déclarée d'abord, comme à la fin d'un bloc
+        for (let c in kept) {
             let field = "f->${w.names.variable(c)}";
             if (c.isShared) { w.emit("gp_release(${field});"); } else { w.release(c.type, field); }
         }
+        if (l.usesThis) { w.release(w.self!, "f->self"); }
         w.out.unindent();
         w.emit("}");
+        if (!w.hasTasks) { return; }
+        let copies = CopyWriter { writer: w };
+        copies.open("static void ${name}_remap(gp_copier *c, void *object)");
+        w.emit("${name} *f = object;");
+        if (l.usesThis) { copies.remap(w.self!, "f->self", false); }
+        for (let c in l.captures) {
+            let field = "f->${w.names.variable(c)}";
+            if (c.isShared) { w.emit("${field} = gp_copy_object(c, ${field});"); } else { copies.remap(c.type, field, false); }
+        }
+        copies.close();
     }
 
     // La boîte où vit une variable partagée.
@@ -154,8 +184,14 @@ class Lambdas {
             w.out.unindent();
             w.emit("}");
         }
+        let copies = CopyWriter { writer: w };
+        if (w.hasTasks) {
+            copies.open("static void ${name}_remap(gp_copier *c, void *object)");
+            copies.remap(x.type, "((${name} *)object)->value", x.isWeak);
+            copies.close();
+        }
         w.emit("static gp_type ${name}_type = {${quotedC("variable ${x.name}")}, "
-            + "${if (isCounted) "${name}_drop" else "NULL"}, 0};");
+            + "${if (isCounted) "${name}_drop" else "NULL"}, 0${copies.describe(name, "${name}_remap")}};");
         w.infos.push(name);
         w.out = out;
     }

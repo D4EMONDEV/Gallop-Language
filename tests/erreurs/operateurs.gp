@@ -10,7 +10,7 @@ method main() {
     let n = 5.0 % 2; //! ne s'applique qu'aux int
     let o = 1 / 0; //! division par zéro
     let p = "a" < "b"; //! « < » ne s'applique pas
-    let q = S { x: 1 } == S { x: 1 }; //! « == » ne s'applique pas
+    let q = S { x: 1 } < S { x: 1 }; //! « < » ne s'applique pas
     let r: float = 1e300; //! trop grand pour le type float
     let s = int("5"); //! conversion impossible
     let t = bool(1); //! conversion impossible

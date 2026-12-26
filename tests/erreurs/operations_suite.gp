@@ -3,6 +3,7 @@ class J { let nom: string; var score: int; }
 method suite(js: J[], t: int[], n: int?[]) {
     t.insert(1, "a"); //! valeur de « insert » : « int » attendu, « string » reçu
     t.remove(1); //! utilisez removeAt(position)
+    t.clear(1); //! « clear » attend 0 argument, 1 reçu
     t.removeAt(); //! « removeAt » attend 1 argument, 0 reçu : removeAt(position)
     t.join(","); //! « join » assemble des string, pas des « int » ; convertissez-les d'abord : map(x => string(x))
     js.join(","); //! « join » assemble des string, pas des « J »

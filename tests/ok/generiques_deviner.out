@@ -1,0 +1,44 @@
+Paire { a: 1, b: "x" }
+true
+true
+Un(3)
+false
+Un(3.0)
+false
+true
+[Rien, Un(2)]
+[Un(1), Rien]
+Rien
+Un('c')
+4
+Pile[1, 2]
+7
+ab
+3.0
+[1.0, 2.5]
+[1.0, 2.0]
+1
+entier 3
+générique a
+générique 3
+générique 2.5
+2
+[2, 3]
+Un("z")
+123
+6.5
+9
+[1, 2]
+["a", "b"]
+2
+Grille { cases: [1.0, 2.0, 3.0] }
+1
+Pile[4]
+["a": Pile[4], "b": Pile[]]
+Rien
+6
+Rien
+2
+5
+true false
+[true, true]

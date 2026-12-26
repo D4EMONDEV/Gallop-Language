@@ -1,32 +1,32 @@
-interface Couleur { } //! « interface » est réservé
+abstract Panne { } //! « class » attendu après « abstract »
 method(int) f(int a) { return 1; } //! un paramètre s'écrit « a: int »
 
 struct S {
-    var x: int; //! sans « var »
+    var x: int; //! un champ de struct s'écrit « nom: type; », sans « var »
     y: int;
 }
 
 class C {
-    x: int; //! « let », « var », « method » ou « constructor » attendu
-    private var y: int; //! il n'existe pas encore pour les membres d'une classe
+    x: int; //! « let », « var », « method », « constructor » ou « destructor » attendu dans une classe
+    let private y: int; //! « private » est un mot-clé et ne peut pas servir de nom
     let z: int;
 }
 
 method main() {
     let x = 5 //! « ; » attendu à la fin de l'instruction
     let y = ; //! expression attendue
-    let class = 1; //! est un mot-clé
+    let class = 1; //! « class » est un mot-clé et ne peut pas servir de nom
 }
 
 method autre() {
     if (x = 5) {} //! une comparaison s'écrit « == »
     if x { } //! « ( » attendu après « if »
     println("${}"); //! interpolation vide
-    f(1, 2; //! « ) » attendu
-    try { } //! « try » est réservé
+    f(1, 2; //! « ) » attendu après les arguments
+    extends Panne; //! expression attendue
     let ok = 1;
 }
 
 method imbriquee() {
     if (true) {
-method apres() { } //! il manque sans doute « } »
+method apres() { } //! « method » dans le corps d'une méthode ; il manque sans doute « } » avant

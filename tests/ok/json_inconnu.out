@@ -1,0 +1,36 @@
+Zoé
+inconnu
+true
+true
+9
+-1
+15.5
+2.0
+-1
+1.2345678901234567e+19
+false
+true
+true
+true
+null
+{"joueurs":[{"nom":"Zoé","age":12,"note":15.5},{"nom":"Luc","age":9.0,"actif":false}],"total":2,"grand":1.2345678901234567e+19,"rond":3.0,"rien":null}
+2
+- Zoé : {"nom":"Zoé","age":12,"note":15.5}
+- Luc : {"nom":"Luc","age":9.0,"actif":false}
+nom = "Zoé"
+age = 12
+note = 15.5
+0 0
+10
+Joueur { nom: "Zoé", age: 12 }
+21
+true
+{
+  "nom": "Zoé",
+  "age": 12,
+  "note": 15.5
+}
+{"nom":"Max","x":2.0,"n":2,"age":7}
+entier 7
+Reponse { ok: true, donnees: [1,"a"] }
+{"ok":true,"donnees":null}

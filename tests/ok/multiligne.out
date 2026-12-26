@@ -1,0 +1,23 @@
+[Usage : jeu [nom]|  -h   cette aide] 35
+[au bord|  décalé] 16
+[] 0
+[une seule] 9
+[] 0
+[|] 1
+[fin de ligne|] 13
+[a|||    b|  ] 12
+[espaces_à_la_fin__] 18
+[tabulation|>plus] 16
+[  plus à droite|au bord] 23
+["oui" ""non"" et """ enfin ' "|"] 32
+[|>/ 🐎 $ $ {x} // pas un commentaire /* non plus|  décalé /] 58
+[été 🐎|日本 é] 10
+[Zoé|Zoé42|  5 ans, grand P { x: 4 }|Zoé||fin Zoé] 48
+[Zoé! suite|a b } " c 2, 4, 6] 28
+[dehors dedans Zoé|  plus dehors] 31
+[simple double simple] 20
+[abc] 3
+true
+trouvé
+["clé": 1]
+Fin.

@@ -14,23 +14,15 @@ method(string) evalue(ligne: string) {
     if (morceaux.length != 3) {
         return "écrivez : nombre opération nombre";
     }
-    let a = morceaux[0].toDouble();
-    let b = morceaux[2].toDouble();
-    if (a == null || b == null) {
-        return "ce n'est pas un nombre";
+    if (let a = morceaux[0].toDouble() && let b = morceaux[2].toDouble()) {
+        return if (let resultat = calcule(a, morceaux[1], b)) "= ${resultat}" else "calcul impossible";
     }
-    let resultat = calcule(a, morceaux[1], b);
-    if (resultat == null) {
-        return "calcul impossible";
-    }
-    return "= ${resultat}";
+    return "ce n'est pas un nombre";
 }
 
 method main() {
-    var ligne = readLine("> ");
-    while (ligne != null && ligne != "") {
+    while (let ligne = readLine("> ") && ligne != "") {
         println(evalue(ligne));
-        ligne = readLine("> ");
     }
     println("Au revoir !");
 }

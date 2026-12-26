@@ -8,7 +8,8 @@ method main() {
     println(n + 1); //! peut être null ; testez-la d'abord
     println(n); //! ne peut pas être affichée ; testez d'abord qu'elle n'est pas null
     f(n); //! mais cette valeur peut être null
-    if (n == 5) {} //! peut être null ; testez-la d'abord
+    if (n > 5) {} //! peut être null ; testez-la d'abord
+    if (n == "5") {} //! « == » ne s'applique pas à « int? » et « string »
     let s = readLine();
     println(s.length); //! peut être null
     println(s.trim()); //! peut être null

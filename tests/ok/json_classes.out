@@ -1,0 +1,36 @@
+[{"nom":"Rex","nb-os":2},{"nom":"Tom","vies":3}]
+{"nom":"Rex","nb-os":2}
+{"nom":"Zoé","solde":0}
+Max 5 ["c"] true 7 ouaf
+{"contenu":"a","suite":{"contenu":"b","suite":null}}
+[{"contenu":[1],"suite":null},{"contenu":[],"suite":null}]
+adieu B
+adieu A
+JsonError : « [2].nb-os » devrait être un int, pas true
+{"nom":"E","nb-os":2}
+adieu E
+JsonError : « suite.contenu » devrait être un texte, pas 3
+adieu F
+{"contenu":{"nom":"G","nb-os":2},"suite":null}
+adieu G
+adieu H
+{"a":{"nom":"J","nb-os":2},"b":{"nom":"I","nb-os":2}}
+adieu I
+adieu J
+adieu K
+adieu L
+JsonError : « a » devrait être un objet { }, pas 3
+{"nom":"x","n":3}
+(un calcul)
+Panne : valeur de départ
+JsonError : « nom » est absent
+(un calcul)
+Panne : valeur de départ
+(un calcul)
+Panne : valeur de départ
+{"Noeud":{"valeur":1,"suite":{"Noeud":{"valeur":2,"suite":"Fin"}}}}
+plus de 1000 niveaux imbriqués : cette valeur se contient sans doute elle-même
+1981
+caractère 1 : une valeur est attendue, pas « trois »
+adieu Max
+adieu Rex

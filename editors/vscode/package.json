@@ -1,0 +1,67 @@
+{
+    "name": "gallop",
+    "displayName": "Gallop",
+    "description": "Pour le langage Gallop : couleurs, erreurs et corrections pendant la frappe, survol, définition, utilisations, renommage, plan, complétion, boutons Lancer et Tester",
+    "version": "0.1.0",
+    "publisher": "gallop",
+    "private": true,
+    "engines": { "vscode": "^1.80.0" },
+    "categories": ["Programming Languages", "Snippets"],
+    "main": "./extension.js",
+    "activationEvents": ["workspaceContains:**/*.gp"],
+    "capabilities": {
+        "untrustedWorkspaces": {
+            "supported": "limited",
+            "description": "Les couleurs marchent partout. Le reste lance le programme gallop : il attend que vous fassiez confiance au dossier.",
+            "restrictedConfigurations": ["gallop.path"]
+        }
+    },
+    "contributes": {
+        "languages": [
+            {
+                "id": "gallop",
+                "aliases": ["Gallop", "gallop"],
+                "extensions": [".gp"],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            { "language": "gallop", "scopeName": "source.gallop", "path": "./syntaxes/gallop.tmLanguage.json" }
+        ],
+        "snippets": [
+            { "language": "gallop", "path": "./snippets.json" }
+        ],
+        "commands": [
+            { "command": "gallop.run", "title": "Lancer ce programme", "category": "Gallop", "icon": "$(play)" },
+            { "command": "gallop.test", "title": "Lancer les tests de ce fichier", "category": "Gallop", "icon": "$(beaker)" },
+            { "command": "gallop.restart", "title": "Relancer l'assistance de l'éditeur", "category": "Gallop" }
+        ],
+        "menus": {
+            "editor/title/run": [
+                { "command": "gallop.run", "when": "resourceLangId == gallop", "group": "navigation@1" },
+                { "command": "gallop.test", "when": "resourceLangId == gallop", "group": "navigation@2" }
+            ],
+            "commandPalette": [
+                { "command": "gallop.run", "when": "editorLangId == gallop" },
+                { "command": "gallop.test", "when": "editorLangId == gallop" }
+            ]
+        },
+        "configuration": {
+            "title": "Gallop",
+            "properties": {
+                "gallop.path": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "machine-overridable",
+                    "markdownDescription": "Le chemin du programme `gallop`. Vide : celui du `PATH`, sinon `~/.local/bin/gallop`."
+                },
+                "gallop.showTypes": {
+                    "type": "boolean",
+                    "default": true,
+                    "scope": "resource",
+                    "markdownDescription": "Affiche en gris les types qui ne sont pas écrits : `let total = calcule();` montre `: int`."
+                }
+            }
+        }
+    }
+}

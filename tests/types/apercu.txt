@@ -1,132 +1,1698 @@
 fichier apercu.gp, module apercu
+  voit Couleur de apercu.gp
   voit Forme de apercu.gp
   voit P de apercu.gp
+  voit Pas de apercu.gp
+  voit Grille de apercu.gp
+  voit Animal de apercu.gp
+  voit Nageur de apercu.gp
+  voit Chien de apercu.gp
+  voit Chat de apercu.gp
+  voit Bavard de apercu.gp
+  voit Pie de apercu.gp
+  voit Muet de apercu.gp
+  voit Porte de apercu.gp
+  voit Banque de apercu.gp
+  voit Feu de apercu.gp
+  voit Duo<A, B> de apercu.gp
+  voit Peut<T> de apercu.gp
+  voit Source<T> de apercu.gp
+  voit Texte de apercu.gp
+  voit Tas<T> de apercu.gp
+  voit Panne de apercu.gp
+  voit Refus<T> de apercu.gp
+  voit Bete de apercu.gp
+  voit Bruit de apercu.gp
+  voit Lion de apercu.gp
+  voit Lionceau de apercu.gp
+  voit Tiroir<T> de apercu.gp
+  voit Coffre de apercu.gp
+  voit FILE de apercu.gp
+  voit div_t de apercu.gp
+  voit Coin de apercu.gp
+  voit Noeud de apercu.gp
+  voit Plat de apercu.gp
+  voit DateTime de Gallop
+  voit COTE de apercu.gp
+  voit DEMI de apercu.gp
+  voit COULEURS de apercu.gp
+  voit FONDS de apercu.gp
+  voit M_PI de apercu.gp
+  voit INFINITY de apercu.gp
+  voit animaux(c: Chien, a: Animal) => void de apercu.gp
+  voit secours(p: P?, n: int?, d: double[string]) => double de apercu.gp
+  voit bavards(p: Pie, b: Bavard) => void de apercu.gp
+  voit suites(t: string[], d: int[string], c: char) => void de apercu.gp
   voit estPair(x: int) => bool de apercu.gp
   voit main() => void de apercu.gp
-enum Forme 1:6+5
-  cas Rond 1:14+4
-    donnée r: double 1:19+1
-  cas Vide 1:31+4
-class P avec références 2:7+1
-  champ nom: string 3:9+3
-    interpolation : string 3:23+9
-      texte "a" : string 3:23+3
-      caractère 98 : char 3:29+3
-  champ n: float 4:9+1
-    décimal 2.0 : float 4:20+1
-  f(x: int) => int 5:17+1
-    bloc 5:39+1
-      return 5:29+8
-        variable x 5:19+1 : int 5:36+1
-  essai() => void 6:12+5
-    bloc 15:5+1
-      var total: int, partagée 7:13+5
-        entier 0 : int 7:21+1
-      let g: (int) => int 8:13+1
-        fonction avec this : (int) => int 8:17+1
-          paramètre x: int 8:17+1
-          appel .f(x: int) => int : int 8:17+1
-            this : P 8:17+1
-            variable x 8:17+1 : int 8:17+1
-      let h: double[] 9:13+1
-        appel intégré map : double[] 9:17+24
-          tableau : double[] 9:17+8
-            décimal 3.0 : double 9:18+1
-            décimal 4.5 : double 9:21+3
-          fonction : double 9:30+10
-            paramètre x: double 9:30+1
-            binaire * : double 9:35+5
-              variable x 9:30+1 : double 9:35+1
-              décimal 2.0 : double 9:39+1
-      expression 10:9+29
-        appel intégré sort : void 10:9+29
-          appel intégré filter : int[] 10:9+22
-            tableau : int[] 10:9+6
-              entier 1 : int 10:10+1
-              entier 2 : int 10:13+1
-            fonction : bool 10:23+7
-              paramètre x: int 10:23+7
-              appel estPair(x: int) => bool de apercu.gp : bool 10:23+7
-                variable x 10:23+7 : int 10:23+7
-      let k: (int) => double? 11:13+1
-        fonction : (int) => double? 11:35+51
-          garde total 7:13+5
-          paramètre x: int 11:35+1
-          bloc 11:85+1
-            affectation + 11:42+10
-              variable total 7:13+5 : int 11:42+5
-              variable x 11:35+1 : int 11:51+1
-            return 11:54+29
-              if en valeur : double? 11:61+22
-                binaire > : bool 11:65+5
-                  variable x 11:35+1 : int 11:65+1
-                  entier 1 : int 11:69+1
-                adaptation : double? 11:72+1
-                  adaptation : double 11:72+1
-                    variable x 11:35+1 : int 11:72+1
-                null : double? 11:79+4
-      choix 12:9+5
-        match 12:9+5
-          cas Rond : Forme 12:16+13
-            décimal 1.0 : double 12:27+1
-          cas 12:33+4
-            motif Rond 12:33+7
-              donnée r: double 12:38+1
-            expression 12:44+25
-              appel intégré println : void 12:44+25
-                interpolation : string 12:52+16
-                  binaire + : double 12:52+16
-                    binaire + : double 12:52+9
-                      variable r 12:38+1 : double 12:52+1
-                      adaptation : double 12:56+5
-                        variable total 7:13+5 : int 12:56+5
-                    adaptation : double 12:64+4
-                      appel d'une valeur : int 12:64+4
-                        variable g 8:13+1 : (int) => int 12:64+1
-                        entier 1 : int 12:66+1
-          cas 12:71+4
-            motif Vide 12:71+4
-            instructions, sans suite 12:79+1
-              bloc 12:89+1
-                return 12:81+6
-      parcours 13:9+3
-        élément c: char 13:18+1
-        champ nom : string 13:23+3
-          this : P 13:23+3
-        bloc 13:82+1
-          affectation + 13:30+6
-            champ n : float 13:30+1
-              this : P 13:30+1
-            décimal 1.0 : float 13:35+1
-          if, sans suite 13:38+2
-            binaire == : bool 13:42+8
-              variable c 13:18+1 : char 13:42+1
-              caractère 97 : char 13:47+3
-            bloc 13:61+1
-              break 13:54+5
-            instructions, sans suite 13:68+1
-              bloc 13:80+1
-                continue 13:70+8
-      expression 14:9+16
-        appel .f(x: int) => int : int 14:9+16
-          this : P 14:9+4
-          longueur : int 14:16+8
-            variable h 9:13+1 : double[] 14:16+1
-estPair(x: int) => bool 17:22+7
-  bloc 17:59+1
-    return 17:40+17
-      binaire == : bool 17:47+10
-        binaire % : int 17:47+5
-          variable x 17:30+1 : int 17:47+1
-          entier 2 : int 17:51+1
-        entier 0 : int 17:56+1
-main() => void, point d'entrée 18:8+4
-  bloc 18:58+1
-    expression 18:17+22
-      appel .essai() => void : void 18:17+22
-        objet P : P 18:17+14
-          champ nom 18:21+3
-            texte "x" : string 18:26+3
-    while, sans suite 18:41+5
-      true : bool 18:48+4
-      bloc 18:56+1
+  voit change<T, U>(x: T?, f: (T) => U) => Peut<U> de apercu.gp
+  voit generiques() => void de apercu.gp
+  voit risques(p: Panne?) => int de apercu.gp
+  voit betes(b: Bete, t: Tiroir<string>?) => void de apercu.gp
+  voit cbrt(x: double) => double de apercu.gp
+  voit fclose(f: FILE?) => int de apercu.gp
+  voit parcours(f: ((int) => int)?, t: div_t[]) => void de apercu.gp
+  voit enC(f: FILE?) => void de apercu.gp
+  voit nouveautes(c: Coin, n: Noeud, b: Bavard) => void de apercu.gp
+  voit suite(p: Plat, q: Plat?, b: Bavard, cles: int[Noeud], n: Noeud, octets: int[]) => void de apercu.gp
+  voit DateTime.enMots() => string de apercu.gp
+  voit T[].dernier<T>() => T? de apercu.gp
+  voit Bavard.crie() => string de apercu.gp
+  voit Coin.pousse() => void de apercu.gp
+constante COTE: int 1:5+4
+  entier 2 : int 1:12+1
+constante DEMI: float 2:13+4
+  décimal 0.1 : float 2:27+3
+constante COULEURS: Couleur[2] 3:5+8
+  tableau : Couleur[2] 3:31+17
+    cas Bleu : Couleur 3:32+12
+    cas Bleu : Couleur 3:32+12
+constante FONDS: Couleur[2] 4:5+5
+  tableau : Couleur[2] 4:13+8
+    cas Bleu : Couleur 4:13+8
+    cas Bleu : Couleur 4:13+8
+constante M_PI: double, lue en C 153:9+4
+constante INFINITY: float, lue en C 154:9+8
+struct générique Duo<A, B> 106:8+3
+  champ a: A 106:20+1
+  champ b: B 106:26+1
+  tourne() => Duo<B, A> 106:50+6
+    bloc 106:88+1
+      return 106:61+25
+        objet Duo<B, A> : Duo<B, A> 106:68+18
+          champ a 106:74+1
+            champ b : B 106:77+1
+              this : Duo<A, B> 106:77+1
+          champ b 106:80+1
+            champ a : A 106:83+1
+              this : Duo<A, B> 106:83+1
+  jamais() => A 106:100+6
+    bloc 106:121+1
+      return 106:111+8
+        champ a : A 106:118+1
+          this : Duo<A, B> 106:118+1
+enum générique Peut<T> 107:6+4
+  cas Rien 107:16+4
+  cas Un 107:22+2
+    donnée x: T 107:25+1
+interface générique Source<T> 108:11+6
+  demande lit() => T? 108:34+3
+  taille() => int 108:53+6
+    bloc 108:74+1
+      return 108:64+8
+        entier 0 : int 108:71+1
+exception générique Refus<T> 120:11+5
+  champ valeur: T 120:22+6
+class générique Tas<T> avec références 110:7+3
+  implémente Source<T> 108:11+6
+  reçoit taille() => int de Source<T> 108:53+6
+  champ t: T[] 110:49+1
+    tableau : T[] 110:58+2
+  constructor(x: T) => Tas<T> 110:62+11
+    bloc 110:93+1
+      expression 110:82+9
+        appel intégré push : void 110:82+9
+          champ t : T[] 110:82+1
+            this : Tas<T> 110:82+1
+          variable x 110:74+1 : T 110:89+1
+  lit() => T? 110:106+3
+    bloc 110:155+1
+      return 110:114+39
+        if en valeur : T 110:121+32
+          binaire > : bool 110:125+12
+            longueur : int 110:125+8
+              champ t : T[] 110:125+1
+                this : Tas<T> 110:125+1
+            entier 0 : int 110:136+1
+          indice : T 110:139+4
+            champ t : T[] 110:139+1
+              this : Tas<T> 110:139+1
+            entier 0 : int 110:141+1
+          null : null 110:149+4
+class générique Tiroir<T> 144:7+6
+  champ x: T 144:23+1
+  constructor(x: T) => Tiroir<T> 144:29+11
+    bloc 144:61+1
+      affectation = 144:49+10
+        champ x : T 144:49+6
+          this : Tiroir<T> 144:49+4
+        variable x 144:41+1 : T 144:58+1
+  ouvre() => T 144:73+5
+    bloc 144:93+1
+      return 144:83+8
+        champ x : T 144:90+1
+          this : Tiroir<T> 144:90+1
+enum Couleur 5:6+7
+  cas Rouge 5:16+5
+  cas Bleu 5:23+4
+enum Forme 6:6+5
+  cas Rond 6:14+4
+    donnée r: double 6:19+1
+  cas Vide 6:31+4
+  vide() => bool 7:18+4
+    bloc 7:85+1
+      return 7:27+56
+        choix : bool 7:34+5
+        match 7:34+5
+          this : Forme 7:41+4
+          cas 7:49+4
+            motif Vide 7:49+4
+            true : bool 7:57+4
+          cas 7:63+4
+            motif Rond 7:63+7
+              donnée r: double 7:68+1
+            binaire == : bool 7:74+6
+              variable r 7:68+1 : double 7:74+1
+              décimal 0.0 : double 7:79+1
+  moi() => Forme 8:19+3
+    bloc 8:81+1
+      let f: () => Forme 8:31+1
+        fonction avec this : () => Forme 8:35+10
+          this : Forme 8:41+4
+      return 8:47+32
+        if en valeur : Forme 8:54+25
+          appel .vide() => bool : bool 8:58+6
+            this : Forme 8:58+4
+          this : Forme 8:66+4
+          appel d'une valeur : Forme 8:76+3
+            variable f 8:31+1 : () => Forme 8:76+1
+struct Pas 25:8+3
+  champ n: int 26:5+1
+  avance() => void, modifie la struct 27:12+6
+    bloc 27:28+1
+      affectation + 27:23+3
+        champ n : int 27:23+1
+          this : Pas 27:23+1
+        entier 1 : int 27:24+2
+  loin() => bool 28:18+4
+    bloc 28:60+1
+      return 28:27+31
+        appel intégré any : bool 28:34+24
+          tableau : int[] 28:34+3
+            champ n : int 28:35+1
+              this : Pas 28:35+1
+          fonction : bool 28:42+15
+            paramètre x: int 28:42+1
+            binaire > : bool 28:47+10
+              variable x 28:42+1 : int 28:47+1
+              champ n : int 28:51+6
+                this : Pas 28:51+4
+  deux() => void, modifie la struct 29:12+4
+    bloc 29:46+1
+      expression 29:21+8
+        appel .avance() => void : void 29:21+8
+          this : Pas 29:21+6
+      expression 29:31+13
+        appel .avance() => void : void 29:31+13
+          this : Pas 29:31+4
+struct Grille avec références 31:8+6
+  champ cases: int[2][3] 32:5+5
+    tableau rempli : int[2][3] 32:27+18
+      tableau rempli : int[3] 32:28+13
+        entier 0 : int 32:29+1
+        binaire + : int 32:32+8
+          constante COTE de apercu.gp : int 32:32+4
+          entier 1 : int 32:39+1
+      entier 2 : int 32:43+1
+  champ teinte: Couleur 33:5+6
+    indice : Couleur 33:23+18
+      constante COULEURS de apercu.gp : Couleur[2] 33:23+8
+      binaire - : int 33:32+8
+        constante COTE de apercu.gp : int 33:32+4
+        entier 1 : int 33:39+1
+  champ noms: string?[2] 34:5+4
+  pose(l: int, c: int) => void, modifie la struct 35:12+4
+    bloc 35:67+1
+      affectation + 35:35+13
+        indice : int 35:35+11
+          indice : int[3] 35:35+8
+            champ cases : int[2][3] 35:35+5
+              this : Grille 35:35+5
+            variable l 35:17+1 : int 35:41+1
+          variable c 35:25+1 : int 35:44+1
+        entier 1 : int 35:46+2
+      expression 35:50+15
+        appel intégré sort : void 35:50+15
+          indice : int[3] 35:50+8
+            champ cases : int[2][3] 35:50+5
+              this : Grille 35:50+5
+            entier 0 : int 35:56+1
+  texte() => string 36:20+5
+    bloc 36:127+1
+      return 36:30+95
+        interpolation : string 36:37+88
+          appel intégré join : string 36:37+65
+            appel intégré map : string[2] 36:37+55
+              champ cases : int[2][3] 36:37+5
+                this : Grille 36:37+5
+              fonction : string 36:47+44
+                paramètre ligne: int[3] 36:47+5
+                appel intégré join : string 36:56+35
+                  appel intégré map : string[3] 36:56+25
+                    variable ligne 36:47+5 : int[3] 36:56+5
+                    fonction : string 36:66+14
+                      paramètre x: int 36:66+1
+                      interpolation : string 36:78+1
+                        variable x 36:66+1 : int 36:78+1
+                  texte " " : string 36:87+3
+            texte "/" : string 36:98+3
+          interpolation : string 36:105+20
+            longueur : int 36:108+15
+              indice : int[3] 36:108+8
+                champ cases : int[2][3] 36:108+5
+                  this : Grille 36:108+5
+                entier 1 : int 36:114+1
+interface Animal 38:11+6
+  demande cri() => string 38:35+3
+  demande ami(a: Animal?) => Animal? 38:58+3
+interface Nageur 39:11+6
+  demande nage() => void 39:27+4
+interface Bavard 56:11+6
+  demande mot() => string 57:20+3
+  parle() => string 58:20+5
+    bloc 58:51+1
+      return 58:30+19
+        appel .cadre(t: string) => string : string 58:37+12
+          this : Bavard 58:37+5
+          appel .mot() => string : string 58:43+5
+            this : Bavard 58:43+3
+  moi() => Bavard 59:20+3
+    bloc 59:60+1
+      let f: () => Bavard 59:32+1
+        fonction avec this : () => Bavard 59:36+10
+          this : Bavard 59:42+4
+      return 59:48+10
+        appel d'une valeur : Bavard 59:55+3
+          variable f 59:32+1 : () => Bavard 59:55+1
+  cadre(t: string) => string 60:28+5
+    bloc 60:57+1
+      return 60:47+8
+        variable t 60:34+1 : string 60:54+1
+enum Feu 80:6+3
+  cas Vert 80:12+4
+  cas Rouge 80:18+5
+  static let SUR: int 80:35+3
+    entier 7 : int 80:41+1
+  static var actuel: Feu 80:55+6
+    cas Vert : Feu 80:69+8
+  est() => bool 80:92+3
+    bloc 80:123+1
+      return 80:100+21
+        binaire == : bool 80:107+14
+          this : Feu 80:107+4
+          static Feu.actuel : Feu 80:115+6
+exception Panne avec références 119:11+5
+  champ code: int 119:19+4
+  champ nom: string? 119:30+3
+    null : string? 119:45+4
+interface Bruit 138:11+5
+  demande cri() => string 138:34+3
+  fort() => bool 138:54+4
+    bloc 138:88+1
+      return 138:63+23
+        binaire > : bool 138:70+16
+          longueur : int 138:70+12
+            appel .cri() => string : string 138:70+5
+              this : Bruit 138:70+3
+          entier 3 : int 138:85+1
+class FILE, du C 159:11+4
+struct div_t, du C 164:12+5
+  champ quot: int 164:20+4
+  champ rem: int 164:31+3
+    entier 0 : int 164:42+1
+struct Coin avec références 182:8+4
+  champ x: int 182:15+1
+  champ nom: string? 182:23+3
+enum Plat avec références 202:6+4
+  cas Soupe 202:13+5
+    donnée sel: int 202:19+3
+  cas Fruit 202:30+5
+    donnée nom: string 202:36+3
+    donnée prix: double 202:49+4
+  cas Rien 202:64+4
+interface Source<char> 108:11+6
+  demande lit() => char? 108:34+3
+class P avec références 10:7+1
+  champ nom: string 11:9+3
+    interpolation : string 11:23+9
+      texte "a" : string 11:23+3
+      caractère 98 : char 11:29+3
+  champ n: float 12:9+1
+    décimal 2.0 : float 12:20+1
+  f(x: int) => int 13:17+1
+    bloc 13:39+1
+      return 13:29+8
+        variable x 13:19+1 : int 13:36+1
+  essai() => void 14:12+5
+    bloc 23:5+1
+      var total: int, partagée 15:13+5
+        entier 0 : int 15:21+1
+      let g: (int) => int 16:13+1
+        fonction avec this : (int) => int 16:17+1
+          paramètre x: int 16:17+1
+          appel .f(x: int) => int : int 16:17+1
+            this : P 16:17+1
+            variable x 16:17+1 : int 16:17+1
+      let h: double[] 17:13+1
+        appel intégré map : double[] 17:17+24
+          tableau : double[] 17:17+8
+            décimal 3.0 : double 17:18+1
+            décimal 4.5 : double 17:21+3
+          fonction : double 17:30+10
+            paramètre x: double 17:30+1
+            binaire * : double 17:35+5
+              variable x 17:30+1 : double 17:35+1
+              décimal 2.0 : double 17:39+1
+      expression 18:9+29
+        appel intégré sort : void 18:9+29
+          appel intégré filter : int[] 18:9+22
+            tableau : int[] 18:9+6
+              entier 1 : int 18:10+1
+              entier 2 : int 18:13+1
+            fonction : bool 18:23+7
+              paramètre x: int 18:23+7
+              appel estPair(x: int) => bool de apercu.gp : bool 18:23+7
+                variable x 18:23+7 : int 18:23+7
+      let k: (int) => double? 19:13+1
+        fonction : (int) => double? 19:35+51
+          garde total 15:13+5
+          paramètre x: int 19:35+1
+          bloc 19:85+1
+            affectation + 19:42+10
+              variable total 15:13+5 : int 19:42+5
+              variable x 19:35+1 : int 19:51+1
+            return 19:54+29
+              if en valeur : double? 19:61+22
+                binaire > : bool 19:65+5
+                  variable x 19:35+1 : int 19:65+1
+                  entier 1 : int 19:69+1
+                adaptation : double? 19:72+1
+                  adaptation : double 19:72+1
+                    variable x 19:35+1 : int 19:72+1
+                null : double? 19:79+4
+      choix 20:9+5
+        match 20:9+5
+          cas Rond : Forme 20:16+13
+            décimal 1.0 : double 20:27+1
+          cas 20:33+4
+            motif Rond 20:33+7
+              donnée r: double 20:38+1
+            expression 20:44+25
+              appel intégré println : void 20:44+25
+                interpolation : string 20:52+16
+                  binaire + : double 20:52+16
+                    binaire + : double 20:52+9
+                      variable r 20:38+1 : double 20:52+1
+                      adaptation : double 20:56+5
+                        variable total 15:13+5 : int 20:56+5
+                    adaptation : double 20:64+4
+                      appel d'une valeur : int 20:64+4
+                        variable g 16:13+1 : (int) => int 20:64+1
+                        entier 1 : int 20:66+1
+          cas 20:71+4
+            motif Vide 20:71+4
+            instructions, sans suite 20:79+1
+              bloc 20:89+1
+                return 20:81+6
+      parcours 21:9+3
+        élément c: char 21:18+1
+        champ nom : string 21:23+3
+          this : P 21:23+3
+        bloc 21:82+1
+          affectation + 21:30+6
+            champ n : float 21:30+1
+              this : P 21:30+1
+            décimal 1.0 : float 21:35+1
+          if, sans suite 21:38+2
+            binaire == : bool 21:42+8
+              variable c 21:18+1 : char 21:42+1
+              caractère 97 : char 21:47+3
+            bloc 21:61+1
+              break 21:54+5
+            instructions, sans suite 21:68+1
+              bloc 21:80+1
+                continue 21:70+8
+      expression 22:9+16
+        appel .f(x: int) => int : int 22:9+16
+          this : P 22:9+4
+          longueur : int 22:16+8
+            variable h 17:13+1 : double[] 22:16+1
+class Chien avec références 40:7+5
+  implémente Animal 38:11+6
+  implémente Nageur 39:11+6
+  champ suivi: Animal? 41:9+5
+  champ maître: Animal? 42:14+6
+  nage() => void 43:12+4
+    bloc 43:21+1
+  cri() => string 44:20+3
+    bloc 44:43+1
+      return 44:28+13
+        texte "Ouaf" : string 44:35+6
+  ami(a: Animal?) => Animal? 45:21+3
+    bloc 45:64+1
+      affectation = 45:39+9
+        champ suivi : Animal? 45:39+5
+          this : Chien 45:39+5
+        variable a 45:25+1 : Animal? 45:47+1
+      return 45:50+12
+        champ suivi : Animal? 45:57+5
+          this : Chien 45:57+5
+class Chat 47:7+4
+  implémente Animal 38:11+6
+  cri() => string 47:47+3
+    bloc 47:71+1
+      return 47:55+14
+        texte "Miaou" : string 47:62+7
+  ami(a: Animal?) => Animal? 47:89+3
+    bloc 47:120+1
+      return 47:107+11
+        adaptation : Animal? 47:114+4
+          adaptation : Animal 47:114+4
+            this : Chat 47:114+4
+class Pie 62:7+3
+  implémente Bavard 56:11+6
+  reçoit parle() => string de Bavard 58:20+5
+  reçoit moi() => Bavard de Bavard 59:20+3
+  mot() => string 62:46+3
+    bloc 62:69+1
+      return 62:54+13
+        texte "crââ" : string 62:61+6
+  deux() => string 62:86+4
+    bloc 62:126+1
+      return 62:95+29
+        interpolation : string 62:102+22
+          appel .parle() => string : string 62:102+7
+            this : Pie 62:102+5
+          appel .parle() => string : string 62:112+12
+            this : Pie 62:112+4
+class Muet 63:7+4
+  implémente Bavard 56:11+6
+  reçoit moi() => Bavard de Bavard 59:20+3
+  mot() => string 63:47+3
+    bloc 63:66+1
+      return 63:55+9
+        texte "" : string 63:62+2
+  parle() => string 63:92+5
+    bloc 63:116+1
+      return 63:102+12
+        texte "..." : string 63:109+5
+class Porte avec références 64:7+5
+  champ nom: string 64:19+3
+  destructor() => void 64:32+10
+    bloc 64:100+1
+      if 64:47+2
+        binaire == : bool 64:51+9
+          champ nom : string 64:51+3
+            this : Porte 64:51+3
+          texte "" : string 64:58+2
+        bloc 64:72+1
+          return 64:64+6
+      expression 64:74+24
+        appel intégré println : void 64:74+24
+          interpolation : string 64:82+15
+            texte "fin de " : string 64:83+7
+            champ nom : string 64:92+3
+              this : Porte 64:92+3
+class Banque 65:7+6
+  static let MAX: int 66:16+3
+    entier 3 : int 66:22+8
+  static let NOMS: string[3] 67:16+4
+    tableau : string[3] 67:36+10
+      texte "a" : string 67:37+3
+      texte "a" : string 67:37+3
+      texte "a" : string 67:37+3
+  static var solde: int 68:24+5
+    entier 6 : int 68:37+7
+  static var taux: float? 69:16+4
+    adaptation : float? 69:31+1
+      décimal 1.0 : float 69:31+1
+  static var part: double 70:16+4
+    décimal 3.0 : double 70:31+3
+  static weak var suivi: Banque? 71:21+5
+    null : Banque? 71:21+5
+  static var tous: Banque[] 72:16+4
+    tableau : Banque[] 72:33+2
+  static var pages: double[][string] 73:16+5
+    dictionnaire : double[][string] 73:42+43
+      texte "a" : string 73:43+3
+      tableau : double[] 73:48+8
+        décimal 1.0 : double 73:49+1
+        décimal 2.5 : double 73:52+3
+      texte "b" : string 73:58+3
+      tableau rempli : double[] 73:63+12
+        décimal 0.0 : double 73:64+1
+        entier 2 : int 73:67+7
+      texte "c" : string 73:77+3
+      tableau : double[] 73:82+2
+  champ rang: int[3] 74:9+4
+    tableau rempli : int[3] 74:33+16
+      appel suivant() => int, static, de Banque : int 74:34+9
+      constante Banque.MAX de apercu.gp : int 74:45+3
+  suivant() => int, static 75:24+7
+    bloc 75:66+1
+      affectation + 75:36+7
+        static Banque.solde : int 75:36+5
+        entier 1 : int 75:41+2
+      return 75:45+19
+        static Banque.solde : int 75:52+12
+  cree(n: int) => Banque, static 76:27+4
+    bloc 76:94+1
+      let b: Banque 76:46+1
+        objet Banque : Banque 76:50+10
+      expression 76:62+9
+        appel .range() => void : void 76:62+9
+          variable b 76:46+1 : Banque 76:62+1
+      affectation = 76:73+9
+        static Banque.suivi : Banque? 76:73+5
+        adaptation : Banque? 76:81+1
+          variable b 76:46+1 : Banque 76:81+1
+      return 76:84+8
+        variable b 76:46+1 : Banque 76:91+1
+  range() => void 77:12+5
+    bloc 77:85+1
+      expression 77:22+15
+        appel intégré push : void 77:22+15
+          static Banque.tous : Banque[] 77:22+4
+          this : Banque 77:32+4
+      let f: () => int 77:43+1
+        fonction : () => int 77:47+7
+          appel suivant() => int, static, de Banque : int 77:47+7
+      let g: (int) => Banque 77:60+1
+        fonction : (int) => Banque 77:64+11
+          paramètre x: int 77:64+11
+          appel cree(n: int) => Banque, static, de Banque : Banque 77:64+11
+            variable x 77:64+11 : int 77:64+11
+      expression 77:77+6
+        appel d'une valeur : Banque 77:77+6
+          variable g 77:60+1 : (int) => Banque 77:77+1
+          appel d'une valeur : int 77:79+3
+            variable f 77:43+1 : () => int 77:79+1
+  lit(x: int) => string 78:20+3
+    bloc 78:105+1
+      return 78:34+69
+        choix : string 78:41+5
+        match 78:41+5
+          variable x 78:24+1 : int 78:48+1
+          cas 78:53+3
+            motif valeur 78:53+3
+              constante Banque.MAX de apercu.gp : int 78:53+3
+            texte "max" : string 78:60+5
+          cas 78:67+3
+            motif valeur 78:67+7
+              constante Feu.SUR de apercu.gp : int 78:67+7
+            texte "sûr" : string 78:78+5
+          else 78:85+4
+            indice : string 78:93+7
+              constante Banque.NOMS de apercu.gp : string[3] 78:93+4
+              entier 0 : int 78:98+1
+class Texte 109:7+5
+  implémente Source<char> 108:11+6
+  reçoit taille() => int de Source<char> 108:53+6
+  lit() => char? 109:53+3
+    bloc 109:74+1
+      return 109:61+11
+        null : char? 109:68+4
+class Bete avec références 132:16+4
+  implémente Bruit 138:11+5
+  demande cri() => string 136:29+3
+  reçoit fort() => bool de Bruit 138:54+4
+  static var total: int 133:79+5
+    entier 0 : int 133:92+1
+  champ nom: string 133:19+3
+  champ age: int 133:44+3
+    entier 1 : int 133:55+1
+  constructor(nom: string) => Bete 134:15+11
+    bloc 134:67+1
+      affectation = 134:42+14
+        champ nom : string 134:42+8
+          this : Bete 134:42+4
+        variable nom 134:27+3 : string 134:53+3
+      affectation + 134:58+7
+        static Bete.total : int 134:58+5
+        entier 1 : int 134:63+2
+  constructor(age: int) => Bete 135:5+11
+    bloc 135:56+1
+      affectation = 135:29+9
+        champ nom : string 135:29+3
+          this : Bete 135:29+3
+        texte "?" : string 135:35+3
+      affectation = 135:40+14
+        champ age : int 135:40+8
+          this : Bete 135:40+4
+        variable age 135:17+3 : int 135:51+3
+  vieux() => int 136:48+5
+    bloc 136:70+1
+      return 136:58+10
+        champ age : int 136:65+3
+          this : Bete 136:65+3
+class Lion avec références 139:7+4
+  hérite de Bete 132:16+4
+  reçoit vieux() => int de Bete 136:48+5
+  reçoit fort() => bool de Bruit 138:54+4
+  champ vies: int 139:31+4
+    entier 9 : int 139:43+1
+  cri() => string 139:70+3
+    bloc 139:90+1
+      return 139:78+10
+        champ nom : string 139:85+3
+          this : Lion 139:85+3
+class Lionceau avec références 140:7+8
+  hérite de Lion 139:7+4
+  reçoit vieux() => int de Bete 136:48+5
+  champ mere: Lion 141:9+4
+  constructor(mere: Lion) => Lionceau 141:21+11
+    bloc 141:82+1
+      affectation = 141:47+16
+        champ mere : Lion 141:47+9
+          this : Lionceau 141:47+4
+        variable mere 141:33+4 : Lion 141:59+4
+      constructeur parent constructor(nom: string) => Lion 141:65+15
+        champ nom : string 141:71+8
+          variable mere 141:33+4 : Lion 141:71+4
+  cri() => string 142:29+3
+    bloc 142:70+1
+      return 142:37+31
+        interpolation : string 142:44+24
+          appel .cri() => string : string 142:44+11
+            super : Lion 142:44+5
+          appel .cri() => string : string 142:58+10
+            champ mere : Lion 142:58+4
+              this : Lionceau 142:58+4
+  fort() => bool 142:94+4
+    bloc 142:137+1
+      return 142:103+32
+        binaire || : bool 142:110+25
+          appel .fort() => bool : bool 142:110+12
+            super : Lion 142:110+5
+          binaire > : bool 142:126+9
+            static Bete.total : int 142:126+5
+            entier 2 : int 142:134+1
+class Tiroir<string> avec références 144:7+6
+  champ x: string 144:23+1
+  constructor(x: string) => Tiroir<string> 144:29+11
+    bloc 144:61+1
+      affectation = 144:49+10
+        champ x : string 144:49+6
+          this : Tiroir<string> 144:49+4
+        variable x 144:41+1 : string 144:58+1
+  ouvre() => string 144:73+5
+    bloc 144:93+1
+      return 144:83+8
+        champ x : string 144:90+1
+          this : Tiroir<string> 144:90+1
+class Coffre avec références 145:7+6
+  hérite de Tiroir<string> 144:7+6
+  ouvre() => string 145:63+5
+    bloc 145:101+1
+      return 145:73+26
+        interpolation : string 145:80+19
+          appel .ouvre() => string : string 145:80+13
+            super : Tiroir<string> 145:80+5
+          texte "!" : string 145:96+3
+class Noeud avec références 183:7+5
+  champ valeur: int 183:19+6
+  champ suite: Noeud? 183:36+5
+struct Duo<int, string> avec références 106:8+3
+  champ a: int 106:20+1
+  champ b: string 106:26+1
+  tourne() => Duo<string, int> 106:50+6
+    bloc 106:88+1
+      return 106:61+25
+        objet Duo<string, int> : Duo<string, int> 106:68+18
+          champ a 106:74+1
+            champ b : string 106:77+1
+              this : Duo<int, string> 106:77+1
+          champ b 106:80+1
+            champ a : int 106:83+1
+              this : Duo<int, string> 106:83+1
+struct Duo<string, int> avec références 106:8+3
+  champ a: string 106:20+1
+  champ b: int 106:26+1
+interface Source<int> 108:11+6
+  demande lit() => int? 108:34+3
+class Tas<int> avec références 110:7+3
+  implémente Source<int> 108:11+6
+  reçoit taille() => int de Source<int> 108:53+6
+  champ t: int[] 110:49+1
+    tableau : int[] 110:58+2
+  constructor(x: int) => Tas<int> 110:62+11
+    bloc 110:93+1
+      expression 110:82+9
+        appel intégré push : void 110:82+9
+          champ t : int[] 110:82+1
+            this : Tas<int> 110:82+1
+          variable x 110:74+1 : int 110:89+1
+  lit() => int? 110:106+3
+    bloc 110:155+1
+      return 110:114+39
+        if en valeur : int? 110:121+32
+          binaire > : bool 110:125+12
+            longueur : int 110:125+8
+              champ t : int[] 110:125+1
+                this : Tas<int> 110:125+1
+            entier 0 : int 110:136+1
+          adaptation : int? 110:139+4
+            indice : int 110:139+4
+              champ t : int[] 110:139+1
+                this : Tas<int> 110:139+1
+              entier 0 : int 110:141+1
+          null : int? 110:149+4
+class Tas<double> avec références 110:7+3
+  implémente Source<double> 108:11+6
+  reçoit taille() => int de Source<double> 108:53+6
+  champ t: double[] 110:49+1
+    tableau : double[] 110:58+2
+  constructor(x: double) => Tas<double> 110:62+11
+    bloc 110:93+1
+      expression 110:82+9
+        appel intégré push : void 110:82+9
+          champ t : double[] 110:82+1
+            this : Tas<double> 110:82+1
+          variable x 110:74+1 : double 110:89+1
+interface Source<double> 108:11+6
+  demande lit() => double? 108:34+3
+  taille() => int 108:53+6
+    bloc 108:74+1
+      return 108:64+8
+        entier 0 : int 108:71+1
+enum Peut<double> 107:6+4
+  cas Rien 107:16+4
+  cas Un 107:22+2
+    donnée x: double 107:25+1
+enum Peut<int> 107:6+4
+  cas Rien 107:16+4
+  cas Un 107:22+2
+    donnée x: int 107:25+1
+enum Peut<bool> 107:6+4
+  cas Rien 107:16+4
+  cas Un 107:22+2
+    donnée x: bool 107:25+1
+enum Peut<string> avec références 107:6+4
+  cas Rien 107:16+4
+  cas Un 107:22+2
+    donnée x: string 107:25+1
+exception Refus<string> avec références 120:11+5
+  champ valeur: string 120:22+6
+change<T, U>(x: T?, f: (T) => U) => Peut<U> 111:17+6
+  bloc 111:104+1
+    return 111:52+50
+      if en valeur : Peut<U> 111:59+43
+        binaire != : bool 111:63+9
+          variable x 111:30+1 : T? 111:63+1
+          null : null 111:68+4
+        cas Un : Peut<U> 111:74+13
+          appel d'une valeur : U 111:82+4
+            variable f 111:37+1 : (T) => U 111:82+1
+            variable x 111:30+1 : T 111:84+1
+        cas Rien : Peut<U> 111:93+9
+T[].dernier<T>() => T? 178:16+7
+  bloc 178:82+1
+    return 178:31+49
+      if en valeur : T 178:38+42
+        binaire > : bool 178:42+10
+          longueur : int 178:42+6
+            this : T[] 178:42+6
+          entier 0 : int 178:51+1
+        indice : T 178:54+16
+          this : T[] 178:54+4
+          binaire - : int 178:59+10
+            longueur : int 178:59+6
+              this : T[] 178:59+6
+            entier 1 : int 178:68+1
+        null : null 178:76+4
+cbrt(x: double) => double, écrite en C 155:20+4
+fclose(f: FILE?) => int, écrite en C 160:25+6
+parcours(f: ((int) => int)?, t: div_t[]) => void, écrite en C 165:12+8
+animaux(c: Chien, a: Animal) => void 48:8+7
+  bloc 55:1+1
+    let tous: Animal[] 49:9+4
+      tableau : Animal[] 49:26+16
+        adaptation : Animal 49:27+1
+          variable c 48:16+1 : Chien 49:27+1
+        adaptation : Animal 49:30+8
+          objet Chat : Chat 49:30+8
+        variable a 48:26+1 : Animal 49:40+1
+    let peut: Animal? 50:9+4
+      if en valeur : Animal? 50:25+40
+        binaire == : bool 50:29+12
+          indice : Animal 50:29+7
+            variable tous 49:9+4 : Animal[] 50:29+4
+            entier 0 : int 50:34+1
+          adaptation : Animal 50:40+1
+            variable c 48:16+1 : Chien 50:40+1
+        adaptation : Animal? 50:43+1
+          adaptation : Animal 50:43+1
+            variable c 48:16+1 : Chien 50:43+1
+        appel .ami(a: Animal?) => Animal? : Animal? 50:50+15
+          variable c 48:16+1 : Chien 50:50+1
+          adaptation : Animal? 50:56+8
+            adaptation : Animal 50:56+8
+              objet Chat : Chat 50:56+8
+    choix 51:5+5
+      match 51:5+5
+        variable peut 50:9+4 : Animal? 51:12+4
+        cas 51:20+4
+          motif null 51:20+4
+          instructions, sans suite 51:28+1
+            bloc 51:38+1
+              return 51:30+6
+        cas 51:40+5
+          motif Chien 51:40+8
+            objet x: Chien 51:46+1
+          expression 51:52+8
+            appel .nage() => void : void 51:52+8
+              variable x 51:46+1 : Chien 51:52+1
+        cas 51:62+6
+          motif Nageur 51:62+6
+          instructions 51:72+1
+            bloc 51:74+1
+        else 51:76+4
+          expression 51:84+19
+            appel intégré println : void 51:84+19
+              appel .cri() => string : string 51:92+10
+                variable peut 50:9+4 : Animal 51:92+4
+    let crie: () => string 52:9+4
+      fonction : () => string 52:16+5
+        lié objet: Animal 52:16+1
+          variable a 48:26+1 : Animal 52:16+1
+        garde objet 52:16+1
+        appel .cri() => string : string 52:16+5
+          variable objet 52:16+1 : Animal 52:16+5
+    expression 53:5+19
+      appel .ami(a: Animal?) => Animal? : Animal? 53:5+19
+        non null : Animal 53:5+9
+          appel .ami(a: Animal?) => Animal? : Animal? 53:5+8
+            variable a 48:26+1 : Animal 53:5+1
+            adaptation : Animal? 53:11+1
+              adaptation : Animal 53:11+1
+                variable c 48:16+1 : Chien 53:11+1
+        null : Animal? 53:19+4
+    expression 54:5+72
+      appel intégré println : void 54:5+72
+        choix : string 54:13+5
+        match 54:13+5
+          variable a 48:26+1 : Animal 54:20+1
+          cas 54:25+5
+            motif Chien 54:25+5
+            appel d'une valeur : string 54:34+6
+              variable crie 52:9+4 : () => string 54:34+4
+          cas 54:42+4
+            motif Chat 54:42+7
+              objet x: Chat 54:47+1
+            appel .cri() => string : string 54:53+7
+              variable x 54:47+1 : Chat 54:53+1
+          else 54:62+4
+            texte "?" : string 54:70+3
+secours(p: P?, n: int?, d: double[string]) => double 81:16+7
+  bloc 89:1+1
+    var x: double? 82:9+1
+      null : double? 82:22+4
+    affectation ?? 83:5+12
+      variable x 82:9+1 : double? 83:5+1
+      valeur si null : double? 83:11+6
+        variable n 81:31+1 : int? 83:11+1
+        adaptation : double? 83:11+1
+          adaptation : double 83:11+1
+            variable objet 83:11+1 : int 83:11+1
+        adaptation : double? 83:16+1
+          décimal 1.0 : double 83:16+1
+    affectation ?? 84:5+12
+      indice : double 84:5+6
+        variable d 81:40+1 : double[string] 84:5+1
+        texte "a" : string 84:7+3
+      variable x 82:9+1 : double 84:16+1
+    expression 85:5+10
+      accès si non null : void 85:5+10
+        variable p 81:24+1 : P? 85:5+1
+        appel .essai() => void : void 85:5+10
+          variable objet 85:5+1 : P 85:5+1
+    let nom: string 86:9+3
+      valeur si null : string 86:15+39
+        accès si non null : string? 86:15+6
+          variable p 81:24+1 : P? 86:15+1
+          adaptation : string? 86:15+6
+            champ nom : string 86:15+6
+              variable objet 86:15+1 : P 86:15+1
+        variable objet 86:15+6 : string 86:15+6
+        if en valeur : string 86:25+29
+          binaire == : bool 86:30+9
+            variable n 81:31+1 : int? 86:30+1
+            null : null 86:35+4
+          texte "?" : string 86:41+3
+          texte "!" : string 86:50+3
+    let taille: int? 87:9+6
+      accès si non null : int? 87:24+14
+        accès si non null : string? 87:24+6
+          variable p 81:24+1 : P? 87:24+1
+          adaptation : string? 87:24+6
+            champ nom : string 87:24+6
+              variable objet 87:24+1 : P 87:24+1
+        adaptation : int? 87:24+14
+          longueur : int 87:24+14
+            variable objet 87:24+6 : string 87:24+6
+    return 88:5+25
+      valeur si null : double 88:12+18
+        variable taille 87:9+6 : int? 88:12+6
+        adaptation : double 88:12+6
+          variable objet 88:12+6 : int 88:12+6
+        valeur si null : double 88:22+8
+          variable n 81:31+1 : int? 88:22+1
+          adaptation : double 88:22+1
+            variable objet 88:22+1 : int 88:22+1
+          décimal 2.5 : double 88:27+3
+bavards(p: Pie, b: Bavard) => void 90:8+7
+  bloc 90:86+1
+    expression 90:37+30
+      appel intégré println : void 90:37+30
+        interpolation : string 90:45+21
+          appel .parle() => string : string 90:45+9
+            variable p 90:16+1 : Pie 90:45+1
+          appel .parle() => string : string 90:57+9
+            variable b 90:24+1 : Bavard 90:57+1
+    let f: () => string 90:73+1
+      fonction : () => string 90:77+7
+        lié objet: Pie 90:77+1
+          variable p 90:16+1 : Pie 90:77+1
+        garde objet 90:77+1
+        appel .parle() => string : string 90:77+7
+          variable objet 90:77+1 : Pie 90:77+7
+suites(t: string[], d: int[string], c: char) => void 91:8+6
+  bloc 103:1+1
+    parcours 92:5+3
+      élément i: int 92:14+1
+      suite ..< 92:19+17
+        entier 0 : int 92:19+1
+        longueur : int 92:23+8
+          variable t 91:15+1 : string[] 92:23+1
+        entier 2 : int 92:35+1
+      bloc 92:55+1
+        expression 92:40+13
+          appel intégré println : void 92:40+13
+            indice : string 92:48+4
+              variable t 91:15+1 : string[] 92:48+1
+              variable i 92:14+1 : int 92:50+1
+    expression 93:5+33
+      appel intégré println : void 93:5+33
+        interpolation : string 93:13+24
+          nombre au hasard : int 93:13+24
+            suite .. 93:20+16
+              entier 1 : int 93:20+1
+              longueur : int 93:23+8
+                variable t 91:15+1 : string[] 93:23+1
+              entier 2 : int 93:35+1
+    let hasard: string 94:9+6
+      interpolation : string 94:18+24
+        nombre au hasard : double 94:21+8
+        appel intégré pick : string 94:34+8
+          variable t 91:15+1 : string[] 94:34+1
+    expression 95:5+11
+      appel intégré shuffle : void 95:5+11
+        variable t 91:15+1 : string[] 95:5+1
+    let f: float 96:9+1
+      décimal 2.5 : float 96:20+3
+    expression 97:5+66
+      appel intégré println : void 97:5+66
+        interpolation : string 97:13+57
+          binaire + : double 97:13+57
+            adaptation : double 97:13+35
+              binaire + : int 97:13+35
+                appel intégré round : int 97:13+8
+                  adaptation : double 97:19+1
+                    variable f 96:9+1 : float 97:19+1
+                appel intégré max : int 97:24+24
+                  longueur : int 97:28+8
+                    variable t 91:15+1 : string[] 97:28+1
+                  appel intégré pow : int 97:38+9
+                    entier 2 : int 97:42+1
+                    entier 3 : int 97:45+1
+            binaire * : double 97:51+19
+              appel intégré sqrt : double 97:51+7
+                adaptation : double 97:56+1
+                  variable f 96:9+1 : float 97:56+1
+              adaptation : double 97:61+9
+                appel intégré max : float 97:61+9
+                  variable f 96:9+1 : float 97:65+1
+                  décimal 3.0 : float 97:68+1
+    parcours 98:5+3
+      élément x: char 98:14+1
+      suite .. 98:19+6
+        caractère 97 : char 98:19+3
+        variable c 91:44+1 : char 98:24+1
+      bloc 98:54+1
+        if 98:29+2
+          binaire == : bool 98:33+8
+            variable x 98:14+1 : char 98:33+1
+            caractère 99 : char 98:38+3
+          bloc 98:52+1
+            break 98:45+5
+    parcours 99:5+3
+      indice ou clé i: int 99:14+1
+      valeur x: string 99:17+1
+      variable t 91:15+1 : string[] 99:22+1
+      bloc 99:67+1
+        parcours 99:27+3
+          indice ou clé j: int 99:36+1
+          valeur y: char 99:39+1
+          variable x 99:17+1 : string 99:44+1
+          bloc 99:65+1
+            expression 99:49+14
+              appel intégré println : void 99:49+14
+                interpolation : string 99:57+5
+                  binaire + : int 99:57+5
+                    variable i 99:14+1 : int 99:57+1
+                    variable j 99:36+1 : int 99:61+1
+    parcours 100:5+3
+      élément k: string 100:14+1
+      variable d 91:28+1 : int[string] 100:19+1
+      bloc 100:60+1
+        parcours 100:24+3
+          indice ou clé k: string 100:33+1
+          valeur v: int 100:36+1
+          variable d 91:28+1 : int[string] 100:41+1
+          bloc 100:58+1
+            expression 100:46+10
+              appel intégré println : void 100:46+10
+                interpolation : string 100:54+1
+                  variable v 100:36+1 : int 100:54+1
+    expression 101:5+64
+      appel intégré println : void 101:5+64
+        interpolation : string 101:13+5
+          choix : int 101:13+5
+          match 101:13+5
+            variable c 91:44+1 : char 101:20+1
+            cas 101:25+3
+              motif de 97 à 100 101:25+9
+              motif valeur 101:36+3
+                caractère 122 : char 101:36+3
+              entier 1 : int 101:43+1
+            cas 101:46+3
+              motif valeur 101:46+3
+                caractère 233 : char 101:46+3
+              entier 2 : int 101:53+1
+            else 101:56+4
+              entier 3 : int 101:64+1
+    choix 102:5+5
+      match 102:5+5
+        longueur : int 102:12+8
+          variable t 91:15+1 : string[] 102:12+1
+        cas 102:24+1
+          motif de 0 à 3 102:24+13
+          instructions, sans suite 102:41+1
+            bloc 102:51+1
+              return 102:43+6
+        cas 102:53+1
+          motif de -3 à -1 102:53+6
+          expression 102:63+9
+            appel intégré println : void 102:63+9
+        else 102:74+4
+          instructions 102:82+1
+            bloc 102:84+1
+estPair(x: int) => bool 104:22+7
+  bloc 104:59+1
+    return 104:40+17
+      binaire == : bool 104:47+10
+        binaire % : int 104:47+5
+          variable x 104:30+1 : int 104:47+1
+          entier 2 : int 104:51+1
+        entier 0 : int 104:56+1
+main() => void, point d'entrée 105:8+4
+  bloc 105:129+1
+    expression 105:17+22
+      appel .essai() => void : void 105:17+22
+        objet P : P 105:17+14
+          champ nom 105:21+3
+            texte "x" : string 105:26+3
+    let g: Grille 105:45+1
+      objet Grille : Grille 105:49+28
+        champ noms 105:58+4
+          tableau : string?[2] 105:64+11
+            adaptation : string? 105:65+3
+              texte "a" : string 105:65+3
+            null : string? 105:70+4
+    let t: Grille[] 105:83+1
+      tableau rempli : Grille[] 105:87+6
+        variable g 105:45+1 : Grille 105:88+1
+        entier 2 : int 105:91+1
+    expression 105:95+15
+      appel .pose(l: int, c: int) => void : void 105:95+15
+        indice : Grille 105:95+4
+          variable t 105:83+1 : Grille[] 105:95+1
+          entier 1 : int 105:97+1
+        entier 0 : int 105:105+1
+        entier 2 : int 105:108+1
+    while, sans suite 105:112+5
+      true : bool 105:119+4
+      bloc 105:127+1
+generiques() => void 112:8+10
+  bloc 118:1+1
+    let d: Duo<int, string> 113:9+1
+      objet Duo<int, string> : Duo<int, string> 113:13+20
+        champ a 113:19+1
+          entier 1 : int 113:22+1
+        champ b 113:25+1
+          texte "x" : string 113:28+3
+    expression 113:35+21
+      appel intégré println : void 113:35+21
+        champ a : string 113:43+12
+          appel .tourne() => Duo<string, int> : Duo<string, int> 113:43+10
+            variable d 113:9+1 : Duo<int, string> 113:43+1
+    let s: Source<int> 114:9+1
+      adaptation : Source<int> 114:26+6
+        appel constructor(x: int) => Tas<int> : Tas<int> 114:26+6
+          entier 3 : int 114:30+1
+    expression 114:34+21
+      appel intégré println : void 114:34+21
+        interpolation : string 114:42+12
+          valeur si null : int 114:42+12
+            appel .lit() => int? : int? 114:42+7
+              variable s 114:9+1 : Source<int> 114:42+1
+            variable objet 114:42+7 : int 114:42+7
+            entier 0 : int 114:53+1
+    expression 114:57+32
+      appel intégré println : void 114:57+32
+        interpolation : string 114:65+23
+          appel .taille() => int : int 114:65+23
+            appel constructor(x: double) => Tas<double> : Tas<double> 114:65+14
+              décimal 3.0 : double 114:77+1
+    let p: Peut<double> 115:9+1
+      cas Un : Peut<double> 115:27+10
+        décimal 1.0 : double 115:35+1
+    expression 116:5+45
+      appel intégré println : void 116:5+45
+        interpolation : string 116:13+36
+          binaire == : bool 116:13+36
+            appel change<int, bool>(x: int?, f: (int) => bool) => Peut<bool> de apercu.gp : Peut<bool> 116:13+23
+              adaptation : int? 116:20+3
+                champ a : int 116:20+3
+                  variable d 113:9+1 : Duo<int, string> 116:20+1
+              fonction : (int) => bool 116:25+10
+                paramètre n: int 116:25+1
+                binaire > : bool 116:30+5
+                  variable n 116:25+1 : int 116:30+1
+                  entier 0 : int 116:34+1
+            cas Rien : Peut<bool> 116:40+9
+    let f: (int?, (int) => string) => Peut<string> 117:9+1
+      fonction : (int?, (int) => string) => Peut<string> 117:54+6
+        paramètre x: int? 117:54+6
+        paramètre x: (int) => string 117:54+6
+        appel change<int, string>(x: int?, f: (int) => string) => Peut<string> de apercu.gp : Peut<string> 117:54+6
+          variable x 117:54+6 : int? 117:54+6
+          variable x 117:54+6 : (int) => string 117:54+6
+risques(p: Panne?) => int 121:13+7
+  bloc 131:1+1
+    var nom: string? 122:9+3
+      accès si non null : string? 122:15+6
+        variable p 121:21+1 : Panne? 122:15+1
+        champ nom : string? 122:15+6
+          variable objet 122:15+1 : Panne 122:15+1
+    try 123:5+3
+      bloc 126:5+1
+        if 124:9+2
+          binaire != : bool 124:13+9
+            variable p 121:21+1 : Panne? 124:13+1
+            null : null 124:18+4
+          bloc 124:35+1
+            throw 124:26+5
+              variable p 121:21+1 : Panne 124:32+1
+        throw 125:9+5
+          objet Refus<string> : Refus<string> 125:15+21
+            champ valeur 125:23+6
+              texte "x" : string 125:31+3
+      catch e: Panne 126:14+1
+        bloc 126:56+1
+          affectation = 126:26+11
+            variable nom 122:9+3 : string? 126:26+3
+            champ nom : string? 126:32+5
+              variable e 126:14+1 : Panne 126:32+1
+          expression 126:39+15
+            appel intégré println : void 126:39+15
+              interpolation : string 126:47+6
+                champ code : int 126:47+6
+                  variable e 126:14+1 : Panne 126:47+1
+      catch e: Refus<string> 127:12+1
+        bloc 127:60+1
+          expression 127:32+17
+            appel intégré println : void 127:32+17
+              champ valeur : string 127:40+8
+                variable e 127:12+1 : Refus<string> 127:40+1
+          throw 127:51+5
+            variable e 127:12+1 : Refus<string> 127:57+1
+      catch e: exception 128:12+1
+        bloc 128:44+1
+          expression 128:17+15
+            appel intégré println : void 128:17+15
+              interpolation : string 128:25+6
+                variable e 128:12+1 : exception 128:28+1
+          return 128:34+8
+            entier 1 : int 128:41+1
+      finally 129:36+1
+        bloc 129:36+1
+          expression 129:15+19
+            appel intégré println : void 129:15+19
+              valeur si null : string 129:23+10
+                variable nom 122:9+3 : string? 129:23+3
+                variable objet 129:23+3 : string 129:23+3
+                texte "?" : string 129:30+3
+    return 130:5+8
+      entier 2 : int 130:12+1
+betes(b: Bete, t: Tiroir<string>?) => void 146:8+5
+  bloc 150:1+1
+    let c: Lion 147:9+1
+      appel constructor(age: int) => Lion : Lion 147:13+7
+        entier 4 : int 147:18+1
+    let d: Bete 147:26+1
+      adaptation : Bete 147:36+11
+        appel constructor(mere: Lion) => Lionceau : Lionceau 147:36+11
+          variable c 147:9+1 : Lion 147:45+1
+    expression 147:49+15
+      appel intégré println : void 147:49+15
+        interpolation : string 147:57+6
+          binaire == : bool 147:57+6
+            variable b 146:14+1 : Bete 147:57+1
+            adaptation : Bete 147:62+1
+              variable c 147:9+1 : Lion 147:62+1
+    expression 147:66+36
+      appel intégré println : void 147:66+36
+        interpolation : string 147:74+27
+          binaire + : int 147:74+27
+            appel .vieux() => int : int 147:74+9
+              variable d 147:26+1 : Bete 147:74+1
+            appel .vieux() => int : int 147:86+15
+              appel constructor(age: int) => Lion : Lion 147:86+7
+                entier 3 : int 147:91+1
+    choix 148:5+5
+      match 148:5+5
+        variable b 146:14+1 : Bete 148:12+1
+        cas 148:17+8
+          motif Lionceau 148:17+11
+            objet x: Lionceau 148:26+1
+          expression 148:32+20
+            appel intégré println : void 148:32+20
+              interpolation : string 148:40+11
+                champ vies : int 148:40+11
+                  champ mere : Lion 148:40+6
+                    variable x 148:26+1 : Lionceau 148:40+1
+        cas 148:54+4
+          motif Lion 148:54+4
+          instructions 148:62+1
+            bloc 148:64+1
+        else 148:66+4
+          instructions 148:74+1
+            bloc 148:76+1
+    let bruits: Bruit[] 149:9+6
+      tableau : Bruit[] 149:27+9
+        adaptation : Bruit 149:28+1
+          variable c 147:9+1 : Lion 149:28+1
+        adaptation : Bruit 149:31+1
+          variable d 147:26+1 : Bete 149:31+1
+        adaptation : Bruit 149:34+1
+          variable b 146:14+1 : Bete 149:34+1
+    expression 149:38+35
+      appel intégré println : void 149:38+35
+        appel .ouvre() => string : string 149:46+26
+          valeur si null : Tiroir<string> 149:46+18
+            variable t 146:23+1 : Tiroir<string>? 149:47+1
+            variable objet 149:47+1 : Tiroir<string> 149:47+1
+            adaptation : Tiroir<string> 149:52+11
+              appel constructor(x: string) => Coffre : Coffre 149:52+11
+                texte "s" : string 149:59+3
+enC(f: FILE?) => void 168:8+3
+  bloc 175:1+1
+    let x: double 169:9+1
+      binaire + : double 169:13+21
+        appel cbrt(x: double) => double de apercu.gp : double 169:13+10
+          appel M_PI() => double de apercu.gp : double 169:18+4
+        adaptation : double 169:26+8
+          appel INFINITY() => float de apercu.gp : float 169:26+8
+    expression 170:5+9
+      appel fclose(f: FILE?) => int de apercu.gp : int 170:5+9
+        variable f 168:12+1 : FILE? 170:12+1
+    expression 171:5+41
+      appel parcours(f: ((int) => int)?, t: div_t[]) => void de apercu.gp : void 171:5+41
+        adaptation : ((int) => int)? 171:14+10
+          fonction : (int) => int 171:14+10
+            paramètre n: int 171:14+1
+            binaire + : int 171:19+5
+              variable n 171:14+1 : int 171:19+1
+              entier 1 : int 171:23+1
+        tableau : div_t[] 171:26+19
+          objet div_t : div_t 171:27+17
+            champ quot 171:35+4
+              entier 1 : int 171:41+1
+    expression 172:5+18
+      appel parcours(f: ((int) => int)?, t: div_t[]) => void de apercu.gp : void 172:5+18
+        null : ((int) => int)? 172:14+4
+        tableau : div_t[] 172:20+2
+    if 173:5+2
+      binaire != : bool 173:9+9
+        variable f 168:12+1 : FILE? 173:9+1
+        null : null 173:14+4
+      bloc 173:33+1
+        expression 173:22+9
+          appel fclose(f: FILE?) => int de apercu.gp : int 173:22+9
+            adaptation : FILE? 173:29+1
+              variable f 168:12+1 : FILE 173:29+1
+    let racine: (double) => double 174:9+6
+      fonction : (double) => double 174:18+4
+        paramètre x: double 174:18+4
+        appel cbrt(x: double) => double de apercu.gp : double 174:18+4
+          variable x 174:18+4 : double 174:18+4
+nouveautes(c: Coin, n: Noeud, b: Bavard) => void 185:8+10
+  bloc 200:1+1
+    if 186:5+2
+      binaire && : bool 186:9+52
+        binaire && : bool 186:9+33
+          nom nom: string 186:13+3
+            champ nom : string? 186:19+5
+              variable c 185:19+1 : Coin 186:19+1
+          binaire > : bool 186:28+14
+            longueur : int 186:28+10
+              variable nom 186:13+3 : string 186:28+3
+            entier 2 : int 186:41+1
+        nom s: Noeud 186:50+1
+          champ suite : Noeud? 186:54+7
+            variable n 185:28+1 : Noeud 186:54+1
+      bloc 186:95+1
+        expression 186:65+28
+          appel intégré println : void 186:65+28
+            interpolation : string 186:73+19
+              variable nom 186:13+3 : string 186:73+3
+              interpolation : string 186:79+13
+                champ valeur : int 186:82+8
+                  variable s 186:50+1 : Noeud 186:82+1
+    while 187:5+5
+      nom suite: Noeud 187:16+5
+        champ suite : Noeud? 187:24+7
+          variable n 185:28+1 : Noeud 187:24+1
+      bloc 187:58+1
+        affectation = 187:35+21
+          champ suite : Noeud? 187:35+7
+            variable n 185:28+1 : Noeud 187:35+1
+          champ suite : Noeud? 187:45+11
+            variable suite 187:16+5 : Noeud 187:45+5
+    let v: int 188:9+1
+      if en valeur : int 188:13+38
+        nom nom: string 188:21+3
+          champ nom : string? 188:27+5
+            variable c 185:19+1 : Coin 188:27+1
+        longueur : int 188:34+10
+          variable nom 188:21+3 : string 188:34+3
+        entier 0 : int 188:50+1
+    var d: Coin 189:9+1
+      copie : Coin 189:13+15
+        variable c 185:19+1 : Coin 189:13+1
+        champ x 189:22+1
+          variable v 188:9+1 : int 189:25+1
+    let m: Noeud 190:9+1
+      copie : Noeud 190:13+30
+        variable n 185:28+1 : Noeud 190:13+1
+        champ suite 190:22+5
+          adaptation : Noeud? 190:29+1
+            variable n 185:28+1 : Noeud 190:29+1
+        champ valeur 190:32+6
+          entier 2 : int 190:40+1
+    expression 191:5+10
+      appel .Coin.pousse() => void : void 191:5+10
+        variable d 189:9+1 : Coin 191:5+1
+    expression 192:5+34
+      appel intégré println : void 192:5+34
+        interpolation : string 192:13+25
+          appel .DateTime.enMots() => string : string 192:13+14
+            appel intégré now : DateTime 192:13+5
+          appel .Bavard.crie() => string : string 192:30+8
+            variable b 185:38+1 : Bavard 192:30+1
+    expression 193:5+30
+      appel intégré println : void 193:5+30
+        interpolation : string 193:13+21
+          valeur si null : int 193:13+21
+            appel .int[].dernier<int>() => int? : int? 193:13+16
+              tableau : int[] 193:13+6
+                entier 1 : int 193:14+1
+                entier 2 : int 193:17+1
+            variable objet 193:13+16 : int 193:13+16
+            entier 3 : int 193:33+1
+    let chiffres: string 194:9+8
+      appel intégré filter : string 194:20+41
+        texte "06 12" : string 194:20+7
+        fonction : bool 194:35+25
+          paramètre x: char 194:35+1
+          binaire && : bool 194:40+20
+            binaire >= : bool 194:40+8
+              variable x 194:35+1 : char 194:40+1
+              caractère 48 : char 194:45+3
+            binaire <= : bool 194:52+8
+              variable x 194:35+1 : char 194:52+1
+              caractère 57 : char 194:57+3
+    expression 195:5+67
+      appel intégré println : void 195:5+67
+        interpolation : string 195:13+58
+          binaire && : bool 195:13+58
+            appel intégré any : bool 195:13+27
+              variable chiffres 194:9+8 : string 195:13+8
+              fonction : bool 195:26+13
+                paramètre x: char 195:26+1
+                binaire == : bool 195:31+8
+                  variable x 195:26+1 : char 195:31+1
+                  caractère 48 : char 195:36+3
+            appel intégré all : bool 195:44+27
+              variable chiffres 194:9+8 : string 195:44+8
+              fonction : bool 195:57+13
+                paramètre x: char 195:57+1
+                binaire != : bool 195:62+8
+                  variable x 195:57+1 : char 195:62+1
+                  caractère 32 : char 195:67+3
+    expression 196:5+43
+      appel intégré println : void 196:5+43
+        interpolation : string 196:13+34
+          valeur si null : char 196:13+34
+            appel intégré find : char? 196:13+27
+              variable chiffres 194:9+8 : string 196:13+8
+              fonction : bool 196:27+12
+                paramètre x: char 196:27+1
+                binaire > : bool 196:32+7
+                  variable x 196:27+1 : char 196:32+1
+                  caractère 48 : char 196:36+3
+            variable objet 196:13+27 : char 196:13+27
+            caractère 45 : char 196:44+3
+    let masque: int 197:9+6
+      binaire | : int 197:18+15
+        binaire << : int 197:18+6
+          entier 1 : int 197:18+1
+          entier 4 : int 197:23+1
+        binaire & : int 197:27+6
+          variable v 188:9+1 : int 197:27+1
+          unaire ~ : int 197:31+2
+            entier 3 : int 197:32+1
+    expression 198:5+55
+      appel intégré println : void 198:5+55
+        interpolation : string 198:13+46
+          appel intégré toHex : string 198:13+15
+            variable masque 197:9+6 : int 198:13+6
+            entier 4 : int 198:26+1
+          interpolation : string 198:31+28
+            valeur si null : int 198:34+23
+              appel intégré lowestBit : int? 198:34+18
+                variable masque 197:9+6 : int 198:34+6
+              variable objet 198:34+18 : int 198:34+18
+              entier 0 : int 198:56+1
+    if 199:5+2
+      binaire ^ : bool 199:9+49
+        binaire == : bool 199:9+19
+          binaire >>> : int 199:10+12
+            variable masque 197:9+6 : int 199:10+6
+            entier 2 : int 199:21+1
+          entier 4 : int 199:26+1
+        appel intégré any : bool 199:31+27
+          variable chiffres 194:9+8 : string 199:31+8
+          fonction : bool 199:44+13
+            paramètre x: char 199:44+1
+            binaire == : bool 199:49+8
+              variable x 199:44+1 : char 199:49+1
+              caractère 49 : char 199:54+3
+      bloc 199:91+1
+        expression 199:62+27
+          appel intégré println : void 199:62+27
+            interpolation : string 199:70+18
+              appel intégré countBits : int 199:70+18
+                variable masque 197:9+6 : int 199:70+6
+suite(p: Plat, q: Plat?, b: Bavard, cles: int[Noeud], n: Noeud, octets: int[]) => void 204:8+5
+  bloc 215:1+1
+    if 205:5+2
+      binaire && : bool 205:9+26
+        is : bool 205:9+15
+          variable p 204:14+1 : Plat 205:9+1
+          motif Soupe 205:14+10
+            donnée sel: int 205:20+3
+        binaire > : bool 205:28+7
+          variable sel 205:20+3 : int 205:28+3
+          entier 2 : int 205:34+1
+      bloc 205:53+1
+        expression 205:39+12
+          appel intégré println : void 205:39+12
+            interpolation : string 205:47+3
+              variable sel 205:20+3 : int 205:47+3
+    if 206:5+2
+      binaire && : bool 206:9+56
+        is : bool 206:9+18
+          variable q 204:23+1 : Plat? 206:9+1
+          motif Fruit 206:14+13
+            donnée nom: string 206:20+3
+            donnée ignorée 206:25+1
+        binaire || : bool 206:31+34
+          binaire != : bool 206:32+15
+            champ suite : Noeud? 206:32+7
+              variable n 204:62+1 : Noeud 206:32+1
+            null : null 206:43+4
+          is : bool 206:51+13
+            variable nom 206:20+3 : string 206:51+3
+            motif valeur 206:58+6
+              texte "kiwi" : string 206:58+6
+      bloc 206:83+1
+        expression 206:69+12
+          appel intégré println : void 206:69+12
+            variable nom 206:20+3 : string 206:77+3
+    let vide: bool 207:9+4
+      binaire || : bool 207:16+22
+        is : bool 207:16+9
+          variable q 204:23+1 : Plat? 207:16+1
+          motif null 207:21+4
+        is : bool 207:29+9
+          variable p 204:14+1 : Plat 207:29+1
+          motif Rien 207:34+4
+    expression 208:5+43
+      appel intégré println : void 208:5+43
+        interpolation : string 208:13+34
+          if en valeur : bool 208:13+34
+            binaire && : bool 208:13+34
+              binaire && : bool 208:13+21
+                variable vide 207:9+4 : bool 208:13+4
+                is : bool 208:21+13
+                  variable p 204:14+1 : Plat 208:21+1
+                  motif Soupe 208:26+8
+                    donnée s: int 208:32+1
+              is : bool 208:38+9
+                variable s 208:32+1 : int 208:38+1
+                motif de 1 à 9 208:43+4
+            true : bool 208:13+34
+            false : bool 208:13+34
+    while 209:5+5
+      is : bool 209:12+9
+        variable q 204:23+1 : Plat? 209:12+1
+        motif Rien 209:17+4
+      bloc 209:33+1
+        return 209:25+6
+    affectation = 210:5+28
+      indice : int 210:5+7
+        variable cles 204:44+4 : int[Noeud] 210:5+4
+        variable n 204:62+1 : Noeud 210:10+1
+      binaire + : int 210:15+18
+        appel intégré get : int 210:15+14
+          variable cles 204:44+4 : int[Noeud] 210:15+4
+          variable n 204:62+1 : Noeud 210:24+1
+          entier 0 : int 210:27+1
+        entier 1 : int 210:32+1
+    parcours 211:5+3
+      indice ou clé k: Noeud 211:14+1
+      valeur v: int 211:17+1
+      variable cles 204:44+4 : int[Noeud] 211:22+4
+      bloc 211:53+1
+        expression 211:30+21
+          appel intégré println : void 211:30+21
+            interpolation : string 211:38+12
+              binaire + : int 211:38+12
+                champ valeur : int 211:38+8
+                  variable k 211:14+1 : Noeud 211:38+1
+                variable v 211:17+1 : int 211:49+1
+    expression 212:5+31
+      appel intégré pushLittleDouble : void 212:5+31
+        variable octets 204:72+6 : int[] 212:5+6
+        décimal 1.5 : double 212:29+3
+        entier 4 : int 212:34+1
+    expression 213:5+48
+      appel intégré println : void 213:5+48
+        interpolation : string 213:13+39
+          appel intégré littleDoubleAt : double 213:13+39
+            variable octets 204:72+6 : int[] 213:13+6
+            appel intégré last : int 213:35+13
+              variable octets 204:72+6 : int[] 213:35+6
+            entier 4 : int 213:50+1
+    expression 214:5+32
+      appel intégré println : void 214:5+32
+        interpolation : string 214:13+23
+          appel intégré makeExecutable : bool 214:13+23
+            texte "lance" : string 214:28+7
+DateTime.enMots() => string 177:25+6
+  bloc 177:91+1
+    return 177:36+53
+      interpolation : string 177:43+46
+        champ month : int 177:46+5
+          this : DateTime 177:46+5
+        texte " " : string 177:52+1
+        champ year : int 177:55+9
+          this : DateTime 177:55+4
+        texte " " : string 177:65+1
+        appel .DateTime.enMots() => string : string 177:68+19
+          appel .addDays(n: int) => DateTime : DateTime 177:68+10
+            this : DateTime 177:68+7
+            entier 1 : int 177:76+1
+Bavard.crie() => string 179:23+4
+  bloc 179:56+1
+    return 179:32+22
+      interpolation : string 179:39+15
+        appel .mot() => string : string 179:39+5
+          this : Bavard 179:39+3
+        appel .parle() => string : string 179:47+7
+          this : Bavard 179:47+5
+Coin.pousse() => void, modifie la struct 180:13+6
+  bloc 180:52+1
+    affectation + 180:24+3
+      champ x : int 180:24+1
+        this : Coin 180:24+1
+      entier 1 : int 180:25+2
+    affectation + 180:29+11
+      champ x : int 180:29+6
+        this : Coin 180:29+4
+      entier 1 : int 180:39+1
+    expression 180:42+8
+      appel .Coin.pousse() => void : void 180:42+8
+        this : Coin 180:42+6
+change<int, bool>(x: int?, f: (int) => bool) => Peut<bool> 111:17+6
+  bloc 111:104+1
+    return 111:52+50
+      if en valeur : Peut<bool> 111:59+43
+        binaire != : bool 111:63+9
+          variable x 111:30+1 : int? 111:63+1
+          null : null 111:68+4
+        cas Un : Peut<bool> 111:74+13
+          appel d'une valeur : bool 111:82+4
+            variable f 111:37+1 : (int) => bool 111:82+1
+            variable x 111:30+1 : int 111:84+1
+        cas Rien : Peut<bool> 111:93+9
+change<int, string>(x: int?, f: (int) => string) => Peut<string> 111:17+6
+  bloc 111:104+1
+    return 111:52+50
+      if en valeur : Peut<string> 111:59+43
+        binaire != : bool 111:63+9
+          variable x 111:30+1 : int? 111:63+1
+          null : null 111:68+4
+        cas Un : Peut<string> 111:74+13
+          appel d'une valeur : string 111:82+4
+            variable f 111:37+1 : (int) => string 111:82+1
+            variable x 111:30+1 : int 111:84+1
+        cas Rien : Peut<string> 111:93+9
+int[].dernier<int>() => int? 178:16+7
+  bloc 178:82+1
+    return 178:31+49
+      if en valeur : int? 178:38+42
+        binaire > : bool 178:42+10
+          longueur : int 178:42+6
+            this : int[] 178:42+6
+          entier 0 : int 178:51+1
+        adaptation : int? 178:54+16
+          indice : int 178:54+16
+            this : int[] 178:54+4
+            binaire - : int 178:59+10
+              longueur : int 178:59+6
+                this : int[] 178:59+6
+              entier 1 : int 178:68+1
+        null : int? 178:76+4

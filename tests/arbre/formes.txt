@@ -1,145 +1,917 @@
 import outils.texte 1:8+12
-enum Forme 3:6+5
-  cas Point 3:14+5
-  cas Cercle 3:21+6
-    donnée rayon 3:28+5
-      type double 3:35+6
-class Compte private 5:15+6
-  champ var solde 6:9+5
-    type dictionnaire? 6:16+12
-      type int 6:16+3
-      type string 6:20+6
-    null 6:31+4
-  champ weak var parent 7:14+6
-    type Compte? 7:22+7
-  constructeur Compte 8:5+11
-    type void 8:5+11
-    paramètre n 8:17+1
-      type int 8:20+3
-    bloc 8:50+1
-      affectation = 8:27+21
-        champ solde 8:27+10 8:32+5
-          this 8:27+4
-        dictionnaire 8:40+8
-          texte "é" 8:41+3
-          nom n 8:46+1
-méthode f 11:35+1
-  type tableau 11:8+25
-    type fonction 11:8+23
-      type int 11:10+3
-      type string 11:15+6
-      type bool 11:26+4
-  paramètre x 11:37+1
-    type int 11:40+3
-  bloc 24:1+1
-    let a 12:5+52 12:9+1
-      binaire || 12:13+44
-        binaire && 12:13+35
-          binaire == 12:13+29
-            binaire - 12:13+24
-              binaire + 12:13+14
-                entier -1 12:13+2
-                binaire % 12:18+9
-                  binaire * 12:18+5
-                    entier 2 12:18+1
-                    entier 3 12:22+1
-                  entier 4 12:26+1
-              binaire - 12:30+7
-                entier 5 12:31+1
-                entier 6 12:35+1
-            entier 7 12:41+1
-          unaire ! 12:46+2
-            nom b 12:47+1
-        binaire < 12:52+5
-          nom c 12:52+1
-          nom d 12:56+1
-    expression 13:5+15
-      appel d'une valeur 13:5+15
-        indice 13:5+12
-          appel .c 13:5+9 13:10+1
-            non null 13:5+4
-              champ b 13:5+3 13:7+1
-                nom a 13:5+1
-            entier 1 13:12+1
-          entier 2 13:15+1
-        entier 3 13:18+1
-    affectation - 14:5+3
-      nom x 14:5+1
-      entier 1 14:6+2
-    for 15:5+3
+extern outils/zip.h 94:8+14
+extern zip.h 95:8+7
+  bibliothèque z 95:21+3
+  bibliothèque m 95:26+3
+  bibliothèque c++ 95:35+5
+constante TAILLE 3:5+6
+  binaire * 3:14+5
+    entier 2 3:14+1
+    entier 8 3:18+1
+constante NOMS private 4:13+4
+  type à crochets 4:19+14
+    type string 4:19+6
+    nom TAILLE 4:26+6
+  tableau rempli 4:36+13
+    texte "é" 4:37+3
+    nom TAILLE 4:42+6
+constante MAX du C (zip.h) 98:9+3
+  type int 98:14+3
+constante NOM private du C (zip.h) 98:31+3
+  type string? 98:36+7
+enum Forme 6:6+5
+  cas Point 6:14+5
+  cas Cercle 6:21+6
+    donnée rayon 6:28+5
+      type double 6:35+6
+class Compte private 8:15+6
+  champ var solde private 9:17+5
+    type dictionnaire? 9:24+12
+      type int 9:24+3
+      type string 9:28+6
+    null 9:39+4
+  champ weak var parent private 10:22+6
+    type Compte? 10:30+7
+  champ let nom 14:16+3
+    type string 14:21+6
+  constructeur Compte 11:5+11
+    type void 11:5+11
+    paramètre n 11:17+1
+      type int 11:20+3
+    bloc 11:50+1
+      affectation = 11:27+21
+        champ solde 11:27+10 11:32+5
+          this 11:27+4
+        dictionnaire 11:40+8
+          texte "é" 11:41+3
+          nom n 11:46+1
+  constructeur Compte private 12:13+11
+    type void 12:13+11
+    bloc 12:28+1
+  méthode f private 13:20+1
+    type void 13:13+6
+    bloc 13:25+1
+interface Animal private 39:19+6
+  méthode cri 40:20+3
+    type string 40:12+6
+    paramètre fois 40:24+4
+      type int 40:30+3
+    paramètre fort 40:35+4
+      type bool 40:41+4
+  méthode dort 41:12+4
+    type void 41:5+6
+interface Vide 43:11+4
+class Chien 44:7+5
+  implémente Animal 44:24+6
+  implémente Vide 44:32+4
+  méthode dort 44:46+4
+    type void 44:39+6
+    bloc 44:54+1
+interface Bavard 45:11+6
+  méthode parle 46:20+5
+    type string 46:12+6
+    bloc 46:51+1
+      return 46:30+19
+        appel cadre 46:37+12 46:37+5
+          texte "bla" 46:43+5
+  méthode cadre private 47:28+5
+    type string 47:20+6
+    paramètre t 47:34+1
+      type string 47:37+6
+    bloc 47:57+1
+      return 47:47+8
+        nom t 47:54+1
+class Pie 49:7+3
+  implémente Bavard 49:22+6
+  méthode parle override 49:55+5
+    type string 49:47+6
+    bloc 49:80+1
+      return 49:65+13
+        texte "crââ" 49:72+6
+class Porte 50:7+5
+  champ let nom 50:49+3
+    type string 50:54+6
+  destructeur 50:15+10
+    type void 50:15+10
+    bloc 50:43+1
+      expression 50:30+11
+        appel ferme 50:30+11 50:30+5
+          this 50:36+4
+class Banque 51:7+6
+  champ static let MAX 52:16+3
+    entier 4 52:22+1
+  champ static let NOMS private 53:24+4
+    type à crochets 53:30+23
+      type string 53:30+6
+      nom MAX 53:37+3
+      nom Banque.MAX 53:42+10
+    tableau 53:56+2
+  champ static var solde 54:16+5
+    type int 54:23+3
+    entier -1 54:29+2
+  champ static weak var suivi 55:21+5
+    type Banque? 55:28+7
+    null 55:21+5
+  champ let a 57:9+1
+    type int 57:12+3
+    entier 1 57:18+1
+  méthode lit private static 56:32+3
+    type int 56:27+3
+    paramètre x 56:36+1
+      type int 56:39+3
+    bloc 56:75+1
+      return 56:46+27
+        binaire + 56:53+20
+          champ solde 56:53+12 56:60+5
+            nom Banque 56:53+6
+          nom solde 56:68+5
+struct Pas 59:8+3
+  champ static let UN 59:25+2
+    entier 1 59:30+1
+  champ var x 59:33+1
+    type int 59:36+3
+  méthode f static 59:55+1
+    type void 59:48+6
+    bloc 59:60+1
+struct Fiche 60:8+5
+  champ var nom 60:16+3
+    type string 60:21+6
+    nom en JSON first name 60:31+12
+  champ var age 60:45+3
+    type int 60:50+3
+    nom en JSON é 60:57+3
+    entier 3 60:63+1
+enum Boite 61:6+5
+  cas Pleine 61:14+6
+    donnée poids 61:21+5
+      type int 61:28+3
+      nom en JSON w 61:35+3
+    donnée nom 61:40+3
+      type string 61:45+6
+  cas Vide 61:54+4
+enum Feu 62:6+3
+  cas Vert 62:12+4
+  cas Rouge 62:18+5
+  champ static let SUR 62:35+3
+    champ Vert 62:41+8 62:45+4
+      nom Feu 62:41+3
+  méthode g private static 62:73+1
+    type void 62:66+6
+    bloc 62:78+1
+  méthode h 62:87+1
+    type void 62:80+6
+    bloc 62:92+1
+class Pile 72:7+4
+  type à choisir T 72:12+1
+  implémente Suite 72:26+5
+    type T 72:32+1
+    type tableau 72:35+5
+      type int 72:35+3
+  champ var t 72:48+1
+    type tableau 72:51+20
+      type Paire 72:51+18
+        type T 72:57+1
+        type Pile? 72:60+8
+          type T 72:65+1
+    tableau 72:74+2
+  constructeur Pile 72:78+11
+    type void 72:78+11
+    paramètre x 72:90+1
+      type T 72:93+1
+    bloc 72:126+1
+      affectation = 72:98+26
+        nom t 72:98+1
+        objet Paire 72:102+22 72:102+5
+          type T 72:108+1
+          type int 72:111+3
+          champ a 72:118+1
+            nom x 72:121+1
+enum Choix 73:6+5
+  type à choisir A 73:12+1
+  type à choisir B 73:15+1
+  cas Rien 73:20+4
+  cas Un 73:26+2
+    donnée a 73:29+1
+      type A 73:32+1
+  cas Deux 73:36+4
+    donnée b 73:41+1
+      type dictionnaire 73:44+9
+        type B 73:44+1
+        type string 73:46+6
+interface Suite 74:11+5
+  type à choisir T 74:17+1
+  type à choisir U 74:20+1
+  méthode suivant 74:36+7
+    type T? 74:32+2
+exception Panne 80:11+5
+  champ var code 80:19+4
+    type int 80:25+3
+    entier 1 80:31+1
+  champ var nom private 80:42+3
+    type string? 80:47+7
+  méthode x 80:68+1
+    type int 80:63+3
+    bloc 80:87+1
+      return 80:74+11
+        nom code 80:81+4
+exception Refus 81:11+5
+  type à choisir T 81:17+1
+  champ var valeur 81:22+6
+    type T 81:30+1
+class Bete abstract 87:16+4
+  type à choisir T 87:21+1
+  hérite de Etre 87:32+4
+    type tableau 87:37+3
+      type T 87:37+1
+  implémente Suite 87:53+5
+    type T 87:59+1
+    type int 87:62+3
+  champ static let MAX protected 88:77+3
+    entier 3 88:83+1
+  champ let nom protected 88:19+3
+    type string 88:24+6
+  champ var n private 88:44+1
+    type int 88:47+3
+    entier 1 88:53+1
+  constructeur Bete protected 89:15+11
+    type void 89:15+11
+    paramètre x 89:27+1
+      type T 89:30+1
+    bloc 89:58+1
+      expression 89:35+10
+        appel super 89:35+10 89:35+5
+          tableau 89:41+3
+            nom x 89:42+1
+      affectation = 89:47+9
+        nom nom 89:47+3
+        texte "x" 89:53+3
+  méthode cri abstract 90:21+3
+    type void 90:14+6
+  méthode dort protected abstract 90:58+4
+    type à choisir U 90:63+1
+    type T? 90:54+2
+    paramètre x 90:66+1
+      type U 90:69+1
+  méthode aide protected static 91:29+4
+    type void 91:22+6
+    bloc 91:38+1
+  méthode range protected override 91:66+5
+    type void 91:59+6
+    bloc 91:131+1
+      expression 91:76+17
+        appel .range 91:76+17 91:82+5
+          super 91:76+5
+          entier 1 91:88+1
+          entier 2 91:91+1
+      expression 91:95+34
+        appel println 91:95+34 91:95+7
+          binaire + 91:103+25
+            champ b 91:103+12 91:114+1
+              appel .a 91:103+10 91:109+1
+                super 91:103+5
+                entier 3 91:111+1
+            unaire - 91:118+10
+              appel .c 91:119+9 91:125+1
+                super 91:119+5
+class Chat 93:7+4
+  hérite de Bete 93:20+4
+    type int 93:25+3
+  méthode cri override 93:48+3
+    type void 93:41+6
+    bloc 93:83+1
+      let f 93:56+25 93:60+1
+        fonction 93:64+17
+          appel .cri 93:70+11 93:76+3
+            super 93:70+5
+class Zip du C (zip.h) 96:11+3
+class Trou private du C (zip.h) 96:30+4
+struct Coin du C (zip.h) 97:12+4
+  champ var x 97:19+1
+    type int 97:22+3
+  champ var y 97:27+1
+    type double 97:30+6
+    entier 1 97:39+1
+  champ var z 97:42+1
+    type Zip? 97:45+4
+méthode f 17:42+1
+  type tableau 17:15+25
+    type fonction 17:15+23
+      type int 17:17+3
+      type string 17:22+6
+      type bool 17:33+4
+  paramètre x 17:44+1
+    type int 17:47+3
+  bloc 37:1+1
+    let a 18:5+52 18:9+1
+      binaire || 18:13+44
+        binaire && 18:13+35
+          binaire == 18:13+29
+            binaire - 18:13+24
+              binaire + 18:13+14
+                entier -1 18:13+2
+                binaire % 18:18+9
+                  binaire * 18:18+5
+                    entier 2 18:18+1
+                    entier 3 18:22+1
+                  entier 4 18:26+1
+              binaire - 18:30+7
+                entier 5 18:31+1
+                entier 6 18:35+1
+            entier 7 18:41+1
+          unaire ! 18:46+2
+            nom b 18:47+1
+        binaire < 18:52+5
+          nom c 18:52+1
+          nom d 18:56+1
+    expression 19:5+15
+      appel d'une valeur 19:5+15
+        indice 19:5+12
+          appel .c 19:5+9 19:10+1
+            non null 19:5+4
+              champ b 19:5+3 19:7+1
+                nom a 19:5+1
+            entier 1 19:12+1
+          entier 2 19:15+1
+        entier 3 19:18+1
+    affectation - 20:5+3
+      nom x 20:5+1
+      entier 1 20:6+2
+    for 21:5+3
       rien
       rien
       rien
-      bloc 15:23+1
-        break 15:16+5
-    parcours k 16:5+3 16:14+1
-      valeur v 16:17+1
-      nom d 16:22+1
-      bloc 16:47+1
-        expression 16:27+18
-          appel println 16:27+18 16:27+7
-            interpolation 16:35+9
-              texte "é" 16:36+1
-              nom k 16:39+1
-              texte "\n" 16:41+2
-    if 17:5+2
-      nom a 17:9+1
-      bloc 17:22+1
-        return 17:14+6
-      if 17:29+2
-        nom b 17:33+1
-        bloc 17:37+1
-        instructions 17:44+1
-          bloc 17:57+1
-            expression 17:46+9
-              appel f 17:46+9 17:46+1
-                fonction 17:48+6
-                  paramètre y 17:48+1
-                  nom y 17:53+1
-    choix 18:5+5
-      match 18:5+5
-        nom x 18:12+1
-        cas 19:9+5
-          motif Forme.Cercle() 19:9+15
-            donnée r 19:22+1
-          motif null 19:26+4
-          affectation / 19:34+13
-            nom x 19:34+1
-            conversion int 19:39+8
-              décimal 2.5 19:43+3
-        else 20:9+4
-          instructions 20:17+1
-            bloc 20:75+1
-              let p 20:19+54 20:23+1
-                match 20:27+5
-                  nom x 20:34+1
-                  cas 20:39+1
-                    motif valeur 20:39+2
-                      entier -3 20:39+2
-                    caractère 97 20:45+3
-                  else 20:50+4
-                    objet P 20:58+12 20:58+1
-                      champ x 20:62+1
-                        entier 1 20:65+3
-    let s 22:5+57 22:9+1
-      if en valeur 22:13+49
-        nom a 22:17+1
-        entier 1 22:20+1
-        if en valeur 22:27+35
-          nom b 22:31+1
-          entier 2 22:34+1
-          binaire + 22:41+21
-            entier 1 22:41+1
-            if en valeur 22:45+17
-              nom c 22:50+1
-              entier 3 22:53+1
-              entier 4 22:60+1
-    expression 23:5+32
-      appel sort 23:5+32 23:5+4
-        fonction 23:10+26
-          paramètre p 23:11+1
-            type P 23:14+1
-          paramètre q 23:17+1
-          bloc 23:35+1
-            return 23:25+8
-              nom p 23:32+1
+      bloc 21:23+1
+        break 21:16+5
+    parcours k 22:5+3 22:14+1
+      valeur v 22:17+1
+      nom d 22:22+1
+      bloc 22:47+1
+        expression 22:27+18
+          appel println 22:27+18 22:27+7
+            interpolation 22:35+9
+              texte "é" 22:36+1
+              nom k 22:39+1
+              texte "\n" 22:41+2
+    if 23:5+2
+      nom a 23:9+1
+      bloc 23:22+1
+        return 23:14+6
+      if 23:29+2
+        nom b 23:33+1
+        bloc 23:37+1
+        instructions 23:44+1
+          bloc 23:57+1
+            expression 23:46+9
+              appel f 23:46+9 23:46+1
+                fonction 23:48+6
+                  paramètre y 23:48+1
+                  nom y 23:53+1
+    choix 24:5+5
+      match 24:5+5
+        nom x 24:12+1
+        cas 25:9+5
+          motif Forme.Cercle() 25:9+15
+            donnée r 25:22+1
+          motif null 25:26+4
+          affectation / 25:34+13
+            nom x 25:34+1
+            conversion int 25:39+8
+              décimal 2.5 25:43+3
+        else 26:9+4
+          instructions 26:17+1
+            bloc 26:75+1
+              let p 26:19+54 26:23+1
+                match 26:27+5
+                  nom x 26:34+1
+                  cas 26:39+1
+                    motif valeur 26:39+2
+                      entier -3 26:39+2
+                    caractère 97 26:45+3
+                  else 26:50+4
+                    objet P 26:58+12 26:58+1
+                      champ x 26:62+1
+                        entier 1 26:65+3
+    let s 28:5+57 28:9+1
+      if en valeur 28:13+49
+        nom a 28:17+1
+        entier 1 28:20+1
+        if en valeur 28:27+35
+          nom b 28:31+1
+          entier 2 28:34+1
+          binaire + 28:41+21
+            entier 1 28:41+1
+            if en valeur 28:45+17
+              nom c 28:50+1
+              entier 3 28:53+1
+              entier 4 28:60+1
+    expression 29:5+32
+      appel sort 29:5+32 29:5+4
+        fonction 29:10+26
+          paramètre p 29:11+1
+            type P 29:14+1
+          paramètre q 29:17+1
+          bloc 29:35+1
+            return 29:25+8
+              nom p 29:32+1
+    let g 30:5+35 30:9+1
+      type tableau de 3 30:12+10
+        type tableau de 4 30:12+10
+          type int? 30:12+4
+      tableau rempli 30:25+15
+        tableau rempli 30:26+6
+          entier 0 30:27+1
+          entier 4 30:30+1
+        binaire + 30:34+5
+          nom a 30:34+1
+          entier 1 30:38+1
+    let h 31:5+26 31:9+1
+      type à crochets 31:12+14
+        type tableau 31:12+11
+          type tableau de 2 31:12+9
+            type string 31:12+6
+        nom k 31:24+1
+      tableau 31:29+2
+    let i 32:5+41 32:9+1
+      type à crochets 32:12+27
+        type dictionnaire 32:12+21
+          type à crochets 32:12+13
+            type à crochets? 32:12+10
+              type int 32:12+3
+              taille 2 32:16+1
+              nom N 32:19+1
+            nom N 32:23+1
+          type string 32:26+6
+        nom M 32:34+1
+        taille 3 32:37+1
+      null 32:42+4
+    let j 33:5+32 33:9+1
+      binaire == 33:13+24
+        binaire > 33:13+19
+          binaire ?? 33:13+15
+            nom a 33:13+1
+            binaire ?? 33:18+10
+              nom b 33:18+1
+              binaire + 33:23+5
+                entier 1 33:23+1
+                entier 2 33:27+1
+          entier 3 33:31+1
+        nom c 33:36+1
+    let k 34:5+31 34:9+1
+      champ e 34:13+23 34:35+1
+        champ ?.d 34:13+21 34:33+1
+          appel ?.c 34:13+18 34:19+1
+            champ ?.b 34:13+4 34:16+1
+              nom a 34:13+1
+            entier 1 34:21+1
+            binaire ?? 34:24+6
+              nom d 34:24+1
+              entier 2 34:29+1
+    expression 35:5+6
+      appel ?.b 35:5+6 35:8+1
+        nom a 35:5+1
+    affectation ?? 36:5+16
+      indice 36:5+4
+        nom d 36:5+1
+        nom k 36:7+1
+      binaire ?? 36:14+7
+        nom x 36:14+1
+        entier -1 36:19+2
+méthode suites 63:8+6
+  type void 63:1+6
+  paramètre t 63:15+1
+    type tableau 63:18+5
+      type int 63:18+3
+  paramètre by 63:25+2
+    type int 63:29+3
+  bloc 71:1+1
+    parcours i 64:5+3 64:14+1
+      suite .. 64:19+5
+        entier 1 64:19+1
+        entier 10 64:22+2
+      bloc 64:28+1
+    parcours c 65:5+3 65:14+1
+      suite ..< 65:19+14
+        caractère 97 65:19+3
+        caractère 101 65:25+3
+        entier 2 65:32+1
+      bloc 65:42+1
+        expression 65:37+3
+          appel f 65:37+3 65:37+1
+    parcours i 66:5+3 66:14+1
+      suite .. 66:19+29
+        binaire + 66:19+8
+          indice 66:19+4
+            nom t 66:19+1
+            entier 0 66:21+1
+          entier 1 66:26+1
+        binaire - 66:29+12
+          champ length 66:29+8 66:31+6
+            nom t 66:29+1
+          entier 1 66:40+1
+        unaire - 66:45+3
+          nom by 66:46+2
+      bloc 66:52+1
+    parcours by 67:5+3 67:14+2
+      suite .. 67:20+12
+        nom by 67:20+2
+        nom by 67:24+2
+        nom by 67:30+2
+      bloc 67:36+1
+    parcours i 68:5+3 68:14+1
+      valeur x 68:17+1
+      nom t 68:22+1
+      bloc 68:27+1
+    expression 69:5+50
+      appel f 69:5+50 69:5+1
+        appel random 69:7+21 69:7+6
+          suite .. 69:14+13
+            caractère 97 69:14+3
+            caractère 101 69:19+3
+            entier 2 69:26+1
+        appel random 69:30+14 69:30+6
+          suite ..< 69:37+6
+            entier 1 69:37+1
+            nom by 69:41+2
+        appel random 69:46+8 69:46+6
+    choix 70:5+5
+      match 70:5+5
+        nom by 70:12+2
+        cas 70:18+1
+          motif suite 70:18+4
+            suite .. 70:18+4
+              entier 0 70:18+1
+              entier 9 70:21+1
+          instructions 70:26+1
+            bloc 70:28+1
+        cas 70:30+1
+          motif suite 70:30+7
+            suite ..< 70:30+7
+              entier -5 70:30+2
+              nom UN 70:35+2
+          motif suite 70:39+15
+            suite .. 70:39+15
+              champ UN 70:39+6 70:43+2
+                nom Feu 70:39+6
+              binaire + 70:47+7
+                entier 2 70:48+1
+                entier 3 70:52+1
+          instructions 70:58+1
+            bloc 70:60+1
+        else 70:62+4
+          instructions 70:70+1
+            bloc 70:72+1
+méthode choix 75:21+5
+  type à choisir A 75:27+1
+  type à choisir B 75:30+1
+  type Choix 75:8+11
+    type A 75:14+1
+    type B 75:17+1
+  paramètre a 75:33+1
+    type A 75:36+1
+  paramètre f 75:39+1
+    type fonction 75:42+8
+      type A 75:43+1
+      type B 75:49+1
+  bloc 79:1+1
+    let p 76:5+21 76:9+1
+      appel Pile 76:13+13 76:13+4
+        type int? 76:18+4
+        entier 3 76:24+1
+    let q 76:28+27 76:32+1
+      objet Pile 76:36+19 76:36+4
+        type Pile 76:41+9
+          type int 76:46+3
+    expression 76:57+21
+      appel .va 76:57+21 76:74+2
+        appel .lit 76:57+16 76:59+3
+          type string 76:63+6
+          nom q 76:57+1
+          entier 1 76:71+1
+    expression 76:80+22
+      appel .Un 76:80+22 76:97+2
+        type Choix 76:80+16
+          type int 76:86+3
+          type char 76:91+4
+        entier 2 76:100+1
+    expression 76:104+13
+      appel vide 76:104+13 76:104+4
+        type tableau 76:109+5
+          type int 76:109+3
+    let r 77:5+13 77:9+1
+      binaire < 77:13+5
+        nom a 77:13+1
+        nom b 77:17+1
+    let s 77:20+24 77:24+1
+      binaire && 77:28+16
+        binaire < 77:28+5
+          nom a 77:28+1
+          nom b 77:32+1
+        binaire > 77:37+7
+          nom c 77:37+1
+          nom d 77:41+3
+    expression 77:46+19
+      appel f 77:46+19 77:46+1
+        binaire < 77:48+7
+          nom a 77:49+1
+          nom b 77:53+1
+        binaire > 77:57+7
+          nom c 77:57+1
+          nom d 77:61+3
+    let u 77:67+22 77:71+1
+      tableau 77:75+14
+        type Pile 77:76+9
+          type int 77:81+3
+        entier 2 77:87+1
+    let v 77:91+17 77:95+1
+      binaire > 77:99+9
+        binaire < 77:99+5
+          nom a 77:99+1
+          nom b 77:103+1
+        nom c 77:107+1
+    choix 78:5+5
+      match 78:5+5
+        nom a 78:12+1
+        cas 78:17+4
+          motif Pile() 78:17+12
+            type int 78:22+3
+            donnée x 78:27+1
+          instructions 78:33+1
+            bloc 78:35+1
+        cas 78:37+5
+          motif Boite 78:37+23
+            type A 78:43+1
+            type fonction 78:46+13
+              type int 78:47+3
+              type bool 78:55+4
+          instructions 78:64+1
+            bloc 78:66+1
+        cas 78:68+5
+          motif Choix.Un() 78:68+11
+            donnée y 78:77+1
+          instructions 78:83+1
+            bloc 78:85+1
+        else 78:87+4
+          instructions 78:95+1
+            bloc 78:97+1
+méthode risques 82:8+7
+  type void 82:1+6
+  bloc 86:1+1
+    try 83:5+3
+      bloc 83:28+1
+        throw 83:11+5
+          objet Panne 83:17+9 83:17+5
+      catch e 83:30+5 83:37+1
+        type Panne 83:40+5
+        bloc 83:58+1
+          throw 83:49+5
+            nom e 83:55+1
+      catch e 83:60+5 83:67+1
+        type Refus 83:70+12
+          type tableau 83:76+5
+            type int 83:76+3
+        bloc 83:86+1
+      catch e 83:88+5 83:95+1
+        bloc 83:108+1
+          return 83:100+6
+      finally 83:125+1
+        bloc 83:125+1
+          expression 83:120+3
+            appel f 83:120+3 83:120+1
+    try 84:5+3
+      bloc 84:11+1
+      finally 84:23+1
+        bloc 84:23+1
+    try 85:5+3
+      bloc 85:11+1
+      catch e 85:13+5 85:20+1
+        bloc 85:25+1
+méthode ouvre du C (zip.h) 99:18+5
+  type Zip? 99:12+4
+  paramètre nom 99:24+3
+    type string 99:29+6
+  paramètre f 99:37+1
+    type fonction 99:40+13
+      type int 99:41+3
+      type bool 99:49+4
+méthode ferme private du C (zip.h) 99:71+5
+  type void 99:64+6
+  paramètre z 99:77+1
+    type Zip 99:80+3
+méthode bits 101:8+4
+  type void 101:1+6
+  bloc 101:110+1
+    affectation | 101:17+16
+      nom a 101:17+1
+      binaire & 101:22+11
+        binaire << 101:22+6
+          nom b 101:22+1
+          entier 2 101:27+1
+        unaire ~ 101:31+2
+          nom c 101:32+1
+    affectation >> 101:35+7
+      nom a 101:35+1
+      entier 1 101:41+1
+    affectation >>> 101:44+23
+      nom a 101:44+1
+      binaire ^ 101:51+16
+        binaire >>> 101:51+7
+          nom b 101:51+1
+          entier 1 101:57+1
+        binaire >> 101:61+6
+          nom d 101:61+1
+          entier 2 101:66+1
+    let p 101:69+30 101:73+1
+      type Pile? 101:76+16
+        type Pile 101:81+9
+          type int 101:86+3
+      null 101:95+4
+    affectation << 101:101+7
+      nom a 101:101+1
+      entier 3 101:107+1
+méthode extern 102:8+6
+  type void 102:1+6
+  paramètre link 102:15+4
+    type int 102:21+3
+  bloc 102:61+1
+    let extern 102:28+17 102:32+6
+      nom link 102:41+4
+    expression 102:47+12
+      appel test 102:47+12 102:47+4
+        nom extern 102:52+6
+méthode nommees 105:8+7
+  type void 105:1+6
+  bloc 110:1+1
+    if 106:5+2
+      binaire && 106:9+39
+        binaire && 106:9+21
+          nom x 106:9+12 106:13+1
+            appel f 106:17+4 106:17+1
+              entier 1 106:19+1
+          binaire > 106:25+5
+            nom x 106:25+1
+            entier 2 106:29+1
+        nom y 106:34+14 106:38+1
+          binaire ?? 106:42+6
+            nom a 106:42+1
+            nom b 106:47+1
+      bloc 106:57+1
+        expression 106:52+3
+          appel g 106:52+3 106:52+1
+      if 106:64+2
+        nom z 106:68+9 106:72+1
+          nom c 106:76+1
+        bloc 106:81+1
+        instructions 106:88+1
+          bloc 106:90+1
+    while 107:5+5
+      binaire && 107:12+31
+        nom l 107:12+18 107:16+1
+          appel readLine 107:20+10 107:20+8
+        unaire ! 107:34+9
+          appel .vide 107:35+8 107:37+4
+            nom l 107:35+1
+      bloc 107:47+1
+    let v 108:5+63 108:9+1
+      if en valeur 108:13+55
+        nom x 108:17+9 108:21+1
+          nom a 108:25+1
+        nom x 108:28+1
+        if en valeur 108:35+33
+          binaire && 108:39+19
+            nom a 108:39+1
+            nom y 108:44+14 108:48+1
+              binaire == 108:52+6
+                nom b 108:52+1
+                nom c 108:57+1
+          nom y 108:60+1
+          entier 3 108:67+1
+    let w 109:5+49 109:9+1
+      binaire + 109:13+41
+        unaire - 109:13+37
+          copie 109:14+36
+            champ b 109:14+3 109:16+1
+              nom a 109:14+1
+            champ x 109:25+1
+              binaire + 109:28+5
+                entier 1 109:28+1
+                entier 2 109:32+1
+            champ y 109:35+1
+              copie 109:38+10
+                nom b 109:38+1
+        entier 1 109:53+1
+    expression 109:56+28
+      appel .x 109:56+28 109:81+1
+        copie 109:56+24
+          nom with 109:56+4
+          champ with 109:68+4
+            nom with 109:74+4
+méthode cas 111:8+3
+  type void 111:1+6
+  paramètre x 111:12+1
+    type Forme 111:15+5
+  paramètre is 111:22+2
+    type int 111:26+3
+  bloc 114:1+1
+    if 112:5+2
+      binaire || 112:9+34
+        binaire && 112:9+21
+          is 112:9+12
+            nom x 112:9+1
+            motif Rond() 112:14+7
+              donnée r 112:19+1
+          binaire > 112:25+5
+            nom r 112:25+1
+            entier 1 112:29+1
+        is 112:34+9
+          nom x 112:34+1
+          motif null 112:39+4
+      bloc 112:47+1
+    while 112:49+5
+      unaire ! 112:56+18
+        is 112:57+17
+          nom x 112:58+1
+          motif Forme.Vide 112:63+10
+      bloc 112:78+1
+    let b 112:80+30 112:84+1
+      binaire == 112:88+22
+        is 112:88+17
+          binaire + 112:88+5
+            nom a 112:88+1
+            entier 1 112:92+1
+          motif suite 112:97+8
+            suite ..< 112:97+8
+              entier -2 112:97+2
+              nom MAX 112:102+3
+        nom c 112:109+1
+    let is 113:5+16 113:9+2
+      is 113:14+7
+        nom is 113:14+2
+        motif valeur 113:20+1
+          entier 3 113:20+1
+    let d 113:23+68 113:27+1
+      binaire && 113:31+60
+        binaire && 113:31+39
+          is 113:31+13
+            appel is 113:31+6 113:31+2
+              nom is 113:34+2
+            motif valeur 113:41+3
+              texte "a" 113:41+3
+          is 113:48+22
+            indice 113:48+5
+              nom t 113:48+1
+              nom is 113:50+2
+            motif Chien() 113:57+13
+              type int 113:63+3
+              donnée _ 113:68+1
+        is 113:74+17
+          champ is 113:74+5 113:77+2
+            nom is 113:74+2
+          motif suite 113:83+8
+            suite .. 113:83+8
+              caractère 97 113:83+3
+              caractère 122 113:88+3
+méthode mois 103:25+4
+  ajoutée à 103:16+8
+    type DateTime 103:16+8
+  type string 103:8+6
+  bloc 103:46+1
+    return 103:34+10
+      texte "x" 103:41+3
+méthode range private 104:20+5
+  type à choisir T 104:26+1
+  ajoutée à 104:16+3
+    type tableau 104:16+3
+      type T 104:16+1
+  type void 104:9+6
+  paramètre n 104:29+1
+    type int 104:32+3
+  bloc 104:39+1
+méthode b 104:59+1
+  ajoutée à 104:52+6
+    type tableau 104:52+6
+      type int? 104:52+4
+  type a? 104:48+2
+  bloc 104:65+1
+méthode c 104:82+1
+  type à choisir T 104:84+1
+  ajoutée à 104:74+7
+    type Pile 104:74+7
+      type T 104:79+1
+  type void 104:67+6
+  bloc 104:91+1
+méthode d 104:117+1
+  ajoutée à 104:105+11
+    type dictionnaire 104:105+11
+      type int 104:105+3
+      type string 104:109+6
+  type int 104:100+3
+  bloc 104:133+1
+    return 104:123+8
+      entier 1 104:130+1
+méthode e 104:161+1
+  ajoutée à 104:147+13
+    type fonction 104:147+13
+      type int 104:148+3
+      type bool 104:156+4
+  type int 104:142+3
+  bloc 104:167+1

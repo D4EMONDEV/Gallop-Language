@@ -1,0 +1,48 @@
+{"nom":"Zoé","age":12,"ville":null}
+[{"nom":"Zoé","age":12,"ville":null},{"nom":"Luc","age":9,"ville":"Lyon"}]
+{"score":42,"vies":3}
+1 2 0.1 1e+300 true "é" "a\"b\\c\n\t\u0001/🐎"
+-9223372036854775808
+Joueur { nom: "Léa 🐎", age: 9, ville: null }
+0
+[1, 200, -3]
+true
+true
+� �
+true
+BOM
+2
+["a": 2, "b": 0]
+{"first-name":"Max","niveau":3,"notes":[],"lang":"fr"}
+Fiche { prenom: "Max", niveau: 3, notes: [], langue: "fr", ... }
+{
+  "first-name": "Max",
+  "niveau": 3,
+  "notes": [],
+  "lang": "fr"
+}
+{
+    "a": [
+        [
+            1,
+            2
+        ],
+        []
+    ],
+    "b": [
+        [
+            3
+        ]
+    ]
+}
+{} {}
+[{"Rond":{"rayon":2}},{"Rect":{"w":3,"h":4}},"Vide"]
+[Vide, Rect(2, 1), Rond(1.5)]
+Été
+{"sens":"Sud","formes":["Vide",{"Rond":{"rayon":0.5}}],"parSens":{"Nord":1,"Été":2},"parNom":{"ici":{"x":1,"y":2}},"parNumero":{"-3":"moins trois"},"parLettre":{"é":true},"ouiNon":{"false":0,"true":1},"trois":[7,8,9],"grille":[[{"x":1,"y":2},{"x":1,"y":2}],[{"x":1,"y":2},{"x":1,"y":2}]],"lettre":"\"","vrai":true,"petit":0.1,"peutEtre":null,"jour":"2026-12-25T20:05:41","reste":[1,1.0,null]}
+true
+true
+5
+true
+false
+true

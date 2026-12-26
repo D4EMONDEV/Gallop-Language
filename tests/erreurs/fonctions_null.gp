@@ -7,7 +7,7 @@ method avant() {
     let vide = () => { j = null; };
     let k = j;
     if (k != null) { println(k.nom); }
-    if (j != null) { println(j.nom); } //! peut être null, et une fonction « => » la modifie ; copiez-la
+    if (j != null) { println(j.nom); } //! peut être null, et une fonction « => » la modifie ; testez-la en la nommant
     println(j!.nom);
     let s: string? = null;
     vide();

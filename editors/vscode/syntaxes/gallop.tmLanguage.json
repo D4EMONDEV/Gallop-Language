@@ -1,0 +1,184 @@
+{
+    "name": "Gallop",
+    "scopeName": "source.gallop",
+    "patterns": [{ "include": "#code" }],
+    "repository": {
+        "code": {
+            "patterns": [
+                { "include": "#comments" },
+                { "include": "#block-string" },
+                { "include": "#string" },
+                { "include": "#character" },
+                { "include": "#import" },
+                { "include": "#declarations" },
+                { "include": "#numbers" },
+                { "include": "#keywords" },
+                { "include": "#types" },
+                { "include": "#names" },
+                { "include": "#operators" }
+            ]
+        },
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.line.double-slash.gallop",
+                    "begin": "//",
+                    "beginCaptures": { "0": { "name": "punctuation.definition.comment.gallop" } },
+                    "end": "$"
+                },
+                {
+                    "name": "comment.block.gallop",
+                    "begin": "/\\*",
+                    "end": "\\*/",
+                    "captures": { "0": { "name": "punctuation.definition.comment.gallop" } }
+                }
+            ]
+        },
+        "block-string": {
+            "name": "string.quoted.triple.gallop",
+            "begin": "\"\"\"",
+            "end": "\"\"\"",
+            "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.gallop" } },
+            "endCaptures": { "0": { "name": "punctuation.definition.string.end.gallop" } },
+            "patterns": [{ "include": "#escape" }, { "include": "#insert" }]
+        },
+        "string": {
+            "name": "string.quoted.double.gallop",
+            "begin": "\"",
+            "end": "(\")|((?:[^\\\\\\n])$)",
+            "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.gallop" } },
+            "endCaptures": {
+                "1": { "name": "punctuation.definition.string.end.gallop" },
+                "2": { "name": "invalid.illegal.newline.gallop" }
+            },
+            "patterns": [{ "include": "#escape" }, { "include": "#insert" }]
+        },
+        "insert": {
+            "name": "meta.interpolation.gallop",
+            "begin": "\\$\\{",
+            "end": "\\}",
+            "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.gallop" } },
+            "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.gallop" } },
+            "contentName": "source.gallop",
+            "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+        },
+        "braces": {
+            "begin": "\\{",
+            "end": "\\}",
+            "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+        },
+        "escape": {
+            "patterns": [
+                { "name": "constant.character.escape.gallop", "match": "\\\\(?:[ntr0\\\\\"'$]|u\\{[0-9A-Fa-f]{1,7}\\})" },
+                { "name": "invalid.illegal.escape.gallop", "match": "\\\\." }
+            ]
+        },
+        "character": {
+            "match": "(')(?:(\\\\(?:[ntr0\\\\\"'$]|u\\{[0-9A-Fa-f]{1,7}\\}))|[^'\\\\\\n])(')",
+            "name": "string.quoted.single.gallop",
+            "captures": {
+                "1": { "name": "punctuation.definition.string.begin.gallop" },
+                "2": { "name": "constant.character.escape.gallop" },
+                "3": { "name": "punctuation.definition.string.end.gallop" }
+            }
+        },
+        "import": {
+            "match": "\\b(import)\\s+([\\p{L}_][\\p{L}\\p{N}_.]*)",
+            "captures": {
+                "1": { "name": "keyword.control.import.gallop" },
+                "2": { "name": "entity.name.namespace.gallop" }
+            }
+        },
+        "declarations": {
+            "patterns": [
+                {
+                    "match": "\\b(class|struct|enum|interface|exception)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+                    "captures": {
+                        "1": { "name": "storage.type.gallop" },
+                        "2": { "name": "entity.name.type.gallop" }
+                    }
+                },
+                {
+                    "match": "^\\s*(test)(?=\\s*\")",
+                    "captures": { "1": { "name": "keyword.other.test.gallop" } }
+                },
+                {
+                    "match": "^\\s*(extern)(?=\\s*\")|(?<=\" )(link)(?=\\s*\")",
+                    "captures": { "1": { "name": "keyword.control.import.gallop" }, "2": { "name": "keyword.control.import.gallop" } }
+                },
+                {
+                    "comment": "Le type renvoyé peut contenir des parenthèses, comme method((int) => bool) f().",
+                    "begin": "\\b(method)\\b",
+                    "beginCaptures": { "1": { "name": "storage.type.function.gallop" } },
+                    "end": "([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*(?:<[^<>()]*>\\s*)?\\()|(?=[^\\s(])",
+                    "endCaptures": { "1": { "name": "entity.name.function.gallop" } },
+                    "patterns": [{ "include": "#comments" }, { "include": "#parentheses" }]
+                }
+            ]
+        },
+        "parentheses": {
+            "begin": "\\(",
+            "end": "\\)",
+            "patterns": [{ "include": "#parentheses" }, { "include": "#code" }]
+        },
+        "numbers": {
+            "patterns": [
+                { "name": "constant.numeric.hex.gallop", "match": "\\b0[xX][0-9A-Fa-f_]+\\b" },
+                { "name": "constant.numeric.binary.gallop", "match": "\\b0[bB][01_]+\\b" },
+                {
+                    "name": "constant.numeric.decimal.gallop",
+                    "match": "(?<![\\p{L}\\p{N}_])[0-9][0-9_]*(?:\\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9]+)?(?![\\p{L}\\p{N}_])"
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                { "name": "keyword.control.gallop", "match": "\\b(if|else|while|for|in|match|return|break|continue|try|catch|finally|throw)\\b" },
+                { "name": "keyword.control.gallop", "match": "(?<=\\S\\s)by(?=\\s+[-\\p{L}\\p{N}_(])" },
+                { "name": "keyword.other.as.gallop", "match": "(?<=\\S\\s)as(?=\\s+\")" },
+                { "name": "keyword.other.is.gallop", "match": "(?<=\\S\\s)is(?=\\s+[-\\p{L}\\p{N}_\"'])" },
+                { "name": "keyword.other.with.gallop", "match": "(?<=\\S\\s)with(?=\\s*\\{)" },
+                { "name": "constant.language.boolean.gallop", "match": "\\b(true|false)\\b" },
+                { "name": "constant.language.null.gallop", "match": "\\bnull\\b" },
+                { "name": "variable.language.this.gallop", "match": "\\b(this|super)\\b" },
+                { "name": "storage.modifier.gallop", "match": "\\b(private|protected|public|static|abstract|override|extends|implements|weak)\\b" },
+                { "name": "storage.type.gallop", "match": "\\b(let|var|class|struct|enum|interface|exception|import)\\b" },
+                { "name": "storage.type.function.gallop", "match": "\\b(constructor|destructor)\\b" }
+            ]
+        },
+        "types": {
+            "name": "support.type.primitive.gallop",
+            "match": "\\b(int|float|double|bool|char|string|void)\\b"
+        },
+        "names": {
+            "patterns": [
+                {
+                    "comment": "CONSTANTE",
+                    "name": "variable.other.constant.gallop",
+                    "match": "(?<![\\p{L}\\p{N}_])\\p{Lu}[\\p{Lu}\\p{N}_]+(?![\\p{L}\\p{N}_(])"
+                },
+                {
+                    "comment": "Joueur, Direction.Nord",
+                    "name": "entity.name.type.gallop",
+                    "match": "(?<![\\p{L}\\p{N}_])\\p{Lu}[\\p{L}\\p{N}_]*"
+                },
+                {
+                    "name": "entity.name.function.gallop",
+                    "comment": "premier(t), premier<int>(t)",
+                    "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?=(?:<[\\p{L}\\p{N}_, ?\\[\\]<>]*>)?\\()"
+                },
+                {
+                    "name": "variable.other.gallop",
+                    "match": "[\\p{L}_][\\p{L}\\p{N}_]*"
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                { "name": "keyword.operator.arrow.gallop", "match": "=>" },
+                { "name": "keyword.operator.range.gallop", "match": "\\.\\.<?" },
+                { "name": "keyword.operator.gallop", "match": "\\?\\?=?|\\?\\.|&&|\\|\\||<<=?|>>>?=?|[=!<>]=|\\+\\+|--|[-+*/%&|^]=?|[<>!?=~]" }
+            ]
+        }
+    }
+}

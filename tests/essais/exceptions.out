@@ -1,0 +1,13 @@
+✓ tout va bien
+✗ non attrapée
+    essais/exceptions.gp:6 : erreur non attrapée : Panne { code: 3 }
+✓ attrapée
+✗ avec son propre texte
+    essais/exceptions.gp:15 : erreur non attrapée : Muette : en panne
+✗ pendant une vérification
+    essais/exceptions.gp:16 : check(Fragile { n: 1 } == Fragile { n: -1 })
+✗ dans la condition
+    essais/exceptions.gp:6 : erreur non attrapée : Panne { code: 1 }
+✓ dans une fonction
+✓ la suite continue
+4 tests réussis, 4 échecs

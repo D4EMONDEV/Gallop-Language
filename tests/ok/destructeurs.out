@@ -1,0 +1,122 @@
+blocs
+dedans
+  fin de y
+  fin de x
+  fin de b
+rendu a
+garde passager
+  fin de passager
+  fin de tour 0
+  fin de tour 1
+  fin de avant 1
+renvoyé tour 1
+  fin de tour 0
+  fin de tour 1
+  fin de tour 2
+  fin de avant 3
+fini
+  fin de condition
+dans le if
+oui
+  fin de choix
+parcours e1
+parcours e2
+  fin de e2
+  fin de e1
+  fin de while 0
+  fin de while 1
+fin des blocs
+  fin de a
+places
+  fin de v1
+variable
+  fin de o
+null
+  fin de pa
+champ
+copie
+  fin de f2
+  fin de f1
+tableau
+enum
+même objet
+  fin de e2
+  fin de e1
+  fin de f3
+  fin de pb
+  fin de pc
+  fin de v2
+collections
+  fin de t4
+pop
+  fin de t1
+removeAt
+  fin de t2
+élément
+insert
+m1!,m2!
+  fin de m2
+  fin de m1
+  fin de g2
+filter 2
+  fin de u1
+find u2
+  fin de d1
+dictionnaire
+  fin de d2
+remove
+  fin de x2
+taille fixe
+  fin de x3
+  fin de x1
+  fin de d3
+  fin de d4
+  fin de u2
+  fin de g3
+  fin de g1
+  fin de t3
+  fin de t5
+  fin de t6
+captures
+  fin de partagé
+capturé+
+  fin de capturé+
+capturé+
+  fin de capturé+
+  fin de capturé
+oubliée
+c2c1c3
+  fin de c3
+  fin de c2
+  fin de c1
+objets
+Rex
+  Rex s'en va, ami : Milou, maître : personne
+  Milou s'en va, ami : personne, maître : personne
+  Maître s'en va, ami : Ami, maître : personne
+plus de maître
+  Ami s'en va, ami : personne, maître : personne
+  seul
+  maison, porte porte, 2 pièces
+  fin de p2
+  fin de clé
+  fin de p1
+  fin de toit
+  fin de porte
+  1 2 true true true true
+0 vivants sur 5
+  fin de rx
+  1 restent
+  coffre
+1 sauvé : trésor
+  fin de trésor
+  fin de ry
+chaîne 0 : 100000 100000 0
+chaîne 1 : 100000 100000 0
+chaîne 2 : 100000 100000 0
+chaîne 3 : 100000 200000 0
+chaîne 4 : 100000 200000 0
+chaîne 5 : 100000 100000 0
+arbre : 9841 0 0
+tronc : 21001 0 0
+grains : 1601 1601 0

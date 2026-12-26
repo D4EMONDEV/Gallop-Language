@@ -1,0 +1,56 @@
+mode 0
+  qui() pendant Base : Base
+  qui() pendant Milieu : Milieu
+  par une fonction : Bout(Milieu)
+  fait : <Bout(Milieu) 3> bout 0
+  destructeur Bout (Bout(Milieu))
+  destructeur Milieu (Bout(Milieu))
+  destructeur Base (Bout(Milieu))
+  - bout
+  - milieu
+  - base
+mode 1
+  - milieu
+  - base
+  raté : Base
+mode 2
+  qui() pendant Base : Base
+  qui() pendant Milieu : Milieu
+  raté : Milieu après super
+  gardé : <Milieu 2> milieu
+  destructeur Milieu (Milieu)
+  destructeur Base (Milieu)
+  - milieu
+  - base
+mode 3
+  - milieu
+  raté : Milieu avant super
+mode 4
+  qui() pendant Base : Base
+  qui() pendant Milieu : Milieu
+  - milieu
+  destructeur Base (Base)
+  - base
+  raté : Milieu après super
+mode 5
+  qui() pendant Base : Base
+  qui() pendant Milieu : Milieu
+  par une fonction : Bout(Milieu)
+  raté : Bout
+  gardé : <Bout(Milieu) 3> bout
+  destructeur Bout (Bout(Milieu))
+  destructeur Milieu (Bout(Milieu))
+  destructeur Base (Bout(Milieu))
+  - bout
+  - milieu
+  - base
+mode 6
+  qui() pendant Base : Base
+  qui() pendant Milieu : Milieu
+  par une fonction : Bout(Milieu)
+  - bout
+  destructeur Milieu (Milieu)
+  destructeur Base (Milieu)
+  - milieu
+  - base
+  raté : Bout

@@ -10,7 +10,7 @@ method f(n: N?) {
         prend(n);
         prend(n.s); //! peut être null
         if (n.s != null) {
-            n.s.v = 1; //! copiez-la dans une variable « let »
+            n.s.v = 1; //! testez-la en la nommant
         }
     }
     prend(n); //! peut être null
@@ -53,7 +53,7 @@ method main() {
     if (1 == null) {} //! cette valeur de type « int » n'est jamais null
     println("${b!.v}"); //! « ! » est inutile
     weak var c = b;
-    if (c != null) { c.v = 1; } //! copiez-la dans une variable « let »
+    if (c != null) { c.v = 1; } //! testez-la en la nommant
     weak let d = b; //! doit être « var »
     weak var e: int = 1; //! doit avoir un type de classe « T? »
 }

@@ -1,0 +1,55 @@
+--- 0
+[<ax>, <bx>]
+~bx
+~ax
+0
+~nbx
+~nax
+--- 1
+~d1x
+~d2x
+~d3x
+~d4x
+~d5x
+~d6x
+~d7x
+~d8x
+~d9x
+["d1x": <d1x>, "d2x": <d2x>, "d3x": <d3x>, "d4x": <d4x>, "d5x": <d5x>, "d6x": <d6x>, "d7x": <d7x>, "d8x": <d8x>, "d9x": <d9x>, "neufd1x": <nd1x>, "neufd2x": <nd2x>, "neufd3x": <nd3x>, "neufd4x": <nd4x>, "neufd5x": <nd5x>, "neufd6x": <nd6x>, "neufd7x": <nd7x>, "neufd8x": <nd8x>, "neufd9x": <nd9x>] 9
+~nd9x
+~nd8x
+~nd7x
+~nd6x
+~nd5x
+~nd4x
+~nd3x
+~nd2x
+~nd1x
+--- 2
+["tu"] <cx> []
+~cx
+~ncx
+--- 3
+~gx
+[Une(<ex>, "ef")]
+~ex
+~nex
+--- 4
+Paire { a: <ix>, t: ["jk"], b: <lx> }
+true
+~lx
+~ix
+~nlx
+~nix
+--- 5
+Une(<ex>, "ef") 0
+~ex
+~nex
+vu a1
+vu b1
+~b1
+~a1
+[De(a1, b1)]
+0
+soi [soi [...]]
+[soi [...]]

@@ -1,0 +1,36 @@
+[pomme ; poire ; prune] 21
+[omme] 4
+[pomme] 5
+[] 0
+[pomme] 5
+[] 0
+[ba] 2
+[aaaaaaaa] 8
+[abcabc] 6
+[EtE, hiver, EtE] 15
+[a→b→c] 5
+[cheval écheval ] 15
+[ligne 1 / ligne 2 / ] 20
+[aaXbXcbaXbXcc] 13
+[nom : Zoé=Lyon] 14
+[pome] 4
+[pomme] 5
+[e] 1
+[fin] 3
+[aaaa] 4
+a/b/c a.b.c
+a/b/ca/b/c
+aa/b/cba/b/cc
+12
+[12]b[12]b
+perdu 12
+Tax -
+a_b,c
+7
+l'ètè 2,50 €
+true
+le texte 5le texte 5
+le texte 5le texte 5
+le texte 5le texte 5
+le texte 5
+92 14 78

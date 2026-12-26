@@ -14,7 +14,7 @@ method f(x: int?, b: bool, j: J) {
     let k = if (b) null else null; //! impossible de deviner le type de « k » à partir de null
     let l = if (x == null) 0 else x + 1;
     let m = x + 1; //! peut être null
-    let n = if (j.ami != null) j.ami.nom else ""; //! copiez-la dans une variable « let »
+    let n = if (j.ami != null) j.ami.nom else ""; //! testez-la en la nommant
     (if (b) 1 else 2); //! n'a aucun effet
 }
 

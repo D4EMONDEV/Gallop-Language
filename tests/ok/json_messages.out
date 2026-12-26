@@ -1,0 +1,96 @@
+--- Pas la bonne valeur
+ligne 4 : « [0].age » devrait être un int, pas "douze"
+« age » devrait être un int, pas "douze"
+« age » est absent
+ligne 3 : « [1].age » est absent
+« age » devrait être un int, pas null
+« arme.nom » devrait être un texte, pas un objet { }
+« tags[1] » devrait être un texte, pas un tableau [ ]
+la valeur devrait être un objet { }, pas un tableau [ ]
+la valeur devrait être un tableau [ ], pas un objet { }
+la valeur devrait être un objet { }, pas 3
+« [1].b » devrait être un int, pas true
+la valeur devrait être un texte, pas 12
+« [1] » devrait être un texte, pas 3.25
+la valeur devrait être un int, pas "un texte vraiment très long qui n'en fi..."
+la valeur devrait être true ou false, pas 1
+la valeur devrait être un seul caractère, pas "ab"
+la valeur devrait être un seul caractère, pas ""
+la valeur devrait être un int, pas 12.5
+lu : 9223372036854775807
+la valeur devrait être un int, de 64 bits au plus, pas 9223372036854775808
+lu : -9223372036854775808
+la valeur devrait être un int, pas 1e30
+la valeur devrait être un nombre moins grand, pas 1e999
+la valeur devrait être un nombre moins grand, pas 1e39
+la valeur devrait avoir 3 éléments, pas 2
+la valeur devrait avoir 1 élément, pas 2
+la valeur devrait être "Nord" ou "Sud", pas "Est"
+la valeur devrait être "Nord" ou "Sud", pas 3
+la valeur devrait être "Janvier", "Fevrier", "Mars", "Avril", "Mai", "Juin", "Juillet", "Aout"..., pas "Mai "
+la valeur devrait être {"Rond": { }} ou "Vide", pas "Rond"
+la valeur devrait être {"Rond": { }} ou "Vide", pas {"Carré": ...}
+la valeur devrait être {"Rond": { }} ou "Vide", pas {"Vide": ...}
+la valeur devrait être {"Rond": { }} ou "Vide", pas un objet { }
+« [0].Rond.rayon » est absent
+caractère 28 : un seul cas est attendu ici
+la clé "a" devrait être un int
+la clé "Est" de « x » devrait être "Nord" ou "Sud"
+la clé "" devrait être un seul caractère
+la clé "oui" devrait être true ou false
+la valeur devrait être une date comme "2026-12-25T20:05:41", pas "2026-02-29"
+la valeur devrait être une date comme "2026-12-25T20:05:41", pas "25/12/2026"
+lu : "2028-02-29T08:30:00"
+lu : "2026-12-25T20:05:41"
+--- Pas du JSON
+le texte est vide
+le texte est vide
+caractère 1 : une valeur est attendue, pas « vrai »
+caractère 1 : une valeur est attendue, pas « Null »
+caractère 1 : une valeur est attendue, pas « nullx »
+caractère 9 : un nom de champ entre guillemets est attendu, pas « } »
+caractère 2 : un nom de champ entre guillemets, ou « } », est attendu, pas « a »
+caractère 2 : un nom de champ entre guillemets, ou « } », est attendu ; un texte s'écrit entre guillemets « " »
+caractère 6 : « : » attendu après le nom d'un champ, pas « 1 »
+caractère 9 : « , » ou « } » attendu, pas « " »
+caractère 6 : « , » ou « ] » attendu, mais le texte s'arrête là
+caractère 4 : « , » ou « ] » attendu, pas « 2 »
+caractère 4 : une valeur est attendue après « , », pas « ] »
+caractère 2 : une valeur est attendue, pas « , »
+caractère 3 : la fin du texte est attendue, pas « 2 »
+caractère 1 : un nombre ne commence pas par 0
+caractère 2 : un chiffre est attendu, mais le texte s'arrête là
+caractère 2 : un chiffre est attendu, pas « a »
+caractère 1 : une valeur est attendue, pas « + »
+caractère 3 : un chiffre est attendu après « . », mais le texte s'arrête là
+caractère 1 : une valeur est attendue, pas « . »
+caractère 3 : un chiffre est attendu dans l'exposant, mais le texte s'arrête là
+caractère 4 : un chiffre est attendu dans l'exposant, mais le texte s'arrête là
+caractère 5 : « " » attendu, pour fermer un texte, mais le texte s'arrête là
+ligne 1, caractère 4 : « " » attendu, pour fermer un texte ; une fin de ligne s'y écrit « \n »
+caractère 3 : une tabulation dans un texte s'écrit « \t »
+caractère 3 : ce texte contient un caractère interdit
+caractère 3 : après « \ », l'un de ces signes est attendu : " \ / b f n r t u, pas « x »
+caractère 4 : quatre chiffres attendus après « \u », pas « 1 »
+caractère 3 : après « \ », l'un de ces signes est attendu : " \ / b f n r t u, mais le texte s'arrête là
+ligne 1, caractère 5 : une valeur est attendue ; le JSON n'a pas de commentaires
+caractère 1 : une valeur est attendue ; le JSON n'a pas de commentaires
+caractère 1 : une valeur est attendue, pas « < » ; c'est sans doute une page web
+ligne 3, caractère 9 : une valeur est attendue, pas « tru »
+caractère 1 : une valeur est attendue, pas « NaN »
+caractère 1 : une valeur est attendue, pas « } »
+caractère 4 : la fin du texte est attendue, pas « ] »
+caractère 2 : la fin du texte est attendue, pas un caractère nul
+caractère 3 : la fin du texte est attendue, pas un caractère nul
+caractère 3 : « , » ou « ] » attendu, pas un caractère nul
+caractère 1 : une valeur est attendue, pas un caractère nul
+caractère 30 : « , » ou « ] » attendu, pas « } »
+« nom » devrait être un texte, pas 12
+caractère 13 : une valeur est attendue, pas « } »
+caractère 1001 : plus de 1000 niveaux imbriqués
+--- Impossible à écrire
+« [1] » vaut nan, que le JSON ne sait pas écrire
+« a[1] » vaut -inf, que le JSON ne sait pas écrire
+la valeur vaut inf, que le JSON ne sait pas écrire
+« Rond.rayon » vaut nan, que le JSON ne sait pas écrire
+la valeur vaut inf, que le JSON ne sait pas écrire

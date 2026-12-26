@@ -1,0 +1,6 @@
+name = "budget"
+version = "1.0.0"
+description = "Mon budget : ce que l'on gagne, ce que l'on dépense, et où part l'argent."
+
+[packages]
+elements = { path = "../elements" }

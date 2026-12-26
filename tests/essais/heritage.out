@@ -1,0 +1,6 @@
+✓ une pile rend le dernier
+✓ une attente rend le premier
+✗ vide
+    essais/heritage.gp:11 : erreur non attrapée : Vide { }
+✓ comparer un objet à sa classe parente
+3 tests réussis, 1 échec

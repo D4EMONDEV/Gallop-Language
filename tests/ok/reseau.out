@@ -1,0 +1,30 @@
+Zoé depuis 127.0.0.1, true
+[nom ?]
+[une ligne] []
+[abc] []
+[null] [éfin] [null] []
+cette connexion est fermée
+cette connexion est fermée
+300000
+[]
+délai dépassé
+ce serveur est fermé
+true
+au revoir Zoé
+délai dépassé true
+3
+true
+cet ordinateur n'a pas l'adresse 192.0.2.1
+port impossible : -1 ; il va de 1 à 65535
+false
+7 [bonjour] 127.0.0.1 true
+0 [] 127.0.0.1 true
+13 [deux
+lignes é] 127.0.0.1 true
+reçu 1 true
+message trop long pour l'UDP : 70000 octets, sur 65507 au plus
+délai dépassé
+cette connexion est fermée
+a%20b%2F%C3%A9%3F%26%3D%2B~_-.
+GET ["a": "2", "b": "é +", "c": "", "": "vide"] Response { status: 200, body: "", headers: [], file: null, ... }
+adresse incomplète : « rien » ; elle commence par http:// ou https://

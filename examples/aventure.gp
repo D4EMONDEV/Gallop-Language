@@ -40,8 +40,7 @@ class Joueur {
 
 method main() {
     let joueur = Joueur {};
-    var ligne = readLine("> ");
-    while (ligne != null) {
+    while (let ligne = readLine("> ")) {        // jusqu'à la fin de la saisie
         match (lire(ligne)) {
             Aller(d) => {
                 joueur.avance(d);
@@ -51,7 +50,6 @@ method main() {
             Quitter => break;
             Inconnue(texte) => println("Je ne comprends pas « ${texte} »");
         }
-        ligne = readLine("> ");
     }
     println("Au revoir !");
 }

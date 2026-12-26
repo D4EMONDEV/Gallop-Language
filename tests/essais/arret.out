@@ -1,0 +1,6 @@
+✗ exit 0
+    essais/arret.gp:2 : exit(0) arrête le programme
+✗ exit 2
+    essais/arret.gp:5 : exit(2) arrête le programme
+✓ les autres se lancent
+1 test réussi, 2 échecs

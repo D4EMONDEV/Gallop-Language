@@ -1,0 +1,51 @@
+Point { x: 1, y: -2 }
+Point { x: 1, y: -2 } et Point { x: 1, y: -2 }!
+p = Point { x: 1, y: -2 }
+Point { x: 1, y: -2 }
+Joueur { nom: "Zoé \"x\"\n\\ \${a} $b \u{1}", score: 0, c: '\'', b: true, d: 1.0, f: 0.1 }
+Rien { }
+Compte { nom: "a", ... }
+Secret { ... }
+Nord vers l'est Vide Rond(2.0) Carre(Point { x: 1, y: -2 }, null) Carre(Point { x: 1, y: -2 }, "x")
+Suite(4, Suite(3, Suite(2, Suite(1, Fin))))
+4388898
+Maillon("a", Maillon("b", null))
+Maillon("a", Bout)
+Branche(Feuille, 1, Branche(Feuille, 2, Feuille))
+N(1, [])
+N(1, [N(2, [])])
+N(1, [N(2, []), N(1, [...])])
+[N(2, []), N(1, [...])]
+Rex
+Niche { place: 1, chien: Rex, ami: null, dir: Sud, cap: vers l'ouest, prix: 3 € }
+[Rex, Max]
+["é\t", ""]
+[1, 2, 3]
+[1.0, 2.5]
+['a', '"', '\'']
+[]
+[1 €]
+[1, null]
+["Zoé": 12, "Luc": 9]
+[]
+[Point { x: 1, y: -2 }: "a"]
+[Nord: [1, 2]]
+['a': true, 'b': false]
+[[1, 2], [], [3]]
+[0, 1, 4]
+[["a", "b\n\"\\"], ["$x \${y}", "é\u{1B}"]]
+carrés [0, 1, 4] [["a", "b\n\"\\"], ["$x \${y}", "é\u{1B}"]] Nord Vide
+['a', '\'', '"'][0, 1, 4]
+true
+chat je dis cocorico chat je dis cocorico chat
+oie 1 1 oie 2
+[oie 3, oie 4, chat]
+["a\rb"]
+5600020
+['\u{7F}', '\0', '$', '\u{1F}']
+true
+[ferme]
+["b": 2, "c": 3]
+["b": 2]
+["vide": Vide, "lui": Contient([...])]
+Contient(["vide": Vide, "lui": Contient([...])])

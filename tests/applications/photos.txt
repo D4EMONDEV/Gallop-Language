@@ -1,0 +1,37 @@
+au début : écran 0, rien 0, aucune choisie, 0 groupes
+renoncer : écran 0, rien 0, aucune choisie, 0 groupes
+ouvrir : écran 0, 2026 44, aucune choisie, 11 groupes
+dossier : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 11, …/À trier 14
+réglages : true true
+2026 44, Décembre 5, Novembre 2, Octobre 4, Septembre 5, Août 2, Juillet 4, Juin 4, Mai 4, Avril 2, Mars 6, Février 2, Janvier 4, 2025 4, Décembre 4, Sans date 2
+décembre : écran 0, Décembre 5, aucune choisie, 11 groupes
+flèches : écran 0, Décembre 5, …/À trier/IMG_1400 (1).png, 11 groupes
+Entrée : écran 0, Décembre 5, …/À trier/IMG_1400 (1).png en grand, 11 groupes
+suivante : écran 0, Décembre 5, …/À trier/IMG_1400.png en grand, 11 groupes
+deux clics à gauche : écran 0, Décembre 5, …/Téléphone/Vacances/IMG_1400.png en grand, 11 groupes
+pas avant la première : écran 0, Décembre 5, …/Téléphone/Vacances/IMG_1400.png en grand, 11 groupes
+pas après la dernière : écran 0, Décembre 5, …/Téléphone/IMG_1398.png en grand, 11 groupes
+Échap : écran 0, Décembre 5, …/Téléphone/IMG_1398.png, 11 groupes
+2026, une rangée plus bas : écran 0, 2026 44, …/Téléphone/IMG_1398.png, 11 groupes
+deux rangées plus haut : écran 0, 2026 44, …/Téléphone/Vacances/IMG_1400.png, 11 groupes
+premier groupe : ["…/À trier/IMG_1400 (1).png", "…/À trier/IMG_1400.png", "…/Téléphone/Vacances/IMG_1400.png"], garde 1
+en choisir une autre : …/À trier/IMG_1400 (1).png
+tout garder : 0 10
+ou non : 2 12
+corbeille ? : écran 1, 2026 44, …/Téléphone/Vacances/IMG_1400.png, 11 groupes | corbeille
+Échap : écran 1, 2026 44, …/Téléphone/Vacances/IMG_1400.png, 11 groupes
+rien n'a bougé : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 11, …/À trier 14
+à la corbeille : écran 1, 2026 33, …/À trier/IMG_1400 (1).png, 0 groupes
+après : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À trier 5
+toutes les gardées sont là : true
+ranger ? : écran 0, 2026 33, …/À trier/IMG_1400 (1).png, 0 groupes | ranger
+album : 39 photos, 16 rubriques, 2025 2026 Sans date
+réglages : true
+l'original : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À trier 5
+déplacées : écran 0, 2026 33, …/2026/2026-12/IMG_1400 (1).png, 0 groupes
+dossier : …/2025/2025-12 3, …/2026/2026-01 3, …/2026/2026-02 2, …/2026/2026-03 4, …/2026/2026-04 2, …/2026/2026-05 3, …/2026/2026-06 3, …/2026/2026-07 3, …/2026/2026-08 2, …/2026/2026-09 3, …/2026/2026-10 3, …/2026/2026-11 2, …/2026/2026-12 3, …/Sans date 3
+Ctrl+Z : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À trier 5
+encore : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À trier 5
+un autre : 0 rubrique
+vide : écran 0, rien 0, aucune choisie, 0 groupes
+tout est effacé : true

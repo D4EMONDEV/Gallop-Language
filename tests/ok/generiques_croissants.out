@@ -1,0 +1,3 @@
+[Paire { a: 1, b: "m1" }, Paire { a: 2, b: "m2" }]
+[Paire { a: 1, b: Paire { a: 1, b: "m1" } }, Paire { a: 2, b: Paire { a: 2, b: "m2" } }]
+[Paire { a: 0, b: Paire { a: 0, b: "a" } }, Paire { a: 1, b: Paire { a: 1, b: "b" } }]

@@ -8,7 +8,7 @@ method corps() {
     t.map(x => { }); //! cet appel ne renvoie aucune valeur
     t.map(x => { return null; }); //! impossible de deviner le type renvoyé par cette fonction
     t.filter(x => { return x; }); //! valeur renvoyée : « bool » attendu, « int » reçu
-    t.sortBy(x => { return t; }); //! un critère de tri est un nombre, un char ou une string, pas « int[] »
+    t.sortBy(x => { return t; }); //! un critère de tri est un nombre, un char, une string ou une date, pas « int[] »
     let f = (s: string) => true;
     t.any(f); //! « any » attend une fonction qui reçoit un « int », pas « (string) => bool »
     t.map(x => { x = 3; return x; }); //! le paramètre « x » n'est pas modifiable
@@ -20,7 +20,7 @@ method corps() {
     let i = (a: int, a: int) => 1; //! « a » est déjà déclarée dans ce bloc
     let k = (a: Rien) => 1; //! type inconnu « Rien »
     let l = () => inconnu; //! nom inconnu « inconnu »
-    let m = () => this; //! « this » n'existe que dans les méthodes d'une classe
+    let m = () => this; //! « this » n'existe que dans les méthodes d'un type
 }
 
 method main() {}

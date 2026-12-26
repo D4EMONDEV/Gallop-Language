@@ -20,36 +20,122 @@ method main() {
 }
 ```
 
-## Démarrer
+**Pour apprendre : [le guide](docs/guide.md)**, du premier programme à la première fenêtre.
 
-Il faut Linux, `make` et GCC ou Clang (Python 3 pour les tests).
+## Installer
+
+Sur un ordinateur sous Linux (x86-64) avec GCC ou Clang, un seul fichier suffit :
 
 ```bash
+sh gallop-0.1.0-linux-x86_64.sh
+```
+
+`make installer` le fabrique, dans `dist/`. Ce qu'il fait, et comment l'enlever, est dans [les décisions](docs/decisions.md#installer).
+
+## Démarrer depuis les sources
+
+Il faut Linux, `make` et GCC ou Clang (Python 3 pour les tests, et git pour les paquets).
+
+```bash
+git clone https://github.com/D4EMONDEV/Gallop-Language.git
+cd Gallop-Language
 make
 ./gallop run examples/tour.gp
+./gallop run examples/balle.gp
+./gallop run examples/feu.gp
+./gallop run examples/vie.gp
+./gallop run examples/distributeur.gp
+./gallop run examples/donjon.gp
+./gallop run examples/compresse.gp README.md    # demande zlib1g-dev
+./gallop run examples/page.gp https://example.com
+./gallop run examples/scores.gp Zoé 42          # garde les scores dans scores.json
+./gallop run examples/meteo.gp Lyon             # demande le temps à un site
+./gallop run examples/livre.gp                  # puis ouvrir http://localhost:8080
+./gallop run examples/discussion.gp Zoé         # puis, dans un autre terminal : ... discussion.gp Max localhost
+./gallop run examples/fractale.gp fractale.png
+./gallop run examples/pixels.gp
+./gallop run examples/nature.gp docs/budget.png    # dit ce qu'est un fichier
+./gallop run examples/melodie.gp air.wav           # écrit un petit air
+./gallop run examples/cherche.gp parallelMap examples
+./gallop run examples/calendrier.gp 2 2028
+./gallop run examples/agenda.gp
+./gallop run examples/ticket.gp
+./gallop run examples/spectacle.gp
+./gallop run examples/brouillons.gp
+./gallop run examples/tombola.gp 12
+./gallop run examples/annuaire.gp
+./gallop run examples/course.gp
+./gallop run examples/labyrinthe.gp
+./gallop run examples/bataille.gp
+./gallop run examples/reflexes.gp
+./gallop run examples/horloge.gp 10 9
+./gallop run examples/anniversaire.gp 1990-05-17
 ./gallop run examples/tableaux.gp
 ./gallop run examples/calculatrice.gp
 ./gallop run examples/aventure.gp
 ./gallop run examples/mots.gp
+./gallop run examples/trous.gp Zoé
+./gallop run examples/invitation.gp Zoé 2026-12-31
+./gallop run examples/anagrammes.gp chien niche table
+./gallop run examples/bulletin.gp
+./gallop run examples/romains.gp 2026 XIV
+./gallop test examples/romains.gp
 ./gallop run examples/fonctions.gp
+./gallop run examples/historique.gp
 ./gallop run examples/fichiers.gp README.md
+./gallop run examples/inventaire.gp examples
+./gallop run examples/banque.gp
+./gallop run examples/briques.gp
+./gallop run examples/peinture.gp
+./gallop run examples/diagramme.gp Lundi=12 Mardi=19 Mercredi=8
 ./gallop run examples/boutique.gp
 ./gallop run examples/verifie.gp commandes.txt
+printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
+(cd examples/vingt-et-un && ../../gallop run)   # un projet, qui se sert du paquet examples/cartes
+(cd applications/budget && ../../gallop run exemple)    # une vraie application, avec une année inventée
+(cd applications/photos && ../../gallop run exemple)    # une autre, avec des photos inventées
 ```
 
 | Commande | Effet |
 |---|---|
 | `gallop run x.gp [arguments]` | compile et exécute |
 | `gallop build x.gp -o nom` | produit un exécutable |
+| `gallop test x.gp` | lance [ses tests](docs/decisions.md#tests) et ceux des fichiers qu'il importe |
 | `gallop check x.gp` | vérifie sans compiler |
 | `gallop tokens x.gp` | affiche le découpage en mots et symboles |
 | `gallop tree x.gp` | affiche l'arbre syntaxique du fichier |
 | `gallop types x.gp` | affiche le programme avec le type de chaque expression |
 | `gallop emit-c x.gp` | affiche le C généré |
+| `gallop new mon-jeu` | crée un [projet](docs/decisions.md#projets-et-paquets), où `gallop run`, `test`, `build` et `check` se passent de fichier |
+| `gallop add adresse` | ajoute un paquet au projet : un dépôt git, ou un dossier de l'ordinateur |
+| `gallop remove nom`, `gallop update`, `gallop packages` | retire un paquet, les met à jour, ou en donne la liste |
+| `gallop publish 1.2.0` | prépare une version de son propre paquet |
+| `gallop lsp` | répond à un [éditeur de texte](#dans-vs-code), qui le lance lui-même |
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
 dans gdb. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
 `~/.local/bin`.
+
+## De vrais programmes
+
+[« Mon budget »](applications/budget) est une application de bureau entièrement écrite en Gallop : ce que l'on gagne, ce que l'on dépense, et où part l'argent.
+
+![Un mois de Mon budget](docs/budget.png)
+
+[« Mes photos »](applications/photos) range un dossier de photos par année et par mois, et trouve celles qui sont en double. Lui non plus n'a pas une ligne de C.
+
+![L'année 2026 dans Mes photos](docs/photos.png)
+
+## Dans VS Code
+
+```bash
+make install install-vscode
+```
+
+Les fichiers `.gp` ont alors leurs couleurs, leurs erreurs soulignées pendant la frappe avec une correction proposée, le survol, la
+définition, la complétion, les paramètres et les types affichés, et des boutons ▶ Lancer et ▶ Tester. F2 renomme un nom dans tout le
+projet, Maj+F12 trouve ses utilisations et Ctrl+T cherche partout. Si VS Code était ouvert, relancez-le ou choisissez « Developer: Reload Window ». Le
+détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs/decisions.md#dans-un-éditeur).
 
 ## Organisation
 
@@ -57,26 +143,42 @@ dans gdb. `--leak-check` signale les objets jamais libérés. `make install` cop
 |---|---|
 | `compiler/` | le compilateur, écrit en Gallop : [ses étapes](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `runtime/gallop_rt.h` | mémoire, chaînes, affichage, fichiers, lancement de programmes ; intégré à chaque programme |
+| `runtime/library.gp` | la partie du langage écrite en Gallop : la date et l'heure ; ajoutée aux programmes qui s'en servent |
+| `runtime/network.gp`, `runtime/gallop_net.h` | le réseau, en Gallop et en C ; ajouté de même |
+| `runtime/graphics.gp`, `runtime/gallop_draw.h`, `runtime/gallop_win.h` | le dessin, les fenêtres et les sons, de même |
+| `runtime/json.gp`, `runtime/gallop_json.h` | le [JSON](docs/decisions.md#json), de même |
+| `runtime/tasks.gp`, `runtime/gallop_task.h` | les tâches, de même ; `runtime/server.gp`, le serveur web, s'en sert |
 | `bootstrap/gallop.c` | le compilateur déjà traduit en C, pour construire le premier `gallop` |
 | `examples/`, `tests/` | exemples et tests |
+| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), et le paquet `elements` dont ils se servent (listes, onglets, graphiques) |
+| `editors/vscode/` | l'extension VS Code |
+| `installer/` | [l'installateur](docs/decisions.md#installer) |
 | `tools/` | outils de construction |
 | `archive/compilateur-c/` | le premier compilateur, écrit en C, qui n'évolue plus |
+| `archive/essais-code-machine/` | trois essais pour [se passer du C](docs/decisions.md#se-passer-du-c) |
 
 ## Tests
 
 ```bash
+make unit
 make test
 make sanitize
+make threads
+make test-installer
 ```
 
-`make test` vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
+`make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop.
+`make test` les lance aussi, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. `make sanitize` relance les mêmes tests avec
-AddressSanitizer et UBSan, sur le compilateur et sur les programmes générés. Le détail est en tête de
-[tests/run.py](tests/run.py) et de [tests/compiler.py](tests/compiler.py).
+AddressSanitizer et UBSan, sur le compilateur et sur les programmes générés. `make threads` cherche avec ThreadSanitizer deux
+[tâches](docs/decisions.md#tâches) qui toucheraient à la même mémoire. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
+Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
+[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 
 ## Documentation
 
+- [Apprendre Gallop](docs/guide.md) : un guide qui part de zéro, avec un aide-mémoire
 - [Spécification 0.1](docs/specification-0.1.md)
 - [Décisions d'implémentation](docs/decisions.md) : ce que la spécification laissait ouvert

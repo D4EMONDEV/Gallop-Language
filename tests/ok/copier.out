@@ -1,0 +1,32 @@
+struct
+  Point { x: 1, y: 2, nom: null } Point { x: 0, y: 3, nom: null } Point { x: 0, y: 4, nom: null } p
+  Point { x: 5, y: 6, nom: "deux fois" } true
+  Segment { a: Point { x: 9, y: 2, nom: null }, b: Point { x: 0, y: 3, nom: "b" } }
+  Segment { a: Point { x: 1, y: 2, nom: null }, b: Point { x: 0, y: 3, nom: "b" } }
+  2 puis 12
+  Point { x: 1, y: 0, nom: null } Point { x: 1, y: 2, nom: null }
+  a 2
+objets
+  3 Loyer 650.5 [] 1 / 4 Loyer 7.0 [] 1 / 0 Loyer 7.0 [] 2
+  Loyer ["partagée"] false true action
+  ["partagée"] ["partagée", "à elle"] Autre true true
+  3 Loyer 650.5 ["partagée"] 1
+  false
+  2/1 inversée true
+  c 2 2.0
+familles
+  carré rouge / carré noir
+  cercle rouge de rayon 2.5 en Point { x: 0, y: 0, nom: "o" } / cercle noir de rayon 2.5 en Point { x: 0, y: 0, nom: "o" }
+  rond rouge de rayon 1.0 en Point { x: 0, y: 0, nom: "o" } true / rond noir de rayon 1.0 en Point { x: 0, y: 0, nom: "o" } true
+  d noir de rayon 3.0 en Point { x: 4, y: 0, nom: "o" }
+erreurs
+  bon 1
+  raté
+  raté
+  1 bon 1 0.0 ["bon 1"] 7
+  raté 2
+  raté 3
+  6 a 6.0 [] 7 encore
+Point { x: 2, y: 1, nom: "with" } 1
+2024-01-31 08:00:00 3
+2024-01-01 08:00:00 1 2024-03-02 08:00:00

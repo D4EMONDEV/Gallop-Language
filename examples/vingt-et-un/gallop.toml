@@ -1,0 +1,5 @@
+name = "vingt-et-un"
+version = "0.1.0"
+
+[packages]
+cartes = { path = "../cartes" }

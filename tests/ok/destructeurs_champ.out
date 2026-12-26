@@ -1,0 +1,47 @@
+objet
+  fin de ancien
+  fin de objet
+  vidé
+objet avec !
+  fin de ancien
+  fin de objet
+  vidé
+struct
+  fin de voisin
+  fin de ancien
+  fin de b
+  fin de a
+  vidé
+struct d'une méthode
+  fin de voisin
+  fin de ancien
+  fin de méthode b
+  fin de méthode a
+  vidé
+struct qui peut être null
+  fin de voisin
+  fin de ancien
+  fin de null b
+  fin de null a
+  vidé
+struct avec !
+  fin de voisin
+  fin de ancien
+  fin de sûre b
+  fin de sûre a
+  vidé
+enum
+  fin de ancien
+  fin de sac
+  vidé
+interface
+  fin de ancien
+  fin de pierre
+  vidé
+taille fixe
+  fin de voisin
+  fin de ancien
+  fin de deux
+  fin de un
+  vidé
+fin

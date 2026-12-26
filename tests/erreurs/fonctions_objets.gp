@@ -24,7 +24,7 @@ class C {
 }
 class D {
     let n: int = 3;
-    let f: () => int = () => this.n; //! « this » n'existe que dans les méthodes d'une classe
+    let f: () => int = () => this.n; //! « this » n'existe que dans les méthodes d'un type
     let g: (int) => int = x => { x = 3; return x; }; //! le paramètre « x » n'est pas modifiable
 }
 class E {

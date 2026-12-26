@@ -1,0 +1,11 @@
+class A { method f() { } }
+protected class B extends A { } //! « protected » ne sert que dans une classe, pour celles qui en héritent ; ici, « private » cache un nom aux autres fichiers
+class C extends A { override protected method f() { } } //! « protected » se place avant « override »
+class D extends A { method f() { super = 1; let super = 3; } var super: int; method super() { } } //! « super » est un mot-clé et ne peut pas servir de nom | « super » est un mot-clé et ne peut pas servir de nom | « super » est un mot-clé et ne peut pas servir de nom
+abstract interface E { } //! « class » attendu après « abstract »
+class F extends A { static override method f() { } abstract constructor() { } } //! une méthode « static » n'appartient à aucun objet : elle ne remplace pas celle d'un autre type | « abstract » se place devant « method », ou devant « class »
+struct L { protected let x: int; override method f() { } } //! « protected » ne sert que dans une classe, pour celles qui en héritent | un champ de struct s'écrit « nom: type; », sans « let » | « override » ne sert que dans une classe, pour remplacer une méthode de la classe parente ou d'une interface
+abstract class M { override abstract method f(); abstract override method f(); abstract let x: int; } //! « abstract » demande une méthode et « override » en remplace une : choisissez l'un des deux | « abstract » demande une méthode et « override » en remplace une : choisissez l'un des deux | « abstract » se place devant « method », ou devant « class »
+abstract class N { method f(); } //! « f » n'a pas de corps ; pour le demander aux classes qui héritent de « N », écrivez « abstract method »
+class O { private protected let x: int; protected private method f() { } protected destructor() { } } //! un seul de ces mots suffit : « private » pour la classe seule, « protected » pour elle et celles qui en héritent | un seul de ces mots suffit : « private » pour la classe seule, « protected » pour elle et celles qui en héritent | un destructeur n'est pas « protected » : personne ne l'appelle, il se lance tout seul
+class P { abstract method f() } //! seule une classe « abstract » demande une méthode à celles qui en héritent ; écrivez « abstract class P » | « ; » attendu après une méthode « abstract »

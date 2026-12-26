@@ -15,7 +15,7 @@ method main() {
     let i: void? = 1; //! « void » n'est valide que comme type de retour
     var j: int; //! valeur initiale
     println("a" + 1); //! utilisez l'interpolation
-    println("${S { x: 1 }}"); //! ne peut pas être affichée
+    println("${S { x: 1 }.y}"); //! « S » n'a pas de champ « y »
     println(P { nom: "a", pv: 1 }); //! ne peut pas être affichée
     if (1) {} //! condition : « bool » attendu
     let k = 1 && true; //! opérande de « && »
