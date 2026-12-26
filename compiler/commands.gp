@@ -79,7 +79,7 @@ method(int) createProject(place: string) {
     let isDone = createFolder(path)
         && writeFile("${path}/${PROJECT_FILE}", "name = ${quoteToml(name)}\nversion = \"0.1.0\"\n")
         && writeFile("${path}/main.gp", MAIN)
-        && writeFile("${path}/.gitignore", "# Ce que gallop peut refaire.\n/${name}\n/packages/\n");
+        && writeFile("${path}/.gitignore", "# Ce que gallop peut refaire.\n/${name}\n/${name}.exe\n/packages/\n");
     if (!isDone) { return fail("impossible d'écrire dans « ${path} »"); }
     println("${name} créé ; pour le lancer :\n  cd ${path}\n  gallop run");
     return 0;

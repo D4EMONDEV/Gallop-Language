@@ -1904,6 +1904,8 @@ LINES = [
     ["build", "./-tiret.gp"], ["check", "-tiret.gp"], ["build", "bon.gp", "-o", ""], ["build", "--debug", "sous/../lit.gp"],
     (["run", "bon.gp"], {"PATH": "/absent"}), (["build", "bon.gp"], {"PATH": "/absent"}), (["check", "bon.gp"], {"PATH": "/absent"}), (["run", "bon.gp"], {"TMPDIR": "/absent"}),
     (["run", "bon.gp"], {"TMPDIR": "sous"}), (["check", "faux.gp"], {"NO_COLOR": ""}), (["test", "teste.gp"], {"PATH": "/absent"}),
+    ["build", "--windows", "bon.gp"], ["build", "--windows", "bon.gp", "-o", "sous/jeu.exe"], ["build", "bon.gp", "--windows"], ["run", "--windows", "bon.gp"], ["test", "--windows", "a_tester.gp"],
+    ["build", "--windows", "--debug", "bon.gp"], ["build", "--windows", "pont.gp"], ["build", "--windows", "faux.gp"],
     ["run", "reseau.gp"], ["build", "--debug", "bon.gp"], ["run", "--debug", "bon.gp"], ["run", "--debug", "panique.gp"],
 ]
 

@@ -16,6 +16,7 @@ Rien ne quitte l'ordinateur, et aucune photo n'est déplacée ni jetée sans que
 | `gallop run doublons ~/Images` | écrit la liste des photos en double, sans rien changer |
 | `gallop run ranger ~/Images ~/Album` | copie les photos dans `~/Album`, un dossier par mois |
 | `gallop build` | en fait un programme, `photos`, que l'on peut copier où l'on veut |
+| `gallop build --windows` | de même pour Windows : `photos.exe` |
 
 | Au clavier | Effet |
 |---|---|

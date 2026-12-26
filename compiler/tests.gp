@@ -492,14 +492,16 @@ test "distingue un type choisi d'une comparaison" {
 
 // --- Exécutable ---------------------------------------------------------------------
 
-private method(int[]) built(text: string, isTest: bool) {
+private method(int[]) built(text: string, isTest: bool) { return built(text, isTest, false); }
+private method(int[]) built(text: string, isTest: bool, isWindows: bool) {
     let source = sourceOf(text);
     let loader = Loader(source, plainProject("", source.report), [], false);
     loader.needsEngine = true;
+    loader.isWindows = isWindows;
     let program = Declarations(loader.run());
     let checker = Checker(program);
     program.run();
-    return Generator(program, checker.run(), false, isTest, false, code => []).run();
+    return Generator(program, checker.run(), false, isTest, false, isWindows, code => []).run();
 }
 
 private method(bool) holds(bytes: int[], text: string) {
@@ -521,4 +523,60 @@ test "les tests ne vont que dans l'exécutable de « gallop test »" {
     let text = "method main() { println(1); } test \"addition\" { check(1 + 1 == 2); }";
     check(!holds(built(text, false), "addition"));
     check(holds(built(text, true), "addition"));
+}
+
+// Windows est bien plus strict que Wine : une seule de ces règles oubliée, et il refuse le fichier sans dire pourquoi.
+private method(string[]) problemsOf(b: int[], hasWindow: bool) {
+    let problems: string[] = [];
+    let need = (isGood: bool, what: string) => { if (!isGood) { problems.push(what); } };
+    let n = (at: int, size: int) => b.littleIntAt(at, size);
+    let head = n(60, 4);
+    need(b[0] == 0x4D && b[1] == 0x5A && n(head, 4) == 0x4550 && n(head + 4, 2) == 0x8664, "le début");
+    let more = head + 24;
+    let page = n(more + 32, 4);
+    let unit = n(more + 36, 4);
+    let headers = n(more + 60, 4);
+    need(n(more, 2) == 0x20B && page == 4096 && unit == 512 && headers % unit == 0 && n(more + 108, 4) == 16, "les tailles");
+    need(n(more + 68, 2) == (if (hasWindow) 2 else 3), "le terminal");
+    let first = more + n(head + 20, 2);
+    let count = n(head + 6, 2);
+    need(first + count * 40 <= headers, "la place de l'en-tête");
+    var next = page;                        // chaque partie suit la précédente, sans trou
+    let start = n(more + 16, 4);
+    let imports = n(more + 120, 4);
+    var hasStart = false;
+    for (let i in 0..<count) {
+        let part = first + i * 40;
+        let size = n(part + 8, 4);
+        let place = n(part + 12, 4);
+        let stored = n(part + 16, 4);
+        let from = n(part + 20, 4);
+        need(size > 0 && place == next && stored % unit == 0 && from % unit == 0 && from + stored <= b.length, "la partie");
+        next = (place + size + page - 1) / page * page;
+        let rights = n(part + 36, 4);
+        need(rights >> 29 & 1 == 0 || rights >> 31 & 1 == 0, "les droits");         // ce qui s'exécute ne se modifie pas
+        if (start >= place && start < place + size) { hasStart = rights >> 29 & 1 == 1; }
+        if (imports < place || imports >= place + size) { continue; }
+        // Ce dont il a besoin, puis une ligne de zéros.
+        var at = from + imports - place;
+        var libraries = 0;
+        while (n(at + 12, 4) != 0) { need(n(at + 16, 4) > 0, "les fonctions"); libraries++; at += 20; }
+        need(libraries > 0 && n(more + 124, 4) == (libraries + 1) * 20, "les bibliothèques");
+    }
+    need(hasStart && n(more + 56, 4) == next, "la fin");
+    return problems;
+}
+
+test "un programme pour Windows suit les règles de ses fichiers" {
+    let text = "method main() { println(\"bonjour\"); }";
+    let bytes = built(text, false, true);
+    check(problemsOf(bytes, false) == []);
+    check(holds(bytes, "kernel32.dll"));
+    check(!holds(bytes, "gdi32.dll"));         // il n'ouvre pas de fenêtre
+    check(bytes == built(text, false, true));
+    let game = built("method main() { Window(\"Jeu\", 100, 100).show(); }", false, true);
+    check(problemsOf(game, true) == []);
+    check(holds(game, "gdi32.dll"));
+    let tasks = built("method main() { println(start(() => 1).wait()); }", false, true);
+    check(problemsOf(tasks, false) == []);
 }

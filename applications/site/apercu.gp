@@ -71,7 +71,9 @@ method(int) montreLeSite(dossier: string) {
                 if (isCancelled()) { return; }
                 try { httpGet("${adresse}.nouvelles"); } catch (e: NetworkError) { continue; }
                 println("Votre site est ouvert : ${adresse}\nIl change à chaque enregistrement. Ctrl+C pour finir.");
-                if ((runProgram("sh", ["-c", "xdg-open \"$1\" > /dev/null 2>&1", "sh", adresse]) ?? 1) != 0) { println("Ouvrez cette adresse dans votre navigateur."); }
+                let code = runProgram("sh", ["-c", "xdg-open \"$1\" > /dev/null 2>&1", "sh", adresse])
+                    ?? runProgram("cmd", ["/c", "start", "", adresse]);        // sous Windows
+                if (code != 0) { println("Ouvrez cette adresse dans votre navigateur."); }
                 return;
             }
         });

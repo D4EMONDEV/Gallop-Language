@@ -18,8 +18,6 @@ extern "machine" {
     private method poke1(at: int, value: int);
     private method copyBytes(to: int, from: int, count: int);       // du premier au dernier
     private method fillBytes(at: int, value: int, count: int);
-    private method(int) system(number: int, a: int, b: int, c: int);    // demande quelque chose à Linux
-    private method(int) systemLong(number: int, a: int, b: int, c: int, d: int, e: int, f: int);
     private method(string) textAt(object: int);                     // le texte qui est à cette adresse ; sa référence est transmise
     private method(int) addressOf(text: string);
     private method(int) highPart(a: int, b: int);                   // les 64 bits du haut de a * b, sans signe
@@ -45,7 +43,7 @@ extern "machine" {
     private method(bool) isTesting();                               // est-ce « gallop test » ?
     private method(bool) hasTasks();                                // le programme peut-il lancer des tâches ?
     private method stop();
-    private method needLibc();                                      // ce programme aura la bibliothèque du C : voir libraries.gp
+    private method needLibc();                                      // ce programme aura la bibliothèque du C : voir linux/libraries.gp
 
     // Seulement avec des tâches : voir tasks.gp.
     private method(int) exchange(at: int, value: int);              // range ces 4 octets, et renvoie ceux qu'ils remplacent, d'un seul geste
@@ -69,7 +67,7 @@ private let TASKS = 0;                      // les tâches et les canaux
 private let MEMORY = 64;                    // les places libres que les fils se passent
 private let OUTPUT = 128;                   // ce que l'on affiche
 private let INPUT = 192;                    // ce que l'on lit au clavier
-private let SIGNALS = 256;                  // les réglages de Linux que change runProgram ; puis ce qu'ils étaient
+private let SIGNALS = 256;                  // les réglages du système que change runProgram ; puis ce qu'ils étaient
 private let STOPPING = 384;                 // un fil arrête le programme
 private let ENDING = 400;                   // le programme principal, qui attend ses tâches
 private let SECRETS = 416;                  // ce que l'on charge pour https
@@ -133,8 +131,9 @@ private class Engine {
 
 // Ce que toutes les tâches ont en commun.
 private class Shared {
-    static var stack: int = 0;          // ce que Linux donne au départ : les arguments, puis l'environnement
-    static var libc: int = 0;           // les adresses de quelques fonctions du C, si le programme se sert de bibliothèques : voir libraries.gp
+    static var stack: int = 0;          // ce que le système donne au départ : les arguments, puis l'environnement
+    static var environment: int = 0;    // celui de Windows, traduit : voir windows/start.gp
+    static var libc: int = 0;           // les adresses de quelques fonctions du C, si le programme se sert de bibliothèques : voir linux/libraries.gp
     // La sortie et l'entrée.
     static var output: int = 0;
     static var outputLength: int = 0;
@@ -144,12 +143,15 @@ private class Shared {
     static var input: int = 0;
     static var inputStart: int = 0;
     static var inputEnd: int = 0;
+    static var trouble: int = 0;            // sous Windows, les messages d'erreur d'un programme sans terminal : voir windows/start.gp
+    static var isEnding: bool = false;      // et ses fenêtres ne répondent plus : il montre ces messages, puis s'arrête
     static var temps: int = 0;              // les dossiers provisoires à effacer à la fin, et ce qui le fait : voir folders.gp
     static var tidy: int = 0;
     static var running: int = 0;            // les programmes que runProgram a lancés et attend
     static var chunks: int = 0;             // ce qui reste des morceaux de mémoire des fils disparus
-    static var tls: int = 0;                // les fonctions d'OpenSSL, si une adresse https a servi : voir network/secure.gp
-    static var png: int = 0;                // de même pour les images, les fenêtres et les sons : voir graphics/files.gp et graphics/windows.gp
+    static var tls: int = 0;                // si une adresse https a servi, les fonctions d'OpenSSL ou les réglages de Windows : voir secure.gp
+    static var isNetworkReady: bool = false;        // Windows sait que l'on se sert du réseau
+    static var png: int = 0;                // de même pour les images, les fenêtres et les sons : voir le dossier graphics
     static var photos: int = 0;
     static var sdl: int = 0;
     static var audio: int = 0;              // la sortie du son ; 0 : pas encore ouverte

@@ -1,0 +1,27 @@
+true false true []
+true true false false
+true
+true
+true
+true
+["b", "un.txt", "été 🐎"]
+["b/c/trois.txt", "b/deux.txt", "un.txt", "été 🐎/quatre.txt"]
+a/b/deux.txt a/un.txt null null
+false true 8 null
+true
+true null
+true false false false
+true false false
+true false 4
+false false false
+0 false true
+false true false false
+true
+true true true loin ["x.txt"]
+true loin
+1 true
+true neuf false false
+false true neuf
+true neuf et vieux [101, 116, 32]
+true false
+true

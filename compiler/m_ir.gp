@@ -130,6 +130,8 @@ struct Spot {
 class Routine {
     let name: string;
     let id: int;
+    let isWindows: bool = false;    // pour appeler une fonction du système : voir CallC
+    let hasOwner: bool = false;     // OWNER donne ce qui appartient à la tâche en cours
     let params: int[] = [];         // les registres imaginaires qui les reçoivent
     var stacked: int = 0;           // les derniers, que le C donne sur la pile même s'il reste des registres
     var code: Ins[] = [];

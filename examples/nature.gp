@@ -29,6 +29,7 @@ method(string) nature(debut: int[]) {
     if (commence(debut, "PK\u{3}\u{4}")) { return "une archive ZIP, ou un document qui en est une"; }
     if (commence(debut, "%PDF")) { return "un document PDF"; }
     if (commence(debut, "\u{7F}ELF")) { return "un programme pour Linux"; }
+    if (commence(debut, "MZ")) { return "un programme pour Windows"; }
     if (debut.length == 0) { return "rien : il est vide"; }
     if (debut.any(b => b == 0)) { return "des octets d'un genre inconnu : ${debut.slice(0, min(8, debut.length)).map(b => b.toHex(2)).join(" ")}"; }
     return "sans doute du texte";

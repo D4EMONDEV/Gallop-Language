@@ -1,0 +1,15 @@
+début                [] [] false false
+a                    ["A"] [a] true true
+a, encore            ["A"] [a] false true
+relâché              [] [] false false
+AltGr et @           ["Alt"] [@] false false
+relâché              [] [] false false
+un vrai Ctrl         ["Control"] [] false false
+cheval               [] [🐎é] false false
+F10                  ["F10"] [] false false
+Alt seul             [] [] false false
+pavé et flèche       ["Digit7", "Left"] [] false false
+Suppr                ["Digit7", "Left", "Delete"] [] false false
+ailleurs             [] [] false false
+true
+false

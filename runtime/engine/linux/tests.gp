@@ -7,7 +7,7 @@ private let TEST_SIZE = 24;
 // Le nom d'un test, précédé d'un signe qui dit s'il a réussi.
 private method showTest(test: int, isPassed: bool) {
     if (Shared.isLineOpen) { println(); }
-    let hasColors = system(16, 1, 0x5401, room() + SCRATCH) == 0 && findEnvironment("NO_COLOR") == 0;
+    let hasColors = isScreen(OUT) && findEnvironment("NO_COLOR") == 0;
     let color = if (!hasColors) "" else if (isPassed) "\u{1B}[32m" else "\u{1B}[31m";
     println("${marginOf(test)}${color}${if (isPassed) "✓" else "✗"}${if (hasColors) "\u{1B}[0m" else ""} ${sharedText(peek(test))}");
 }

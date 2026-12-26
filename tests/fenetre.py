@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Les fenêtres, les images, les textes et les sons, sans écran ni haut-parleur.
 
-usage : tests/fenetre.py ./gallop [--debug] [--ecrire]
+usage : tests/fenetre.py ./gallop [--debug] [--ecrire] [--windows] [partie...]
 
   1. tests/fenetre/fenetres.gp, où pousse.gp joue le rôle de l'utilisateur ; la sortie attendue est fenetres.txt (--ecrire la refait)
   2. tests/fenetre/fichiers.gp : des images, des sons et des polices fabriqués ici, corrects ou abîmés
 
+Les parties : fenetres, choix, images, textes, sons, taches, memoire, absents ; toutes si aucune n'est nommée.
+Avec --windows, ce sont des programmes Windows, lancés par la commande $WINE ; il leur faut un écran, même invisible, où personne ne touche à rien.
 Le dessin lui-même se vérifie au pixel près dans tests/ok/dessin.gp.
 """
 import base64
@@ -13,16 +15,22 @@ import ctypes
 import os
 import random
 import re
+import shlex
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 import zlib
 from math import pi, sin
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+IS_WINDOWS = "--windows" in sys.argv
+LAUNCH = shlex.split(os.environ.get("WINE", "wine")) if IS_WINDOWS else []
+EXE = ".exe" if IS_WINDOWS else ""
 failures = []
 count = 0
 
@@ -104,7 +112,7 @@ def image_tests(ask, folder):
     check("jamais agrandie", ask("image", str(folder / "quatre.png")), ask("réduite", str(folder / "quatre.png"), "100", "2"))
     check("réduite à rien", "panne : taille impossible : 0 x 5 ; chaque côté va de 1 à 16384\n", ask("réduite", str(folder / "quatre.png"), "0", "5"))
     check("réduite absente", re.compile("panne : impossible de lire l'image « .*absente.png » : ce fichier n'existe pas\n"), ask("réduite", str(folder / "absente.png"), "5", "5"))
-    if has("libgdk_pixbuf-2.0.so.0"):
+    if IS_WINDOWS or has("libgdk_pixbuf-2.0.so.0"):
         # une photo de 32 x 16, rouge à gauche et bleue à droite, telle quelle puis prise debout (orientation 6)
         (folder / "photo.jpg").write_bytes(JPEG)
         (folder / "debout.jpg").write_bytes(JPEG[:2] + b"\xff\xe1\0\x22Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0" + JPEG[2:])
@@ -233,13 +241,36 @@ def text_tests(ask, folder):
 
 # --- Sons ---
 
-def sound_tests(ask, folder):
+def prepare_sounds(env, folder):
+    """Un son d'essai. Pour Wine, aussi une carte son qui écrit dans des fichiers ce qu'elle reçoit."""
     rate, n = 22050, 22050 * 3 // 10
     with wave.open(str(folder / "bip.wav"), "wb") as w:
         w.setparams((1, 2, rate, n, "NONE", ""))
         w.writeframes(b"".join(struct.pack("<h", int(8000 * sin(2 * pi * 440 * i / rate))) for i in range(n)))
+    if IS_WINDOWS:
+        (folder / "alsa.conf").write_text(f'''pcm.!default {{ type file  slave.pcm {{ type null }}  file "{folder}/sortie%p.raw"  format "raw" }}
+ctl.!default {{ type null }}''')
+        env["ALSA_CONFIG_PATH"] = str(folder / "alsa.conf")
+
+
+def sound_tests(ask, folder):
     bip = str(folder / "bip.wav")
     wanted = "true true false\ntrue false\n"
+    if IS_WINDOWS:
+        check("sons", wanted, ask("sons", bip))
+        # Chaque lecture a sa propre sortie, que Windows mélange aux autres.
+        peaks = set()
+        for file in folder.glob("sortie*.raw"):
+            data = file.read_bytes()
+            values = struct.unpack(f"<{len(data) // 2}h", data[:len(data) // 2 * 2])
+            peaks |= {round(max(map(abs, values[i:i + 2000]), default=0), -2) for i in range(0, len(values), 2000)}
+        check("volumes entendus", (True, True), (800 in peaks, bool(peaks & {4000, 8000})))
+        check("sans haut-parleur", "continue\npas de son : cet ordinateur n'a pas de sortie de son\n", ask("son", bip, ALSA_CONFIG_PATH="/absent"))
+        (folder / "faux.wav").write_bytes(b"RIFF" + bytes(50))
+        check("pas un son", re.compile("panne : « .*faux.wav » n'est pas un son .wav : .+\n"), ask("son", str(folder / "faux.wav")))
+        check("son absent", "panne : impossible de lire le son « /absent.wav » : ce fichier n'existe pas\n", ask("son", "/absent.wav"))
+        kinds_tests(ask, folder)
+        return
     check("sons", wanted, ask("sons", bip, SDL_AUDIO_DRIVER="dummy"))
     # Ce que les haut-parleurs auraient reçu : deux fois le son ensemble, à 1 et 0,5, puis une boucle à 0,1.
     check("sons, dans un fichier", re.compile(wanted + "(ERROR: .*\n)*"), ask("sons", bip, SDL_AUDIO_DRIVER="disk", SDL_AUDIO_DISK_OUTPUT_FILE=str(folder / "sortie.raw")))
@@ -253,11 +284,45 @@ def sound_tests(ask, folder):
     check("son absent", "panne : impossible de lire le son « /absent.wav » : ce fichier n'existe pas\n", ask("son", "/absent.wav", SDL_AUDIO_DRIVER="dummy"))
 
 
+def kinds_tests(ask, folder):
+    """Toutes les sortes de .wav : nous les lisons nous-mêmes. Un même son, écrit de chaque façon, doit donner les mêmes nombres."""
+    rate, heights = 8000, [int(8000 * sin(2 * pi * 250 * i / 8000)) for i in range(1600)]
+    ways = {
+        (1, 8): lambda v: bytes([(v >> 8) + 128]), (1, 16): lambda v: struct.pack("<h", v), (1, 24): lambda v: struct.pack("<i", v << 8)[:3],
+        (1, 32): lambda v: struct.pack("<i", v << 16), (3, 32): lambda v: struct.pack("<f", v / 32768), (3, 64): lambda v: struct.pack("<d", v / 32768),
+    }
+    for (sort, bits), way in ways.items():
+        for voices in 1, 2, 6:
+            for is_long in False, True:
+                form = struct.pack("<HHIIHH", 0xFFFE if is_long else sort, voices, rate, rate * voices * bits // 8, voices * bits // 8, bits)
+                if is_long:
+                    form += struct.pack("<HHIH", 22, bits, 0, sort) + bytes.fromhex("000000001000800000aa00389b71")
+                data = b"".join(way(v) * voices for v in heights)
+                body = b"WAVEfmt " + struct.pack("<I", len(form)) + form + b"LIST" + struct.pack("<I", 3) + b"abc\0" + b"data" + struct.pack("<I", len(data)) + data
+                (folder / "sorte.wav").write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+                if voices == 2 or is_long and voices == 1:
+                    for file in folder.glob("sortie*.raw"):
+                        file.unlink()
+                    check(f"wav {sort} {bits} {voices}", "fini\n", ask("entier", str(folder / "sorte.wav")))
+                    raw = max((f.read_bytes() for f in folder.glob("sortie*.raw")), key=len, default=b"")
+                    values = struct.unpack(f"<{len(raw) // 2}h", raw[:len(raw) // 2 * 2])
+                    check(f"wav {sort} {bits} {voices}, entendu", True, 7700 < max(map(abs, values), default=0) < 8300)
+    dice, names = random.Random(5), []
+    whole = (folder / "sorte.wav").read_bytes()[:3000]
+    for i in range(60):
+        data = bytearray(whole)
+        for _ in range(dice.choice([1, 2, 5])):
+            data[dice.randrange(80)] = dice.choice([0, 1, 255, dice.randrange(256)])
+        names.append(folder / f"abime{i}.wav")
+        names[-1].write_bytes(data[:dice.choice([len(data), dice.randrange(100)])])
+    check("sons abîmés", re.compile(r"[+-]{60}\n"), ask("abimes", *map(str, names)))
+
+
 def task_tests(build, env, folder):
     """Un son sert à plusieurs tâches ; une fenêtre reste au programme principal."""
-    subprocess.run([*build, "tests/fenetre/taches.gp", "-o", str(folder / "taches")], cwd=ROOT, env=env, check=True)
+    subprocess.run([*build, "tests/fenetre/taches.gp", "-o", str(folder / f"taches{EXE}")], cwd=ROOT, env=env, check=True)
     env = env | {"SDL_AUDIO_DRIVER": "dummy", "SDL_VIDEO_DRIVER": "dummy"}
-    ask = lambda *a: subprocess.run([str(folder / "taches"), *a], env=env, capture_output=True, text=True, timeout=60)
+    ask = lambda *a: subprocess.run([*LAUNCH, str(folder / f"taches{EXE}"), *a], env=env, capture_output=True, text=True, timeout=60)
     p = ask("sons", str(folder / "bip.wav"))
     check("sons dans des tâches", (0, "true\nfalse\ntrue\n[" + ", ".join(["false"] * 8) + "]\n", ""), (p.returncode, p.stdout, p.stderr))
     p = ask("fenetre")
@@ -273,11 +338,12 @@ def memory_test(ask, folder):
         w.setparams((2, 2, 44100, 500_000, "NONE", ""))
         w.writeframes(bytes(2_000_000))
     command = ["tours", *(str(folder / f) for f in ("ok.png", "grande.png", "police00.ttf", "long.wav"))]
-    p = subprocess.Popen([str(folder / "fichiers"), *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=ask.env | {"SDL_AUDIO_DRIVER": "dummy"})
+    p = subprocess.Popen([*LAUNCH, str(folder / f"fichiers{EXE}"), *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=ask.env | {"SDL_AUDIO_DRIVER": "dummy"})
     got = p.stdout.read().decode()
     _, status, usage = os.wait4(p.pid, 0)
     p.returncode = status
-    check("trois cents tours", ("fini true\n", 0, True), (got, status, usage.ru_maxrss < 50_000 or usage.ru_maxrss))
+    most = 140_000 if IS_WINDOWS else 50_000        # Wine compte aussi ses propres bibliothèques
+    check("trois cents tours", ("fini true\n", 0, True), (got, status, usage.ru_maxrss < most or usage.ru_maxrss))
 
 
 def choice_tests(env, folder):
@@ -317,6 +383,45 @@ printf '%s\\n' "$R"
           + [["--file-selection", "--separator=", "--directory"]] * 2 + [["--file-selection", "--separator="]], lines)
 
 
+def real_choice_tests(env, folder):
+    """De même sous Windows, avec la vraie fenêtre du système : xdotool y tape au clavier."""
+    if not shutil.which("xdotool"):
+        print("xdotool manque : le choix d'un fichier n'est pas vérifié")
+        return
+    place = folder / "été à Noël"
+    place.mkdir()
+    for name in "a.txt", "b.json":
+        (folder / name).write_text("x")
+    shown = "Z:" + str(place)
+    p = subprocess.Popen([*LAUNCH, str(folder / "choisit.exe"), shown], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    seen, before = [], None
+    typed = shown.replace("/", "\\").replace("été à Noël", "")       # xdotool tape mal les accents dans Wine
+    for keys in ([typed + "a.txt"], ["\x1b"], [typed + "b.json"], [], [typed], ["\x1b"]):
+        for _ in range(100):        # chaque question a sa propre fenêtre
+            found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^(Open|Save|Select Folder|Ouvrir|Enregistrer.*)$"], capture_output=True, text=True).stdout.split()
+            if found and found[-1] != before:
+                break
+            time.sleep(0.05)
+        else:
+            break
+        before = found[-1]
+        time.sleep(0.4)
+        seen.append(subprocess.run(["xdotool", "getwindowname", before], capture_output=True, text=True).stdout.strip())
+        subprocess.run(["xdotool", "windowfocus", before])
+        for text in keys:
+            subprocess.run(["xdotool", "key", "Escape"] if text == "\x1b" else ["xdotool", "type", "--delay", "3", text])
+        if keys != ["\x1b"]:
+            subprocess.run(["xdotool", "key", "Return"])
+    try:
+        got = p.communicate(timeout=10)[0].decode()
+    except subprocess.TimeoutExpired:
+        p.kill()
+        got = p.communicate()[0].decode() + "(bloqué)"
+    base = "Z:" + str(folder)
+    check("choix d'un fichier", f"fichier : {base}/a.txt\nrenonce : rien\njson : {base}/b.json\nnouveau : {shown}/neuf.json\ndossier : {base}\ndossier : rien\ntrue\n", got)
+    check("les fenêtres du système", ["Open", "Open", "Open", "Save", "Select Folder", "Select Folder"], seen)
+
+
 def missing_tests(env, folder):
     """Sur un ordinateur où ces bibliothèques manquent : leurs noms sont changés dans l'exécutable."""
     names = "libSDL3.", "libpng16.", "libgdk_pixbuf", "/share/fonts", "Sans.ttf", "Regular.ttf"
@@ -341,41 +446,77 @@ def missing_tests(env, folder):
 
 
 def main():
-    arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
-    gallop = str(Path(arguments[0]).resolve())
+    gallop, *parts = [a for a in sys.argv[1:] if not a.startswith("--")]
+    gallop = str(Path(gallop).resolve())
+    asks = lambda name: not parts or name in parts
     env = {k: v for k, v in os.environ.items() if not k.startswith("SDL_")} | {"NO_COLOR": "1", "LC_ALL": "C.UTF-8", "SDL_VIDEO_DRIVER": "dummy"}
-    build = [gallop, "build", "--leak-check"] + (["--debug"] if "--debug" in sys.argv else [])
-    missing = [name for name in ("libSDL3.so.0", "libpng16.so.16") if not has(name)]
+    options = [o for o in ("--debug", "--windows") if o in sys.argv]
+    build = [gallop, "build", "--leak-check", *options]
+    if IS_WINDOWS:
+        env.pop("TMPDIR", None)         # Wine n'en veut pas
+    missing = [name for name in ("libSDL3.so.0", "libpng16.so.16") if not IS_WINDOWS and not has(name)]
     if missing:
         print(f"{', '.join(missing)} manque sur cet ordinateur : les fenêtres ne sont pas vérifiées")
         return
     with tempfile.TemporaryDirectory(prefix="gallop-fenetre-") as name:
         folder = Path(name)
-        for program in "fenetres", "fichiers", "choix":
-            subprocess.run([*build, f"tests/fenetre/{program}.gp", "-o", str(folder / program)], cwd=ROOT, env=env, check=True)
+        sources, launch = ROOT / "tests/fenetre", LAUNCH
+        programs = ["fenetres", "fichiers", "choix"]
+        if IS_WINDOWS:                  # c'est un autre programme qui joue le rôle de l'utilisateur
+            sources = folder / "sources"
+            shutil.copytree(ROOT / "tests/fenetre", sources)
+            shutil.copy(sources / "windows/pousse.gp", sources / "pousse.gp")
+            shutil.copy(sources / "windows/touches.gp", sources)
+            programs = ["fenetres", "fichiers", "choisit", "touches"]
+            subprocess.run(["x86_64-w64-mingw32-gcc", "-O1", "-o", str(folder / "pousse.exe"), str(sources / "windows/pousse.c"), "-lws2_32", "-lgdi32"], check=True)
+            launch = [*LAUNCH, str(folder / "pousse.exe")]
+        for program in programs:
+            subprocess.run([*build, str(sources / f"{program}.gp"), "-o", str(folder / f"{program}{EXE}")], cwd=ROOT, env=env, check=True)
 
         def ask(*command, **variables):
-            r = subprocess.run([str(folder / "fichiers"), *command], capture_output=True, timeout=120, env=env | variables)
-            return r.stdout.decode() + r.stderr.decode() + (f"code {r.returncode}" if r.returncode else "")
+            r = subprocess.run([*LAUNCH, str(folder / f"fichiers{EXE}"), *command], capture_output=True, timeout=120, env=env | variables)
+            errors = re.sub("(?m)^ALSA lib .*\n", "", r.stderr.decode())
+            return r.stdout.decode() + errors + (f"code {r.returncode}" if r.returncode else "")
 
-        (folder / "champs.ttf").write_bytes(font())
-        r = subprocess.run([str(folder / "fenetres"), str(folder / "champs.ttf")], capture_output=True, text=True, timeout=120, env=env)
-        reference = ROOT / "tests/fenetre/fenetres.txt"
-        if "--ecrire" in sys.argv:
-            reference.write_text(r.stdout)
-        wanted, got = reference.read_text().split("\n"), (r.stdout + r.stderr).split("\n")
-        for i in range(max(len(wanted), len(got))):
-            check(f"fenetres.txt, ligne {i + 1}", wanted[i] if i < len(wanted) else None, got[i] if i < len(got) else None)
-        r = subprocess.run([str(folder / "fichiers"), "fenetre"], capture_output=True, text=True, env=env | {"SDL_VIDEO_DRIVER": "absent"})
-        check("sans écran", re.compile("panne : impossible d'ouvrir une fenêtre : .+ ; ce programme a-t-il un écran \\?\n"), r.stdout + r.stderr)
-        choice_tests(env, folder)
-        image_tests(ask, folder)
-        text_tests(ask, folder)
-        sound_tests(ask, folder)
-        task_tests([gallop, "build"], env, folder)
+        if asks("fenetres"):
+            (folder / "champs.ttf").write_bytes(font())
+            reference = ROOT / "tests/fenetre/fenetres.txt"
+            # Sur un vrai écran, le bureau s'en mêle : il peut donner ou reprendre le clavier en pleine épreuve. Une vraie faute, elle, revient toujours.
+            for _ in range(3 if IS_WINDOWS else 1):
+                r = subprocess.run([*launch, str(folder / f"fenetres{EXE}"), str(folder / "champs.ttf")], capture_output=True, text=True, timeout=120, env=env)
+                if r.stdout == reference.read_text():
+                    break
+            if "--ecrire" in sys.argv:
+                reference.write_text(r.stdout)
+            wanted, got = reference.read_text().split("\n"), (r.stdout + r.stderr).split("\n")
+            for i in range(max(len(wanted), len(got))):
+                check(f"fenetres.txt, ligne {i + 1}", wanted[i] if i < len(wanted) else None, got[i] if i < len(got) else None)
+            if IS_WINDOWS:
+                wanted = (ROOT / "tests/fenetre/windows/touches.txt").read_text()
+                for _ in range(3):
+                    r = subprocess.run([*launch, str(folder / "touches.exe")], capture_output=True, text=True, timeout=60, env=env)
+                    if r.stdout == wanted:
+                        break
+                check("touches", wanted, r.stdout + r.stderr)
+            r = subprocess.run([*LAUNCH, str(folder / f"fichiers{EXE}"), "fenetre"], capture_output=True, text=True, env=env | {"SDL_VIDEO_DRIVER": "absent", "DISPLAY": ":absent"})
+            check("sans écran", re.compile("panne : impossible d'ouvrir une fenêtre : .+ ; ce programme a-t-il un écran \\?\n"), r.stdout + r.stderr)
+        if asks("choix"):
+            (real_choice_tests if IS_WINDOWS else choice_tests)(env, folder)
+        if asks("images"):
+            image_tests(ask, folder)
+        if asks("textes"):
+            text_tests(ask, folder)
+        prepare_sounds(env, folder)
+        if asks("sons"):
+            sound_tests(ask, folder)
+        if asks("taches"):
+            task_tests([gallop, "build", *options], env, folder)
         ask.env = env
-        memory_test(ask, folder)
-        missing_tests(env, folder)
+        if asks("memoire"):
+            (folder / "police00.ttf").write_bytes(font())
+            memory_test(ask, folder)
+        if asks("absents") and not IS_WINDOWS:
+            missing_tests(env, folder)
     print(f"fenêtres : {count - len(failures)}/{count} vérifications")
     sys.exit(1 if failures else 0)
 

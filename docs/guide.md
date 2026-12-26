@@ -65,6 +65,7 @@ Trois commandes suffisent pour commencer :
 | `gallop run bonjour.gp` | lance le programme |
 | `gallop check bonjour.gp` | cherche les erreurs, sans le lancer |
 | `gallop build bonjour.gp` | en fait un programme à part, `bonjour`, qui se lance sans Gallop par `./bonjour` |
+| `gallop build --windows bonjour.gp` | de même pour quelqu'un qui a Windows : `bonjour.exe` |
 
 Une erreur dit où elle se trouve, et souvent comment la corriger. Oublions un point-virgule :
 
@@ -1148,7 +1149,7 @@ Pour vous exercer : ajoutez `retire 2`, puis une date limite avec `date(2026, 12
 ## 19. Une fenêtre
 
 Une fenêtre fait partie du langage : il n'y a rien à importer. Il faut seulement SDL3 sur l'ordinateur ; si elle manque, le programme donne la commande qui
-l'installe. La fenêtre se redessine 60 fois par seconde, dans une boucle que vous écrivez :
+l'installe. Sous Windows, il ne faut rien. La fenêtre se redessine 60 fois par seconde, dans une boucle que vous écrivez :
 
 <!-- à lire -->
 ```gallop
@@ -1186,6 +1187,19 @@ method main() {
 
 [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) décrit la suite : images, sons, souris, boutons et champs de texte.
 
+### Le donner à quelqu'un
+
+```bash
+gallop build pommes.gp
+gallop build --windows pommes.gp
+```
+
+La première commande fait `pommes`, pour un ordinateur sous Linux ; la seconde `pommes.exe`, pour Windows 10 ou 11. Chacun est un seul fichier, qui se lance sans Gallop.
+Si le jeu se sert d'images ou de sons, donnez-les avec lui, à la même place que chez vous.
+
+La première fois, Windows affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur du fichier : il faut cliquer sur « Informations
+complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisions.md#pour-windows) dit le reste, et ce qui ne marche pas encore.
+
 ## 20. Et ensuite
 
 | Pour | À lire | Un exemple |
@@ -1197,6 +1211,7 @@ method main() {
 | faire plusieurs choses à la fois | [Tâches](decisions.md#tâches) | [cherche.gp](../examples/cherche.gp) |
 | lire une image ou un son, écrire un fichier d'un autre logiciel | [Lire et écrire des octets](decisions.md#lire-et-écrire-des-octets) | [nature.gp](../examples/nature.gp) |
 | calculer sur les bits d'un nombre | [Calcul sur les bits](decisions.md#calcul-sur-les-bits) | [pixels.gp](../examples/pixels.gp) |
+| donner son programme à quelqu'un qui a Windows | [Pour Windows](decisions.md#pour-windows) | [briques.gp](../examples/briques.gp) |
 | se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
 | une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site) |
@@ -1215,7 +1230,7 @@ partie du langage dans le détail.
 - `n & 1 == 0` se lit `(n & 1) == 0`, contrairement au C et à Java. `>>` garde le signe, `>>>` met des 0.
 - La mémoire est gérée par comptage de références : un objet disparaît aussitôt, à un moment prévisible, avec son `destructor`. Un cycle demande un `weak`.
 - Les exceptions ne s'annoncent pas dans l'en-tête d'une méthode. Les fautes d'exécution ne s'attrapent pas.
-- Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre.
+- Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre. Avec `--windows`, il se lance sous Windows.
 
 ## Aide-mémoire
 

@@ -86,6 +86,22 @@ private method(bool) waitTls(s: int, result: int) {
     return if (result == -2) netWait(s, CAN_READ) else result == -3 && netWait(s, CAN_WRITE);
 }
 
+// Ce qui arrive : combien d'octets, 0 si l'autre a fini, AGAIN ou BROKEN.
+private method(int) readTls(s: int, to: int, size: int) {
+    let count = callTls(s, SSL_READ, to, size);
+    if (waitTls(s, count)) { return AGAIN; }
+    if (hasFailed(s)) { return BROKEN; }
+    if (count < 0 && count != TLS_ENDED) { netFail(s, "la connexion a été coupée"); return BROKEN; }
+    return max(count, 0);
+}
+private method(int) writeTls(s: int, from: int, count: int) {
+    let sent = callTls(s, SSL_WRITE, from, count);
+    if (waitTls(s, sent)) { return AGAIN; }
+    if (hasFailed(s)) { return BROKEN; }
+    if (sent <= 0) { netFail(s, reasonOf(32)); return BROKEN; }
+    return sent;
+}
+
 private method endTls(s: int) {
     callTls(s, SSL_SHUTDOWN, 0, 0);
     openSsl(SSL_FREE, peek(peek(s) + TLS), 0, 0, 0);

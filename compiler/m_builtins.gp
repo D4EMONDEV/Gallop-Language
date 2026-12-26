@@ -836,6 +836,22 @@ class Builtins {
         if (name == "room") { return Got { r: r.address(Spot { base: blockBase(w.gen.engineRoom()) }) }; }
         if (name == "common") { return Got { r: r.address(Spot { base: blockBase(w.gen.commonRoom()) }) }; }
         if (name == "codeOf" && args[0].kind is Text(called)) { return Got { r: r.function(w.gen.engine(called)) }; }
+        if (name == "calledByWindows" && args[0].kind is Text(called)) { return Got { r: r.function(w.gen.windowsEntry(called)) }; }
+        // Une fonction de Windows, comme « WriteFile » ou « ws2_32.send ».
+        if (name == "askAt" && args[1].kind is List(elements)) {
+            let code = value(args[0], true);
+            let to = r.register();
+            r.callC(to, code, elements.map(x => value(x, true)), [], NONE);
+            return Got { r: to };
+        }
+        if ((name == "ask" || name == "askShort") && args[0].kind is Text(asked)) {
+            let given = match (args[1].kind) { List(elements) => elements; else => { throw EngineFault { what: "« ${name} » attend un tableau écrit sur place" }; } };
+            let all = given.map(x => value(x, true));
+            let to = r.register();
+            r.callC(to, r.load(w.gen.windowsLink(asked), 8), all, [], NONE);
+            // Une réponse de 32 bits laisse n'importe quoi au-dessus.
+            return Got { r: if (name == "ask") to else r.apply(Step.ShiftRight, r.apply(Step.ShiftLeft, to, r.number(32)), r.number(32)) };
+        }
         let a = args.map(x => value(x, true));
         let real = (step: Step) => {
             let to = r.register(true);
@@ -846,6 +862,7 @@ class Builtins {
             "copyBytes" => { r.emit(Ins { step: Step.MoveBytes, a: a[0], b: a[1], c: a[2] }); return nothing(); }
             "fillBytes" => { r.emit(Ins { step: Step.FillBytes, a: a[0], b: a[1], c: a[2] }); return nothing(); }
             "system", "systemLong" => {
+                if (w.gen.isWindows) { throw EngineFault { what: "« ${r.name} », du moteur, demande quelque chose à Linux" }; }
                 let to = r.register();
                 r.emit(Ins { step: Step.System, to: to, c: r.list(a) });
                 return Got { r: to };

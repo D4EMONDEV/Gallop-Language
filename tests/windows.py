@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Les programmes de tests/ok et de tests/panique, faits pour Windows et lancés par Wine : ils doivent afficher la même chose que sous Linux, et
+rendre toute leur mémoire.
+
+  python3 tests/windows.py ./gallop [mot...]     seulement ceux dont le nom contient l'un de ces mots
+
+Il faut Wine, ou une commande qui le remplace, donnée par WINE. Ceux qui parlent à Linux ont leur pendant dans tests/windows ; un programme qui se
+sert d'une bibliothèque écrite en C est sauté.
+"""
+import os, shlex, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WINE = shlex.split(os.environ.get("WINE", "wine"))
+ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR"}        # Wine 10 s'arrête s'il le trouve
+# Ce qui n'existe que sous Linux, et dont ces programmes se servent.
+LINUX = {
+    "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",
+    "heure": "date", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
+}
+
+
+def expected(source, end):
+    file = source.with_suffix(end)
+    return file.read_bytes() if file.exists() else None
+
+
+def run(gallop, source, folder):
+    """None si tout va bien, sinon ce qui ne va pas ; « saut » s'il ne peut pas être fait pour Windows."""
+    name = source.stem
+    folder = folder / source.parent.name
+    folder.mkdir(exist_ok=True)
+    if name in LINUX and source.parent.name == "ok":
+        return "saut"
+    exe = folder / f"{name}.exe"
+    made = subprocess.run([gallop, "build", "--windows", "--leak-check", source, "-o", exe], capture_output=True)
+    if made.returncode != 0:
+        said = made.stderr.decode()
+        return "saut" if "ne peut pas encore" in said else said
+    own = folder / name
+    own.mkdir()
+    args = [a.replace("$TMP", str(own)).replace("$EXE", str(exe)) for a in (expected(source, ".args") or b"").decode().splitlines()]
+    # 60 secondes : Wine est lent à lancer des tâches quand la machine est occupée.
+    # Dans des fichiers : le service de Wine, que lance le premier programme, garderait un tube ouvert après lui.
+    out, err = folder / f"{name}.sortie", folder / f"{name}.erreurs"
+    try:
+        with out.open("wb") as o, err.open("wb") as e:
+            done = subprocess.run([*WINE, exe, *args], cwd=ROOT / "tests", input=expected(source, ".in") or b"", stdout=o, stderr=e, timeout=60, env=ENVIRONMENT)
+    except subprocess.TimeoutExpired:
+        return "ne finit pas"
+    done.stdout, done.stderr = out.read_bytes(), err.read_bytes()
+    problems = []
+    is_panic = source.parent.name == "panique"
+    code = int((expected(source, ".code") or (b"101" if is_panic else b"0")).decode())
+    for line in source.read_text().splitlines():
+        wanted = line.partition("//! ")[2]
+        if is_panic and wanted not in done.stderr.decode(errors="replace"):
+            problems.append(f"il devait dire « {wanted} », et a dit :\n{done.stderr.decode(errors='replace')[:600]}")
+    if b"fuite m" in done.stderr:
+        problems.append(done.stderr.decode()[-300:])
+    if done.returncode != code:
+        problems.append(f"code {done.returncode} au lieu de {code}\n{done.stderr.decode(errors='replace')[:600]}")
+    for end, got in [(".out", done.stdout), (".err", done.stderr)]:
+        wanted = expected(source, end)
+        if wanted is None or got == wanted:
+            continue
+        a, b = wanted.decode().splitlines(), got.decode(errors="replace").splitlines()
+        i = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), min(len(a), len(b)))
+        problems.append(f"{end}, ligne {i + 1} :\n  attendu : {(a + ['(fin)'])[i][:200]}\n  obtenu  : {(b + ['(fin)'])[i][:200]}")
+    exe.unlink()
+    return "\n".join(problems) or None
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    if shutil.which(WINE[0]) is None:
+        print("windows : sauté, Wine n'est pas installé")
+        return
+    gallop = Path(sys.argv[1]).resolve()
+    sources = [s for d in ["windows", "ok", "panique"] for s in sorted((ROOT / "tests" / d).glob("*.gp")) if not sys.argv[2:] or any(w in s.stem for w in sys.argv[2:])]
+    with tempfile.TemporaryDirectory(prefix="gallop-windows-", dir=os.environ.get("TMPDIR")) as folder, ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(lambda s: run(gallop, s, Path(folder)), sources))
+    failed = [(s, r) for s, r in zip(sources, results) if r not in (None, "saut")]
+    for s, r in failed:
+        print(f"✗ {s.parent.name}/{s.stem}\n    " + r.replace("\n", "\n    "))
+    print(f"windows : {results.count(None)}/{len(results) - results.count('saut')} programmes, {results.count('saut')} sautés")
+    sys.exit(1 if failed else 0)
+
+
+main()

@@ -6,7 +6,7 @@ Ce que l'on gagne, ce que l'on dépense, et où part l'argent. Écrit en [Gallop
 gallop run
 ```
 
-Le budget est gardé dans `~/.local/share/budget/budget.json`. Rien ne quitte l'ordinateur.
+Le budget est gardé dans `~/.local/share/budget/budget.json` ; sous Windows, `~` est `C:\Users\Zoé`. Rien ne quitte l'ordinateur.
 
 | Commande | Effet |
 |---|---|
@@ -16,6 +16,7 @@ Le budget est gardé dans `~/.local/share/budget/budget.json`. Rien ne quitte l'
 | `gallop run exporter tout.csv` | écrit toutes les opérations, pour un tableur |
 | `gallop run autre.json` | ouvre un autre fichier |
 | `gallop build` | en fait un programme, `budget`, que l'on peut copier où l'on veut |
+| `gallop build --windows` | de même pour Windows : `budget.exe` |
 
 | Au clavier | Effet |
 |---|---|

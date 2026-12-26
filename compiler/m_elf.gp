@@ -12,6 +12,7 @@
 // l'exécutable servent au programme principal ; runtime/engine/tasks.gp prépare ceux des autres. Le premier commence par sa propre
 // adresse, puis leur taille à tous.
 import m_debug;
+import m_image;
 import m_ir;
 import m_x64;
 
@@ -86,59 +87,15 @@ method openLocals(m: Machine, first: int) {
     m.system();
 }
 
-private method align(o: int[], n: int) { while (o.length % n != 0) { o.push(0); } }
-
 // `starts` : où commence chaque fonction dans le code, -1 si elle n'y est pas. `first` : celle par où commence le programme.
 // `describe` : avec --debug, ce qu'il faut ajouter pour gdb, selon l'adresse du code.
 method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: int, linked: Linked?, describe: ((int) => Section[])?) {
-    let common = blocks.filter(b => !b.isLocal);
-    let locals = blocks.filter(b => b.isLocal);
-    let file = [0; 64 + 56 * (if (linked != null) 6 else 4)];
-    // Ce qui ne change jamais.
-    for (let b in blocks) {
-        if (!b.isFixed) { continue; }
-        align(file, b.align);
-        b.place = ORIGIN + file.length;
-        file.pushAll(b.bytes);
-    }
-    align(file, 16);
-    let codeAt = file.length;
-    let codeAddress = ORIGIN + PAGE + codeAt;
-    file.pushAll(m.code);
-    align(file, 16);
-    let dataAt = file.length;
-    let dataAddress = ORIGIN + PAGE * 2 + dataAt;
-    for (let b in common + locals) {
-        if (b.isFixed || b.empty > 0) { continue; }
-        align(file, b.align);
-        b.place = dataAddress + file.length - dataAt;
-        file.pushAll(b.bytes);
-    }
-    var end = dataAddress + file.length - dataAt;
-    for (let b in locals + common) {            // ce qui commence à zéro n'est pas dans le fichier
-        if (b.empty == 0) { continue; }
-        end = (end + 15) / 16 * 16;
-        b.place = end;
-        end += b.empty;
-    }
-    let own = if (locals.length > 0) locals[0].place else 0;
-
-    let write = (at: int, value: int, size: int) => { for (let i in 0..<size) { file[at + i] = value >> 8 * i & 0xFF; } };
-    for (let h in m.holes) {
-        let at = codeAt + h.at;
-        if (h.block >= 0) { write(at, blocks[h.block].place + h.offset - (if (h.isLocal) own else 0), 4); }
-        else if (h.offset == 1) { write(at, starts[h.function] - h.at - 4, 4); }     // un appel : la distance à parcourir
-        else { write(at, codeAddress + starts[h.function], 4); }
-    }
-    for (let b in blocks) {
-        let from = if (b.isFixed) b.place - ORIGIN else b.place - dataAddress + dataAt;
-        for (let l in b.links) { write(from + l.at, if (l.function >= 0) codeAddress + starts[l.function] else blocks[l.base].place + l.offset, 8); }
-    }
-
-    if (locals.length > 0) {
-        write(own - dataAddress + dataAt, own, 8);
-        write(own - dataAddress + dataAt + 8, locals.map(b => b.place + b.bytes.length + b.empty).max()! - own, 8);
-    }
+    // Chaque partie a la même place dans le fichier et dans la mémoire, à quelques pages près.
+    let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: 16, page: PAGE, isSpread: false };
+    image.file.pushAll([0; 64 + 56 * (if (linked != null) 6 else 4)]);
+    image.run([]);
+    let file = image.file;
+    let codeAt = image.codeAt; let codeAddress = image.codeAddress; let dataAt = image.dataAt; let dataAddress = image.dataAddress; let end = image.end;
 
     let parts = [
         Part { flags: 4, offset: 0, address: ORIGIN, size: codeAt, memory: codeAt },

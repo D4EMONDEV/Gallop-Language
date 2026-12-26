@@ -52,18 +52,15 @@ private method dropMasks() {
 
 // Ce que contient ce fichier : son adresse et sa taille, rangées à `to`. Renvoie 0, ou une erreur.
 private method(int) loadFile(path: int, to: int) {
-    let file = system(2, pathOf(path), 0x80000, 0);
+    let file = openToRead(path);
     if (file < 0) { return file; }
-    let isKnown = system(5, file, room() + STATE, 0) == 0;
-    let size = if (isKnown) peek(room() + STATE + 48) else 0;
-    var error = if (!isKnown || peek4(room() + STATE + 24) & KIND_MASK != 0x8000) (if (isKnown && isFolderState(peek4(room() + STATE + 24))) -21 else -22)
-        else if (size > 1 << 30) -27 else 0;
+    let size = regularSize(file);
+    let error = if (size == -2) -21 else if (size < 0) -22 else if (size > 1 << 30) -27 else 0;
     if (error == 0 && size > 0) {
         let at = take(size);
         var done = 0;
         while (done < size) {
-            let count = system(0, file, at + done, size - done);
-            if (count == -4) { continue; }
+            let count = readPart(file, at + done, size - done);
             if (count <= 0) { break; }
             done += count;
         }
@@ -71,7 +68,7 @@ private method(int) loadFile(path: int, to: int) {
         poke(to, at);
     }
     poke(to + 8, if (error == 0) size else 0);
-    system(3, file, 0, 0);
+    closeFile(file);
     return error;
 }
 
@@ -324,6 +321,7 @@ private method(string) whyUnread(error: int) {
 // Cherche dans ce dossier une police de ce nom, ou à défaut n'importe laquelle.
 private method(string?) searchFont(folder: string, name: string?, depth: int) {
     if (depth > 5) { return null; }
+    if (name != null && fileExists("${folder}/${name}")) { return "${folder}/${name}"; }
     for (let one in listFolder(folder) ?? []) {
         let path = "${folder}/${one}";
         if (one.startsWith(".")) { continue; }
@@ -336,16 +334,13 @@ private method(string?) searchFont(folder: string, name: string?, depth: int) {
     return null;
 }
 
-private let USUAL_FONTS = ["DejaVuSans.ttf", "NotoSans-Regular.ttf", "LiberationSans-Regular.ttf", "Arial.ttf", "NotoSansSymbols2-Regular.ttf",
-    "NotoSansSymbols-Regular.ttf"];
-
 // La police habituelle, puis celles qui la complètent ; 0 après la dernière.
 private method(int) usualFont(rank: int) {
     while (rank >= Drawing.usualCount && Drawing.tried <= USUAL_FONTS.length) {
         let name = if (Drawing.tried < USUAL_FONTS.length) USUAL_FONTS[Drawing.tried] else null;
         Drawing.tried++;
         if (name == null && Drawing.usualCount > 0) { break; }      // n'importe laquelle, si aucune de celles-là n'est installée
-        for (let folder in ["/usr/share/fonts", "/usr/local/share/fonts", (getEnv("HOME") ?? "") + "/.local/share/fonts"]) {
+        for (let folder in fontFolders()) {
             let path = searchFont(folder, name, 0);
             if (path == null) { continue; }
             let f = readFont(path);
@@ -413,7 +408,7 @@ private method(int) fontNamed(path: int) { return if (path == 0) usualFont(0) el
 private method(double) drawText(c: int, x: double, y: double, text: int, size: double, font: int, scale: double, color: int) {
     let f = fontNamed(font);
     if (f == 0) {
-        if (font == 0) { drawFail("aucune police trouvée pour écrire du texte (sudo apt install fonts-dejavu-core)"); }
+        if (font == 0) { drawFail(NO_FONT); }
         return -1.0;
     }
     if (!(size * scale >= 0.5) || !isUsable(x * scale + y * scale + size * scale)) { return 0.0; }

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Le réseau : tests/reseau/client.gp face à un faux site, bien élevé ou non, puis un vrai client face à tests/reseau/serveur.gp.
 
-usage : tests/reseau.py ./gallop [--debug]
+usage : tests/reseau.py ./gallop [--debug] [--windows]
 
-Tout se passe sur cet ordinateur : rien ne sort vers Internet.
+Tout se passe sur cet ordinateur : rien ne sort vers Internet. Avec --windows, les programmes se lancent dans Wine ; il faut alors que les
+autorités de ce système soient dans un fichier que l'on puisse écrire, celui que donne AUTORITES.
 """
 import http.client
 import os
 import random
 import re
+import shlex
 import shutil
 import socket
 import socketserver
@@ -22,6 +24,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+IS_WINDOWS = "--windows" in sys.argv
+LAUNCH = shlex.split(os.environ.get("WINE", "wine")) if IS_WINDOWS else []
 failures = []
 count = 0
 
@@ -211,7 +215,7 @@ def client_tests(program, env, folder):
     site = f"http://localhost:{port}"
 
     def ask(*arguments, **variables):
-        r = subprocess.run([program, *arguments], capture_output=True, timeout=60, env=env | variables)
+        r = subprocess.run([*LAUNCH, program, *arguments], capture_output=True, timeout=60, env=env | variables)
         return r.stdout.decode() + r.stderr.decode() + (f"code {r.returncode}" if r.returncode else "")
 
     with ThreadPoolExecutor(6) as pool:
@@ -224,7 +228,12 @@ def client_tests(program, env, folder):
     addresses = socket.getaddrinfo("localhost", 0, type=socket.SOCK_STREAM)
     for family, _, _, _, address in addresses:      # souvent ::1 et 127.0.0.1 : le site peut n'attendre que sur l'une des deux
         with socket.create_server(address[:2], family=family) as one:
-            threading.Thread(target=lambda s: s.accept()[0].sendall(page(b"ici")), args=(one,), daemon=True).start()
+            def answer(s):
+                c = s.accept()[0]
+                c.recv(65536)       # une connexion fermée sans avoir lu la demande perdrait la réponse sous Windows
+                c.sendall(page(b"ici"))
+                c.close()
+            threading.Thread(target=answer, args=(one,), daemon=True).start()
             check(f"localhost, {address[0]}", "200\ncontent-length: 3\n\nici", ask("get", f"http://localhost:{one.getsockname()[1]}/"))
     lines = BIG.decode().split("\n")
     for path in "/gros", "/gros-morceaux":
@@ -294,19 +303,23 @@ def client_tests(program, env, folder):
     trusted = {"SSL_CERT_FILE": str(folder / "ca.pem")}
     ports = {name: start(SecureSite, context) for name, context in contexts.items()}
     simple = CASES["/simple"][1]
+    check("autorité inconnue", "panne : le certificat de localhost est refusé : aucune autorité connue ne l'a signé\n",
+          ask("get", f"https://localhost:{ports['bon']}/simple", SSL_CERT_FILE="/dev/null"))
+    if IS_WINDOWS:
+        Path(os.environ["AUTORITES"]).write_bytes((folder / "ca.pem").read_bytes())
+    SecureSite.names.clear()
     check("https", simple, ask("get", f"https://localhost:{ports['bon']}/simple", **trusted))
     check("nom annoncé", ["localhost"], SecureSite.names)
     check("https par le numéro", simple, ask("get", f"https://127.0.0.1:{ports['bon']}/simple", **trusted))
     check("https gros", f"{len(BIG.decode())} {len(lines)}\n", ask("longueurs", f"https://localhost:{ports['bon']}/gros-morceaux", **trusted))
-    check("https POST", True, ask("post", f"https://localhost:{ports['bon']}/echo", "x" * 100_000, **trusted).endswith("\n\n" + "x" * 100_000))
+    long = "x" * (30_000 if IS_WINDOWS else 100_000)        # Windows ne donne pas plus de 32 767 lettres à un programme
+    check("https POST", True, ask("post", f"https://localhost:{ports['bon']}/echo", long, **trusted).endswith("\n\n" + long))
     big = folder / "gros.txt"
     big.write_text("x" * 20_000_000)
     for where in f"https://localhost:{ports['bon']}", site:
         check(f"parti pendant l'envoi {where[:5]}", re.compile("panne : (l'autre a fermé la connexion|la connexion a été coupée|localhost a fermé la connexion sans répondre)\n"),
               ask("envoie", where + "/part", str(big), **trusted))
     check("https coupé", re.compile("panne : la connexion a été coupée( avant la fin)?\n"), ask("get", f"https://localhost:{ports['bon']}/coupe", **trusted))
-    check("autorité inconnue", "panne : le certificat de localhost est refusé : aucune autorité connue ne l'a signé\n",
-          ask("get", f"https://localhost:{ports['bon']}/simple", SSL_CERT_FILE="/dev/null"))
     check("certificat d'un autre", "panne : le certificat de localhost est refusé : il appartient à un autre site\n", ask("get", f"https://localhost:{ports['autre']}/simple", **trusted))
     check("certificat d'un autre, par le numéro", "panne : le certificat de 127.0.0.1 est refusé : il appartient à un autre site\n", ask("get", f"https://127.0.0.1:{ports['autre']}/simple", **trusted))
     time.sleep(1.1)     # il expire aussitôt
@@ -326,7 +339,7 @@ def server_tests(program, env, folder):
     (folder / "secret.txt").write_text("secret")
     errors = open(folder / "erreurs.txt", "wb")
     output = open(folder / "sortie.txt", "wb")
-    server = subprocess.Popen([program, str(port), str(folder)], env=env, stdout=output, stderr=errors)
+    server = subprocess.Popen([*LAUNCH, program, str(port), str(folder)], env=env, stdout=output, stderr=errors)
 
     def raw(data, timeout=10.0):
         """Envoie ces octets tels quels, et donne tout ce qui revient."""
@@ -464,17 +477,17 @@ def main():
     options = [a for a in sys.argv[1:] if a.startswith("--")]
     gallop = str(Path(arguments[0]).resolve())
     env = dict(os.environ, NO_COLOR="1")
-    for name in "http_proxy", "https_proxy", "SSL_CERT_DIR", "SSL_CERT_FILE":
+    for name in "http_proxy", "https_proxy", "SSL_CERT_DIR", "SSL_CERT_FILE", *(["TMPDIR"] if IS_WINDOWS else []):
         env.pop(name, None)
     with tempfile.TemporaryDirectory(prefix="gallop-reseau-") as name:
         folder = Path(name)
         for program in "client", "serveur":
-            subprocess.run([gallop, "build", *options, f"tests/reseau/{program}.gp", "-o", str(folder / program)], cwd=ROOT, env=env, check=True)
+            subprocess.run([gallop, "build", *options, f"tests/reseau/{program}.gp", "-o", str(folder / f"{program}.exe")], cwd=ROOT, env=env, check=True)
         if shutil.which("openssl"):
-            client_tests(str(folder / "client"), env, folder)
+            client_tests(str(folder / "client.exe"), env, folder)
         else:
             print("sans la commande openssl, https n'est pas vérifié")
-        server_tests(str(folder / "serveur"), env, folder)
+        server_tests(str(folder / "serveur.exe"), env, folder)
     print(f"réseau : {count - len(failures)}/{count} vérifications")
     sys.exit(1 if failures else 0)
 

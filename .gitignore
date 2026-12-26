@@ -9,6 +9,13 @@ build/
 /compiler/server.gp
 /compiler/json_text.gp
 /compiler/engine.gp
+/compiler/engine_linux.gp
+/compiler/engine_windows.gp
 /compiler/engine_network.gp
+/compiler/engine_network_linux.gp
+/compiler/engine_network_windows.gp
 /compiler/engine_graphics.gp
+/compiler/engine_graphics_linux.gp
+/compiler/engine_graphics_windows.gp
 /docs/site/
+*.exe

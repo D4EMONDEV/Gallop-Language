@@ -12,7 +12,9 @@
 PREFIX  ?= $(HOME)/.local
 SEED    := bootstrap/gallop
 EMBEDDED := compiler/library.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
-            compiler/json_text.gp compiler/engine.gp compiler/engine_network.gp compiler/engine_graphics.gp
+            compiler/json_text.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
+            compiler/engine_network_linux.gp compiler/engine_network_windows.gp compiler/engine_graphics.gp \
+            compiler/engine_graphics_linux.gp compiler/engine_graphics_windows.gp
 SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp compiler/m_random.gp,$(wildcard compiler/*.gp))
 
 # Le compilateur est écrit en Gallop : il faut donc un compilateur Gallop pour le construire. C'est celui de bootstrap/, une version
@@ -53,29 +55,24 @@ compiler/json_text.gp: runtime/json.gp tools/embed.gp
 	$(SEED) run tools/embed.gp $< jsonText > build/json_text.gp
 	mv build/json_text.gp $@
 
-# Le moteur : ses fichiers s'ajoutent l'un à l'autre, machine.gp d'abord.
-ENGINE := runtime/engine/machine.gp $(filter-out runtime/engine/machine.gp,$(sort $(wildcard runtime/engine/*.gp)))
-compiler/engine.gp: $(ENGINE) tools/embed.gp
+# Le moteur : ses fichiers s'ajoutent l'un à l'autre, machine.gp d'abord. Le réseau et les dessins n'y sont que si le programme s'en sert, et chaque
+# système a sa moitié. $(1) : le nom du morceau ; $(2) : son dossier ; $(3) : la méthode qui donnera son texte.
+define ENGINE_PART
+compiler/$(1).gp: $(sort $(wildcard $(2)/*.gp)) tools/embed.gp
 	mkdir -p build
-	cat $(ENGINE) > build/engine_all.gp
-	$(SEED) run tools/embed.gp build/engine_all.gp engineText > build/engine.gp
-	mv build/engine.gp $@
-
-# Ce qu'il faut y ajouter pour le réseau.
-ENGINE_NETWORK := $(sort $(wildcard runtime/engine/network/*.gp))
-compiler/engine_network.gp: $(ENGINE_NETWORK) tools/embed.gp
-	mkdir -p build
-	cat $(ENGINE_NETWORK) > build/engine_network_all.gp
-	$(SEED) run tools/embed.gp build/engine_network_all.gp engineNetworkText > build/engine_network.gp
-	mv build/engine_network.gp $@
-
-# Et pour les dessins, les fenêtres et les sons.
-ENGINE_GRAPHICS := $(sort $(wildcard runtime/engine/graphics/*.gp))
-compiler/engine_graphics.gp: $(ENGINE_GRAPHICS) tools/embed.gp
-	mkdir -p build
-	cat $(ENGINE_GRAPHICS) > build/engine_graphics_all.gp
-	$(SEED) run tools/embed.gp build/engine_graphics_all.gp engineGraphicsText > build/engine_graphics.gp
-	mv build/engine_graphics.gp $@
+	cat $(filter %/machine.gp,$(wildcard $(2)/*.gp)) $(filter-out %/machine.gp,$(sort $(wildcard $(2)/*.gp))) > build/$(1)_all.gp
+	$(SEED) run tools/embed.gp build/$(1)_all.gp $(3) > build/$(1).gp
+	mv build/$(1).gp $$@
+endef
+$(eval $(call ENGINE_PART,engine,runtime/engine,engineText))
+$(eval $(call ENGINE_PART,engine_linux,runtime/engine/linux,engineLinuxText))
+$(eval $(call ENGINE_PART,engine_windows,runtime/engine/windows,engineWindowsText))
+$(eval $(call ENGINE_PART,engine_network,runtime/engine/network,engineNetworkText))
+$(eval $(call ENGINE_PART,engine_network_linux,runtime/engine/network/linux,engineNetworkLinuxText))
+$(eval $(call ENGINE_PART,engine_network_windows,runtime/engine/network/windows,engineNetworkWindowsText))
+$(eval $(call ENGINE_PART,engine_graphics,runtime/engine/graphics,engineGraphicsText))
+$(eval $(call ENGINE_PART,engine_graphics_linux,runtime/engine/graphics/linux,engineGraphicsLinuxText))
+$(eval $(call ENGINE_PART,engine_graphics_windows,runtime/engine/graphics/windows,engineGraphicsWindowsText))
 
 # Les vérifications écrites en Gallop se lancent avec la version de bootstrap/ : une faute de la nouvelle ne peut pas leur faire dire que
 # tout va bien.
@@ -113,6 +110,14 @@ machine: gallop
 	python3 tests/debogage.py ./gallop
 	python3 tests/debogueur.py ./gallop
 
+# Les programmes pour Windows, lancés par Wine ou par la commande $WINE. Les fenêtres demandent un écran où personne ne touche à rien, et le
+# réseau, un fichier de certificats que l'on puisse compléter : voir le début de chaque essai. Il faut aussi x86_64-w64-mingw32-gcc et xdotool.
+windows: gallop
+	@set -- $${WINE:-wine}; command -v "$$1" > /dev/null || { echo "« make windows » demande Wine, qui lance les programmes de Windows"; exit 1; }
+	python3 tests/windows.py ./gallop
+	python3 tests/reseau.py ./gallop --windows
+	python3 tests/fenetre.py ./gallop --windows
+
 site: gallop
 	cd applications/site && ../../gallop run faire ../../docs ../../build/site
 
@@ -145,7 +150,9 @@ installer: gallop
 test-installer: installer
 	$(SEED) run tests/installer.gp dist/gallop-*-linux-x86_64.sh
 
+# Wine, s'il est dans build/wine, reste là : le refaire est long.
 clean:
-	rm -rf build dist gallop
+	rm -rf dist gallop
+	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine windows site compare bootstrap install install-vscode installer test-installer clean

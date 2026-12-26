@@ -3,8 +3,14 @@ import ast;
 import externs;
 import lexer;
 import engine;
+import engine_linux;
 import engine_network;
+import engine_network_linux;
+import engine_network_windows;
 import engine_graphics;
+import engine_graphics_linux;
+import engine_graphics_windows;
+import engine_windows;
 import graphics;
 import json_text;
 import library;
@@ -36,6 +42,7 @@ class Loader {
     let modules: Module[] = [];
     var needsLibrary: bool = false;
     var needsEngine: bool = false;      // pour en faire un exécutable : le moteur fait aussi partie du programme
+    var isWindows: bool = false;        // un .exe
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -86,8 +93,8 @@ class Loader {
         let text = (if (needsLibrary) libraryText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
             + (if (isServer) serverText() else "") + (if (usesGraphics) graphicsText() else "")
-            + (if (used.any(isJson)) jsonText() else "") + (if (needsEngine) engineText() else "")
-            + (if (needsEngine && usesNetwork) engineNetworkText() else "") + (if (needsEngine && usesGraphics) engineGraphicsText() else "");
+            + (if (used.any(isJson)) jsonText() else "") + (if (needsEngine) engineText() + (if (isWindows) engineWindowsText() else engineLinuxText()) else "")
+            + (if (needsEngine && usesNetwork) engineNetworkText() + (if (isWindows) engineNetworkWindowsText() else engineNetworkLinuxText()) else "") + (if (needsEngine && usesGraphics) engineGraphicsText() + (if (isWindows) engineGraphicsWindowsText() else engineGraphicsLinuxText()) else "");
         if (text != "") { addLibrary(text); }
         return modules;
     }

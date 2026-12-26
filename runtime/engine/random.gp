@@ -18,7 +18,7 @@ private method startRandom(seed: int) {
 
 private method(int) nextRandom() {
     if (!Engine.isRandomReady) {
-        if (system(318, room() + SCRATCH, 8, 0) != 8) { panic("le système ne donne pas de nombre au hasard", null); }
+        fillRandom(room() + SCRATCH);
         startRandom(peek(room() + SCRATCH));
     }
     let a = peek(room() + RANDOM);

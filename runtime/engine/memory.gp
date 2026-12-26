@@ -1,6 +1,6 @@
 // --- Mémoire ----------------------------------------------------------------------------------
 // Chaque objet prend une place dont la taille est l'une de celles-ci : de 16 en 16 octets jusqu'à 256, puis quatre tailles par
-// doublement. Rendue, une place attend le prochain objet de cette taille. Au-delà d'un mégaoctet, chaque place vient de Linux. La lui rendre
+// doublement. Rendue, une place attend le prochain objet de cette taille. Au-delà d'un mégaoctet, chaque place vient du système. La lui rendre
 // aussitôt coûterait cher à un programme qui en reprend une semblable peu après, car il remplit de zéros chacune de ses pages : on en garde
 // quelques-unes.
 //
@@ -28,15 +28,14 @@ private method(int) sizeOfKind(kind: int) {
 }
 
 private method(int) mapPages(size: int) {
-    var at = systemLong(9, 0, size, 3, 0x22, -1, 0);            // mmap
-    if (isRefused(at) && Engine.largeKept > 0) {
+    var at = askPages(size);
+    if (at == 0 && Engine.largeKept > 0) {
         returnLarge();
-        at = systemLong(9, 0, size, 3, 0x22, -1, 0);
+        at = askPages(size);
     }
-    if (isRefused(at)) { panic(TOO_BIG, null); }
+    if (at == 0) { panic(TOO_BIG, null); }
     return at;
 }
-private method(bool) isRefused(at: int) { return at < 0 && at > -4096; }
 
 // Où est la première des grandes places libres de cette sorte.
 private method(int) largeOf(kind: int) { return room() + LARGE + (kind - LAST_KEPT) * 8; }
@@ -50,7 +49,7 @@ private method(int) takeLarge(kind: int) {
     return at;
 }
 
-// --leak-check la rend toujours à Linux : s'en servir encore arrête alors le programme.
+// --leak-check la rend toujours au système : s'en servir encore arrête alors le programme.
 private method giveLarge(at: int, kind: int) {
     let size = sizeOfKind(kind);
     let most = if (hasTasks()) 16 << 20 else 32 << 20;          // pour chaque fil
@@ -66,7 +65,6 @@ private method returnLarge() {
         while (hasLarge(kind)) { returnPages(takeLarge(kind), sizeOfKind(kind)); }
     }
 }
-private method returnPages(at: int, size: int) { system(11, at, size, 0); }     // munmap
 
 private method(int) take(size: int) {
     if (size > 1 << 47 || size < 0) { panic(TOO_BIG, null); }
@@ -237,8 +235,8 @@ private method(int) widen(at: int, old: int, used: int, wanted: int) {
     let to = kindOf(wanted);
     if (from == to) { return at; }
     if (from > LAST_KEPT && to > LAST_KEPT && !hasLarge(to)) {
-        let moved = systemLong(25, at, sizeOfKind(from), sizeOfKind(to), 1, 0, 0);     // mremap
-        if (!isRefused(moved)) { return moved; }
+        let moved = stretchPages(at, sizeOfKind(from), sizeOfKind(to));
+        if (moved != 0) { return moved; }
     }
     let place = takeKind(to);
     copyWords(place, at, used);

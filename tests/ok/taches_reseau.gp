@@ -223,8 +223,32 @@ method fermetures() {
     println(restent);
 }
 
+// Une connexion que l'on ferme pendant qu'une tâche y lit une ligne sans fin : le début reçu n'est pas une ligne, ni ce que l'autre avait à dire.
+method coupures() {
+    let serveur = listen("localhost", 0);
+    let bout = longue('x', 100000);
+    var lignes = 0;
+    var textes = 0;
+    let refus: string[] = [];
+    for (let essai in 1..20) {
+        let c = connect("localhost", serveur.port);
+        let autre = serveur.accept();
+        let envoi = start(() => { try { while (true) { c.write(bout); } } catch (e: NetworkError) { return e.message; } });
+        let ligne = start(() => autre.readLine());
+        let tout = start(() => { sleep(0.004); return autre.readAll(); });
+        sleep(0.008);
+        if (essai % 2 == 0) { autre.close(); } else { c.close(); sleep(0.001); autre.close(); }
+        if (ligne.wait() != null && essai % 2 == 0) { lignes++; }
+        if (tout.wait() != "" && essai % 2 == 0) { textes++; }
+        let dit = envoi.wait();
+        if (essai % 2 != 0 && !refus.contains(dit)) { refus.push(dit); }
+    }
+    println("${lignes} lignes, ${textes} textes, ${refus}");
+}
+
 method main() {
     discussion();
+    coupures();
     attentes();
     melange();
     web();

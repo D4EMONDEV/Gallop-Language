@@ -1,11 +1,11 @@
 // --- Le réseau ------------------------------------------------------------------------------------------------
 // Les fichiers de ce dossier ne s'ajoutent au moteur que si le programme se sert du réseau. runtime/network.gp annonce leurs méthodes sous un
-// autre nom : gp_net_connect y est netConnect.
+// autre nom : gp_net_connect y est netConnect. Ce qui change d'un système à l'autre est dans linux et dans windows.
 
-// Une socket de Linux. Plusieurs tâches peuvent s'en servir, chacune par sa propre GpSocket.
+// Une socket du système. Plusieurs tâches peuvent s'en servir, chacune par sa propre GpSocket.
 private let HOLDERS = 0;                    // les GpSocket qui la désignent
 private let FILE = 8;                       // son numéro, ou -1 ; lire et écrire n'attendent jamais d'eux-mêmes : voir netWait
-private let TLS = 16;                       // la connexion d'OpenSSL, pour https
+private let TLS = 16;                       // de quoi la rendre secrète, pour https : voir secure.gp
 private let HAS_ENDED = 24;                 // l'autre n'enverra plus rien
 private let HAS_V6 = 32;
 private let ARRIVED = 40;                   // les octets reçus, leur nombre, puis la place prise
@@ -14,7 +14,8 @@ private let USERS = 72;                     // ceux qui s'en servent en ce momen
 private let IS_SHUT = 80;                   // on a demandé de la fermer
 private let IS_READING = 88;                // une seule tâche à la fois lit, et une seule écrit
 private let IS_WRITING = 96;
-private let WIRE_SIZE = 104;
+private let IS_TAKING = 104;                // un verrou : prendre ce qui est arrivé et fermer ne se font jamais en même temps
+private let WIRE_SIZE = 112;
 
 // Une GpSocket commence par l'adresse de cette socket.
 private let IS_OVER = 8;                    // fermée par elle, et non par celle d'une autre tâche
@@ -28,8 +29,12 @@ private let SOCKET_SIZE = 80;
 
 private let CAN_READ = 1;                   // ce que l'on attend d'une socket
 private let CAN_WRITE = 4;
-private let NOT_NOW = -11;                  // ce que répond Linux quand il faudrait attendre
+// Les erreurs portent partout les numéros de Linux, avec un signe moins.
+private let NOT_NOW = -11;                  // il faudrait attendre
 private let INTERRUPTED = -4;
+private let STARTED = -115;                 // la connexion est en cours
+private let AGAIN = -1;                     // ce que répondent readTls et writeTls quand il faut recommencer
+private let BROKEN = -2;
 private let CLOSED = "cette connexion est fermée";
 private let CUT = "la connexion a été coupée avant la fin";
 private let UNREADABLE = "réponse incompréhensible";
@@ -46,7 +51,7 @@ private method(int) netNew(limit: double) {
 
 private method(bool) netFail(s: int, why: string) {
     netForgive(s);
-    poke(s + PROBLEM, again(addressOf(why)));
+    poke(s + PROBLEM, again(addressOf(if (netIsClosed(s)) CLOSED else why)));       // si une autre tâche l'a fermée, tout le reste en vient
     return false;
 }
 private method netForgive(s: int) {
@@ -62,7 +67,7 @@ private method(int) netError(s: int) {
     return why;
 }
 
-// Ce que veut dire ce numéro d'erreur de Linux.
+// Ce que veut dire ce numéro d'erreur.
 private method(string) reasonOf(error: int) {
     return match (error) {
         1, 13 => "accès refusé";
@@ -71,7 +76,8 @@ private method(string) reasonOf(error: int) {
         12 => "mémoire insuffisante";
         20 => "un morceau de ce chemin n'est pas un dossier";
         21 => "c'est un dossier";
-        22 => "Linux refuse cette adresse ou ce chemin";
+        16, 26 => "un autre programme s'en sert";
+        22 => "${SYSTEM} refuse cette adresse ou ce chemin";
         23, 24 => "trop de fichiers ou de connexions ouverts";
         28 => "le disque est plein";
         30 => "ce disque ne peut pas être modifié";
@@ -80,7 +86,7 @@ private method(string) reasonOf(error: int) {
         100, 101, 113 => "hors d'atteinte, peut-être faute de réseau";
         110 => "délai dépassé";
         111 => "connexion refusée";
-        else => "erreur ${error} de Linux";
+        else => "erreur ${error} de ${SYSTEM}";
     };
 }
 
@@ -143,8 +149,8 @@ private method(int) receivedText(from: int, count: int) {
 
 // --- Attendre ---
 
-// Attend que l'un de ces fichiers soit prêt. `at` les décrit comme le veut Linux, sur 8 octets chacun, et la place suivante est libre : l'arrêt
-// de cette tâche y sonnera. `limit` en secondes ; négatif : sans limite. Renvoie combien sont prêts, ou une erreur.
+// Attend que l'une de ces sockets soit prête. `at` les décrit comme le veut Linux, sur 8 octets chacune : son numéro, ce que l'on en attend sur
+// 2 octets, puis ce qui est arrivé sur 2 autres. La place suivante est libre : l'arrêt de cette tâche y sonnera. `limit` en secondes ; négatif : sans limite. Renvoie combien sont prêts, ou une erreur.
 private method(int) pollFiles(at: int, count: int, limit: double) {
     let end = seconds() + limit;
     flushOutput();                          // ce qui est déjà affiché doit se voir pendant l'attente
@@ -154,8 +160,7 @@ private method(int) pollFiles(at: int, count: int, limit: double) {
     poke4(at + count * 8 + 4, CAN_READ);
     var ready = INTERRUPTED;
     while (ready == INTERRUPTED) {
-        let left = end - seconds();
-        ready = system(7, at, count + 1, if (limit < 0.0) -1 else if (left > 1e6) 1_000_000_000 else max(ceil(left * 1000.0), 0));
+        ready = pollOnce(at, count + 1, if (limit < 0.0) -1.0 else max(min(end - seconds(), 1e6), 0.0));
     }
     if (ready > 0 && peek2(at + count * 8 + 6) != 0) { ready = INTERRUPTED; }
     resumeTask();
@@ -175,7 +180,14 @@ private method(bool) netIsClosed(s: int) { return peek(peek(s) + IS_SHUT) != 0; 
 
 private method(bool) netWait(s: int, events: int) {
     let limit = realOf(peek(s + LIMIT));
-    let ready = waitFile(peek(peek(s) + FILE), events, if (limit > 0.0) limit else -1.0);
+    let end = seconds() + limit;
+    var ready = 0;
+    while (ready == 0 && !netIsClosed(s)) {
+        let left = if (limit > 0.0) max(end - seconds(), 0.0) else 1e6;
+        let isBlind = CLOSES_IN_SILENCE && hasTasks();      // une autre tâche l'a peut-être fermée : il faut regarder de temps en temps
+        ready = waitFile(peek(peek(s) + FILE), events, if (isBlind) min(left, 0.1) else left);
+        if (limit > 0.0 && seconds() >= end) { break; }
+    }
     if (netIsClosed(s)) { return netFail(s, CLOSED); }      // par une autre tâche, pendant l'attente
     if (ready > 0) { return true; }
     return netFail(s, if (ready == 0) "délai dépassé" else reasonOf(-ready));
@@ -202,7 +214,7 @@ private method unlockWires() { if (hasTasks()) { unlock(TASKS); } }
 private method netShut(s: int) {            // plus personne ne s'en sert
     let w = peek(s);
     if (peek(w + TLS) != 0) { endTls(s); }
-    if (peek(w + FILE) >= 0) { system(3, peek(w + FILE), 0, 0); }
+    if (peek(w + FILE) >= 0) { closeSocket(peek(w + FILE)); }
     poke(w + FILE, -1);
 }
 
@@ -213,7 +225,11 @@ private method netClose(s: int) {
     let isFirst = peek(w + IS_SHUT) == 0;   // une autre tâche la ferme peut-être déjà
     let isFree = isFirst && peek(w + USERS) == 0;
     poke(w + IS_SHUT, 1);
-    if (isFirst && !isFree) { system(48, peek(w + FILE), 2, 0); }       // réveille les tâches qui s'en servent
+    if (isFirst && !isFree) {
+        lockAt(w + IS_TAKING);
+        shutSocket(peek(w + FILE), 2);      // réveille les tâches qui s'en servent
+        unlockAt(w + IS_TAKING);
+    }
     unlockWires();
     if (isFree) { netShut(s); }
 }
@@ -300,17 +316,6 @@ private method(int) netPeerPort(s: int) { return peek(s + PEER_PORT); }
 
 // --- Ouvrir ---
 
-private let STREAM = 0x80801;               // une connexion ou des messages ; ni l'une ni les autres n'attendent, ni ne passent à un autre programme
-private let MESSAGES_ONLY = 0x80802;
-
-private method(int) openSocket(isV6: bool, kind: int) { return system(41, if (isV6) 10 else 2, kind, 0); }
-
-private method setOption(file: int, level: int, option: int, value: int) {
-    poke4(room() + SCRATCH, value);
-    systemLong(54, file, level, option, room() + SCRATCH, 4, 0);
-}
-private method sendAtOnce(file: int) { setOption(file, 6, 1, 1); }      // sans attendre d'en avoir beaucoup à envoyer
-
 // Retient de qui il s'agit.
 private method namePeer(s: int, at: int) {
     release(peek(s + PEER));
@@ -325,26 +330,19 @@ private method(int) netConnect(host: int, port: int, limit: double) {
     let at = take(32);
     var why = 0;
     for (let p in findPlaces(s, name, port, 0)) {
-        let file = openSocket(p.isV6, STREAM);
+        let file = openSocket(p.isV6, false);
         why = -min(file, 0);
         if (why != 0) { continue; }
         poke(w + FILE, file);
-        let error = system(42, file, at, writePlace(at, p, port));
-        if (error == -115) {                // en cours
-            if (netWait(s, CAN_WRITE)) {
-                poke4(room() + SCRATCH + 4, 4);
-                systemLong(55, file, 1, 4, room() + SCRATCH, room() + SCRATCH + 4, 0);
-                why = peek4(room() + SCRATCH);
-            } else { why = 110; }
-        } else { why = -error; }
+        let error = connectSocket(file, at, writePlace(at, p, port));
+        why = if (error != STARTED) -error else if (netWait(s, CAN_WRITE)) problemOf(file) else 110;
         if (why == 0) {
             sendAtOnce(file);
-            poke4(at + 28, 28);
-            if (system(52, file, at, at + 28) == 0) { namePeer(s, at); }
+            if (findPeer(file, at)) { namePeer(s, at); }
             break;
         }
         netForgive(s);
-        system(3, file, 0, 0);
+        closeSocket(file);
         poke(w + FILE, -1);
     }
     give(at, 32);
@@ -365,27 +363,24 @@ private method(int) netListen(host: int, port: int, isUdp: bool) {
         netForgive(s);
         let places = if (name == "") [anyPlace(isV6)] else findPlaces(s, name, port, if (isV6) 6 else 4);
         if (places.length == 0 || hasFailed(s)) { continue; }
-        let file = openSocket(isV6, if (isUdp) MESSAGES_ONLY else STREAM);
+        let file = openSocket(isV6, isUdp);
         if (file < 0) { why = -file; continue; }
-        if (isUdp) { setOption(file, 1, 6, 1); } else { setOption(file, 1, 2, 1); }        // écrire à tous ; reprendre le port aussitôt
-        if (isV6) { setOption(file, 41, 26, 0); }
-        var error = system(49, file, at, writePlace(at, places[0], port));
-        if (error == 0 && !isUdp) { error = system(50, file, 128, 0); }
+        prepareListener(file, isV6, isUdp);
+        let error = startListening(file, at, writePlace(at, places[0], port), isUdp);
         if (error != 0) {
             why = -error;
-            system(3, file, 0, 0);
+            closeSocket(file);
             continue;
         }
         poke(w + FILE, file);
         poke(w + HAS_V6, if (isV6) 1 else 0);
-        poke4(at + 28, 28);
-        if (system(51, file, at, at + 28) == 0) { poke(s + OWN_PORT, portAt(at)); }
+        if (findOwn(file, at)) { poke(s + OWN_PORT, portAt(at)); }
     }
     give(at, 32);
     if (peek(w + FILE) >= 0 || why == 0) { return s; }
     netFail(s, match (why) {
         98 => "le port ${port} est déjà utilisé";
-        13 => "le port ${port} est réservé à l'administrateur ; prenez-en un à partir de 1024";
+        13 => "le port ${port} est réservé ${PORT_KEEPER}";
         99 => "cet ordinateur n'a pas l'adresse ${name}";
         else => "impossible d'attendre sur le port ${port} : ${reasonOf(why)}";
     });
@@ -397,8 +392,7 @@ private method(int) netAccept(server: int) {
     let at = take(32);
     var isGood = netEnter(server, 0);
     while (isGood) {
-        poke4(at + 28, 28);
-        let file = systemLong(288, peek(peek(server) + FILE), at, at + 28, 0x80800, 0, 0);
+        let file = acceptSocket(peek(peek(server) + FILE), at);
         if (file >= 0) {
             netLeave(server, 0);
             poke(peek(s) + FILE, file);
@@ -422,6 +416,17 @@ private method(int) unread(w: int) { return peek(w + ARRIVED + 8) - peek(w + REA
 private method(int) unreadAt(w: int) { return peek(w + ARRIVED) + peek(w + READ_AT); }
 private method skipRead(w: int, count: int) { poke(w + READ_AT, peek(w + READ_AT) + count); }
 
+// Prend ce qui est arrivé, sauf si une autre tâche vient de fermer la connexion : ce qui reste non lu apprend aussitôt à l'autre que plus personne ne
+// l'écoute. S'il était lu après la fermeture, Linux ne lui dirait pas que la place est libre, et il attendrait des minutes pour continuer.
+private method(int) takePart(s: int, to: int, size: int) {
+    let w = peek(s);
+    if (!hasTasks()) { return receivePart(peek(w + FILE), to, size, 0); }
+    lockAt(w + IS_TAKING);
+    let count = if (netIsClosed(s)) 0 else receivePart(peek(w + FILE), to, size, 0);
+    unlockAt(w + IS_TAKING);
+    return count;
+}
+
 // Ajoute ce qui arrive à ce qui est déjà là. Faux si l'autre a fini, ou en cas d'échec. `waits` : attend qu'il arrive quelque chose.
 private method(bool) netFill(s: int, waits: bool) {
     let w = peek(s);
@@ -436,12 +441,11 @@ private method(bool) netFill(s: int, waits: bool) {
         let to = roomAfter(w + ARRIVED, 16384);
         var count = 0;
         if (peek(w + TLS) != 0) {
-            count = callTls(s, SSL_READ, to, 16384);
-            if (waitTls(s, count)) { continue; }
-            if (hasFailed(s)) { return false; }
-            if (count < 0 && count != TLS_ENDED) { return netFail(s, "la connexion a été coupée"); }
+            count = readTls(s, to, 16384);
+            if (count == AGAIN) { continue; }
+            if (count == BROKEN) { return false; }
         } else {
-            count = systemLong(45, peek(w + FILE), to, 16384, 0, 0, 0);
+            count = takePart(s, to, 16384);
             if (count == INTERRUPTED) { continue; }
             if (count == NOT_NOW) {
                 if (!waits) { return true; }
@@ -449,6 +453,7 @@ private method(bool) netFill(s: int, waits: bool) {
                 continue;
             }
         }
+        if (netIsClosed(s)) { return netFail(s, CLOSED); }      // par une autre tâche : le début d'une ligne n'en est pas une
         if (count <= 0) {                   // fermée, proprement ou non
             poke(w + HAS_ENDED, 1);
             return false;
@@ -612,13 +617,13 @@ private method(bool) netReadBody(s: int, size: int, path: int, limit: int) {
     var file = -1;
     var isGood = true;
     if (path != 0) {
-        file = system(2, pathOf(path), 0x80241, 438);
+        file = openToWrite(path, false);
         if (file < 0) { isGood = netFail(s, "impossible d'écrire « ${sharedText(path)} » : ${reasonOf(-file)}"); }
     }
     if (isGood) {
         let to = Sink { file: file, limit: limit };
         isGood = if (size == -2) takePieces(s, to) else takeBody(s, to, size);
-        if (file >= 0 && system(3, file, 0, 0) != 0 && isGood) { isGood = netFail(s, "écriture impossible : le disque est peut-être plein"); }
+        if (file >= 0 && !closeFile(file) && isGood) { isGood = netFail(s, "écriture impossible : le disque est peut-être plein"); }
     }
     netLeaveRead(s);
     return isGood;
@@ -663,12 +668,11 @@ private method(bool) netSend(s: int, from: int, count: int) {
     while (left > 0) {
         var sent = 0;
         if (peek(w + TLS) != 0) {
-            sent = callTls(s, SSL_WRITE, at, min(left, 16384));
-            if (waitTls(s, sent)) { continue; }
-            if (hasFailed(s)) { return false; }
-            if (sent <= 0) { return netFail(s, reasonOf(32)); }
+            sent = writeTls(s, at, min(left, 16384));
+            if (sent == AGAIN) { continue; }
+            if (sent == BROKEN) { return false; }
         } else {
-            sent = systemLong(44, peek(w + FILE), at, left, 0x4000, 0, 0);
+            sent = sendPart(peek(w + FILE), at, left, 0, 0);
             if (sent == INTERRUPTED) { continue; }
             if (sent == NOT_NOW) {
                 if (!netWait(s, CAN_WRITE)) { return false; }
@@ -692,27 +696,22 @@ private method(bool) netWrite(s: int, text: int) {
 private method(int) netSize(text: int) { return peek(text + 16); }
 
 // La taille d'un fichier que l'on peut envoyer ; -1 s'il est introuvable, ou si c'est un dossier.
-private method(int) netFileSize(path: int) {
-    let state = stateOf(pathOf(path));
-    let size = peek(room() + STATE + 48);
-    return if (state >= 0 && (state & KIND_MASK) == 0x8000 && system(21, pathOf(path), 4, 0) == 0) size else -1;
-}
+private method(int) netFileSize(path: int) { return readableSize(path); }
 
 // Exactement `size` octets, même si le fichier change entre-temps.
 private method(bool) netSendFile(s: int, path: int, size: int) {
     if (!netEnter(s, IS_WRITING)) { return false; }
-    let file = system(2, pathOf(path), 0x80000, 0);
+    let file = openToRead(path);
     let part = take(65536);
     var isGood = file >= 0 || netFail(s, "impossible de lire « ${sharedText(path)} »");
     var left = size;
     while (isGood && left > 0) {
-        let count = system(0, file, part, min(left, 65536));
-        if (count == INTERRUPTED) { continue; }
+        let count = readPart(file, part, min(left, 65536));
         isGood = if (count > 0) netSend(s, part, count) else netFail(s, "« ${sharedText(path)} » a changé pendant son envoi");
         left -= count;
     }
     give(part, 65536);
-    if (file >= 0) { system(3, file, 0, 0); }
+    if (file >= 0) { closeFile(file); }
     netLeave(s, IS_WRITING);
     return isGood;
 }
@@ -721,7 +720,7 @@ private method(bool) netSendFile(s: int, path: int, size: int) {
 private method netFinish(s: int) {
     if (!netEnterRead(s)) { return; }
     let w = peek(s);
-    system(48, peek(w + FILE), 1, 0);
+    shutSocket(peek(w + FILE), 1);
     let end = seconds() + 1.0;
     netTimeout(s, 0.3);
     var isOpen = true;
@@ -748,7 +747,7 @@ private method(bool) netSendTo(s: int, host: int, port: int, text: int) {
         let at = take(32);
         let size = writePlace(at, if (isV6) to.inV6() else to, port);
         while (isGood) {
-            let sent = systemLong(44, peek(w + FILE), text + 40, peek(text + 16), 0x4000, at, size);
+            let sent = sendPart(peek(w + FILE), text + 40, peek(text + 16), at, size);
             if (sent >= 0) { break; }
             if (sent == INTERRUPTED) { continue; }
             isGood = if (sent == NOT_NOW) netWait(s, CAN_WRITE)
@@ -768,8 +767,8 @@ private method(int) netReceive(s: int) {
     let at = take(32);
     var text = 0;
     while (text == 0) {
-        poke4(at + 28, 28);
-        let count = systemLong(45, peek(peek(s) + FILE), part, 65536, 0, at, at + 28);
+        let count = receivePart(peek(peek(s) + FILE), part, 65536, at);
+        if (netIsClosed(s)) { netFail(s, CLOSED); break; }  // ce n'est pas un message vide
         if (count >= 0) {
             namePeer(s, at);
             text = receivedText(part, count);

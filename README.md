@@ -1,7 +1,7 @@
 # Gallop
 
 Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
-Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur.
+Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur : pour Linux, et [pour Windows](docs/decisions.md#pour-windows).
 
 **[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, et la référence.
 
@@ -103,6 +103,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 |---|---|
 | `gallop run x.gp [arguments]` | compile et exécute |
 | `gallop build x.gp -o nom` | produit un exécutable |
+| `gallop build --windows x.gp` | produit [un programme pour Windows](docs/decisions.md#pour-windows), `x.exe` |
 | `gallop test x.gp` | lance [ses tests](docs/decisions.md#tests) et ceux des fichiers qu'il importe |
 | `gallop check x.gp` | vérifie sans compiler |
 | `gallop tokens x.gp` | affiche le découpage en mots et symboles |
@@ -114,6 +115,8 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop remove nom`, `gallop update`, `gallop packages` | retire un paquet, les met à jour, ou en donne la liste |
 | `gallop publish 1.2.0` | prépare une version de son propre paquet |
 | `gallop lsp`, `gallop debug` | répondent à un [éditeur de texte](#dans-vs-code), qui les lance lui-même |
+
+La commande `gallop` marche sous Linux ; avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou 11, sans rien à installer là-bas.
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
 [dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
@@ -128,6 +131,8 @@ Avec `run`, les options se placent avant le fichier. `--debug` permet de débogu
 [« Mes photos »](applications/photos) range un dossier de photos par année et par mois, et trouve celles qui sont en double. Lui non plus n'a pas une ligne de C.
 
 ![L'année 2026 dans Mes photos](docs/photos.png)
+
+Les deux se compilent aussi pour Windows, sans une ligne à changer : `gallop build --windows`, dans leur dossier.
 
 [« Mon site »](applications/site) fait un site web à partir de simples textes, et le montre dans le navigateur pendant que l'on écrit. Le voici avec la documentation de Gallop.
 
@@ -150,7 +155,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs
 | Dossier | Rôle |
 |---|---|
 | `compiler/` | le compilateur, écrit en Gallop : [ses étapes](docs/decisions.md#un-compilateur-écrit-en-gallop) |
-| `runtime/engine/` | le [moteur](docs/decisions.md#du-programme-au-processeur) : mémoire, textes, affichage, fichiers, réseau, dessin ; chaque programme en emporte ce qui lui sert |
+| `runtime/engine/` | le [moteur](docs/decisions.md#du-programme-au-processeur) : mémoire, textes, affichage, fichiers, réseau, dessin ; chaque programme en emporte ce qui lui sert. Ce qui change d'un système à l'autre est dans ses dossiers `linux/` et `windows/` |
 | `runtime/library.gp` | la partie du langage écrite en Gallop : la date et l'heure ; ajoutée aux programmes qui s'en servent |
 | `runtime/network.gp`, `runtime/graphics.gp`, `runtime/json.gp` | de même, le réseau, puis le dessin, les fenêtres et les sons, et le [JSON](docs/decisions.md#json) |
 | `runtime/tasks.gp`, `runtime/server.gp` | les tâches, et le serveur web qui s'en sert |
@@ -171,13 +176,15 @@ make unit
 make machine
 make test
 make test-installer
+make windows
 ```
 
 `make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop, et `make machine` ceux du
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
+`make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 

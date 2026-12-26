@@ -142,7 +142,7 @@ un geste : aussitôt [é] true 50 60
 puis : [] false true aussitôt
 l'autre fenêtre : aussitôt aussitôt
 5
-fermée : aussitôt true aussitôt
+fermée : aussitôt false aussitôt
 false aussitôt
 après close : aussitôt
 bas : true true true ; z : false false

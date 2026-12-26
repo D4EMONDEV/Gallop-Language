@@ -381,7 +381,7 @@ method montre() {
     w.rect(0, 0, 100, 100, Color.Red);
     w.rect(190, 90, 10, 10, Color.Blue);
     println(vus([50, 50]));
-    w.show();
+    for (let i in 1..5) { w.show(); }       // un vrai écran met un moment à montrer une nouvelle fenêtre
     println(vus([0, 0, 99, 99, 100, 0, 189, 89, 190, 90, 199, 99]));
     change_taille(0, 400, 300);         // 400 x 200, entre deux bandes de 50
     w.show();
@@ -474,7 +474,7 @@ method attente() {
     autre.show();
     println("${autre.mouseX}");
     autre.close();
-    for (let i in 1..3) { w.show(); }
+    for (let i in 1..5) { w.show(); }       // l'autre fenêtre, en se fermant, a pu lui dire quelque chose
     pousse_autre(0, 528);
     println("fermée : ${dure(5)} ${w.isOpen()} ${dure(5)}");
     for (let i in 1..5) { w.show(); }

@@ -12,6 +12,7 @@ private let WHOLES = [RAX, RCX, RDX, RSI, RDI, R8, R9, RBX, RBP, R12, R13, R14, 
 private let REALS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 let KEPT = [RBX, RBP, R12, R13, R14, R15];          // ceux qu'une fonction rend comme elle les a trouvés
 let GIVEN = [RDI, RSI, RDX, RCX, R8, R9];           // les arguments, dans l'ordre
+let WINDOWS = [RCX, RDX, R8, R9];                   // ceux d'une fonction de Windows ; les suivants vont sur la pile
 let SYSTEM = [RAX, RDI, RSI, RDX, R10, R8, R9];     // le numéro d'un appel du système, puis ses arguments
 // r10, r11, xmm14 et xmm15 ne sont jamais donnés : ils servent à m_select.gp.
 
@@ -197,7 +198,11 @@ class Allocator {
                 // Un nombre donné à une fonction s'écrit directement à sa place : il ne lui faut pas de registre.
                 if (hasList(x.step)) { for (let v in r.lists[x.c]) { if (r.numbers[v] == null) { read(v, at, z.weight); } } }
                 if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
-                if (x.step is Call || x.step is CallAt || x.step is CallC) {
+                if (x.step is CallC && r.isWindows) {
+                    if (x.to >= 0) { wishes[x.to] = 0; }
+                    for (let k, v in r.lists[x.c]) { if (k < WINDOWS.length) { wishes[v] = WINDOWS[k]; } }
+                }
+                else if (x.step is Call || x.step is CallAt || x.step is CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
                     var wholes = 0; var reals = 0;
                     let all = r.lists[x.c];
@@ -361,7 +366,7 @@ class Allocator {
         }
         // Un ami qui n'a pas encore choisi aimerait peut-être un registre précis.
         if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return; }
-        for (let q in if (isReal) REALS.copy() else WHOLES.copy()) { if (take(v, q, isReal)) { return; } }
+        for (let q in if (isReal) REALS.copy() else WHOLES.slice(0, WHOLES.length - (if (r.hasOwner) 1 else 0))) { if (take(v, q, isReal)) { return; } }
         // Plus de registre : une place en mémoire, que se partagent ceux qui ne servent pas en même temps.
         for (let n in 0..<min(spillCount, 40)) {
             if (isFree(n * words, spills, v)) { fill(n * words, spills, v); homes[v] = -1 - n; return; }

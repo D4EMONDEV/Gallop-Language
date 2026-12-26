@@ -1,5 +1,5 @@
 // --- Tâches ----------------------------------------------------------------------------------------------
-// Chaque tâche est faite par un fil de Linux, qui a sa propre mémoire. Ce qu'elle reçoit est recopié, et ce qu'elle renvoie change de main quand
+// Chaque tâche est faite par un fil du système, qui a sa propre mémoire. Ce qu'elle reçoit est recopié, et ce qu'elle renvoie change de main quand
 // elle est finie : deux fils ne touchent donc jamais au même objet du programme. Ce qu'ils ont en commun, les tâches et les canaux, ne se
 // lit et ne s'écrit que dans ce fichier, en tenant toujours le même verrou.
 //
@@ -8,15 +8,15 @@
 // --- Verrous ---
 // 0 : libre ; 1 : pris ; 2 : pris, et quelqu'un attend peut-être.
 
-private method lock(which: int) {
-    let at = common() + which;
+private method lock(which: int) { lockAt(common() + which); }
+private method unlock(which: int) { unlockAt(common() + which); }
+
+private method lockAt(at: int) {
     if (exchange(at, 1) == 0) { return; }
-    while (exchange(at, 2) != 0) { systemLong(202, at, 128, 2, 0, 0, 0); }      // futex : dort tant que ces 4 octets valent 2
+    while (exchange(at, 2) != 0) { waitWhile(at, 2); }
 }
 
-private method unlock(which: int) {
-    if (exchange(common() + which, 0) == 2) { system(202, common() + which, 129, 1); }       // en réveille un
-}
+private method unlockAt(at: int) { if (exchange(at, 0) == 2) { wakeOne(at); } }
 
 // --- Ce que l'on sait d'une tâche ---
 
@@ -59,93 +59,18 @@ private let FINISH = 4;
 private method(string?) lineAt(where: int) { return if (where == 0) null else sharedText(where); }
 private method(string?) siteText() { return lineAt(Engine.site); }
 
-private method(int) processors() {
-    let size = system(204, 0, 128, room() + SCRATCH - 32);      // un bit par processeur que ce programme peut utiliser
-    var count = 0;
-    for (let i in 0..<size / 8) { count += countOnes(peek(room() + SCRATCH - 32 + i * 8)); }
-    return max(count, 1);
-}
-
 // --- Les fils ---
-// Chacun a une pile, puis ce que le programme principal a dans l'exécutable : voir compiler/m_elf.gp. Au début :
+// Chacun a sa propre place pour ce que le programme principal a dans l'exécutable : voir compiler/m_elf.gp. Au début :
 
 private let OWN_ADDRESS = 0;
 private let OWN_SIZE = 8;
-private let OWN_LIFE = 16;                  // 0 quand Linux a fini de le faire disparaître
+private let OWN_LIFE = 16;                  // 0 quand Linux a fini de le faire disparaître ; sous Windows, ce qui permet de l'attendre
 private let OWN_TASK = 24;                  // la première à faire
 private let OWN_NEXT = 32;                  // parmi les places libres
 
-private let STACK = 8_388_608;
-private let GUARD = 65536;                  // personne n'y touche : une récursion infinie s'y arrête, au lieu d'abîmer le reste
 private let KEPT_PLACES = 64;
 
 private method(int) wholePages(size: int) { return size + 4095 & -4096; }
-
-private method(bool) startThread(t: int) {
-    let size = peek(ownPlace() + OWN_SIZE);
-    let stack = if (Shared.libc != 0) 0 else STACK;
-    var place = Shared.places;
-    if (place != 0) {
-        Shared.places = peek(place + OWN_NEXT);
-        Shared.placeCount--;
-        while (true) {                      // son fil a rendu sa place juste avant de disparaître
-            let life = peek4(place + OWN_LIFE);
-            if (life == 0) { break; }
-            systemLong(202, place + OWN_LIFE, 0, life, 0, 0, 0);
-        }
-        fillBytes(place, 0, size);
-    } else {
-        let at = systemLong(9, 0, stack + wholePages(size), 3, 0x4022, -1, 0);
-        if (at < 0 && at > -4096) { return false; }
-        if (stack > 0) { system(10, at, GUARD, 0); }
-        place = at + stack;
-    }
-    poke(place + OWN_ADDRESS, place);
-    poke(place + OWN_SIZE, size);
-    poke(place + OWN_TASK, t);
-    var isStarted = false;
-    if (stack == 0) { isStarted = startWithC(place); }
-    else {
-        poke4(place + OWN_LIFE, 1);
-        isStarted = spawn(place, place + OWN_LIFE, codeOf("workInThread"), place, stack + wholePages(size)) > 0;
-    }
-    if (!isStarted) { system(11, place - stack, stack + wholePages(size), 0); }
-    return isStarted;
-}
-
-// Un programme qui se sert de bibliothèques laisse celle du C lancer ses fils : elles ont aussi ce qu'il leur faut.
-private method(bool) startWithC(place: int) {
-    return callLibc(C_THREAD, room() + SCRATCH, common() + THREADS, codeOf("workInThread"), place) << 32 == 0;
-}
-
-// Par où commence un fil. Renvoie la mémoire à rendre à Linux, ou 0.
-private method(int) workInThread(place: int) {
-    system(158, 0x1001, place, 0);          // gs : à partir d'ici, il retrouve ce qui lui appartient
-    doTasks(peek(place + OWN_TASK));
-    leaveMemory();
-    let whole = wholePages(peek(place + OWN_SIZE));
-    lock(TASKS);
-    let isKept = Shared.placeCount < KEPT_PLACES;
-    if (isKept) {
-        poke(place + OWN_NEXT, Shared.places);
-        Shared.places = place;
-        Shared.placeCount++;
-    }
-    unlock(TASKS);
-    if (isKept) { return 0; }
-    if (Shared.libc == 0) { return place - STACK; }
-    system(11, place, whole, 0);
-    return 0;
-}
-
-private method prepareThreads() {           // une seule fois, avec la première tâche
-    if (Shared.mostAwake > 0) { return; }
-    Shared.mostAwake = max(4 * processors(), 32);
-    if (Shared.libc == 0) { return; }
-    callLibc(C_THREAD_START, common() + THREADS, 0, 0, 0);
-    callLibc(C_THREAD_STACK, common() + THREADS, STACK, 0, 0);
-    callLibc(C_THREAD_ALONE, common() + THREADS, 1, 0, 0);
-}
 
 // --- Attendre ---
 
@@ -220,7 +145,7 @@ private method wake(w: int, isGood: bool) {
     leaveQueue(w);
     poke(w + IS_GOOD, if (isGood) 1 else 0);
     poke4(w + BELL, 1);
-    system(202, w + BELL, 129, 1);
+    wakeOne(w + BELL);
 }
 private method wakeAll(queue: int) { while (peek(queue) != 0) { wake(peek(queue), true); } }
 
@@ -252,14 +177,7 @@ private method(bool) rest(queue: int, limit: double, what: int, isFirm: bool) {
     var isLate = false;
     while (peek4(me + BELL) == 0 && !isLate) {
         unlock(TASKS);
-        var time = 0;
-        if (hasLimit) {
-            let left = max(end - seconds(), 0.0);
-            time = room() + SCRATCH;
-            poke(time, int(left));
-            poke(time + 8, min(ceil((left - double(int(left))) * 1e9), 999_999_999));
-        }
-        isLate = systemLong(202, me + BELL, 128, 0, time, 0, 0) == -110;
+        if (hasLimit) { isLate = waitAtMost(me + BELL, 0, max(end - seconds(), 0.0)); } else { waitWhile(me + BELL, 0); }
         lock(TASKS);
     }
     if (peek4(me + BELL) == 0) { leaveQueue(me); }
@@ -282,10 +200,7 @@ private method cancelLocked(t: int) {
     if (peek(t + IS_DONE) != 0) { return; }
     poke4(t + IS_CANCELLED, 1);
     if (peek(t + RESTING) != 0) { wake(peek(t + RESTING), false); }
-    if (peek(t + ALARM) != 0) {
-        poke(room() + SCRATCH, 1);
-        system(1, peek(t + ALARM) - 1, room() + SCRATCH, 8);
-    }
+    if (peek(t + ALARM) != 0) { ringAlarm(peek(t + ALARM) - 1); }
 }
 
 private method taskCancel(t: int) {
@@ -302,7 +217,7 @@ private method(int) pauseTask() {
     lock(TASKS);
     if (isStopped()) { unlock(TASKS); return -2; }
     if (t != 0 && peek(t + ALARM) == 0) {
-        let file = system(290, 0, 0x80800, 0);
+        let file = openAlarm();
         if (file < 0) { panic("trop de fichiers ou de connexions ouverts", siteText()); }
         poke(t + ALARM, file + 1);
     }
@@ -352,7 +267,7 @@ private method forgetTask(t: int) {         // plus personne ne la désigne, et 
     }
     release(error);
     release(peek(t + RESULT));
-    if (peek(t + ALARM) != 0) { system(3, peek(t + ALARM) - 1, 0, 0); }
+    if (peek(t + ALARM) != 0) { dropAlarm(peek(t + ALARM) - 1); }
     give(t, TASK_SIZE);
 }
 

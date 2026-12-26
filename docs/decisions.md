@@ -1192,7 +1192,7 @@ method(int) main() {
 - **`moveFolder` change de disque** au besoin : il copie, et n'efface l'original qu'une fois la copie complète.
 - **`listAllFiles` donne des chemins**, qui commencent par celui que l'on a donné : `listAllFiles("photos")` contient `photos/été/plage.jpg`. Les fichiers cachés y sont,
   les dossiers eux-mêmes n'y sont pas, et un sous-dossier interdit est sauté.
-- **`moveToTrash`** suit la règle commune aux bureaux de Linux : le fichier garde le souvenir de l'endroit d'où il vient, et le bureau sait l'y remettre. Sur un autre
+- **`moveToTrash`** se sert, [sous Windows](#pour-windows), de sa corbeille. Sous Linux, c'est la règle commune à ses bureaux : le fichier garde le souvenir de l'endroit d'où il vient, et le bureau sait l'y remettre. Sur un autre
   disque, il va dans la corbeille de ce disque-là (`.Trash-1000` à sa racine), que certains bureaux ne montrent que pour une clé ou un disque externe. Rien n'est jamais recopié.
 - **Le dossier de `createTempFolder`** s'efface avec tout ce qu'il contient, que le programme finisse normalement, par `exit`, par une erreur que rien n'attrape ou par un arrêt
   avec message. S'il est interrompu de l'extérieur, par Ctrl-C ou par le système, le dossier reste. Pour garder ce dossier, le déplacer. Un programme qui en
@@ -1521,7 +1521,7 @@ Les trois premières donnent une `Response` : `status` (200 si tout va bien), `b
 `r.headers["content-type"] ?? "?"`.
 
 - **Une page absente n'est pas une panne** : le site a répondu, et `status` vaut 404. `download`, qui ne rend rien, lance alors une `NetworkError`.
-- **https** passe par OpenSSL, présent sur presque tous les Linux ; il n'est chargé que si une adresse https sert vraiment. Le certificat du site
+- **https** passe par OpenSSL, présent sur presque tous les Linux ; il n'est chargé que si une adresse https sert vraiment. Sous Windows, c'est Windows qui s'en charge. Le certificat du site
   est toujours vérifié.
 - Les redirections sont suivies, dix au plus. Les en-têtes `Authorization` et `Cookie` ne suivent pas chez un autre site.
 - Un site muet pendant 30 secondes est une panne.
@@ -1553,7 +1553,7 @@ println(c.readLine() ?? "parti");       // Bien reçu !
 | `write(texte)` | envoie ce texte, sans ajouter de fin de ligne |
 | `host`, `port` | l'adresse et le port de l'autre |
 | `timeout` | les secondes d'attente avant une `NetworkError` ; 0, sa valeur de départ : sans limite |
-| `close()` | ferme tout de suite ; sinon, la connexion se ferme quand plus rien ne l'utilise |
+| `close()` | ferme tout de suite, même si une autre tâche y lit : `readLine()` lui donne alors `null`, jamais le début d'une ligne ; sinon, la connexion se ferme quand plus rien ne l'utilise |
 
 - `listen(0)` choisit un port libre, que donne `serveur.port`. Un serveur a aussi `timeout` et `close()`.
 - `listen(7000)` accepte tous les ordinateurs qui peuvent joindre celui-ci ; `listen("localhost", 7000)`, seulement les programmes de celui-ci.
@@ -1854,7 +1854,7 @@ l'installe :
 | lire un `.jpg` ou un autre format | gdk-pixbuf |
 | écrire du texte | une police `.ttf` |
 
-Un ordinateur sous Linux avec un bureau récent a en général tout cela. Rien n'est demandé pour compiler, ni aux programmes qui ne s'en servent pas.
+Un ordinateur sous Linux avec un bureau récent a en général tout cela, et [un programme pour Windows](#pour-windows) n'a besoin de rien. Rien n'est demandé pour compiler, ni aux programmes qui ne s'en servent pas.
 
 Tout est dessiné par le processeur, sans la carte graphique. C'est assez pour un jeu en deux dimensions : sur l'ordinateur de l'auteur, un cercle de
 20 pixels de rayon prend 6 millionièmes de seconde, et une photo tournée qui remplit une fenêtre de 1280 par 720, 17 millièmes, soit une image entière. Il
@@ -3100,7 +3100,7 @@ pouvait pas avoir plusieurs lignes, et il fallait en faire une méthode. C'est c
 
 ## Pas encore disponible
 
-Installation toute faite pour autre chose que Linux sur x86-64, paquet sans version, texte affiché par un programme lancé, date d'un fichier,
+Installation toute faite pour autre chose que Linux sur x86-64, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé, date d'un fichier,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, suite gardée dans une variable (`let r = 1..10;`) ou test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -3289,7 +3289,7 @@ Tout ce dont Gallop est fait est écrit en Gallop. Seules des vérifications et 
 |---|---|---|
 | Le compilateur, la ligne de commande, `gallop lsp`, la gestion des paquets | Gallop | |
 | Ce que le langage fournit : dates, HTTP, serveur web, fenêtres, boutons, tâches, JSON | Gallop | `runtime/*.gp` |
-| Le moteur : la mémoire, les textes, les appels à Linux, les pixels, les verrous des tâches | Gallop | `runtime/engine/` |
+| Le moteur : la mémoire, les textes, les appels à Linux ou à Windows, les pixels, les verrous des tâches | Gallop | `runtime/engine/` |
 | L'installateur, l'emballage de l'extension, les lanceurs de tests, du guide et des applications | Gallop | `installer/`, `tools/`, `tests/*.gp` |
 | Les tirages au hasard, et les faux éditeur, sites et dépôts des tests | Python | un avis extérieur : une faute de Gallop ne peut pas s'y cacher elle-même |
 | L'extension VS Code | JavaScript | VS Code n'en accepte pas d'autre ; elle ne fait que transmettre à `gallop lsp` et à `gallop debug` |
@@ -3321,7 +3321,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   qu'aux programmes qui écrivent `now`, `date(`, `toDate` ou `DateTime`, et `gallop types` ne la détaille pas.
 - Le réseau suit le même chemin : `runtime/network.gp` s'appuie, par un bloc `extern "engine"`, sur `runtime/engine/network/`. Il ne
   s'ajoute qu'aux programmes qui écrivent un de ses noms.
-- Les fenêtres aussi : `runtime/graphics.gp` s'appuie sur `runtime/engine/graphics/`, qui calcule chaque pixel, lit les polices et confie le résultat à SDL3.
+- Les fenêtres aussi : `runtime/graphics.gp` s'appuie sur `runtime/engine/graphics/`, qui calcule chaque pixel, lit les polices et confie le résultat à SDL3, ou à Windows.
 - Les tâches de même : `runtime/tasks.gp` s'appuie sur `runtime/engine/tasks.gp`, et chacune est un fil d'exécution du système. Comme deux tâches ne partagent
   aucun objet, le comptage des références reste une simple addition, et un programme sans tâches ne paie rien. `serve`, dans `runtime/server.gp`, est
   écrit avec elles.
@@ -3367,15 +3367,59 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
 Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide à aucun autre compilateur, et le compilateur Gallop, son moteur et tous les
 programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
-- L'exécutable est un seul fichier, pour Linux et les processeurs x86-64. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
+- L'exécutable est un seul fichier, pour Linux et les processeurs x86-64 ; [une option](#pour-windows) en fait un pour Windows. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
   Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 2,5 ko.
-- **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous Windows ou macOS.
-- S'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
+- **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous macOS.
+- Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
   fenêtre, n'en demandent aucune.
 - Construire un petit programme prend quelques centièmes de seconde, et le compilateur entier, une demi-seconde.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
+
+### Pour Windows
+
+Pour donner un programme à quelqu'un qui n'a pas Linux :
+
+```bash
+gallop build --windows jeu.gp
+```
+
+Il en sort `jeu.exe`, un seul fichier, à envoyer tel quel. Rien n'est à installer, ni ici ni là-bas : Gallop écrit lui-même ce fichier, et le programme se sert de ce que
+Windows contient déjà. Même une fenêtre, un son, une photo ou une adresse `https` n'y demandent rien, alors que sous Linux il leur faut une bibliothèque. Il faut Windows 10 ou 11, sur un
+processeur x86-64.
+
+**Le même programme.** Aucune ligne n'est à changer pour Windows, et le programme doit afficher la même chose partout. C'est Gallop qui s'occupe des différences :
+
+| Sous Windows | Ce que fait Gallop |
+|---|---|
+| un chemin s'écrit `C:\Users\Zoé` | il le donne avec des `/`, comme ailleurs, et accepte les deux ; un chemin de plus de 260 lettres marche aussi |
+| le dossier personnel n'est pas dans `HOME` | `getEnv("HOME")` le donne quand même |
+| le terminal écrit mal les accents | ils s'affichent toujours, comme les couleurs, quels que soient les réglages |
+| les arguments d'un programme sont une seule ligne | `runProgram` les transmet exactement ; à un fichier `.bat`, qui les relit à sa façon, il refuse ceux qui pourraient lancer autre chose |
+| une fin de ligne fait deux signes | un fichier garde ce que le programme y écrit ; le presse-papiers, lui, est traduit |
+
+**Lancé d'un double-clic**, un programme sans fenêtre ouvre un terminal, qui se fermerait aussitôt à la fin : il attend donc que l'on appuie sur Entrée. Un programme qui ouvre des
+fenêtres n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
+terminal n'attend pas sa fin : c'est la règle de Windows pour ces programmes.
+
+**Ce que Windows dira.** La première fois, il affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur de ce fichier. Il faut cliquer sur
+« Informations complémentaires », puis sur « Exécuter quand même ». Il le fait pour tout programme qui n'est pas signé avec un certificat, et un certificat s'achète.
+Certains Windows 11 récents ont un « Contrôle intelligent des applications », qui refuse tout programme non signé sans laisser le choix ; il se règle dans « Sécurité Windows ».
+
+Ce qui reste à Linux : la commande `gallop` elle-même, `--debug`, `gallop test`, et les programmes qui ont un bloc [`extern`](#appeler-du-c). Le compilateur le dit au lieu de
+faire un programme qui ne marcherait pas.
+
+- `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
+- `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance.
+- Pendant que l'utilisateur déplace ou agrandit une fenêtre, le programme attend ; son image, elle, suit la nouvelle taille.
+- Une police se cherche dans le dossier des polices de Windows. Sans `font`, c'est Segoe UI qui écrit, au lieu de DejaVu Sans : un texte n'a donc pas tout à fait la même largeur.
+- `https` vérifie le certificat d'un site avec ceux que Windows connaît. Les plus vieux sites, que Linux refuse, sont refusés aussi.
+- La pile a 8 Mo comme sous Linux, et une récursion sans fin s'arrête avec le même message et le même code, 139.
+
+Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
+[tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
+Windows : si quelque chose y va mal sur un vrai, c'est utile de le signaler.
 
 ### Quand il faut un compilateur C
 
@@ -3431,7 +3475,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
 | code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
-| exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
+| exécutable | [m_image.gp](../compiler/m_image.gp), [m_elf.gp](../compiler/m_elf.gp), [m_pe.gp](../compiler/m_pe.gp) | les range dans un fichier que Linux sait lancer, ou Windows |
 | avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
 
 Pour savoir si une valeur déjà lue est encore bonne, chaque lecture et chaque écriture dit ce qu'elle regarde : le début d'un tableau, un élément, un champ, un compteur
@@ -3439,8 +3483,12 @@ de références. Remplir un élément ne change ni une longueur ni un champ. Deu
 ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
-une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là, et dans `tracer.gp`, le débogueur : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+une adresse de la mémoire et d'appeler le système. Ces méthodes n'existent que là, et dans `tracer.gp`, le débogueur : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
 vont dans son exécutable.
+
+Ce qui dépend du système est à part : `linux/` et `windows/`, dans [runtime/engine](../runtime/engine) et dans ses dossiers `network/` et `graphics/`, ont les mêmes méthodes, écrites de
+deux façons. Un exécutable reçoit la partie commune et l'une des deux. Sous Windows, chaque appel nomme la fonction voulue, comme `ask("user32.GetDC", [fenetre])`, et le générateur
+la note dans l'en-tête du fichier : c'est Windows qui la cherche au départ.
 
 Quand un programme lance des tâches, chacune est faite par un fil de Linux, que [tasks.gp](../runtime/engine/tasks.gp) lui demande directement, ou par la bibliothèque
 du C si le programme se sert d'une bibliothèque. Un registre du processeur, `gs`, donne à chaque fil l'adresse de ce qui n'appartient qu'à lui : les champs `static`,

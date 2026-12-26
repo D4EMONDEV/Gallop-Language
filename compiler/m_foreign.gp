@@ -14,7 +14,7 @@ import m_writer;
 import type;
 import typed;
 
-// Les fonctions de la bibliothèque du C dont se sert le moteur, dans l'ordre de runtime/engine/libraries.gp ; celles qu'il lui faut en plus
+// Les fonctions de la bibliothèque du C dont se sert le moteur, dans l'ordre de runtime/engine/linux/libraries.gp ; celles qu'il lui faut en plus
 // pour lancer des tâches ; puis celle qui lance un programme.
 let NEEDED = ["dlopen", "dlsym", "dlerror", "exit", "fork", "fwrite", "fflush", "stdout"];
 let NEEDED_BY_TASKS = ["pthread_create", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_setdetachstate"];

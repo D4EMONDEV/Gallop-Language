@@ -5,8 +5,7 @@ private let OUTPUT_ROOM = 65536;
 private method(bool) writeBytesTo(file: int, from: int, count: int) {
     var at = from;
     while (at < from + count) {
-        let done = system(1, file, at, from + count - at);
-        if (done == -4) { continue; }           // interrompu par un signal
+        let done = writePart(file, at, from + count - at);
         if (done <= 0) { return false; }
         at += done;
     }
@@ -31,7 +30,7 @@ private method flushOutput() {
     else {
         let count = Shared.outputLength;
         Shared.outputLength = 0;
-        if (count > 0) { writeBytesTo(1, Shared.output, count); }
+        if (count > 0) { writeBytesTo(OUT, Shared.output, count); }
     }
     if (hasTasks()) { endPrinting(); }
 }
@@ -41,10 +40,10 @@ private method printBytes(from: int, count: int) {
     if (Shared.libc != 0) { printWithC(from, count); return; }
     if (Shared.output == 0) {
         Shared.output = mapPages(OUTPUT_ROOM);
-        Shared.isTerminal = system(16, 1, 0x5401, room() + SCRATCH) == 0;
+        Shared.isTerminal = isScreen(OUT);
     }
     if (Shared.outputLength + count > OUTPUT_ROOM) { flushOutput(); }
-    if (count > OUTPUT_ROOM) { writeBytesTo(1, from, count); return; }
+    if (count > OUTPUT_ROOM) { writeBytesTo(OUT, from, count); return; }
     copyWords(Shared.output + Shared.outputLength, from, count);
     Shared.outputLength += count;
     if (Shared.isTerminal) {            // sur un écran, chaque ligne se voit aussitôt
@@ -69,7 +68,7 @@ private method printFrom(start: int, isLine: bool) {
     if (hasTasks()) { endPrinting(); }
 }
 
-private method showError(text: string) { writeBytesTo(2, addressOf(text) + 40, peek(addressOf(text) + 16)); }
+private method showError(text: string) { writeBytesTo(ERRORS, addressOf(text) + 40, peek(addressOf(text) + 16)); }
 
 // Sur la sortie d'erreur. Ce qui a déjà été affiché passe avant, pour que l'écran garde l'ordre du programme.
 private method printError(s: int, isLine: bool) {
@@ -80,7 +79,7 @@ private method printError(s: int, isLine: bool) {
     if (isLine) { addChar(10); }
     let count = Engine.textTop - start;
     Engine.textTop = start;
-    writeBytesTo(2, Engine.text + start, count);
+    writeBytesTo(ERRORS, Engine.text + start, count);
     endPrinting();
 }
 
@@ -89,13 +88,10 @@ private let INPUT_ROOM = 65536;
 // De nouveaux octets de l'entrée ; false s'il n'y en a plus.
 private method(bool) fillInput() {
     if (Shared.input == 0) { Shared.input = mapPages(INPUT_ROOM); }
-    while (true) {
-        let count = system(0, 0, Shared.input, INPUT_ROOM);
-        if (count == -4) { continue; }
-        Shared.inputStart = 0;
-        Shared.inputEnd = max(count, 0);
-        return count > 0;
-    }
+    let count = readPart(IN, Shared.input, INPUT_ROOM);
+    Shared.inputStart = 0;
+    Shared.inputEnd = max(count, 0);
+    return count > 0;
 }
 
 private method(string?) takeLine() {

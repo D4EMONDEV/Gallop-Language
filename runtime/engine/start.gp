@@ -1,7 +1,5 @@
 // --- Départ, arrêt et erreurs -------------------------------------------------------------------
 
-private method begin(stack: int) { Shared.stack = stack; }
-
 private method(int) programArgs(type: int) {
     let count = max(peek(Shared.stack) - 1, 0);
     let list = newList(type, count, 8);
@@ -23,8 +21,7 @@ private method exitWith(code: int) {
     if (Shared.tidy != 0) { callWith(Shared.tidy, 0); }
     // Avec des tâches, le C attendrait peut-être un fil en train de travailler ou de lire au clavier.
     if (!hasTasks() && Shared.libc != 0) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }
-    system(231, code & 0xFF, 0, 0);
-    stop();
+    quit(code);
 }
 
 private method leaveProgram(code: int) {
@@ -44,7 +41,7 @@ private method endProgram(code: int) {
 // Le programme va s'arrêter. Si une autre tâche l'arrête déjà, celle-ci n'a plus rien à dire, et attend la fin.
 private method stopOthers() {
     if (!hasTasks() || Engine.isStopping) { return; }
-    if (exchange(common() + STOPPING, 1) != 0) { while (true) { system(34, 0, 0, 0); } }
+    if (exchange(common() + STOPPING, 1) != 0) { sleepForever(); }
     Engine.isStopping = true;
 }
 

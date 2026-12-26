@@ -17,6 +17,7 @@ La première commande crée un petit site d'exemple. La seconde l'ouvre dans le 
 | `gallop run faire ~/voyage ~/public` | ou dans un autre dossier |
 | `gallop run voir ../../docs` | montre la documentation de Gallop elle-même |
 | `gallop build` | en fait un programme, `site`, que l'on peut copier où l'on veut |
+| `gallop build --windows` | de même pour Windows : `site.exe` |
 
 Rien ne quitte l'ordinateur : l'aperçu ne répond qu'à lui. Mettre le site en ligne, c'est copier le dossier fini chez un hébergeur.
 

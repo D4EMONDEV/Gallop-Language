@@ -36,7 +36,7 @@ class Selector {
     method run() {
         var size = 0;
         for (let x in r.code) {     // les arguments qui n'ont pas trouvé de registre
-            if (x.step is CallC) { size = max(size, x.scale * 8); }
+            if (x.step is CallC) { size = max(size, if (r.isWindows) max(r.lists[x.c].length, 4) * 8 else x.scale * 8); }
             if (!(x.step is Call || x.step is CallAt)) { continue; }
             var wholes = 0; var reals = 0;
             for (let v in r.lists[x.c]) { if (r.reals[v]) { reals++; } else { wholes++; } }
@@ -94,7 +94,17 @@ class Selector {
             m.push(q); height(16 + i * 8);
             if (isFramed && i == 0) { m.move(RBP, RSP); }
         }
-        if (frame > 0) { m.applyNumber(0x29, RSP, frame); height(frame + saved.length * 8 + 8); }
+        // Windows n'agrandit la pile que page par page, quand on en touche une nouvelle : il ne faut en sauter aucune.
+        if (r.isWindows && frame >= 4096) {
+            m.set(R11, frame / 4096);
+            let again = m.code.length;
+            m.applyNumber(0x29, RSP, 4096);
+            m.store(Memory { base: RSP }, R11, 8);
+            m.applyNumber(0x29, R11, 1);
+            m.raw([0x75, again - m.code.length - 2 & 0xFF]);
+            if (frame % 4096 > 0) { m.applyNumber(0x29, RSP, frame % 4096); }
+        }
+        else if (frame > 0) { m.applyNumber(0x29, RSP, frame); height(frame + saved.length * 8 + 8); }
     }
 
     private method(Memory) aroundOf(k: int) { return Memory { base: RSP, offset: aroundPlace + k * 8 }; }
@@ -226,6 +236,18 @@ class Selector {
         carry(reals, true, 15);
     }
 
+    // De même pour une fonction de Windows, qui attend aussi de la place sur la pile pour ses quatre premiers arguments.
+    private method giveWindows(args: int[]) {
+        let all: Transfer[] = [];
+        for (let k, v in args) {
+            if (k < WINDOWS.length) { all.push(transfer(WINDOWS[k], v)); continue; }
+            let place = Memory { base: RSP, offset: k * 8 };
+            if (let n = r.numbers[v]) { m.set(R11, n); m.store(place, R11, 8); }
+            else { m.store(place, whole(v, R11), 8); }
+        }
+        carry(all, false, R11);
+    }
+
     // --- Instructions ---
 
     // Renvoie le nombre d'instructions suivantes déjà traduites avec celle-ci.
@@ -345,6 +367,12 @@ class Selector {
             CallC => {
                 m.move(R10, whole(x.a, R10));
                 let all = r.lists[x.c];
+                if (r.isWindows) {
+                    giveWindows(all);
+                    m.callAt(R10);
+                    receiveResult(x);
+                    return 0;
+                }
                 give(all, x.scale);
                 m.set(RAX, all.slice(0, all.length - x.scale).filter(v => r.reals[v]).length);      // ce que demandent printf et ses pareilles
                 m.callAt(R10);

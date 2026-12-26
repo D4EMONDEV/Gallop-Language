@@ -32,6 +32,7 @@ method(Canvas) ecrit(police: string?, largeur: int, hauteur: int, x: double, y: 
 // Refait tout de nombreuses fois : la mémoire ne doit pas grossir. tests/fenetre.py la mesure.
 method tours(image: string, tropGrande: string, police: string, son: string) {
     let photo = Canvas(600, 400);
+    var ouverts = 0;
     let c = Canvas(200, 200);
     for (let i in 1..300) {
         photo.point(i, i, Color.Red);
@@ -42,6 +43,7 @@ method tours(image: string, tropGrande: string, police: string, son: string) {
         c.text(0, 0, "A", 5 + i, Color.Black);
         try { loadImage(tropGrande); } catch (e: MediaError) { }
         try { c.font = tropGrande; c.text(0, 0, "A", 20, Color.Black); } catch (e: MediaError) { }
+        if (i == 21) { ouverts = (listFolder("/proc/self/fd") ?? []).length; }
         if (i % 10 == 0) {
             loadImage(image);
             loadImage(image, 1, 1);
@@ -51,7 +53,7 @@ method tours(image: string, tropGrande: string, police: string, son: string) {
             s.stop();
         }
     }
-    println("fini ${(listFolder("/proc/self/fd") ?? []).length < 40}");      // aucun fichier n'est resté ouvert
+    println("fini ${(listFolder("/proc/self/fd") ?? []).length <= ouverts + 3}");      // aucun fichier n'est resté ouvert
 }
 
 method essaie(args: string[]) {
@@ -119,6 +121,14 @@ method essaie(args: string[]) {
             }
             println("");
         }
+        "abimes" => {       // de même pour des sons
+            for (let i, chemin in args) {
+                if (i == 0) { continue; }
+                try { loadSound(chemin); printf("+"); } catch (e: MediaError) { printf("-"); }
+            }
+            println("");
+        }
+        "entier" => { let s = loadSound(args[1]); s.play(); s.wait(); println("fini"); }
         "fenetre" => { Window("Essai", 100, 100).show(); println("ouverte"); }
         "sons" => {
             let bip = loadSound(args[1]);

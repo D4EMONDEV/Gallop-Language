@@ -1,5 +1,5 @@
 // Traduit ce qui ne sert qu'à « gallop test » : les appels de « check ». Ce qui lance les tests est dans m_program.gp et
-// runtime/engine/tests.gp.
+// runtime/engine/linux/tests.gp.
 import ast;
 import flow;
 import m_ir;

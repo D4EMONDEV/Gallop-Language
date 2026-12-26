@@ -5,7 +5,7 @@ résumé : Gallop, un langage de programmation compilé dont le compilateur est 
 # Gallop
 
 Un langage de programmation compilé, où les types sont vérifiés et où la mémoire s'occupe d'elle-même. Son compilateur est écrit en Gallop, et fabrique
-directement des programmes pour Linux.
+directement des programmes pour Linux et pour Windows.
 
 ```gallop
 struct Livre {
@@ -34,7 +34,12 @@ method main() {
 ## Ce qu'il sait faire
 
 Un programme Gallop lit et écrit des fichiers, parle à Internet, répond à un navigateur, dessine dans une fenêtre, joue des sons et fait plusieurs choses à la
-fois, sans rien installer d'autre. Il devient un seul fichier, que l'on peut copier sur un autre ordinateur.
+fois : tout cela fait partie du langage. Il devient un seul fichier, que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
+
+```bash
+gallop build jeu.gp              # jeu, pour Linux
+gallop build --windows jeu.gp    # jeu.exe, pour Windows
+```
 
 ![Mon budget, un programme écrit en Gallop](budget.png)
 
@@ -42,7 +47,7 @@ fois, sans rien installer d'autre. Il devient un seul fichier, que l'on peut cop
 
 ## L'essayer
 
-Il faut Linux, un processeur x86-64, `git` et `make` :
+La commande `gallop` elle-même marche sous Linux. Il faut un un processeur x86-64, `git` et `make` :
 
 ```bash
 git clone https://github.com/D4EMONDEV/Gallop-Language.git

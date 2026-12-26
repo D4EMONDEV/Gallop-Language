@@ -14,6 +14,7 @@ import m_ir;
 import m_json;
 import m_layout;
 import m_optimize;
+import m_pe;
 import m_registers;
 import m_select;
 import m_statements;
@@ -44,6 +45,7 @@ private let ROUNDS = 1000;
 private let ENGINE_ROOM = 8192;
 private let COMMON_ROOM = 2048;
 private let OWN_SIZE = 64;              // au début de ce qui appartient à un fil : voir runtime/engine/tasks.gp
+private let SPARE_STACK = 524288;      // sous Windows, de quoi dire que la pile est pleine
 
 // Une fonction qui attend d'être écrite.
 private struct Task {
@@ -67,6 +69,9 @@ class Generator {
     let isLeakCheck: bool;
     let isTest: bool;                   // lance les tests au lieu de « main »
     let isDebug: bool;                  // pour gdb : voir m_debug.gp
+    let isWindows: bool;                // écrit un .exe : voir m_pe.gp
+    private let imports: Import[string] = [];       // les fonctions de Windows dont il se sert, par bibliothèque
+    private let entries: int[int] = [];             // et celles qu'il appelle lui-même : la méthode du moteur, par son entrée
     let shown: Shown[] = [];            // les variables qu'il peut montrer
     let guards: Type[][] = [];          // ce qu'attrape chaque « try »
     private let thrownTypes: Type[] = [];
@@ -102,13 +107,14 @@ class Generator {
     private let makeBridge: (string) => int[];  // fait de ce code C une bibliothèque
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
-    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, makeBridge: (string) => int[]) {
+    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, isWindows: bool, makeBridge: (string) => int[]) {
         this.makeBridge = makeBridge;
         this.program = program;
         this.typed = typed;
         this.isLeakCheck = isLeakCheck;
         this.isTest = isTest;
         this.isDebug = isDebug;
+        this.isWindows = isWindows;
         files = program.modules.map(m => SourceFile {
             path: m.source.path, text: m.source.text, places: Places(m.source.text), isLibrary: m.isLibrary
         });
@@ -159,6 +165,7 @@ class Generator {
     }
 
     private method(int[]) build() {
+        machine.hasOwner = isWindows && hasTasks;
         if (hasTasks) { add(DataBlock { bytes: [0; OWN_SIZE], isLocal: true, align: 16 }); }
         var count = -1;
         var hadLibraries = hasLibraries;
@@ -181,7 +188,14 @@ class Generator {
         }
         finish();
         starts[ENTRY] = machine.code.length;
-        if (hasTasks) { openLocals(machine, 0); }
+        if (isWindows) {
+            machine.raw([0x48, 0x83, 0xEC, 0x28]);                      // rsp devient un multiple de 16
+            if (hasTasks) { machine.address(OWNER, Memory { block: 0 }); }
+            machine.raw([0x31, 0xFF]);                                  // rien à donner : Windows a d'autres façons de donner les arguments
+            machine.call(START);
+            return windowsExecutable(machine, starts, blocks, ENTRY, imports.values(), functions["windows windowEvent"] != null);
+        }
+        if (hasTasks && !isWindows) { openLocals(machine, 0); }
         if (hasLibraries) {
             writeEntry();
             let libraries = ["libc.so.6", "libdl.so.2"] + (if (hasTasks) ["libpthread.so.0"] else []);
@@ -231,7 +245,9 @@ class Generator {
         let order: Routine[] = [];
         let read: int[] = [];
         while (waiting.length > 0) {
-            let r = routines[waiting.pop()] ?? continue;       // écrite octet par octet : voir spawner
+            let id = waiting.pop();
+            note(entries[id] ?? NONE);
+            let r = routines[id] ?? continue;       // écrite octet par octet : voir spawner et windowsEntry
             if (!isDebug) { better.finish(r); }
             order.push(r);
             for (let x in r.code) {
@@ -250,7 +266,7 @@ class Generator {
     }
 
     private method translate(task: Task) {
-        let r = Routine { name: task.name, id: task.id, isDebug: isDebug };
+        let r = Routine { name: task.name, id: task.id, isDebug: isDebug, isWindows: isWindows, hasOwner: isWindows && hasTasks };
         let write = task.write;
         // Ce qu'un Writer garde pour plus tard peut le désigner lui-même : s'il s'arrête en route, rien d'autre ne l'oublierait.
         try { write(r); }
@@ -314,6 +330,49 @@ class Generator {
         machine.raw([0x48, 0x85, 0xC0, 0x74, 13, 0x48, 0x89, 0xC7, 0x4C, 0x89, 0xE6, 0xB8, 11, 0, 0, 0, 0x0F, 5]);      // munmap(rax, r12)
         machine.raw([0x31, 0xFF, 0xB8, 60, 0, 0, 0, 0x0F, 5]);                  // et ce fil s'arrête
         return starts.length - 1;
+    }
+
+    // L'adresse que l'on donne à Windows pour qu'il appelle cette méthode du moteur. Il ne range pas ses arguments au même endroit, et veut
+    // retrouver certains registres comme il les a laissés.
+    method(int) windowsEntry(name: string) {
+        let called = engine(name);
+        let known = functions["windows ${name}"];
+        if (known != null) { return known; }
+        while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
+        functions["windows ${name}"] = starts.length;
+        entries[starts.length] = called;
+        starts.push(machine.code.length);
+        let m = machine;
+        let kept = [RDI, RSI, RBX, OWNER];
+        for (let q in kept) { m.push(q); }
+        m.applyNumber(0x29, RSP, 168);
+        for (let i in 0..9) { m.at(0, false, 0x0F11, 6 + i, Memory { base: RSP, offset: i * 16 }, false); }
+        if (hasTasks) {         // un fil reçoit sa propre place ; le reste ne concerne que le programme principal
+            if (name == "workInThread") { m.move(OWNER, RCX); } else { m.address(OWNER, Memory { block: 0 }); }
+        }
+        for (let i, q in WINDOWS) { m.move(GIVEN[i], q); }
+        m.move(RBX, RSP);
+        if (name == "faultFound") {
+            // La pile est peut-être pleine : s'il en reste moins de 32 Kio (le début de la pile est en gs:0x1478), en prendre une autre, et le
+            // dire à Windows, qui en retient les deux bouts en gs:8 et gs:16.
+            m.code.pushAll([0x48, 0x8D, 0x84, 0x24, 0x00, 0x80, 0xFF, 0xFF, 0x65, 0x48, 0x3B, 0x04, 0x25, 0x78, 0x14, 0x00, 0x00, 0x77, 52]);
+            m.address(RSP, Memory { block: add(DataBlock { empty: SPARE_STACK, align: 16 }), offset: SPARE_STACK });
+            m.code.pushAll([0x65, 0xFF, 0x34, 0x25, 8, 0, 0, 0, 0x65, 0xFF, 0x34, 0x25, 16, 0, 0, 0]);
+            m.code.pushAll([0x48, 0x8D, 0x44, 0x24, 16, 0x65, 0x48, 0x89, 0x04, 0x25, 8, 0, 0, 0]);
+            m.code.pushAll([0x48, 0x8D, 0x84, 0x24]);
+            m.code.pushLittleInt(16 - SPARE_STACK, 4);
+            m.code.pushAll([0x65, 0x48, 0x89, 0x04, 0x25, 16, 0, 0, 0]);
+        }
+        m.call(called);
+        if (name == "faultFound") {
+            m.code.pushAll([0x48, 0x39, 0xDC, 0x74, 16, 0x65, 0x8F, 0x04, 0x25, 16, 0, 0, 0, 0x65, 0x8F, 0x04, 0x25, 8, 0, 0, 0]);
+        }
+        m.move(RSP, RBX);
+        for (let i in 0..9) { m.at(0, false, 0x0F10, 6 + i, Memory { base: RSP, offset: i * 16 }, false); }
+        m.applyNumber(0x01, RSP, 168);
+        for (let i in 3..0 by -1) { m.pop(kept[i]); }
+        m.byte(0xC3);
+        return functions["windows ${name}"]!;
     }
 
     private method(int) numberOf(m: MethodSymbol) {
@@ -556,6 +615,20 @@ class Generator {
             return add(block);
         });
     }
+    // Où Windows range l'adresse de cette fonction, qui est dans kernel32 si rien d'autre n'est dit.
+    method(Spot) windowsLink(asked: string) {
+        let at = asked.indexOf('.') ?? -1;
+        let library = if (at < 0) "kernel32" else asked.substring(0, at);
+        let name = asked.substring(at + 1);
+        let from = imports[library] ?? Import { library: "${library}.dll", slots: add(DataBlock { }) };
+        imports[library] = from;
+        if (from.names.indexOf(name) == null) {
+            from.names.push(name);
+            blocks[from.slots].bytes.pushAll([0; 8]);
+        }
+        return Spot { base: blockBase(from.slots), offset: from.names.indexOf(name)! * 8 };
+    }
+
     private method(string[]) neededNames() { return NEEDED.copy() + (if (hasTasks) NEEDED_BY_TASKS.copy() else []) + [STARTER]; }
 
     // Charge les bibliothèques, avant quoi que ce soit d'autre.
@@ -1094,7 +1167,7 @@ class Generator {
         return used;
     }
 
-    // Avec « gallop test » : voir runtime/engine/tests.gp.
+    // Avec « gallop test » : voir runtime/engine/linux/tests.gp.
     private method writeTests(r: Routine) {
         let w = writer(r, 0);
         w.run("begin", [receive(w, program.types.intType, false).r]);

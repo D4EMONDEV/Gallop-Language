@@ -26,6 +26,7 @@ gallop
     ! Options, à placer avant le fichier avec « run » :
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
+    !   --windows      avec « build » : un programme pour Windows, nom.exe
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
@@ -63,6 +64,7 @@ gallop --help
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
+      --windows      avec « build » : un programme pour Windows, nom.exe
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -100,6 +102,7 @@ gallop -h
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
+      --windows      avec « build » : un programme pour Windows, nom.exe
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -137,6 +140,7 @@ gallop help
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
+      --windows      avec « build » : un programme pour Windows, nom.exe
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -190,6 +194,7 @@ gallop ''
     ! Options, à placer avant le fichier avec « run » :
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
+    !   --windows      avec « build » : un programme pour Windows, nom.exe
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
@@ -259,6 +264,7 @@ gallop help bon.gp
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
+      --windows      avec « build » : un programme pour Windows, nom.exe
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -2075,6 +2081,42 @@ PATH=/absent gallop test teste.gp
           à gauche : 8
           à droite : 8
     2 tests réussis, 1 échec
+    = 1
+
+gallop build --windows bon.gp
+    + bon.exe
+    = 0
+
+gallop build --windows bon.gp -o sous/jeu.exe
+    + sous/jeu.exe
+    = 0
+
+gallop build bon.gp --windows
+    + bon.exe
+    = 0
+
+gallop run --windows bon.gp
+    ! gallop: « --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici
+    = 1
+
+gallop test --windows a_tester.gp
+    ! gallop: « --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici
+    = 1
+
+gallop build --windows --debug bon.gp
+    ! gallop: « --debug » n'existe pas encore pour un programme Windows
+    = 1
+
+gallop build --windows pont.gp
+    ! gallop: pont.gp se sert de « sous/pont.c » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C
+    = 1
+
+gallop build --windows faux.gp
+    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
+    !   --> faux.gp:1:30
+    !  1 | method main() { let x: int = 1.5; }
+    !    |                              ^~~
+    ! 1 erreur
     = 1
 
 gallop run reseau.gp

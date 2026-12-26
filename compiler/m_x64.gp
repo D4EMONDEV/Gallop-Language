@@ -49,10 +49,14 @@ let MARK_SHOWN = 4;                     // la variable `value`
 let MARK_THROW = 5;                     // une erreur vient d'être lancée ; `place` contient son adresse
 let MARK_GUARD = 6;                     // le bloc que l'on vient d'ouvrir est celui d'un « try » : `value` dit ce qu'attrapent ses « catch »
 
+// Sous Windows, dans un programme qui lance des tâches : ce registre donne le début de ce qui appartient à celle en cours.
+let OWNER = R15;
+
 class Machine {
     let notes: FunctionNote[] = [];
     let code: int[] = [];               // un octet par case
     let holes: Hole[] = [];             // les fonctions et les blocs, dont l'adresse n'est connue qu'à la fin
+    var hasOwner: bool = false;         // Windows se sert de gs pour lui : ce qui appartient à la tâche est alors donné par OWNER
     // La fonction en cours.
     private var labels: int[] = [];     // l'endroit de chaque étiquette
     private var ranks: int[] = [];      // le nombre de sauts écrits avant elle
@@ -86,11 +90,18 @@ class Machine {
 
     // Un registre et la mémoire.
     method at(prefix: int, isWide: bool, op: int, reg: int, m: Memory, isByte: bool) {
-        if (m.isLocal && op != 0x8D) { code.push(0x65); }       // l'adresse part de gs, propre à chaque fil
-        rex(prefix, isWide, reg, max(m.index, 0), max(m.base, 0), isByte && reg >= 4);
+        let isOwned = m.isLocal && hasOwner;
+        if (m.isLocal && !isOwned && op != 0x8D) { code.push(0x65); }       // l'adresse part de gs, propre à chaque fil
+        rex(prefix, isWide, reg, max(m.index, 0), if (isOwned) OWNER else max(m.base, 0), isByte && reg >= 4);
         opcode(op);
         let r = (reg & 7) << 3;
         let sib = (if (m.scale == 8) 0xC0 else if (m.scale == 4) 0x80 else if (m.scale == 2) 0x40 else 0) | (if (m.index >= 0) m.index & 7 else 4) << 3;
+        if (isOwned) {
+            code.push((if (m.index >= 0) 0x84 else 0x80 | OWNER & 7) | r);
+            if (m.index >= 0) { code.push(sib | OWNER & 7); }
+            if (m.block >= 0) { holes.push(Hole { at: code.length, block: m.block, offset: m.offset, isLocal: true }); four(0); } else { four(m.offset); }
+            return;
+        }
         if (m.base < 0) {               // un bloc, ou un nombre : son adresse tient sur 4 octets
             code.push(0x04 | r);
             code.push(sib | 5);
@@ -147,6 +158,7 @@ class Machine {
         }
     }
     method address(to: int, m: Memory) {
+        if (m.isLocal && hasOwner) { at(0, true, 0x8D, to, m, false); return; }
         if (m.block >= 0 && m.index < 0) {
             rex(0, false, 0, 0, to, false); code.push(0xB8 | to & 7);
             holes.push(Hole { at: code.length, block: m.block, offset: m.offset, isLocal: m.isLocal });
@@ -316,4 +328,11 @@ test "atteint ce qui appartient à la tâche en cours" {
     check(written(m => m.address(RDI, own with { index: RDI })) == "48 8d 3c 3d 00 00 00 00 65 48 03 3c 25 00 00 00 00");
     check(written(m => m.exchange(Memory { base: RBX }, R11)) == "44 87 1b");
     check(written(m => m.addTogether(Memory { base: RBX }, R11)) == "f0 4c 01 1b");
+}
+
+test "sous Windows, un registre désigne la tâche en cours" {
+    let own = Memory { block: 0, offset: 8, isLocal: true };
+    let written = (action: (Machine) => void) => { let m = Machine { hasOwner: true }; action(m); return m.code.map(b => b.toHex(2)).join(" "); };
+    check(written(m => m.load(RAX, own, 8)) == "49 8b 87 00 00 00 00");
+    check(written(m => m.address(RDI, own)) == "49 8d bf 00 00 00 00");
 }

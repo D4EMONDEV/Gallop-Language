@@ -52,6 +52,7 @@ method(string) usage() {
         "Options, à placer avant le fichier avec « run » :",
         "  -o NOM         nom de l'exécutable",
         "  --debug        sans optimisation, avec symboles pour gdb",
+        "  --windows      avec « build » : un programme pour Windows, nom.exe",
         "  --leak-check   signale en fin d'exécution les objets jamais libérés",
         "  --version      affiche la version",
         "  --             ce qui suit va au programme",
@@ -70,6 +71,7 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
+    var isWindows: bool = false;    // un programme pour Windows
     var editor: string? = null;     // où « gallop debug » attend l'éditeur
 
     // Le code de fin s'il n'y a rien de plus à faire.
@@ -82,6 +84,7 @@ class CommandLine {
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
+            else if (a == "--windows") { isWindows = true; }
             else if (a == "--native") { return fail("« --native » ne sert plus : Gallop se passe maintenant toujours du C"); }
             else if (a == "-o") {
                 i++;
@@ -131,6 +134,10 @@ method(int) main(args: string[]) {
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
+    if (request.isWindows) {
+        if (command != "build") { return fail("« --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici"); }
+        if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows"); }
+    }
     if (command == "debug") {
         if (request.editor == null) {
             return fail("c'est l'éditeur qui lance « gallop debug » : dans VS Code, cliquez dans la marge devant une ligne, puis sur « Déboguer »");
@@ -229,7 +236,7 @@ method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let build = Build { };
     let bytes = translate(loader, request, build) ?? return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0;
     build.editor = request.editor;
-    return build.run(bytes, request.output ?? exe, if (command == "build") null else request.programArgs);
+    return build.run(bytes, request.output ?? exe + (if (request.isWindows) ".exe" else ""), if (command == "build") null else request.programArgs);
 }
 
 // Vérifie le programme et en fait un exécutable ; null s'il est refusé, ou si cette commande n'en demande pas plus.
@@ -239,6 +246,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let args = request.programArgs;
     let path = loader.modules[0].source.path;
     loader.needsEngine = isBuilt(command);
+    loader.isWindows = request.isWindows;
     let program = Declarations(loader.run());
     var typed: TypedProgram? = null;
     if (report.errors == 0) {
@@ -267,11 +275,20 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour en recevoir, déclarez « method main(args: string[]) »"));
         return null;
     }
+    if (request.isWindows) {
+        for (let m in program.modules) {
+            if (m.isLibrary) { continue; }
+            for (let e in m.tree.externs) {
+                fail("${m.source.path} se sert de « ${e.file.text} » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C");
+                return null;
+            }
+        }
+    }
     build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.any(e => !e.isMachine()));
     let links = linkOptions(program.modules);
     let isDebug = request.isDebug;
     try {
-        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, code => compileBridge(code, links, isDebug));
+        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.isWindows, code => compileBridge(code, links, isDebug));
         let bytes = generator.run();
         build.map = generator.map;
         return bytes;
