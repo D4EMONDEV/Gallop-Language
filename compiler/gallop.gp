@@ -1,8 +1,7 @@
 // La commande « gallop » : ligne de commande et enchaînement des étapes.
 import ast;
+import bridge;
 import c_compiler;
-import c_output;
-import c_program;
 import checker;
 import commands;
 import declarations;
@@ -14,12 +13,13 @@ import m_program;
 import modules;
 import parser;
 import project;
-import runtime;
 import source;
 import tokens;
 import tree;
 import typed;
 import types;
+
+private let VERSION = "Gallop 0.1.0";
 
 method(string) usage() {
     return [
@@ -33,7 +33,6 @@ method(string) usage() {
         "  gallop tokens fichier.gp           affiche le découpage en mots et symboles",
         "  gallop tree fichier.gp             affiche l'arbre syntaxique",
         "  gallop types fichier.gp            affiche le programme avec tous ses types",
-        "  gallop emit-c fichier.gp           affiche le code C généré",
         "  gallop lsp                         répond à un éditeur de texte, qui le lance lui-même",
         "",
         "Projets :",
@@ -50,11 +49,10 @@ method(string) usage() {
         "  -o NOM         nom de l'exécutable",
         "  --debug        sans optimisation, avec symboles pour gdb",
         "  --leak-check   signale en fin d'exécution les objets jamais libérés",
-        "  --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi",
         "  --version      affiche la version",
         "  --             ce qui suit va au programme",
         "",
-        "Environnement :",
+        "Environnement, si un bloc « extern » nomme un fichier .h ou .c :",
         "  GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang",
         "  GALLOP_CFLAGS  options supplémentaires pour ce compilateur",
     ].join("\n");
@@ -68,7 +66,6 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
-    var isNative: bool = false;     // en code machine, sans passer par le C
 
     // Le code de fin s'il n'y a rien de plus à faire.
     method(int?) read(args: string[]) {
@@ -80,10 +77,10 @@ class CommandLine {
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
-            else if (a == "--native") { isNative = true; }
+            else if (a == "--native") { return fail("« --native » ne sert plus : Gallop se passe maintenant toujours du C"); }
             else if (a == "-o") {
                 i++;
-                if (i == args.length) { return fail("« -o » doit être suivi d'un nom"); }
+                if (i == args.length || args[i] == "") { return fail("« -o » doit être suivi d'un nom"); }
                 output = args[i];
             }
             else if (a == "--stdio" && command == "lsp") { continue; }  // que beaucoup d'éditeurs ajoutent
@@ -103,7 +100,7 @@ class CommandLine {
 // Le nombre de mots qui suivent cette commande, au plus ; null si elle n'existe pas.
 private method(int?) mostWords(command: string) {
     return match (command) {
-        "run", "build", "test", "check", "emit-c", "tokens", "tree", "types", "new", "remove", "update", "publish" => 1;
+        "run", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish" => 1;
         "add" => 2;
         "packages", "lsp" => 0;
         else => null;
@@ -121,8 +118,6 @@ method(int) main(args: string[]) {
     if (most == null) { return fail("commande inconnue « ${command} » ; voir gallop --help"); }
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
-    if (request.isNative && !["run", "build", "test"].contains(command)) { return fail("« --native » ne s'utilise qu'avec « run », « build » et « test »"); }
-    if (request.isNative && request.isDebug) { return fail("« --debug » n'existe pas encore avec « --native »"); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
     if (["new", "add", "remove", "update", "packages", "publish"].contains(command)) { return manage(command, words); }
     if (words.length == 0) { return runProject(request); }
@@ -211,26 +206,24 @@ method(int) showFile(source: Source, isTree: bool) {
     return if (report.errors > 0) 1 else 0;
 }
 
-method(bool) needsC(command: string) { return command != "check" && command != "types"; }
+method(bool) isBuilt(command: string) { return command == "run" || command == "build" || command == "test"; }
 
 // Vérifie ce programme et fait ce que demande la commande. `exe` : l'exécutable de « gallop build », sauf avec -o.
 method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let command = request.command;
-    let build = Build { isDebug: request.isDebug };
-    let c = translate(loader, request, build);
-    if (c == null) { return if (loader.report.errors > 0 || needsC(command)) 1 else 0; }
-    if (command == "emit-c") { printf(c); return 0; }
-    build.code = c;
-    return build.run(request.output ?? exe, if (command == "build") null else request.programArgs);
+    let build = Build { };
+    let bytes = translate(loader, request, build);
+    if (bytes == null) { return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0; }
+    return build.run(bytes, request.output ?? exe, if (command == "build") null else request.programArgs);
 }
 
-// Vérifie le programme et le traduit en C ; null s'il est refusé, ou si cette commande n'en demande pas plus.
-method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
+// Vérifie le programme et en fait un exécutable ; null s'il est refusé, ou si cette commande n'en demande pas plus.
+method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let report = loader.report;
     let command = request.command;
     let args = request.programArgs;
     let path = loader.modules[0].source.path;
-    loader.isNative = request.isNative;
+    loader.needsEngine = isBuilt(command);
     let program = Declarations(loader.run());
     var typed: TypedProgram? = null;
     if (report.errors == 0) {
@@ -241,7 +234,7 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
     if (!report.print()) { return null; }
     if (typed == null || report.errors > 0) { report.printCount(); return null; }
     if (command == "types") { showTypes(program, typed); }
-    if (!needsC(command)) { return null; }
+    if (!isBuilt(command)) { return null; }
 
     let main = program.main;
     let isTest = command == "test";
@@ -259,16 +252,13 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour en recevoir, déclarez « method main(args: string[]) »"));
         return null;
     }
-    let blocks = program.modules.filter(m => !m.isLibrary).map(m => m.tree.externs).flatten();
-    build.usesShared = blocks.any(e => e.isShared());
-    build.usesC = blocks.any(e => !e.isShared());
-    if (request.isNative) {
-        try { build.bytes = Generator(program, typed, request.isLeakCheck, isTest).run(); }
-        catch (e: NotYet) { fail("${e}"); return null; }
-        return "";
-    }
-    build.links = linkOptions(program.modules);
-    return ProgramWriter(program, typed, build.isDebug, request.isLeakCheck, isTest).run(runtimeText());
+    build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.length > 0);
+    let links = linkOptions(program.modules);
+    let isDebug = request.isDebug;
+    try { return Generator(program, typed, request.isLeakCheck, isTest, isDebug, code => compileBridge(code, links, isDebug)).run(); }
+    catch (e: NoBridge) { fail(e.reason); }
+    catch (e: EngineFault) { fail("${e}"); }
+    return null;
 }
 
 // Nom par défaut de l'exécutable : « jeux/pong.gp » donne « pong ».
@@ -277,94 +267,34 @@ method(string) defaultOutput(path: string) {
     return name.substring(0, name.length - 3);
 }
 
-private let CLANG_CHECKS: string[3] = ["-Wno-everything", "-Werror=incompatible-pointer-types", "-Werror=implicit-function-declaration"];
-private let C_HINT = " : le programme utilise du C ; vérifiez ses blocs « extern », et que les bibliothèques citées par « link » "
-    + "sont installées";
-
-// Réussit si le compilateur C « $0 » marche, mais ne connaît pas stdio.h.
-private let FINDS_NO_LIBRARY = "exec 2>/dev/null; echo | \"$0\" -E -x c - >/dev/null && ! echo '#include <stdio.h>' | \"$0\" -E -x c - >/dev/null";
-
-// À partir de cette taille, le code C se compile plus vite en plusieurs morceaux à la fois : GCC le découpe avec -flto.
-private let MANY = 500_000;
-
-// Réussit si le compilateur C « $0 » est GCC et sait le faire. L'essai s'écrit dans « $1 ».
-private let SPLITS = "exec 2>/dev/null; \"$0\" --version | grep -q 'Free Software' "
-    + "&& echo 'int main(void) { return 0; }' | \"$0\" -flto=auto -x c - -o \"$1\"";
-
-// Fait un exécutable du code C, et le lance au besoin.
+// Range un exécutable, et le lance au besoin.
 class Build {
-    let isDebug: bool;
-    var code: string = "";
-    var bytes: int[] = [];          // ou l'exécutable lui-même, sans passer par le C
-    var links: string[] = [];       // voir linkOptions
-    var usesC: bool = false;        // il a des blocs « extern » qui nomment un fichier du C
-    var usesShared: bool = false;   // ou une bibliothèque déjà installée
+    var usesC: bool = false;        // il se sert de bibliothèques écrites en C
 
     // `args` : les arguments à donner au programme, ou null pour seulement l'écrire dans `output`.
-    method(int) run(output: string, args: string[]?) {
+    method(int) run(bytes: int[], output: string, args: string[]?) {
+        if (args == null) { return write(bytes, output); }
         let folder = createTempFolder();
         if (folder == null) { return fail("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); }
-        let source = "${folder}/programme.c";
-        let exe = if (args != null) "${folder}/programme" else output;
-        var exitCode = 0;
-        if (folderExists(exe)) { exitCode = fail("« ${exe} » est déjà un dossier ; donnez un autre nom avec -o"); }
-        else if (bytes.length > 0) {
-            // Un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher.
-            deleteFile(exe);
-            if (!writeBytes(exe, bytes) || !makeExecutable(exe)) { exitCode = fail("impossible d'écrire « ${exe} » (disque plein ?)"); }
-            else if (args != null) { exitCode = launch(exe, args); }
-        }
-        else if (!writeFile(source, code)) { exitCode = fail("impossible d'écrire « ${source} » (disque plein ?)"); }
-        else if (let reason = compile(source, exe)) { exitCode = fail(reason); }
-        else if (args != null) { exitCode = launch(exe, args); }
-        deleteFile(source);
-        if (args != null) { deleteFile(exe); }
+        let exe = "${folder}/programme";
+        var exitCode = write(bytes, exe);
+        if (exitCode == 0) { exitCode = launch(exe, args); }
+        deleteFile(exe);
         deleteFolder(folder);
         return exitCode;
     }
 
-    // Null, ou pourquoi l'exécutable n'est pas fait.
-    method(string?) compile(source: string, exe: string) {
-        let chosen = getEnv("GALLOP_CC") ?? "";
-        let release = () => readFile("/etc/os-release") ?? "";
-        for (let cc in compilersToTry(chosen)) {
-            let isSplit = canSplit(cc, "${source}.essai");
-            var exitCode = runProgram(cc, optionsFor(cc, source, exe, isSplit));
-            if (isSplit && (exitCode ?? 1) != 0) { exitCode = runProgram(cc, optionsFor(cc, source, exe, false)); }
-            if (exitCode == null) { continue; }     // il n'est pas installé
-            if (exitCode == 0) { return null; }
-            if ((runProgram("sh", ["-c", FINDS_NO_LIBRARY, cc]) ?? 1) == 0) { return missingLibrary(cc, release()); }
-            return "la compilation native a échoué${if (usesC) C_HINT else ""}";
-        }
-        return missingCompiler(chosen, release());
-    }
-
-    // Jamais avec du C écrit ailleurs : découpé ainsi, GCC suppose que les deux côtés décrivent leurs struct de la même façon.
-    method(bool) canSplit(cc: string, trial: string) {
-        if (isDebug || usesC || code.length < MANY || getEnv("GALLOP_CFLAGS") != null) { return false; }
-        let isGood = (runProgram("sh", ["-c", SPLITS, cc, trial]) ?? 1) == 0;
-        deleteFile(trial);
-        return isGood;
-    }
-
-    method(string[]) optionsFor(cc: string, source: string, exe: string, isSplit: bool) {
-        let options = ["-std=gnu17", "-fwrapv"];
-        if (isSplit) { options.push("-flto=auto"); }
-        // Avec -w, Clang accepterait une fonction inconnue, ou une adresse à la place d'une autre. GCC les refuse toujours.
-        if (!usesC || !cc.contains("clang")) { options.push("-w"); }
-        else { options.pushAll(CLANG_CHECKS); }
-        if (isDebug) { options.push("-O0"); options.push("-g"); } 
-        else { options.push("-O2"); options.push("-funswitch-loops"); } // sort des boucles les vérifications d'indices qui n'y changent pas
-        let extra = getEnv("GALLOP_CFLAGS");
-        if (extra != null) {
-            for (let option in extra.split(' ')) { if (option != "") { options.push(option); } }
-        }
-        return options + [source, "-o", exe] + links;
+    private method(int) write(bytes: int[], exe: string) {
+        if (folderExists(exe)) { return fail("« ${exe} » est déjà un dossier ; donnez un autre nom avec -o"); }
+        let folder = folderOf(exe);
+        if (folder != "" && !folderExists(folder)) { return fail("impossible d'écrire « ${exe} » : le dossier « ${folder} » n'existe pas"); }
+        deleteFile(exe);        // un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher
+        return if (writeBytes(exe, bytes) && makeExecutable(exe)) 0 else fail("impossible d'écrire « ${exe} » (disque plein ?)");
     }
 
     method(int) launch(exe: string, args: string[]) {
         let exitCode = runProgram(exe, args);
-        if (exitCode == null && usesShared && !fileExists(LOADER)) {
+        if (exitCode == null && usesC && !fileExists(LOADER)) {
             fail("ce programme se sert d'une bibliothèque écrite en C : il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas");
             return 127;
         }
@@ -395,7 +325,7 @@ test "nomme l'exécutable d'après le fichier" {
 }
 
 test "n'explique que les arrêts brutaux" {
-    let build = Build { isDebug: false };
+    let build = Build { };
     check(build.stopReason(0) == null);
     check(build.stopReason(1) == null);
     check(build.stopReason(130) == null);           // Ctrl-C

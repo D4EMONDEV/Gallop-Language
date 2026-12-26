@@ -138,7 +138,7 @@ struct Setup {
         return ["", "o", "oui", "y", "yes"].contains(answer);
     }
 
-    // Un vrai programme : il montre aussi ce qui manque, comme un compilateur C.
+    // Un vrai programme : s'il ne se lance pas, autant le savoir tout de suite.
     method tryIt() {
         let folder = createTempFolder();
         if (folder == null) { return; }

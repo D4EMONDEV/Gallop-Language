@@ -6,6 +6,12 @@
 //
 // Un programme qui se sert de bibliothèques déjà compilées est lancé par ld.so, un programme du système : il lit une petite table, charge la
 // bibliothèque du C, et range l'adresse de quelques-unes de ses fonctions là où on le lui demande.
+//
+// Dans un programme qui lance des tâches, chacune a sa propre copie de certains blocs (DataBlock.isLocal), comme les champs « static ». Ils
+// se suivent, et le code les retrouve d'après un registre du processeur, gs, qui donne à chaque fil le début des siens. Ceux de
+// l'exécutable servent au programme principal ; runtime/engine/tasks.gp prépare ceux des autres. Le premier commence par sa propre
+// adresse, puis leur taille à tous.
+import m_debug;
 import m_ir;
 import m_x64;
 
@@ -72,10 +78,21 @@ method(Linked) linked(names: string[], libraries: string[], slots: int, add: (Da
     return Linked { loader: loader, table: table };
 }
 
+// À exécuter avant tout le reste : gs donne le début de ce qui appartient au programme principal.
+method openLocals(m: Machine, first: int) {
+    m.raw([0xB8, 158, 0, 0, 0, 0xBF, 1, 0x10, 0, 0, 0xBE]);     // arch_prctl
+    m.holes.push(Hole { at: m.code.length, block: first });
+    m.four(0);
+    m.system();
+}
+
 private method align(o: int[], n: int) { while (o.length % n != 0) { o.push(0); } }
 
 // `starts` : où commence chaque fonction dans le code, -1 si elle n'y est pas. `first` : celle par où commence le programme.
-method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: int, linked: Linked?) {
+// `describe` : avec --debug, ce qu'il faut ajouter pour gdb, selon l'adresse du code.
+method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: int, linked: Linked?, describe: ((int) => Section[])?) {
+    let common = blocks.filter(b => !b.isLocal);
+    let locals = blocks.filter(b => b.isLocal);
     let file = [0; 64 + 56 * (if (linked != null) 6 else 4)];
     // Ce qui ne change jamais.
     for (let b in blocks) {
@@ -91,30 +108,36 @@ method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: 
     align(file, 16);
     let dataAt = file.length;
     let dataAddress = ORIGIN + PAGE * 2 + dataAt;
-    for (let b in blocks) {
+    for (let b in common + locals) {
         if (b.isFixed || b.empty > 0) { continue; }
         align(file, b.align);
         b.place = dataAddress + file.length - dataAt;
         file.pushAll(b.bytes);
     }
     var end = dataAddress + file.length - dataAt;
-    for (let b in blocks) {                     // ce qui commence à zéro n'est pas dans le fichier
+    for (let b in locals + common) {            // ce qui commence à zéro n'est pas dans le fichier
         if (b.empty == 0) { continue; }
         end = (end + 15) / 16 * 16;
         b.place = end;
         end += b.empty;
     }
+    let own = if (locals.length > 0) locals[0].place else 0;
 
     let write = (at: int, value: int, size: int) => { for (let i in 0..<size) { file[at + i] = value >> 8 * i & 0xFF; } };
     for (let h in m.holes) {
         let at = codeAt + h.at;
-        if (h.block >= 0) { write(at, blocks[h.block].place + h.offset, 4); }
+        if (h.block >= 0) { write(at, blocks[h.block].place + h.offset - (if (h.isLocal) own else 0), 4); }
         else if (h.offset == 1) { write(at, starts[h.function] - h.at - 4, 4); }     // un appel : la distance à parcourir
         else { write(at, codeAddress + starts[h.function], 4); }
     }
     for (let b in blocks) {
         let from = if (b.isFixed) b.place - ORIGIN else b.place - dataAddress + dataAt;
         for (let l in b.links) { write(from + l.at, if (l.function >= 0) codeAddress + starts[l.function] else blocks[l.base].place + l.offset, 8); }
+    }
+
+    if (locals.length > 0) {
+        write(own - dataAddress + dataAt, own, 8);
+        write(own - dataAddress + dataAt + 8, locals.map(b => b.place + b.bytes.length + b.empty).max()! - own, 8);
     }
 
     let parts = [
@@ -140,5 +163,33 @@ method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: 
         for (let n in [p.offset, p.address, p.address, p.size, p.memory, p.align]) { head.pushLittleInt(n, 8); }
     }
     for (let i, b in head) { file[i] = b; }
+    if (describe != null) { addSections(file, describe(codeAddress), codeAt, codeAddress, m.code.length); }
     return file;
+}
+
+// Ajoute à la fin du fichier des parties que Linux ne charge pas, puis leur table. La première décrit le code.
+private method addSections(file: int[], sections: Section[], codeAt: int, codeAddress: int, codeSize: int) {
+    let names = [0];
+    let table = [0; 64].copy();
+    let entry = (name: string, numbers: int[]) => {     // sorte, droits, adresse, place, taille, liens, alignement, taille d'un élément
+        table.pushLittleInt(names.length, 4);
+        names.pushAll(name.toBytes() + [0]);
+        for (let i, n in numbers) { table.pushLittleInt(n, if (i == 0 || i == 5 || i == 6) 4 else 8); }
+    };
+    entry(".text", [1, 6, codeAddress, codeAt, codeSize, 0, 0, 16, 0]);
+    let count = sections.length + 3;
+    for (let i, s in sections) {
+        align(file, 8);
+        entry(s.name, [s.kind, 0, 0, file.length, s.bytes.length, if (s.kind == 2) i + 3 else 0, s.info, 8, s.size]);     // les noms suivent les fonctions
+        file.pushAll(s.bytes);
+    }
+    align(file, 8);
+    let last = names.length;
+    entry(".shstrtab", [3, 0, 0, file.length, last + 10, 0, 0, 1, 0]);
+    file.pushAll(names);
+    align(file, 8);
+    let at = file.length;
+    file.pushAll(table);
+    for (let i in 0..<8) { file[40 + i] = at >> 8 * i & 0xFF; }
+    for (let i, n in [64, count, count - 1]) { file[58 + 2 * i] = n & 0xFF; file[59 + 2 * i] = n >> 8; }
 }

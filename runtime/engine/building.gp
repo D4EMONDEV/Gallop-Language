@@ -2,12 +2,13 @@
 // Un texte assemblé, comme "a${x}b", s'écrit morceau par morceau à la fin de celui-ci, puis s'en détache.
 
 private method(int) openText(count: int) {
-    if (Engine.textRoom - Engine.textTop < count) {
-        let wanted = max(2 * Engine.textRoom, max(Engine.textTop + count, 4096));
-        Engine.text = if (Engine.textRoom == 0) take(wanted) else widen(Engine.text, Engine.textRoom, Engine.textTop, wanted);
-        Engine.textRoom = wanted;
-    }
+    if (Engine.textRoom - Engine.textTop < count) { growText(count); }
     return Engine.text + Engine.textTop;
+}
+private method growText(count: int) {
+    let wanted = max(2 * Engine.textRoom, max(Engine.textTop + count, 4096));
+    Engine.text = if (Engine.textRoom == 0) take(wanted) else widen(Engine.text, Engine.textRoom, Engine.textTop, wanted);
+    Engine.textRoom = wanted;
 }
 
 private method addBytes(from: int, count: int) {

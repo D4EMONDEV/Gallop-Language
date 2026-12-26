@@ -1,0 +1,17 @@
+✓ une tâche
+✗ échoue dans une tâche
+    essais/taches.gp:5 : check(1 == 2)
+    à gauche : 1
+    à droite : 2
+✗ erreur dans une tâche
+    essais/taches.gp:6 : erreur non attrapée : Oups { a: 4 }
+✗ erreur jamais attendue
+    essais/taches.gp:7 : erreur non attrapée : Oups { a: 5 }
+✗ faute dans une tâche
+    essais/taches.gp:8 : indice 5 hors limites (longueur 2)
+✓ statiques
+✓ encore
+✗ bloqué
+    essais/taches.gp:11 : le programme est bloqué : ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à envoyer, fermez le canal avec close()
+✓ après
+4 tests réussis, 5 échecs

@@ -28,7 +28,6 @@ class Builtins {
     private method(Got) nothing() { return Got { }; }
 
     method(Got) write(v: Value, receiver: Value?, name: string, args: Value[]) {
-        w.follow(v.span);
         if (receiver == null) { return writeGlobal(v, name, args); }
         if (isChar(receiver.type)) { return call(v.type, "changeCase", [value(receiver, true), flag(name == "toUpper")]); }
         if (isInt(receiver.type)) { return writeBits(v, receiver, name, args); }
@@ -122,7 +121,8 @@ class Builtins {
                 }
                 return call(v.type, if (name == "now") "currentDate" else "checkedDate", given);
             }
-            "gp_give", "gp_take" => return w.refuse(v.span, "les tâches");
+            "gp_give" => return w.writeOwned(args[0]);      // son nouveau propriétaire est le moteur
+            "gp_take" => return w.own(v.type, w.write(args[0], false));
             "gp_read_json" => return JsonCode { w: w }.readAll(v, args[0]);
             "gp_write_json" => return JsonCode { w: w }.writeAll(v, args);
             "gp_json_message" => return call(v.type, "jsonMessage", []);
@@ -567,7 +567,7 @@ class Builtins {
         let top = r.label();
         r.place(top);
         r.branch(Test.GreaterEqual, i, r.load(Spot { base: list, offset: LIST_LENGTH }), end);
-        body(i, end);
+        r.inside(() => body(i, end));
         r.applyTo(i, Step.Add, i, r.number(1));
         r.jump(top);
         r.depth--;
@@ -695,7 +695,7 @@ class Builtins {
             let slots = w.markSlots();
             let x = take(itemAt(list, i, w.sizeOf(element)), element);
             w.retain(element, x);
-            w.homes[lambda.variables[0]] = Home { got: x };
+            w.house(lambda.variables[0], Home { got: x });
             let kept = w.hold(element, x, false);
             if (name == "map") {
                 let mark = w.temps.length;
@@ -751,7 +751,7 @@ class Builtins {
             r.branch(Test.GreaterEqual, i, count, end);        // le tableau s'est allongé : signalé ensuite
             let x = take(itemAt(list, i, w.sizeOf(element)), element);
             w.retain(element, x);
-            w.homes[lambda.variables[0]] = Home { got: x };
+            w.house(lambda.variables[0], Home { got: x });
             let kept = w.hold(element, x, false);
             let mark = w.temps.length;
             let got = w.writeOwned(body);
@@ -775,7 +775,7 @@ class Builtins {
     private method writeBound(lambda: Lambda) {
         let bound = lambda.bound;
         if (bound == null) { return; }
-        w.homes[bound] = Home { got: w.own(bound.type, w.writeOwned(lambda.boundValue!)) };
+        w.house(bound, Home { got: w.own(bound.type, w.writeOwned(lambda.boundValue!)) });
     }
 
     // De même pour les caractères d'un texte, que rien ne peut modifier pendant ce temps.
@@ -796,8 +796,10 @@ class Builtins {
         r.branch(Test.GreaterEqual, i, r.load(Spot { base: text, offset: TEXT_LENGTH }), end);
         let c = w.engine("readChar", [r.address(Spot { base: text, index: i, offset: TEXT_DATA })]);
         r.applyTo(i, Step.Add, i, w.engine("charSize", [r.load(Spot { base: text, index: i, offset: TEXT_DATA }, 1)]));
-        w.homes[lambda.variables[0]] = Home { got: Got { r: c } };
-        w.branchOn(lambda.value!, top, name == "all");
+        r.inside(() => {
+            w.house(lambda.variables[0], Home { got: Got { r: c } });
+            w.branchOn(lambda.value!, top, name == "all");
+        });
         if (isFilter) { w.run("addChar", [c]); }
         else {
             if (name == "find") { w.set(result, w.optionalOf(v.type, lambda.variables[0].type, Got { r: c }), v.type); }
@@ -829,6 +831,8 @@ class Builtins {
             return nothing();
         }
         if (name == "room") { return Got { r: r.address(Spot { base: blockBase(w.gen.engineRoom()) }) }; }
+        if (name == "common") { return Got { r: r.address(Spot { base: blockBase(w.gen.commonRoom()) }) }; }
+        if (name == "codeOf" && args[0].kind is Text(called)) { return Got { r: r.function(w.gen.engine(called)) }; }
         let a = args.map(x => value(x, true));
         let real = (step: Step) => {
             let to = r.register(true);
@@ -865,11 +869,43 @@ class Builtins {
                 r.callC(to, a[0], a.slice(1), [], NONE);
                 return Got { r: to };
             }
+            "callFar" => {
+                let to = r.register();
+                r.callC(to, a[0], a.slice(1, 7), a.slice(7), NONE);
+                return Got { r: to };
+            }
+            "callReal" => {
+                let to = r.register();
+                r.callC(to, a[0], [a[1], r.aloneReal(Step.Resize, a[2], 8)], [], NONE);
+                return Got { r: to };
+            }
             "textType" => return Got { r: w.block(w.gen.textType()) };
             "isCounting" => return Got { r: flag(w.gen.isLeakCheck) };
             "isTesting" => return Got { r: flag(w.gen.isTest) };
+            "hasTasks" => return Got { r: flag(w.gen.hasTasks) };
+            "exchange" => {
+                let to = r.register();
+                r.emit(Ins { step: Step.Exchange, to: to, a: a[0], c: a[1], size: 4 });
+                return Got { r: to };
+            }
+            "addTogether" => { r.emit(Ins { step: Step.AddTogether, a: a[0], c: a[1] }); return nothing(); }
+            "ownPlace" => return Got { r: w.block(0) };
+            "spawn" => {
+                let to = r.register();
+                r.call(to, w.gen.spawner(), a);
+                return Got { r: to };
+            }
+            "stoppedError" => return Got { r: w.block(w.gen.stoppedBlock()) };
+            "copyStatics" => {
+                let to = r.register();
+                r.call(to, w.gen.staticsCopy(), []);
+                return Got { r: to };
+            }
+            "placeStatics" => { r.call(NONE, w.gen.staticsPlace(), a); return nothing(); }
+            "endStatics" => { r.call(NONE, w.gen.staticsEnd(), []); return nothing(); }
             "stop" => { r.stop(); return nothing(); }
-            else => return w.refuse(v.span, "« ${name} »");
+            "needLibc" => { w.gen.hasLibraries = true; return nothing(); }
+            else => throw EngineFault { what: "« ${name} », de runtime/engine/machine.gp, n'est pas traduite" };
         }
     }
 
@@ -887,8 +923,8 @@ class Builtins {
         }
         var spot = Spot { base: NONE, offset: offset };
         for (let part in parts) {
-            if (part.kind is Call(_, target, _) && target.name() == "room" && spot.base == NONE) {
-                spot.base = blockBase(w.gen.engineRoom());
+            if (part.kind is Call(_, target, _) && w.gen.isMachine(target) && spot.base == NONE && (target.name() == "room" || target.name() == "common")) {
+                spot.base = blockBase(if (target.name() == "room") w.gen.engineRoom() else w.gen.commonRoom());
                 continue;
             }
             var scale = 1;

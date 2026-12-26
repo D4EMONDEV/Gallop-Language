@@ -1,4 +1,4 @@
-// Mon budget, joué au clavier et à la souris par pousse.c. tests/applications.gp compare la sortie à budget.txt.
+// Mon budget, joué au clavier et à la souris par pousse.gp. tests/applications.gp compare la sortie à budget.txt.
 import budget.app;
 import budget.exemple;
 import budget.fichier;

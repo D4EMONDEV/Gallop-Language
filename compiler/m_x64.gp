@@ -10,6 +10,7 @@ struct Memory {
     scale: int = 1;
     offset: int = 0;
     block: int = -1;
+    isLocal: bool = false;      // ce bloc est celui de la tâche en cours
 }
 
 // Une adresse à écrire plus tard, quand tout aura sa place.
@@ -19,13 +20,42 @@ struct Hole {
     function: int = -1;
     block: int = -1;
     offset: int = 0;
+    isLocal: bool = false;      // la distance entre ce bloc et le début de ce qui appartient à la tâche
 }
 
+// Ce que m_debug.gp veut savoir de chaque fonction, avec --debug.
+class FunctionNote {
+    let name: string;
+    let file: int;                      // -1 si ce n'est pas une méthode du programme
+    let row: int;
+    let result: int;                    // ce qu'elle renvoie, parmi ce que gdb peut montrer ; -1 : rien, ou une grande valeur
+    let isFirst: bool;                  // personne ne l'appelle
+    let start: int;
+    var end: int = 0;
+    let marks: Mark[] = [];
+    let heights: Height[] = [];         // de combien rsp a baissé depuis l'appel, chaque fois que cela change
+    let saved: int[] = [];              // les registres gardés sur la pile, dans l'ordre
+
+    method(int) height() { return heights.map(h => h.size).max() ?? 8; }
+}
+struct Height { at: int; size: int; }
+struct Mark { at: int; kind: int; value: int; place: int = 0; }     // place : celle d'une variable, à partir de rsp
+
+let MARK_LINE = 0;                      // ici commence la ligne `value`
+let MARK_ASIDE = 1;                     // de même, mais inutile de s'y arrêter : une erreur, écrite à l'écart
+let MARK_OPEN = 2;                      // un bloc
+let MARK_CLOSE = 3;
+let MARK_SHOWN = 4;                     // la variable `value`
+
 class Machine {
+    let notes: FunctionNote[] = [];
     let code: int[] = [];               // un octet par case
     let holes: Hole[] = [];             // les fonctions et les blocs, dont l'adresse n'est connue qu'à la fin
-    private var labels: int[] = [];     // l'endroit de chaque étiquette de la fonction en cours
+    // La fonction en cours.
+    private var labels: int[] = [];     // l'endroit de chaque étiquette
+    private var ranks: int[] = [];      // le nombre de sauts écrits avant elle
     private var jumps: Hole[] = [];
+    private var firstHole: int = 0;
 
     method byte(b: int) { code.push(b); }
     method four(n: int) { code.pushLittleInt(n & 0xFFFFFFFF, 4); }
@@ -54,6 +84,7 @@ class Machine {
 
     // Un registre et la mémoire.
     method at(prefix: int, isWide: bool, op: int, reg: int, m: Memory, isByte: bool) {
+        if (m.isLocal && op != 0x8D) { code.push(0x65); }       // l'adresse part de gs, propre à chaque fil
         rex(prefix, isWide, reg, max(m.index, 0), max(m.base, 0), isByte && reg >= 4);
         opcode(op);
         let r = (reg & 7) << 3;
@@ -61,7 +92,7 @@ class Machine {
         if (m.base < 0) {               // un bloc, ou un nombre : son adresse tient sur 4 octets
             code.push(0x04 | r);
             code.push(sib | 5);
-            if (m.block >= 0) { holes.push(Hole { at: code.length, block: m.block, offset: m.offset }); four(0); } else { four(m.offset); }
+            if (m.block >= 0) { holes.push(Hole { at: code.length, block: m.block, offset: m.offset, isLocal: m.isLocal }); four(0); } else { four(m.offset); }
             return;
         }
         let isShort = m.offset >= -128 && m.offset < 128;
@@ -116,11 +147,10 @@ class Machine {
     method address(to: int, m: Memory) {
         if (m.block >= 0 && m.index < 0) {
             rex(0, false, 0, 0, to, false); code.push(0xB8 | to & 7);
-            holes.push(Hole { at: code.length, block: m.block, offset: m.offset });
+            holes.push(Hole { at: code.length, block: m.block, offset: m.offset, isLocal: m.isLocal });
             four(0);
-            return;
-        }
-        at(0, true, 0x8D, to, m, false);
+        } else { at(0, true, 0x8D, to, m, false); }
+        if (m.isLocal) { at(0, true, 0x03, to, Memory { isLocal: true }, false); }        // au début de ce qui lui appartient : sa propre adresse
     }
     method function(to: int, number: int) {
         rex(0, false, 0, 0, to, false); code.push(0xB8 | to & 7);
@@ -144,6 +174,9 @@ class Machine {
         at(if (size == 2) 0x66 else 0, size == 8, if (isShort) 0x83 else 0x81, op >> 3, m, false);
         if (isShort) { code.push(n & 0xFF); } else if (size == 2) { code.pushLittleInt(n & 0xFFFF, 2); } else { four(n); }
     }
+    // Échange ce registre et la mémoire, sans qu'un autre fil passe entre les deux.
+    method exchange(m: Memory, r: int) { at(0, false, 0x87, r, m, false); }
+    method addTogether(m: Memory, from: int) { at(0xF0, true, 0x01, from, m, false); }
     method multiply(to: int, from: int) { pair(0, true, 0x0FAF, to, from, false); }
     method multiplyFrom(to: int, m: Memory) { at(0, true, 0x0FAF, to, m, false); }
     method multiplyNumber(to: int, from: int, n: int) {
@@ -185,11 +218,61 @@ class Machine {
 
     // --- Sauts et appels ---
 
-    method begin(count: int) { labels = [-1; count]; jumps = []; }
-    method place(label: int) { labels[label] = code.length; }
+    method begin(count: int) { labels = [-1; count]; ranks = [0; count]; jumps = []; firstHole = holes.length; }
+    method(int) label() { labels.push(-1); ranks.push(0); return labels.length - 1; }
+    method place(label: int) { labels[label] = code.length; ranks[label] = jumps.length; }
     method jump(label: int) { code.push(0xE9); jumps.push(Hole { at: code.length, label: label }); four(0); }
     method jumpIf(condition: int, label: int) { code.push(0x0F); code.push(0x80 | condition); jumps.push(Hole { at: code.length, label: label }); four(0); }
-    method finish() { for (let h in jumps) { fill(h.at, labels[h.label] - h.at - 4); } }
+    // Écrit les distances. `isShorter` : un saut qui ne va pas loin tient sur deux octets, et la suite se rapproche.
+    method finish(isShorter: bool) {
+        if (!isShorter || !shorten()) { for (let h in jumps) { fill(h.at, labels[h.label] - h.at - 4); } }
+    }
+
+    private method(bool) shorten() {
+        let count = jumps.length;
+        let isShort = [false; count];
+        let gone = [0; count + 1];          // les octets retirés avant chaque saut
+        var isChanged = true; var found = 0;
+        while (isChanged) {                 // chaque saut raccourci en rapproche d'autres
+            isChanged = false;
+            for (let i, h in jumps) {
+                gone[i + 1] = gone[i] + (if (isShort[i]) saving(h) else 0);
+                if (isShort[i]) { continue; }
+                let far = labels[h.label] - gone[ranks[h.label]] - (h.at + 4 - gone[i]);
+                if (far >= -120 && far <= 120) { isShort[i] = true; isChanged = true; found++; }
+            }
+        }
+        if (found == 0) { return false; }
+        var next = firstHole; var removed = 0; var to = jumps[0].at - 2;
+        let move = (from: int, end: int) => {
+            while (next < holes.length && holes[next].at < end) { holes[next].at -= removed; next++; }
+            if (removed == 0) { to = end; return; }
+            for (let k in from..<end) { code[to] = code[k]; to++; }
+        };
+        var from = to;
+        for (let i, h in jumps) {
+            let begin = h.at - (if (code[h.at - 1] == 0xE9) 1 else 2);
+            let isAlways = code[h.at - 1] == 0xE9;
+            let condition = code[h.at - 1] & 15;
+            move(from, begin);
+            let far = labels[h.label] - gone[ranks[h.label]] - (h.at + 4 - gone[i + 1]);
+            if (isShort[i]) {
+                removed += if (isAlways) 3 else 4;
+                code[to] = if (isAlways) 0xEB else 0x70 | condition;
+                code[to + 1] = far & 0xFF;
+                to += 2;
+            } else {
+                if (isAlways) { code[to] = 0xE9; to++; } else { code[to] = 0x0F; code[to + 1] = 0x80 | condition; to += 2; }
+                fill(to, far);
+                to += 4;
+            }
+            from = h.at + 4;
+        }
+        move(from, code.length);
+        for (let _ in 1..removed) { code.pop(); }
+        return true;
+    }
+    private method(int) saving(h: Hole) { return if (code[h.at - 1] == 0xE9) 3 else 4; }
     method call(number: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, offset: 1 }); four(0); }
     method callAt(r: int) { pair(0, false, 0xFF, 2, r, false); }
     method leave() { code.push(0xC3); }
@@ -220,4 +303,15 @@ test "écrit les instructions comme les attend le processeur" {
     check(written(m => m.multiplyNumber(RAX, RDX, 10)) == "48 6b c2 0a");
     check(written(m => m.applyReal(0x58, 1, 9, 8)) == "f2 41 0f 58 c9");
     check(written(m => m.toWhole(RAX, 0, 8)) == "f2 48 0f 2c c0");
+}
+
+test "atteint ce qui appartient à la tâche en cours" {
+    let own = Memory { block: 0, offset: 8, isLocal: true };
+    check(written(m => m.load(RAX, own, 8)) == "65 48 8b 04 25 00 00 00 00");
+    check(written(m => m.storeReal(own, 9, 8)) == "65 f2 44 0f 11 0c 25 00 00 00 00");
+    check(written(m => m.load(RCX, own with { index: R9, scale: 8 }, 4)) == "65 42 8b 0c cd 00 00 00 00");
+    check(written(m => m.address(RDI, own)) == "bf 00 00 00 00 65 48 03 3c 25 00 00 00 00");
+    check(written(m => m.address(RDI, own with { index: RDI })) == "48 8d 3c 3d 00 00 00 00 65 48 03 3c 25 00 00 00 00");
+    check(written(m => m.exchange(Memory { base: RBX }, R11)) == "44 87 1b");
+    check(written(m => m.addTogether(Memory { base: RBX }, R11)) == "f0 4c 01 1b");
 }

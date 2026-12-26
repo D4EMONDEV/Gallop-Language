@@ -157,7 +157,7 @@ Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
 | Erreur que rien n'attrape | arrêt du programme, avec son contenu et la ligne du `throw` |
 | Fautes du programme (division par zéro, indice hors limites, `!` sur `null`) | elles ne s'attrapent pas : arrêt, comme avant |
 | Appeler du C | `extern "zlib.h" { method(string) zlibVersion(); }` : le nom du fichier, puis ce que l'on en utilise |
-| Bibliothèque déjà installée, sans compilateur C | `extern "libz.so.1" { method(uint32) crc32(...); }` : son nom à elle, et la taille des nombres qu'elle renvoie |
+| Bibliothèque déjà installée | `extern "libz.so.1" { method(uint32) crc32(...); }` : son nom à elle, et la taille des nombres qu'elle renvoie |
 | Si elle manque sur l'ordinateur | arrêt dès le départ, avec son nom |
 | Bibliothèque à ajouter | dans le fichier aussi : `extern "zlib.h" link "z" { ... }` |
 | Objet que le C donne par son adresse | un type par objet : `class SDL_Window;`, que le programme rend lui-même au C |
@@ -394,7 +394,7 @@ let animaux: Animal[] = [Chien { }, Chat { }];
   Une classe qui n'implémente pas l'interface examinée est refusée comme motif.
 - `==` dit s'il s'agit du même objet, y compris entre un `Animal` et un `Chien`.
 - `weak var maître: Animal?;` est permis.
-- Appeler une méthode à travers une interface passe par une fonction C qui choisit selon la classe de l'objet. Appelée sur
+- Appeler une méthode à travers une interface passe par une petite fonction qui choisit selon la classe de l'objet. Appelée sur
   un `Chien`, la même méthode l'est directement.
 
 ### Corps dans une interface
@@ -537,9 +537,9 @@ for (let a in animaux) { println(a.salut()); }      // Rex : Ouaf, puis Pixel : 
 
 ### Coût
 
-- Une méthode que personne ne remplace s'appelle directement, comme avant. Une méthode remplacée passe par une fonction C qui
+- Une méthode que personne ne remplace s'appelle directement, comme avant. Une méthode remplacée passe par une petite fonction qui
   choisit selon la classe de l'objet, comme pour une interface. Par `super`, l'appel est toujours direct.
-- Un programme sans `extends` ne paie rien : son C n'a rien de plus à choisir ni à vérifier.
+- Un programme sans `extends` ne paie rien : il n'a rien de plus à choisir ni à vérifier.
 
 ## Types génériques
 
@@ -597,7 +597,7 @@ note: avec T = string, demandé ici
   est refusé, car on ne saurait pas s'il change pour toutes.
 - Un type qui en demande toujours un plus grand, comme `class G<T> { var suivant: G<T[]>?; }`, est refusé.
 - `f(a < b, c > (d))` se lit comme l'appel de `a<b, c>(d)`. Pour comparer, il faut des parenthèses : `f((a < b), c > (d))`. L'erreur le dit.
-- Le compilateur produit une version C de chaque type et de chaque méthode par choix de types. Rien n'est emballé ni testé à
+- Le compilateur produit une version de chaque type et de chaque méthode par choix de types. Rien n'est emballé ni testé à
   l'exécution : une `Pile<int>` va aussi vite qu'une classe écrite pour des `int`.
 
 ## Méthodes de struct
@@ -1269,7 +1269,7 @@ SoldeInsuffisant { manque: 5 }
 - Pour une erreur attendue tout de suite par l'appelant, comme un texte qui n'est pas un nombre, renvoyer `null` reste plus simple :
   c'est ce que font `toInt`, `readFile` et les autres méthodes intégrées. Aucune ne lance d'exception.
 - Le compilateur cherche d'où une erreur peut sortir, et le programme n'en cherche une qu'après ces appels-là. Un programme sans `throw`
-  n'a rien à vérifier : son C est le même qu'avant.
+  n'a rien à vérifier.
 - `exception`, `throw`, `try`, `catch` et `finally` ne peuvent plus servir de nom.
 
 ## Appeler du C
@@ -1279,7 +1279,7 @@ Il y a deux façons de se servir d'une bibliothèque écrite en C :
 | | `extern "libz.so.1" { ... }` | `extern "zlib.h" link "z" { ... }` |
 |---|---|---|
 | ce que l'on nomme | la [bibliothèque elle-même](#nommer-la-bibliothèque), déjà installée | son fichier `.h` |
-| pour construire le programme | rien de plus ; avec `--native`, pas même un compilateur C | un compilateur C, et les fichiers de développement |
+| pour construire le programme | rien de plus | un [compilateur C](#quand-il-faut-un-compilateur-c), et les fichiers de développement |
 | la taille des nombres | à écrire : `uint32` | connue du compilateur C |
 | les constantes | à recopier, à côté du bloc | annoncées dans le bloc |
 
@@ -1301,8 +1301,8 @@ Un bloc `extern` nomme un fichier `.h`, puis annonce ce que le programme en util
 méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois plusieurs : `link "a", "b"`.
 
 - Le fichier est cherché à côté du `.gp`, puis parmi ceux du système.
-- `extern "pont.c" { ... }` ajoute au programme un fichier C que l'on écrit soi-même. Il s'inclut dans le programme : ses fonctions peuvent
-  donc être `static`, et il choisit ses propres `#include`.
+- `extern "pont.c" { ... }` ajoute au programme un fichier C que l'on écrit soi-même. Ses fonctions peuvent être `static`, et il choisit ses
+  propres `#include`.
 - Un membre se nomme comme en C. `private` devant lui le cache aux autres fichiers. `extern` et `link` restent des noms utilisables ailleurs.
 - Une macro s'annonce comme une fonction. Le même nom peut s'annoncer plusieurs fois avec des types différents.
 - Le compilateur C vérifie les annonces : un nom qui n'existe pas, un mauvais nombre d'arguments ou un type qui ne va pas donnent une erreur à la
@@ -1846,7 +1846,7 @@ si la fonction renvoie un `int`, et une `Task` si elle ne renvoie rien. Ces noms
   hors limites, l'arrête aussitôt.
 - On peut lancer des milliers de tâches : 32 au plus travaillent à la fois (4 par processeur s'il y en a plus de 8), et les autres prennent leur tour. Celles qui dorment
   ou attendent ne comptent pas.
-- Lancer une tâche et l'attendre prend une trentaine de millionièmes de seconde : cela ne vaut pas la peine pour un petit calcul.
+- Lancer une tâche et l'attendre prend une quinzaine de millionièmes de seconde : cela ne vaut pas la peine pour un petit calcul.
 
 ### Une tâche travaille sur une copie
 
@@ -2353,12 +2353,10 @@ test "accepte un côté négatif" {
 - `check` ne sert que dans un test, même au milieu d'une fonction `x => ...`. Une méthode qui aide plusieurs tests renvoie un `bool`, que
   l'on vérifie : `check(isSorted(t));`.
 - Les autres commandes vérifient aussi les tests : `gallop run` refuse un programme dont un test a une faute. Mais ils ne vont ni
-  dans l'exécutable, ni dans le C que montre `gallop emit-c`.
+  dans l'exécutable.
 - `test` et `check` ne sont pas des mots réservés : un champ, une variable ou une méthode peut porter ces noms. Dans un fichier qui a sa
   propre méthode `check`, c'est elle qui est appelée.
 - Un test qui tourne sans fin bloque les suivants : Ctrl-C arrête tout.
-- Pour un gros programme, `gallop test --debug jeu.gp` attend bien moins le compilateur C, qui n'optimise alors rien : 3 secondes au
-  lieu de 18 pour les tests du compilateur Gallop.
 
 ## Enums et match
 
@@ -2835,9 +2833,8 @@ method card(p: Player?, ages: int[string]) {
   fonction. Il faut rendre un des côtés `weak`.
   `gallop run --leak-check` signale les objets oubliés.
 - Le comptage n'est pas atomique, et n'a pas à l'être : deux [tâches](#tâches) ne partagent aucun objet.
-- Les objets, les chaînes et les tableaux d'au plus 256 octets ne passent pas par `malloc`. Chaque taille a sa liste de places libres : créer un objet
-  prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin. Avec des tâches, ou les
-  détecteurs de fautes d'ASan, tout passe par `malloc`.
+- Chaque taille d'objet, de chaîne ou de tableau a sa liste de places libres : créer un objet
+  prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin.
 
 ### Destructeurs
 
@@ -2888,28 +2885,29 @@ method essai() {
 ## Vitesse
 
 Les mêmes programmes, écrits de la façon habituelle dans chaque langage et donnant la même réponse, sur le même ordinateur (Intel i5-1135G7, Ubuntu 26.04), un seul
-à la fois, le meilleur de cinq essais, démarrage compris. L'avant-dernière ligne est la moyenne géométrique des rapports à Gallop ; « avant » est la version d'avant ces
-optimisations.
+à la fois, le meilleur de cinq essais, démarrage compris. L'avant-dernière ligne est la moyenne géométrique des rapports à Gallop. « Par GCC » est l'ancien Gallop,
+qui [passait par le C](#gallop-et-le-c).
 
-| Secondes | Gallop avant | Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
+| Secondes | Gallop | Par GCC | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| appels de méthodes (`fib(40)`) | 0,14 | 0,14 | 0,14 | 0,23 | 0,38 | 0,41 | 0,94 | 4,66 | 9,37 |
-| arbres d'objets | 0,35 | 0,16 | 0,24 | 0,41 | 0,11 | 0,31 | 0,23 | 2,28 | 1,95 |
-| dictionnaire, 5 millions d'accès | 0,41 | 0,35 | 0,19 | 0,31 | 0,64 | 0,41 | 0,80 | 0,57 | 1,81 |
-| lire et découper un fichier | 0,25 | 0,16 | – | 0,09 | 0,48 | 0,34 | 0,60 | – | 0,60 |
-| `map`, `filter`, `sum` | 0,12 | 0,07 | – | 0,05 | 0,09 | 0,14 | 0,60 | 1,57 | 1,86 |
-| produit de matrices | 0,28 | 0,21 | 0,12 | 0,12 | 0,18 | 0,22 | 0,29 | 3,45 | 6,56 |
-| nombres premiers | 0,14 | 0,14 | 0,14 | 0,14 | 0,18 | 0,17 | 0,21 | 1,18 | 1,50 |
-| planètes, calcul en réels | 0,10 | 0,10 | 0,09 | 0,06 | 0,13 | 0,13 | 0,20 | 4,40 | 8,00 |
-| composer et découper un texte | 0,39 | 0,30 | – | 0,21 | 0,48 | 0,43 | 0,68 | – | 0,95 |
-| trier 3 millions d'entiers et 500 000 objets | 0,45 | 0,08 | 0,45 | 0,17 | 0,32 | 0,49 | 1,75 | 1,45 | 1,94 |
-| **en moyenne, sur les sept programmes écrits partout** | 1,53 | **1** | 1,13 | 1,15 | 1,53 | 1,82 | 2,96 | 13,6 | 22,3 |
-| mémoire, en Mo, en moyenne sur ces sept | 10 | 8 | 9 | 11 | 74 | 44 | 94 | 56 | 32 |
+| appels de méthodes (`fib(40)`) | 0,29 | 0,15 | 0,15 | 0,24 | 0,40 | 0,44 | 1,07 | 5,29 | 10,10 |
+| arbres d'objets | 0,21 | 0,18 | 0,29 | 0,45 | 0,13 | 0,34 | 0,25 | 2,53 | 2,16 |
+| dictionnaire, 5 millions d'accès | 0,46 | 0,36 | 0,19 | 0,31 | 0,70 | 0,43 | 0,83 | 0,60 | 1,91 |
+| lire et découper un fichier | 0,23 | 0,18 | – | 0,10 | 0,55 | 0,37 | 0,68 | – | 0,70 |
+| `map`, `filter`, `sum` | 0,16 | 0,07 | – | 0,05 | 0,11 | 0,15 | 0,69 | 1,76 | 2,11 |
+| produit de matrices | 0,33 | 0,23 | 0,12 | 0,14 | 0,20 | 0,25 | 0,32 | 3,73 | 6,87 |
+| nombres premiers | 0,15 | 0,14 | 0,14 | 0,14 | 0,18 | 0,17 | 0,21 | 1,23 | 1,57 |
+| planètes, calcul en réels | 0,13 | 0,12 | 0,10 | 0,06 | 0,16 | 0,13 | 0,21 | 4,70 | 8,40 |
+| composer et découper un texte | 0,35 | 0,32 | – | 0,23 | 0,55 | 0,46 | 0,77 | – | 1,03 |
+| trier 3 millions d'entiers et 500 000 objets | 0,10 | 0,09 | 0,47 | 0,17 | 0,36 | 0,50 | 1,85 | 1,52 | 1,99 |
+| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,79 | 0,86 | 0,87 | 1,23 | 1,39 | 2,28 | 10,6 | 17,0 |
+| mémoire, en Mo, en moyenne sur ces sept | 8 | 8 | 9 | 11 | 74 | 44 | 94 | 56 | 32 |
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Pour les planètes, Python et PHP n'ont fait
 qu'un dixième du calcul, et leur temps est multiplié par dix. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
-`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait au moins aussi bien. C et Rust restent
-nettement devant sur les matrices, où Gallop vérifie chaque indice, et sur les dictionnaires (C) ; Java l'est sur les arbres, grâce à son ramasse-miettes. Ces
+`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte un
+quart à un tiers du temps en moyenne, et jusqu'à deux fois le temps quand presque tout est dans des appels de très petites fonctions, comme `fib` ou `map`. C et Rust
+restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et sur les dictionnaires ; Java l'est sur les arbres, grâce à son ramasse-miettes. Ces
 programmes ne sont pas gardés dans le projet.
 
 Ce qui y contribue, sans rien changer au langage :
@@ -2923,7 +2921,8 @@ Ce qui y contribue, sans rien changer au langage :
   Il sait aussi où commencent ses éléments : retirer toujours le premier, comme dans une file d'attente, reste immédiat.
 - **Les textes connus d'avance** sont collés pendant la compilation : `"${NOM} ${VERSION}"` n'est qu'un seul texte si les deux sont des constantes. Comparer avec un
   texte écrit dans le programme se fait sur place.
-- **Un gros programme est compilé en plusieurs parties à la fois** quand GCC sait le faire (`-flto=auto`), à partir de 500 000 caractères de C.
+- **Le code machine est retouché** avant d'être écrit : les petites fonctions sont recopiées à la place de leur appel, ce qui est connu d'avance est calculé, une
+  division par un nombre connu devient une multiplication, et ce qui sert rarement est mis à l'écart.
 - Le compilateur retrouve les noms par des dictionnaires : le temps suit la taille du programme. Vérifier 16 000 méthodes prend un quart de seconde.
 
 ## De vrais programmes
@@ -2993,7 +2992,7 @@ sh gallop-0.1.0-linux-x86_64.sh
 
 - Il installe la commande `gallop`, l'extension de VS Code s'il le trouve, le guide et les exemples, puis compile et lance un premier programme pour essayer.
 - Rien ne se compile là-bas pour installer Gallop, et rien ne se télécharge. La commande n'a besoin d'aucune bibliothèque : elle se lance sur n'importe quel Linux x86-64.
-- Il faut quand même un compilateur C sur cet ordinateur, [comme toujours](#pourquoi-générer-du-c). S'il manque, l'installation se termine et dit quoi taper.
+- Un compilateur C n'est [pas nécessaire](#du-programme-à-lexécutable).
 - Tout va dans `~/.local`, sans droits particuliers. `--prefix DOSSIER` en choisit un autre, comme `/usr/local` avec `sudo`.
 - Si le terminal ne connaît pas encore `~/.local/bin`, il propose d'ajouter une ligne à `~/.bashrc` ou `~/.zshrc`. Il ne le fait jamais sans réponse, sauf avec `--yes`.
 - L'installer de nouveau, ou une version plus récente, remplace l'ancienne ; les fichiers qu'elle avait en plus sont retirés, les vôtres restent.
@@ -3058,7 +3057,7 @@ method gagne(j: Joueur) { println(j.points); }  // change aussi, comme dans les 
 - Le programme garde le même sens, ou rien ne change. Avant de répondre, le compilateur relit chaque fichier avec le nouveau nom, et vérifie que
   chaque nom désigne la même chose qu'avant.
 - Un nom déjà pris est refusé, et l'erreur dit par quoi : « score » est déjà le nom d'un champ de « Joueur » (jeu.gp, ligne 3).
-- Ce qui fait partie du langage, d'un paquet téléchargé ou d'un fichier C ne se renomme pas.
+- Ce qui fait partie du langage, d'un paquet téléchargé ou d'un fichier C ne se renomme pas, ni une fonction d'une bibliothèque.
 - Renommer une méthode change aussi celles qui la remplacent, et celle de l'interface qui la demande.
 - Une seule surcharge change à la fois : `aire(c: Cercle)` peut devenir `surface(c: Cercle)` pendant que `aire(r: Rect)` reste. À l'inverse, une méthode peut
   prendre le nom d'une autre si leurs paramètres diffèrent : elle en devient une surcharge.
@@ -3106,14 +3105,13 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | Les instructions sont vérifiées | [statements.gp](../compiler/statements.gp) |
 | Les `null` et les champs déjà remplis sont suivis | [flow.gp](../compiler/flow.gp) |
 | Les méthodes qui modifient une struct sont repérées | [changes.gp](../compiler/changes.gp) |
-| Les expressions deviennent du C | [c_writer.gp](../compiler/c_writer.gp), [c_builtins.gp](../compiler/c_builtins.gp), [c_lambdas.gp](../compiler/c_lambdas.gp), [c_equality.gp](../compiler/c_equality.gp), [c_display.gp](../compiler/c_display.gp) |
-| Le lien avec les bibliothèques en C | [externs.gp](../compiler/externs.gp), [c_externs.gp](../compiler/c_externs.gp) |
-| Les instructions et les déclarations aussi | [c_statements.gp](../compiler/c_statements.gp), [c_program.gp](../compiler/c_program.gp) |
-| Les appels d'où une erreur peut sortir sont repérés | [c_risks.gp](../compiler/c_risks.gp) |
-| La recopie de chaque type, pour une autre tâche | [c_copy.gp](../compiler/c_copy.gp) |
-| La lecture et l'écriture de chaque type en JSON | [json_types.gp](../compiler/json_types.gp), [c_json.gp](../compiler/c_json.gp) |
-| Les tests, pour `gallop test` | [c_tests.gp](../compiler/c_tests.gp) |
-| La ligne de commande enchaîne ces étapes, et trouve le compilateur C | [gallop.gp](../compiler/gallop.gp), [c_compiler.gp](../compiler/c_compiler.gp) |
+| Les appels d'où une erreur peut sortir sont repérés | [risks.gp](../compiler/risks.gp) |
+| Le programme devient du code machine, en [plusieurs étapes](#du-programme-au-processeur) | [m_program.gp](../compiler/m_program.gp), et les autres `m_*.gp` |
+| La recopie de chaque type, pour une autre tâche | [m_copies.gp](../compiler/m_copies.gp) |
+| La lecture et l'écriture de chaque type en JSON | [json_types.gp](../compiler/json_types.gp), [m_json.gp](../compiler/m_json.gp) |
+| Les tests, pour `gallop test` | [m_tests.gp](../compiler/m_tests.gp) |
+| Ce qu'un programme échange avec une bibliothèque en C | [externs.gp](../compiler/externs.gp), [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp), [c_compiler.gp](../compiler/c_compiler.gp) |
+| La ligne de commande enchaîne ces étapes | [gallop.gp](../compiler/gallop.gp) |
 | `gallop new`, `add`, `publish`... s'occupent d'un projet | [commands.gp](../compiler/commands.gp) |
 | Ces étapes sont testées ensemble | [tests.gp](../compiler/tests.gp) |
 | `gallop lsp` échange des messages avec un éditeur | [lsp.gp](../compiler/lsp.gp), [json.gp](../compiler/json.gp) |
@@ -3124,47 +3122,49 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | Il corrige une erreur, et tient les imports à jour | [fixes.gp](../compiler/fixes.gp), [imports.gp](../compiler/imports.gp) |
 | Il parcourt les fichiers du projet, et fait le plan de chacun | [workspace.gp](../compiler/workspace.gp), [search.gp](../compiler/search.gp), [outline.gp](../compiler/outline.gp) |
 
-Tout ce qui peut l'être est écrit en Gallop. Ce qui ne l'est pas a sa raison :
+Tout ce dont Gallop est fait est écrit en Gallop. Seules des vérifications et l'extension de VS Code ne le sont pas, pour une raison :
 
 | Partie | Langage | Pourquoi |
 |---|---|---|
 | Le compilateur, la ligne de commande, `gallop lsp`, la gestion des paquets | Gallop | |
 | Ce que le langage fournit : dates, HTTP, serveur web, fenêtres, boutons, tâches, JSON | Gallop | `runtime/*.gp` |
-| La mémoire, les octets d'un texte, les appels au système, les pixels | C | `runtime/*.h` : c'est ce sur quoi Gallop repose, et qu'il ne peut pas exprimer lui-même |
+| Le moteur : la mémoire, les textes, les appels à Linux, les pixels, les verrous des tâches | Gallop | `runtime/engine/` |
 | L'installateur, l'emballage de l'extension, les lanceurs de tests, du guide et des applications | Gallop | `installer/`, `tools/`, `tests/*.gp` |
 | Les tirages au hasard, et les faux éditeur, sites et dépôts des tests | Python | un avis extérieur : une faute de Gallop ne peut pas s'y cacher elle-même |
 | L'extension VS Code | JavaScript | VS Code n'en accepte pas d'autre ; elle ne fait que transmettre à `gallop lsp` |
 
 Il faut donc un compilateur Gallop pour construire le compilateur Gallop. Le projet garde pour cela
-`bootstrap/gallop.c`, le C que le compilateur a produit pour lui-même :
+`bootstrap/gallop`, un exécutable fait par une version précédente :
 
-1. `make` compile `bootstrap/gallop.c` avec le compilateur C, ce qui donne `build/seed` ;
-2. `build/seed` compile `compiler/gallop.gp`, ce qui donne `./gallop`.
+1. `bootstrap/gallop` compile `compiler/gallop.gp`, ce qui donne `build/first` ;
+2. `build/first` le compile de nouveau, ce qui donne `./gallop` : il ne doit plus rien à l'ancien générateur.
+
+Un exécutable ne se relit pas comme un texte. Mais il se refait : les mêmes sources donnent le même, à l'octet près, et le dépôt garde dans son histoire la version qui
+passait encore par le C. En partant de celle-là, avec un compilateur C, on doit retomber sur celui de `bootstrap/`.
 
 - Pour ajouter une nouveauté au langage : modifier `compiler/`, puis `make test`. Le compilateur ne peut pas
-  encore l'utiliser dans son propre code, car `build/seed` ne la connaît pas.
+  encore l'utiliser dans son propre code, car `bootstrap/gallop` ne la connaît pas.
 - `make unit` lance en quelques secondes les tests du compilateur, écrits en Gallop. Celui d'une seule méthode est à côté d'elle ;
   ceux de [tests.gp](../compiler/tests.gp) font traverser à un petit programme le lexer, le parser et la vérification des types,
-  jusqu'au C. Ils disent quelle étape se trompe, là où les autres vérifications montrent seulement un résultat faux.
-- `make bootstrap` relance les tests, puis remplace `bootstrap/gallop.c` par le C de la version actuelle. À partir
+  jusqu'à l'exécutable. Ils disent quelle étape se trompe, là où les autres vérifications montrent seulement un résultat faux.
+- `make bootstrap` relance les tests, puis remplace `bootstrap/gallop` par la version actuelle. À partir
   de là, le compilateur peut utiliser la nouveauté lui-même.
 - `make self`, que `make test` lance d'abord, fait compiler le compilateur par lui-même : le résultat doit
-  produire le même C que lui, octet par octet.
-- `make test` compte les résultats qui ont changé depuis la version de `bootstrap/` (C produit, erreurs, arbres), et
-  `make compare` les montre. Une référence relâchée trop tôt, par exemple, se voit là avant de se voir à l'exécution.
+  être le même que lui, octet par octet.
+- `make test` compte les résultats qui ont changé depuis la version de `bootstrap/` (exécutables, erreurs, arbres), et
+  `make compare` les montre.
   Après une simple réorganisation du code, il ne doit rien trouver.
-- `compiler/runtime.gp` contient le texte de `runtime/gallop_rt.h`, que chaque programme embarque. `make` le
-  réécrit quand le runtime change.
+- `compiler/engine.gp` contient le texte des fichiers de `runtime/engine/`, le moteur, dont chaque programme embarque ce qui lui sert. `make` le
+  réécrit quand le moteur change.
 - `compiler/library.gp` contient de même le texte de `runtime/library.gp`, la partie du langage écrite en Gallop : `DateTime`. Elle ne s'ajoute
   qu'aux programmes qui écrivent `now`, `date(`, `toDate` ou `DateTime`, et `gallop types` ne la détaille pas.
-- Le réseau suit le même chemin : `runtime/network.gp`, écrit en Gallop, s'appuie sur `runtime/gallop_net.h`, écrit en C, par un bloc `extern`. Il ne
+- Le réseau suit le même chemin : `runtime/network.gp` s'appuie, par un bloc `extern "engine"`, sur `runtime/engine/network/`. Il ne
   s'ajoute qu'aux programmes qui écrivent un de ses noms.
-- Les fenêtres aussi : `runtime/graphics.gp` s'appuie sur `runtime/gallop_draw.h`, qui calcule chaque pixel et lit les polices, et sur
-  `runtime/gallop_win.h`, qui confie le résultat à SDL3. Les bibliothèques se cherchent pendant l'exécution, avec `dlopen` : le compilateur n'en a pas besoin.
-- Les tâches de même : `runtime/tasks.gp` s'appuie sur `runtime/gallop_task.h`, et chacune est un fil d'exécution du système. Comme deux tâches ne partagent
+- Les fenêtres aussi : `runtime/graphics.gp` s'appuie sur `runtime/engine/graphics/`, qui calcule chaque pixel, lit les polices et confie le résultat à SDL3.
+- Les tâches de même : `runtime/tasks.gp` s'appuie sur `runtime/engine/tasks.gp`, et chacune est un fil d'exécution du système. Comme deux tâches ne partagent
   aucun objet, le comptage des références reste une simple addition, et un programme sans tâches ne paie rien. `serve`, dans `runtime/server.gp`, est
   écrit avec elles.
-- Le JSON de même : `runtime/json.gp` s'appuie sur `runtime/gallop_json.h`, qui lit le texte caractère par caractère. Le compilateur écrit pour chaque type
+- Le JSON de même : `runtime/json.gp` s'appuie sur `runtime/engine/json.gp`, qui lit le texte caractère par caractère. Le compilateur écrit pour chaque type
   une fonction qui le lit et une qui l'écrit : rien ne se cherche par son nom pendant l'exécution, sauf les champs du texte.
 - Le premier compilateur était écrit en C. Il est gardé, tel qu'il était le 23 décembre 2026, dans
   `archive/compilateur-c/`, et n'évolue plus.
@@ -3176,21 +3176,20 @@ Il faut donc un compilateur Gallop pour construire le compilateur Gallop. Le pro
   variable la position de sa déclaration, chaque appel la surcharge choisie, et les conversions que le
   programme n'écrit pas apparaissent (« adaptation »). « avec références » signale un type qui contient des
   chaînes, des tableaux ou des objets, que le compilateur devra compter ; « sans suite », une instruction
-  après laquelle rien ne s'exécute. C'est tout ce que la génération de C a besoin de savoir.
+  après laquelle rien ne s'exécute. C'est tout ce que la suite a besoin de savoir.
 - `make test` donne aussi au compilateur 5 700 textes et programmes tirés au hasard, corrects ou abîmés, d'un ou
-  de plusieurs fichiers. Il ne doit jamais s'arrêter brusquement ni oublier un objet, et le C produit doit être
-  valide. `tests/commandes.txt` montre ce que donnent 164 lignes de commande.
+  de plusieurs fichiers. Il ne doit jamais s'arrêter brusquement ni oublier un objet, et chaque programme correct doit
+  donner un exécutable. `tests/commandes.txt` montre ce que donnent 149 lignes de commande.
 - `make test` met aussi le réseau à l'épreuve, avec `tests/reseau.py`, sans sortir de l'ordinateur : de faux sites, bien élevés ou non, avec ou sans
   https, puis un serveur écrit en Gallop face à des visiteurs qui envoient n'importe quoi ou s'arrêtent en route.
-- `make test` vérifie de même les fenêtres, avec `tests/fenetre.py`, sans écran ni haut-parleur : un petit fichier en C joue le rôle de l'utilisateur, et des
+- `make test` vérifie de même les fenêtres, avec `tests/fenetre.py`, sans écran ni haut-parleur : un petit fichier joue le rôle de l'utilisateur, et des
   images, des sons et des polices abîmés ne doivent jamais arrêter brusquement un programme. Le dessin se vérifie au pixel près dans `tests/ok/dessin.gp`.
 - `make test` crée aussi des projets, des paquets et leurs dépôts git, avec `tests/paquets.py`, toujours sans sortir de l'ordinateur. Des paquets tirés au
   hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle.
-- Les vérifications écrites en Gallop se lancent avec `build/seed`, la version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
+- Les vérifications écrites en Gallop se lancent avec `bootstrap/gallop`, une version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
 - `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget » et une de « Mes photos ».
 - `make test` compare aussi le JSON à celui de Python, avec `tests/hasard_json.py` : des types tirés au hasard, et des textes justes ou abîmés. Les valeurs lues,
   ou l'endroit de la première erreur, doivent être les mêmes.
-- `make threads` relance les programmes de `tests/ok/` qui lancent des tâches avec ThreadSanitizer, qui signale deux tâches touchant à la même mémoire.
 - `make test` parle enfin à `gallop lsp` comme un éditeur, avec `tests/editeur.py` : il doit montrer les mêmes erreurs que `gallop check`,
   expliquer chacun des 100 000 noms du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
 - Une méthode intégrée de plus se décrit aussi dans [builtins.gp](../compiler/builtins.gp), pour le survol et la complétion. Un mot-clé
@@ -3201,112 +3200,106 @@ Il faut donc un compilateur Gallop pour construire le compilateur Gallop. Le pro
 - Un programme lancé par `gallop run` qui renvoie lui-même 134, 137, 139 ou un autre code réservé aux arrêts
   brusques est annoncé à tort comme interrompu.
 
-## Se passer du C
+## Du programme à l'exécutable
 
-**Décidé le 26 décembre 2026 :** Gallop fabriquera lui-même ses exécutables, en code machine, sans compilateur C ni moteur écrit en C. Il n'y aura pas de
-machine virtuelle à installer : un programme restera un seul fichier, qui se lance seul.
+Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide à aucun autre compilateur, et le compilateur Gallop, son moteur et tous les
+programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
-Deux essais, gardés dans [archive/essais-code-machine](../archive/essais-code-machine), ont montré que c'est possible, sur Linux x86-64 :
-
-- un générateur de quelques centaines de lignes, écrit en Gallop, traduit les nombres entiers, les conditions, les boucles et les méthodes en un exécutable de
-  439 octets pour « Bonjour » ; ses programmes affichent la même chose que par le C ;
-- un exécutable fabriqué de la même façon appelle des bibliothèques déjà installées, comme SDL et zlib, sans compilateur C ni éditeur de liens. Les fenêtres et
-  les adresses `https` ne sont donc pas perdues.
-
-Les étapes, dans l'ordre :
-
-1. Combler d'abord les manques du langage que ce travail a montrés. **Fait** : un [objet comme clé](#dictionnaires), [`is`](#un-seul-cas), `last()`, les nombres
-   à virgule en [octets](#lire-et-écrire-des-octets) et `makeExecutable`. Le compilateur s'en sert lui-même.
-2. Écrire le générateur de code machine à côté de celui du C, qui reste celui de `gallop` pendant tout ce temps. **Fait**, pour tout ce que le moteur sait faire.
-3. Réécrire en Gallop les fichiers `runtime/*.h`. **Fait** pour la mémoire, les textes, les tableaux, les dictionnaires, l'affichage et la lecture des nombres, les
-   calculs, le hasard, l'heure, les fichiers, le JSON et `gallop test`. Il reste les tâches, le réseau, les dessins et les fenêtres.
-4. Rendre ce code rapide.
-5. Retirer le C, une fois que les mêmes tests passent des deux façons.
-
-Un bloc `extern` peut déjà [nommer la bibliothèque elle-même](#nommer-la-bibliothèque) : `extern "libz.so.1" { method(string) zlibVersion(); }` marche sans compilateur C. Un `.h` ou
-un `.c` reste possible, et seuls les programmes qui en contiennent auront besoin d'un compilateur C.
-
-### Essayer le code machine
-
-L'option `--native`, dont le nom est provisoire, construit un programme sans aucun compilateur C :
-
-```text
-$ gallop build --native jeu.gp
-$ gallop run --native jeu.gp
-$ gallop test --native jeu.gp
-```
-
-- Le programme fait exactement la même chose que d'habitude, messages d'erreur, numéros de ligne et code de fin compris. L'exécutable n'a besoin de rien d'autre
-  que Linux, sur un processeur x86-64 : 2 ko pour « Bonjour ». `gallop run --native` marche donc sur un ordinateur où aucun compilateur C n'est installé.
-- S'il se sert d'une bibliothèque, il en a besoin sur l'ordinateur où il se lance. Le même exécutable a marché sur Ubuntu 16.04 comme sur 26.04, et un appel ne coûte pas
-  plus cher que par le C : deux milliardièmes de seconde.
-- Il se construit en deux centièmes de seconde, au lieu de deux ou trois dixièmes.
-- Ce qui n'est pas encore possible est refusé, avec la ligne du programme qui s'en sert :
-  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du réseau, des dessins et des fenêtres. Un bloc `extern` doit nommer une
-  bibliothèque, comme `extern "libz.so.1"` : un `.h` ou un `.c` demande un compilateur C.
-  `--debug` ne va pas non plus avec cette option.
-- C'est avec `gallop test` que la différence se voit le plus : les 130 tests du compilateur prennent 1,2 seconde, au lieu de 24. Presque tout ce temps se passait
-  dans le compilateur C.
-- Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux du C sur le dernier de leurs 16 ou 17 chiffres, dans moins
+- L'exécutable est un seul fichier, pour Linux et les processeurs x86-64. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
+  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 2,5 ko.
+- **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous Windows ou macOS.
+- S'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
+  `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
+  fenêtre, n'en demandent aucune.
+- Construire un petit programme prend quelques centièmes de seconde, et le compilateur entier, une demi-seconde.
+- Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
-- Le code n'est pas encore optimisé : un programme prend de 1 à 3 fois le temps de celui de GCC, avec autant de mémoire.
 
-| Programme | par le C | `--native` |
-|---|---|---|
-| nombres premiers | 0,15 s | 0,15 s |
-| trier un tableau | 0,09 s | 0,11 s |
-| mouvement des planètes | 0,12 s | 0,15 s |
-| multiplier des matrices | 0,22 s | 0,33 s |
-| compter dans un dictionnaire | 0,35 s | 0,51 s |
-| créer et libérer des objets | 0,16 s | 0,25 s |
-| lire un gros fichier | 0,18 s | 0,31 s |
-| assembler des textes | 0,32 s | 0,54 s |
-| écrire 20 Mo de JSON | 0,07 s | 0,08 s |
-| lire 20 Mo de JSON | 0,07 s | 0,11 s |
-| fonctions rangées dans des variables | 0,07 s | 0,19 s |
-| une méthode qui s'appelle elle-même | 0,15 s | 0,44 s |
+### Quand il faut un compilateur C
 
-### Du programme au processeur
+Dans un seul cas : un bloc [`extern`](#appeler-du-c) nomme un fichier `.h` ou `.c`. Gallop ne lit pas le C. Il écrit alors un petit fichier, le « pont », qui donne à
+chaque fonction annoncée une forme connue d'avance ; le compilateur C en fait une bibliothèque, qui est rangée dans l'exécutable. Celui-ci reste un seul fichier.
 
-| Étape | Fichiers | Rôle |
-|---|---|---|
-| instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent du même arbre vérifié que le C, et des mêmes règles de propriété des objets, [ownership.gp](../compiler/ownership.gp) |
-| bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp) | donne et reprend les valeurs comme le font les fonctions du C sur ce processeur |
-| registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
-| code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
-| exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
+Un bloc qui [nomme la bibliothèque elle-même](#nommer-la-bibliothèque), comme `extern "libz.so.1"`, s'en passe.
 
-Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine.h"` de `machine.gp` lui permet de lire
-une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
-vont dans son exécutable.
-
-- `make machine` vérifie tout cela. Les programmes de `tests/ok/`, `tests/panique/` et `tests/essais/` doivent donner le même résultat des deux façons, sans objet oublié ;
-  [tests/pas-encore.txt](../tests/pas-encore.txt) donne ceux qui doivent être refusés, et pourquoi. Le compilateur, construit en code machine par lui-même, doit se
-  reproduire à l'octet près, et écrire le même C que l'autre. Ses propres tests se lancent aussi ainsi, et des textes JSON tirés au hasard sont comparés à ce qu'en
-  dit Python.
-- [tests/hasard_bibliotheques.py](../tests/hasard_bibliotheques.py) fabrique de petites bibliothèques en C, avec des fonctions et des struct tirées au hasard, et les appelle depuis
-  Gallop : chaque côté doit voir exactement ce que l'autre lui a donné.
-- [m_random.gp](../compiler/m_random.gp) éprouve les trois dernières étapes seules : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
-  l'exécutable doit donner les mêmes nombres.
-- [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
-  rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
-- La variable `GALLOP_TRACE`, si elle existe, montre les instructions simples de chaque méthode et l'adresse où elle commence, pour chercher une faute du générateur.
-
-## Pourquoi générer du C
-
-Le compilateur produit du C, puis appelle GCC ou Clang. Gallop profite ainsi tout de suite de
-leurs optimisations, de toutes leurs architectures et de gdb. Le générateur
-([c_program.gp](../compiler/c_program.gp)) lit un arbre déjà vérifié et ne prend aucune décision de typage :
-le remplacer par LLVM ou par un assembleur maison ne touchera pas aux autres phases.
-
-`gallop run`, `build` et `test` ont donc besoin d'un compilateur C, sauf avec [`--native`](#essayer-le-code-machine) ; `gallop check`, l'éditeur et un programme déjà construit, non. Gallop essaie `cc`, puis `gcc`,
-puis `clang`. `GALLOP_CC` en impose un autre, qui est alors le seul essayé. S'il n'y en a aucun, le message donne la commande à taper sur ce système :
+Gallop essaie `cc`, puis `gcc`, puis `clang`. `GALLOP_CC` en impose un autre, qui est alors le seul essayé, et `GALLOP_CFLAGS` lui donne des options de plus. S'il n'y en a
+aucun, le message donne la commande à taper sur ce système :
 
 ```text
-gallop: il manque un compilateur C, à qui Gallop confie la dernière étape ; pour en installer un :
+gallop: il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; pour en installer un :
 
     sudo apt install gcc libc6-dev
 ```
 
 Il en va de même si le compilateur est là, mais pas les fichiers de la bibliothèque C, comme `stdio.h`. Les systèmes reconnus sont les familles de Debian et d'Ubuntu, de
 Fedora, d'Arch et d'openSUSE, d'après `/etc/os-release` ; ailleurs, le message dit seulement d'installer GCC ou Clang.
+
+### Chercher une erreur avec gdb
+
+`gallop build --debug jeu.gp` ajoute à l'exécutable ce dont gdb a besoin : la ligne que traduit chaque instruction, et le nom, le type et la place de chaque
+variable. Le programme est celui que l'on a écrit, sans rien de ce que le compilateur ajoute :
+
+```text
+$ gdb ./jeu
+(gdb) break Joueur.gagne
+(gdb) run
+Breakpoint 1, Joueur.gagne (this=0x7ffff7fe7000, points=6) at jeu.gp:9
+9	        let avant = score;
+(gdb) print *this
+$1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
+```
+
+- Un point d'arrêt se met sur une ligne, `break jeu.gp:17`, ou sur une méthode, avec le nom de son type : `break Joueur.gagne`. `break panic` s'arrête là où une
+  erreur va mettre fin au programme ; `up` remonte alors jusqu'à la méthode qui l'a provoquée, et `info locals` montre ses variables.
+- Un texte et un tableau montrent leur contenu, une struct ses champs, et un enum le cas où il est, avec ses données. Un objet est une adresse : `print *zoe` montre ce
+  qu'il contient. Un tableau de textes ou de tableaux est aussi une suite d'adresses, `print *noms[0]` : gdb s'arrête sur une de ses propres erreurs si on lui en dit plus.
+- Une valeur qui peut manquer se montre avec `exists`, comme `{exists = true, value = 12}` ; un texte ou un objet qui manque vaut `0x0`.
+- Une variable n'apparaît qu'après sa déclaration, et disparaît à la fin de son bloc.
+- Le programme est un peu plus lent, car chaque variable reste en mémoire du début à la fin de sa méthode ; il fait la même chose.
+
+### Du programme au processeur
+
+| Étape | Fichiers | Rôle |
+|---|---|---|
+| instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent de l'arbre vérifié ; [ownership.gp](../compiler/ownership.gp) dit qui garde chaque objet en vie, et [risks.gp](../compiler/risks.gp), quels appels peuvent lancer une erreur |
+| les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
+| bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
+| registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
+| code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
+| exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
+| avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
+
+Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
+une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+vont dans son exécutable.
+
+Quand un programme lance des tâches, chacune est faite par un fil de Linux, que [tasks.gp](../runtime/engine/tasks.gp) lui demande directement, ou par la bibliothèque
+du C si le programme se sert d'une bibliothèque. Un registre du processeur, `gs`, donne à chaque fil l'adresse de ce qui n'appartient qu'à lui : les champs `static`,
+l'erreur en cours, le texte en construction et ses places libres en mémoire. Il ne prend donc presque jamais de verrou. Seuls les tâches, les canaux et
+l'affichage sont communs. Les compteurs de références restent ordinaires, sans précaution particulière, puisqu'un objet n'appartient qu'à une tâche à la fois ; ceux des
+textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jamais. Un programme sans tâche n'a rien de tout cela.
+
+- `make machine` vérifie tout cela. Les programmes de `tests/ok/`, `tests/panique/` et `tests/essais/` se lancent deux fois, avec et sans `--debug`, où rien n'est optimisé :
+  le résultat doit être le même, sans objet oublié. Des textes JSON tirés au hasard sont comparés à ce qu'en dit Python.
+- [tests/hasard_bibliotheques.py](../tests/hasard_bibliotheques.py) fabrique de petites bibliothèques en C, avec des fonctions et des struct tirées au hasard, et les appelle depuis
+  Gallop, une fois sur deux par un pont : chaque côté doit voir exactement ce que l'autre lui a donné.
+- [tests/hasard_taches.py](../tests/hasard_taches.py) invente des types et des objets qui se partagent, et les fait passer dans une tâche, un canal, `parallelMap`, un champ
+  `static` ou une exception. Le programme doit afficher la même chose avec et sans `--debug`, et construit par la version de `bootstrap/`, sans rien oublier en mémoire.
+- [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
+  l'exécutable doit donner les mêmes nombres.
+- [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
+  rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
+- [tests/debogage.py](../tests/debogage.py) suit des programmes dans gdb et compare ce qu'il montre, puis avance pas à pas dans tous ceux de `tests/ok/`, en regardant
+  chaque variable : gdb ne doit jamais se plaindre.
+- [tests/reseau.py](../tests/reseau.py) et [tests/fenetre.py](../tests/fenetre.py) mettent à l'épreuve le reste du moteur ; [tests/noms.py](../tests/noms.py) compare les adresses que trouve le
+  moteur pour un nom de site à celles que donne le système, puis lui envoie des réponses abîmées.
+- La variable `GALLOP_TRACE`, si elle existe, montre les instructions simples de chaque méthode et l'adresse où elle commence, pour chercher une faute du générateur.
+
+### Gallop et le C
+
+Jusqu'au 26 décembre 2026, Gallop traduisait un programme en C, puis le confiait à GCC ou Clang. C'était le chemin le plus court pour commencer : leurs optimisations, tous
+leurs processeurs et gdb, sans rien écrire. Mais il fallait un compilateur C sur chaque ordinateur où l'on programme, presque toute l'attente venait de lui, et le
+moteur de chaque programme, près de 7 000 lignes, était écrit en C.
+
+Le code machine a d'abord été écrit à côté, sous une option, jusqu'à ce que les mêmes programmes donnent le même résultat des deux façons. Puis le C a été retiré.
+Trois essais, gardés dans [archive/essais-code-machine](../archive/essais-code-machine), avaient montré d'avance que c'était possible.

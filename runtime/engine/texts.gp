@@ -4,6 +4,7 @@
 // texte, suivi d'un octet nul.
 
 private let ONES = 0x0101010101010101;
+private let HIGHS = ONES << 7;
 
 private method(int) newText(length: int) {
     let at = newObject(length + 41, textType());
@@ -175,6 +176,7 @@ private method(int) substring(s: int, start: int, end: int, where: string) {
 
 // Le même texte, avec une référence de plus.
 private method(int) again(s: int) {
+    if (hasTasks() && isUntouched(s)) { return s; }
     poke4(s, peek4(s) + 1);
     return s;
 }
@@ -344,9 +346,18 @@ private method(int?) parseIntIn(s: int, base: int, where: string) {
     let sign = if (length > 0) peek1(s + 40) else 0;
     var i = if (sign == 45 || sign == 43) 1 else 0;
     if (i == length) { return null; }
+    var n = 0;
+    if (base == 10 && length <= 18) {       // trop court pour déborder
+        while (i < length) {
+            let d = peek1(s + 40 + i) - 48;
+            if (!isBelow(d, 10)) { return null; }
+            n = n * 10 + d;
+            i++;
+        }
+        return if (sign == 45) -n else n;
+    }
     // En base 2 et 16, les 64 bits d'un nombre négatif se relisent aussi : c'est ainsi que toBinary et toHex l'écrivent.
     let last = if (i == 0 && (base == 2 || base == 16)) -1 else ~(1 << 63) + (if (sign == 45) 1 else 0);
-    var n = 0;
     while (i < length) {
         let c = peek1(s + 40 + i);
         let d = if (c >= 48 && c <= 57) c - 48 else if (c >= 97 && c <= 122) c - 87 else if (c >= 65 && c <= 90) c - 55 else 99;

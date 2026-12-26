@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Compare ce que reçoivent et renvoient des fonctions tirées au hasard, appelées dans une bibliothèque déjà compilée.
+"""Compare ce que reçoivent et renvoient des fonctions tirées au hasard, écrites en C.
 
-    tests/hasard_bibliotheques.py GALLOP [--native] [nombre de programmes] [graine]
+    tests/hasard_bibliotheques.py GALLOP [--debug] [nombre de programmes] [graine]
 
 Chaque programme annonce des fonctions aux arguments les plus divers : nombres de toutes tailles, textes, struct données par valeur ou par
-adresse, tableaux, fonctions rappelées par le C. La bibliothèque est écrite en C et compilée ici ; elle note ce qu'elle a reçu. Ce script sait
-d'avance ce que le programme doit afficher.
+adresse, tableaux, fonctions rappelées par le C. La bibliothèque est écrite en C ; elle note ce qu'elle a reçu. Ce script sait
+d'avance ce que le programme doit afficher. Une fois sur deux, elle est compilée ici et nommée par le bloc « extern » ; sinon, il nomme le
+fichier .c lui-même, que gallop compile.
 """
 import os
 import random
@@ -27,8 +28,8 @@ class Struct:
 
 
 class Program:
-    def __init__(self, seed):
-        self.r = random.Random(seed)
+    def __init__(self, seed, is_file=False):
+        self.r, self.is_file = random.Random(seed), is_file
         self.structs, self.c, self.gallop, self.main, self.expected = [], [], [], [], []
         for i in range(self.r.randint(1, 5)):
             self.structs.append(self.new_struct(f"S{i}"))
@@ -130,9 +131,12 @@ class Program:
     def c_type(t):
         return t.name if isinstance(t, Struct) else {"string": "const char *", "bool": "bool", **WHOLES}.get(t, t)
 
-    @staticmethod
-    def name(t):
-        return t.name if isinstance(t, Struct) else t
+    def name(self, t):
+        return t.name if isinstance(t, Struct) else "int" if self.is_file and t in WHOLES else t
+
+    def in_table(self, t):
+        """Le compilateur C connaît la taille de tout le reste ; mais un tableau de int, et une fonction qui en reçoit, en ont une seule."""
+        return "int64" if self.is_file and t in WHOLES else t
 
     def param(self, text=True):
         structs = [s for s in self.structs if text or not s.has_text]
@@ -145,6 +149,8 @@ class Program:
         params, args, takes, notes, noted, after = [], [], [], [], "", []
         for k in range(r.choice([0, 1, 2, 3, 5, 8, 12, 18])):
             t, how, a = self.param(), r.random(), f"a{k}"
+            if t not in ("string", "bool") and how < 0.45:
+                t = self.in_table(t)
             if isinstance(t, Struct) and how < 0.25:                                    # par adresse, ou null
                 v = self.value(t) if r.random() < 0.7 else None
                 params.append(f"{a}: {t.name}?")
@@ -176,7 +182,7 @@ class Program:
         v = None if result is None else self.value(result)
         back = "" if result is None else f"return {self.in_c(result, v)};\n"
         kind = self.c_type(result) if result else "void"
-        if result == "bool" or result in WHOLES and result != "int64":          # le reste du registre peut contenir n'importe quoi
+        if not self.is_file and (result == "bool" or result in WHOLES and result != "int64"):          # le reste du registre peut contenir n'importe quoi
             kind, low = "uint64_t", "0xFF" if result == "bool" else "0xFFFFFFFFu"
             back = f"return (uint64_t){self.in_c(result, v)} & {low} | 0x5A5A5A5A5A5A5A5A & ~(uint64_t){low};\n"
         self.c.append(f"{kind} f{i}({', '.join(takes) or 'void'}) {{\nstart();\n{''.join(notes)}{back}}}")
@@ -192,9 +198,9 @@ class Program:
 
     def write_callback(self, i):
         r = self.r
-        params = [self.param() for _ in range(r.choice([0, 1, 2, 4, 9, 14]))]
+        params = [self.in_table(self.param()) for _ in range(r.choice([0, 1, 2, 4, 9, 14]))]
         values = [self.value(t) for t in params]
-        result = None if r.random() < 0.15 else self.param(text=False)
+        result = None if r.random() < 0.15 else self.in_table(self.param(text=False))
         v = None if result is None else self.value(result)
         types = ", ".join(self.c_type(t) for t in params) or "void"
         given = [self.in_c(t, x) for t, x in zip(params, values)]
@@ -243,15 +249,16 @@ class Program:
 
 
 def run(gallop, options, folder, seed):
-    p = Program(seed)
-    name = f"libhasard{seed}.so.1"
+    p = Program(seed, seed % 2 == 1)
+    name = f"{seed}.c" if p.is_file else f"libhasard{seed}.so.1"
     base = os.path.join(folder, str(seed))
     with open(base + ".c", "w") as f:
         f.write(p.library())
     with open(base + ".gp", "w") as f:
         f.write(p.source(name))
     level = random.Random(seed).choice(["-O0", "-O2"])
-    subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-w", level, base + ".c", "-o", os.path.join(folder, name)], check=True)
+    if not p.is_file:
+        subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-w", level, base + ".c", "-o", os.path.join(folder, name)], check=True)
     env = {**os.environ, "LD_LIBRARY_PATH": folder}
     done = subprocess.run([gallop, "run", *options, base + ".gp"], env=env, capture_output=True, text=True)
     wanted = "\n".join(p.expected) + "\n"
@@ -305,7 +312,7 @@ def main():
     first = int(words[2]) if len(words) > 2 else random.randrange(10**6)
     with tempfile.TemporaryDirectory(prefix="gallop-so-") as folder, ThreadPoolExecutor(int(os.environ.get("N", "4"))) as pool:
         faults = [f for f in pool.map(lambda s: run(gallop, options, folder, s), range(first, first + count)) if f]
-        faults += check_changes(gallop, [o for o in options if o == "--native"], folder)
+        faults += check_changes(gallop, options, folder)
         for f in faults[:3]:
             print(f)
         for seed in [f.split()[1] for f in faults if f.startswith("graine")][:1]:

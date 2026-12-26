@@ -10,14 +10,18 @@ private let C_FORK = 32;
 private let C_FWRITE = 40;
 private let C_FFLUSH = 48;
 private let C_STDOUT = 56;
+private let C_THREAD = 64;                  // les suivantes, seulement avec des tâches
+private let C_THREAD_START = 72;
+private let C_THREAD_STACK = 80;
+private let C_THREAD_ALONE = 88;
 
-private method(int) callLibc(which: int, a: int, b: int, c: int, d: int) { return callC(peek(Engine.libc + which), a, b, c, d); }
+private method(int) callLibc(which: int, a: int, b: int, c: int, d: int) { return callC(peek(Shared.libc + which), a, b, c, d); }
 
-private method openLibraries(libc: int) { Engine.libc = libc; }
+private method openLibraries(libc: int) { Shared.libc = libc; }
 
 // Ce qu'affichent Gallop et les bibliothèques passe par le même endroit, pour rester dans l'ordre.
-private method printWithC(from: int, count: int) { callLibc(C_FWRITE, from, 1, count, peek(peek(Engine.libc + C_STDOUT))); }
-private method flushC() { callLibc(C_FFLUSH, peek(peek(Engine.libc + C_STDOUT)), 0, 0, 0); }
+private method printWithC(from: int, count: int) { callLibc(C_FWRITE, from, 1, count, peek(peek(Shared.libc + C_STDOUT))); }
+private method flushC() { callLibc(C_FFLUSH, peek(peek(Shared.libc + C_STDOUT)), 0, 0, 0); }
 
 private method(int) loadLibrary(name: string, where: string) {
     let library = callLibc(C_DLOPEN, addressOf(name) + 40, 2, 0, 0);
@@ -33,6 +37,36 @@ private method(int) findSymbol(library: int, file: string, name: string, where: 
     let at = callLibc(C_DLSYM, library, addressOf(name) + 40, 0, 0);
     if (at == 0) { panic("la bibliothèque « ${file} » de cet ordinateur n'a pas « ${name} »", where); }
     return at;
+}
+
+// Le pont : la bibliothèque que le compilateur C a faite des fichiers .h et .c de ce programme. Elle est dans l'exécutable, après sa taille ;
+// Linux sait la charger depuis un fichier qui n'existe qu'en mémoire. Celui-ci reste ouvert, pour que gdb puisse la lire.
+private method(int) loadBridge(block: int) {
+    let size = peek(block);
+    let me = system(39, 0, 0, 0);
+    var file = system(319, addressOf("pont") + 40, 1, 0);       // memfd_create
+    var library = 0;
+    if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf("/proc/${me}/fd/${file}") + 40, 2, 0, 0); }
+    if (library == 0) {
+        let why = lastFailure();
+        let path = "/tmp/gallop-${me}.so";                      // certains systèmes refusent les programmes en mémoire
+        file = system(2, addressOf(path) + 40, 0x800C2, 448);
+        if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf(path) + 40, 2, 0, 0); }
+        if (file >= 0) { system(3, file, 0, 0); system(87, addressOf(path) + 40, 0, 0); }
+        if (library == 0) { reportBridge(if (why == "") lastFailure() else why); }
+    }
+    return callLibc(C_DLSYM, library, addressOf("gp_table") + 40, 0, 0);
+}
+
+private method(string) lastFailure() {
+    let at = callLibc(C_DLERROR, 0, 0, 0, 0);
+    return if (at == 0) "" else textAt(textFromC(at));
+}
+
+private method reportBridge(why: string) {
+    let name = why.split(':')[0];
+    if (name.contains(".so") && why.contains("No such file")) { panic("la bibliothèque « ${name} » n'est pas installée sur cet ordinateur", null); }
+    panic("le code C de ce programme ne peut pas être chargé${if (why == "") "" else " : " + why}", null);
 }
 
 private method(int) textFromC(at: int) { return textFromBytes(at, lengthOfC(at)); }
@@ -68,6 +102,11 @@ private method widenItems(list: int, from: int, given: int, size: int) {
         let v = if (bytes == 4) peek4(from + i * 4) else if (bytes == 2) peek2(from + i * 2) else peek1(from + i);
         poke(to + i * 8, if (size < 0) v << rest >> rest else v);
     }
+}
+
+// Ce qui vient du C ne se recopie pas : la tâche a reçu null à la place.
+private method panicLost(name: string) {
+    panic("cette tâche n'a pas reçu ce « ${name} » : ce qui vient du C reste à la tâche qui l'a créé", siteText());
 }
 
 // De la place pour `count` valeurs, à zéro ; il y en a toujours un peu, comme le veut le C.

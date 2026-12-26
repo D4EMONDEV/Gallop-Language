@@ -1,4 +1,4 @@
-// Mes photos, joué au clavier et à la souris par pousse.c. tests/applications.gp compare la sortie à photos.txt.
+// Mes photos, joué au clavier et à la souris par pousse.gp. tests/applications.gp compare la sortie à photos.txt.
 import elements;
 import photos.app;
 import photos.boites;

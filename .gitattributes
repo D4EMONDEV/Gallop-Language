@@ -3,5 +3,5 @@
 * -linguist-detectable
 *.gp linguist-language=Gallop
 
-# Produit par le compilateur : inutile de le relire ligne à ligne.
-bootstrap/gallop.c linguist-generated
+# Un exécutable : une version précédente du compilateur, qui sert à construire celle-ci.
+bootstrap/gallop binary

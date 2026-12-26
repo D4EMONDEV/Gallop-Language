@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Les projets et leurs paquets : gallop new, add, remove, update, packages et publish, avec de vrais dépôts git.
 
-usage : tests/paquets.py ./gallop [--sanitize]
+usage : tests/paquets.py ./gallop
 
 Tout se passe sur cet ordinateur : les dépôts sont des dossiers, et rien ne sort vers Internet.
 """
@@ -44,7 +44,7 @@ class Lab:
         self.folder.mkdir()
         config = self.folder / "gitconfig"
         config.write_text("[user]\n name = Test\n email = test@exemple.fr\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n")
-        self.env = env | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(self.folder), "GALLOP_CFLAGS": "-O0",
+        self.env = env | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(self.folder),
                           "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
 
     def gallop(self, where, *args, **more):
@@ -123,7 +123,6 @@ def new_tests(lab):
     check("run : un fichier", (0, 'autre ["a"]\n', ""), lab.gallop("args", "run", "autre.gp", "a"))
     check("run : un fichier absent", (1, "", "gallop: fichier introuvable : « absent.gp »\n"), lab.gallop("args", "run", "absent.gp"))
     check("test : aucun", (1, "", "gallop: ce projet : aucun test ; ajoutez « test \"ce qu'il vérifie\" { check(...); } »\n"), lab.gallop("args", "test"))
-    check("emit-c", has("gp_"), lab.gallop("args", "emit-c")[1])
     check("tokens", has("println"), lab.gallop("args", "tokens")[1])
 
     # « test » et « check » lisent tous les fichiers du projet, pas ceux des projets qu'il contient.
@@ -584,21 +583,17 @@ def random_graph(lab, seed):
 
 
 def main():
-    arguments = [a for a in sys.argv[1:] if a != "--sanitize"]
+    arguments = sys.argv[1:]
     gallop = str(Path(arguments[0]).resolve())
     env = dict(os.environ, NO_COLOR="1")
-    isSanitizing = len(arguments) < len(sys.argv) - 1
     with tempfile.TemporaryDirectory(prefix="gallop-paquets-") as name:
         folder = Path(name).resolve()
-        if isSanitizing: # c'est ici gallop lui-même que l'on surveille
-            env["ASAN_OPTIONS"] = env.get("ASAN_OPTIONS", "") + ":detect_leaks=0:exitcode=99"
-            env["UBSAN_OPTIONS"] = "exitcode=99"
         parts = [new_tests, add_tests, graph_tests, trust_tests, update_tests, folder_tests, publish_tests, editor_tests, example_tests]
         with ThreadPoolExecutor(4) as pool:
             for job in [pool.submit(part, Lab(gallop, env, folder / part.__name__)) for part in parts]:
                 job.result()
             lab = Lab(gallop, env, folder / "hasard")
-            amount = int(arguments[1]) if len(arguments) > 1 else 10 if isSanitizing else 25
+            amount = int(arguments[1]) if len(arguments) > 1 else 25
             first = int(arguments[2]) if len(arguments) > 2 else 1
             for seed, (isGood, why) in zip(range(first, first + amount), pool.map(lambda s: random_graph(lab, s), range(first, first + amount))):
                 check(f"hasard {seed}", (True, ""), (isGood, "" if isGood else why))

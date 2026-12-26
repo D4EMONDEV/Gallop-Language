@@ -1,9 +1,11 @@
-// Le réseau. Ce fichier s'ajoute, avec runtime/gallop_net.h, à un programme qui utilise l'un de ces noms.
+// Le réseau. Ce fichier s'ajoute à un programme qui utilise l'un de ces noms. Ce qui suit est fait par runtime/engine/network : gp_net_connect y
+// devient netConnect.
 
-extern "gallop_net.h" link "dl" {
+extern "engine" {
     private class GpSocket;
     private method(string?) gp_net_error(s: GpSocket);
-    private method(GpSocket) gp_net_connect(host: string, port: int, isSecure: bool, timeout: double);
+    private method(GpSocket) gp_net_connect(host: string, port: int, timeout: double);
+    private method gp_net_secure(s: GpSocket, host: string);
     private method(GpSocket) gp_net_listen(host: string, port: int, isUdp: bool);
     private method(GpSocket) gp_net_accept(server: GpSocket);
     private method gp_net_close(s: GpSocket);
@@ -45,7 +47,7 @@ private method fail(message: string) {
     throw NetworkError { message: message };
 }
 
-// Une socket du C, rendue quand plus rien ne l'utilise.
+// Une socket du moteur, rendue quand plus rien ne l'utilise.
 private class Link {
     let socket: GpSocket;
 
@@ -54,7 +56,7 @@ private class Link {
         if (problem != null) { fail(problem); }
     }
 
-    // Ce que le C vient de lire ou de faire, s'il n'a pas échoué.
+    // Ce que le moteur vient de lire ou de faire, s'il n'a pas échoué.
     method(string?) text(text: string?) {
         check();
         return text;
@@ -134,7 +136,7 @@ class Server {
 
 // Se connecte à un programme qui attend sur ce port, sur cet ordinateur (« localhost ») ou sur un autre.
 method(Connection) connect(host: string, port: int) {
-    let link = Link { socket: gp_net_connect(host, port, false, PATIENCE) };
+    let link = Link { socket: gp_net_connect(host, port, PATIENCE) };
     link.check();
     return Connection(link);
 }
@@ -384,8 +386,12 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
     var text = body;
     let sent = headers.copy();
     for (let turn in 0..10) {
-        let link = Link { socket: gp_net_connect(address.host, address.port, address.isSecure, PATIENCE) };
+        let link = Link { socket: gp_net_connect(address.host, address.port, PATIENCE) };
         link.check();
+        if (address.isSecure) {
+            gp_net_secure(link.socket, address.host);
+            link.check();
+        }
         var head = "${action} ${address.target} HTTP/1.1\r\n";
         if (!hasHeader(sent, "host")) { head += "Host: ${address.site()}\r\n"; }
         if (!hasHeader(sent, "user-agent")) { head += "User-Agent: Gallop\r\n"; }

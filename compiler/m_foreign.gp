@@ -5,7 +5,7 @@
 // adresses, huit pour les nombres à virgule, le reste sur la pile. Une struct de 16 octets au plus voyage dans des registres, morceau par
 // morceau ; une plus grande, sur la pile. Les fonctions de Gallop suivent déjà les mêmes règles pour le reste.
 //
-// c_externs.gp fait la même chose en C, et les messages sont les mêmes.
+// Un bloc qui nomme un fichier .h ou .c passe aussi par ici : le compilateur C en fait une telle bibliothèque. Voir bridge.gp.
 import ast;
 import externs;
 import m_ir;
@@ -14,9 +14,11 @@ import m_writer;
 import type;
 import typed;
 
-// Les fonctions de la bibliothèque du C dont se sert le moteur, dans l'ordre de runtime/engine/libraries.gp ; puis celle qui lance un
-// programme.
-let NEEDED = ["dlopen", "dlsym", "dlerror", "exit", "fork", "fwrite", "fflush", "stdout", "__libc_start_main"];
+// Les fonctions de la bibliothèque du C dont se sert le moteur, dans l'ordre de runtime/engine/libraries.gp ; celles qu'il lui faut en plus
+// pour lancer des tâches ; puis celle qui lance un programme.
+let NEEDED = ["dlopen", "dlsym", "dlerror", "exit", "fork", "fwrite", "fflush", "stdout"];
+let NEEDED_BY_TASKS = ["pthread_create", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_setdetachstate"];
+let STARTER = "__libc_start_main";
 
 let RESULTS = 32;               // rax, rdx, xmm0 et xmm1, l'un après l'autre
 
@@ -202,6 +204,7 @@ class ForeignCode {
         match (base.shape) {
             Bool => return Got { r: r.applyNumber(Step.And, v, 0xFF) };
             Int => return Got { r: extended(v, writtenSize(ref) ?? 8) };
+            Char => return Got { r: extended(v, 4) };
             Float, Double => return Got { r: v };
             Struct => {     // l'adresse d'une struct, ou null
                 let at = w.slot(w.sizeOf(type));
@@ -319,8 +322,9 @@ class ForeignCode {
         let isValue = m.decl.isValue;
         let what = "« ${name} » ${if (isValue) "vaut" else "a renvoyé"} null, mais ${if (isValue) "son type" else "son résultat"} "
             + "est « ${typeName(type)} » ; écrivez « ${typeName(type)}? »";
-        let code = r.load(w.gen.linkOf(m));
-        if (isValue) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
+        let isBridged = !m.decl.header!.isShared();
+        let code = r.load(if (isBridged) w.gen.bridgeOf(w, w.gen.bridge.methods.indexOf(m)!) else w.gen.linkOf(m));
+        if (isValue && !isBridged) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
 
         let seats = Seats { };
         let lent: Lent?[] = [];
@@ -389,7 +393,15 @@ class ForeignCode {
                     store(element, null, Got { at: mine }, w.elementAt(copy, i, sizeInC(element, null)), "", where);
                 });
                 seats.add(copy, false);
+                if (!m.decl.header!.isShared()) { seats.add(count, false); }        // le pont en fait à son tour une copie : voir bridge.gp
                 return Lent { list: list, copy: copy, count: count, old: old };
+            }
+            Foreign => {
+                if (w.gen.hasTasks && !isNullable(type)) {
+                    w.panicIf(Test.Equal, got.r, r.number(0), () => w.run("panicLost", [w.literal(typeName(base))]));
+                }
+                seats.add(got.r, false);
+                return null;
             }
             else => {
                 seats.add(toC(type, ref, got, "« ${m.name()} »", where), isReal(type));

@@ -173,7 +173,7 @@ method(int) main(args: string[]) {
     }
     let fourth = computer("quatre", poor);
     r = fourth.run(["sh", installer]);
-    checks.check("sans compilateur C", r.code == 0 && r.out.contains("ne peut pas encore lancer") && r.out.contains("il manque un compilateur C"), r.out);
+    checks.check("sans compilateur C", r.code == 0 && r.out.contains("✓ un premier programme"), r.out);
 
     // Un dossier où l'on ne peut pas écrire, un fichier abîmé, un autre processeur, une commande qui manque.
     r = second.run(["sh", installer, "--prefix", "/proc/gallop"]);

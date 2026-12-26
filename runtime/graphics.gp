@@ -1,7 +1,7 @@
-// Fenêtres, dessins, images et sons. Ce fichier s'ajoute, avec runtime/gallop_draw.h et runtime/gallop_win.h, à un programme qui utilise
-// l'un de ces noms.
+// Fenêtres, dessins, images et sons. Ce fichier s'ajoute à un programme qui utilise l'un de ces noms. Ce qui suit est fait par
+// runtime/engine/graphics : gp_image_new y devient imageNew.
 
-extern "gallop_draw.h" link "dl", "m" {
+extern "engine" {
     private class GpImage;
     private method(string) gp_draw_problem();
     private method(GpImage?) gp_image_new(width: int, height: int);
@@ -26,7 +26,7 @@ extern "gallop_draw.h" link "dl", "m" {
     private method(double) gp_text_height(size: double, font: string?);
 }
 
-extern "gallop_win.h" {
+extern "engine" {
     private class GpWindow;
     private class GpSound;
     private method(GpWindow?) gp_window_open(canvas: GpImage, title: string);

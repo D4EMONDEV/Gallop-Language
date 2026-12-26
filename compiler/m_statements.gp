@@ -5,6 +5,7 @@ import m_ir;
 import m_layout;
 import m_program;
 import m_writer;
+import m_x64;
 import ownership;
 import source;
 import type;
@@ -35,6 +36,7 @@ class StatementWriter {
     method write(s: TypedStmt) {
         let mark = w.temps.length;
         let slots = w.markSlots();
+        w.line(s.span);
         match (s.kind) {
             Let(variable, value) => writeLet(variable, value!);
             Assign(target, op, value) => writeAssign(s, target, op, value);
@@ -62,7 +64,7 @@ class StatementWriter {
 
     method writeLet(x: Variable, value: Value) {
         if (!x.isVar && w.isLasting(value)) {
-            w.homes[x] = Home { got: w.settle(x.type, w.write(value, true), false) with { key: 0 } };
+            w.house(x, Home { got: w.settle(x.type, w.write(value, true), false) with { key: 0 } });
             return;
         }
         let got = if (x.isWeak) w.writeWeak(value) else w.writeOwned(value);
@@ -73,14 +75,14 @@ class StatementWriter {
         let box = newBox(x);
         let home = Home { got: Got { r: box }, isBox: true };
         w.storeTo(w.boxAt(home), got, x.type);
-        w.homes[x] = home;
+        w.house(x, home);
         w.locals.push(Kept { key: w.newKey(), got: home.got, type: x.type, isBox: true });
     }
 
     // Donne une place à la variable, qui détient désormais cette valeur.
     method declare(x: Variable, got: Got) {
         let home = w.settle(x.type, got, x.isVar || x.isChanged);
-        w.homes[x] = Home { got: home };
+        w.house(x, Home { got: home });
         w.track(home, x.type, x.isWeak);
     }
 
@@ -297,7 +299,7 @@ class StatementWriter {
         if (isChar(x.type)) {       // de U+D800 à U+DFFF, ce ne sont pas des caractères
             r.branchNumber(Test.Below, r.applyNumber(Step.Subtract, i, 0xD800), 0x800, next);
         }
-        w.homes[x] = Home { got: Got { r: i } };
+        w.house(x, Home { got: Got { r: i } });
         writeAll(body);
         r.place(next);
         if (isShort) {
@@ -349,7 +351,7 @@ class StatementWriter {
         if (isMap(type)) { writeEntry(x, second, type, list.r, i, top); }
         else {
             let item = second ?? x;
-            if (second != null) { w.homes[x] = Home { got: Got { r: r.copyOf(at) } }; }
+            if (second != null) { w.house(x, Home { got: Got { r: r.copyOf(at) } }); }
             if (isText(type)) {
                 let c = r.register();
                 r.loadTo(c, Spot { base: list.r, index: i, offset: TEXT_DATA }, 1);
@@ -365,7 +367,7 @@ class StatementWriter {
                 });
                 r.place(done);
                 if (at != i) { r.applyTo(at, Step.Add, at, r.number(1)); }
-                w.homes[item] = Home { got: Got { r: c } };
+                w.house(item, Home { got: Got { r: c } });
             } else {
                 let start = if (count != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA });
                 let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(item.type)), item.type);
@@ -383,7 +385,7 @@ class StatementWriter {
     // La variable d'un parcours : sa propre copie de l'élément, dont elle retient ce qu'il désigne.
     private method hold(x: Variable, got: Got) {
         let home = if (isBig(x.type)) w.settle(x.type, w.copied(got, x.type), false) else got;
-        w.homes[x] = Home { got: home };
+        w.house(x, Home { got: home });
         w.retain(x.type, home);
         w.track(home, x.type, false);
     }
@@ -510,6 +512,7 @@ class StatementWriter {
 
     private method(Shelter) enterRegion(region: Shelter) {
         w.scope = Nest { outer: w.scope, first: w.locals.length, region: region };
+        w.r.mark(MARK_OPEN, 0, NONE);
         return region;
     }
 
@@ -570,14 +573,16 @@ class StatementWriter {
         var hasAll = false;
         for (let h in handlers) {
             let type = h.variable.type;
-            hasAll = isAnyException(type);
+            let isAny = isAnyException(type);
+            hasAll = isAny && !w.gen.hasTasks;      // rien n'attrape l'arrêt d'une tâche
             let next = r.label();
-            if (!hasAll) { r.branch(Test.NotEqual, r.load(Spot { base: error, offset: 8 }), w.block(w.gen.errorType(type)), next); }
+            if (isAny && !hasAll) { r.branch(Test.Equal, error, w.block(w.gen.stoppedBlock()), next); }
+            else if (!hasAll) { r.branch(Test.NotEqual, r.load(Spot { base: error, offset: 8 }), w.block(w.gen.errorType(type)), next); }
             w.enter();
             r.storeNumber(w.gen.thrown(), 0, 8);
             w.track(Got { r: error }, w.gen.program.types.anyException, false);
             // Empruntée à l'erreur.
-            w.homes[h.variable] = Home { got: if (hasAll) Got { r: error } else w.loadFrom(Spot { base: error, offset: ERROR_VALUE }, type) };
+            w.house(h.variable, Home { got: if (isAny) Got { r: error } else w.loadFrom(Spot { base: error, offset: ERROR_VALUE }, type) });
             w.held.push(Held { variable: h.variable, error: error });
             writeAll(h.body);
             w.held.pop();

@@ -1,8 +1,8 @@
-// Cherche les adresses gardées trop longtemps par le moteur du code machine. Un texte ou un tableau qui grandit change de place de temps en
+// Cherche les adresses gardées trop longtemps par le moteur. Un texte ou un tableau qui grandit change de place de temps en
 // temps ; une méthode du moteur qui se sert ensuite de son ancienne adresse se trompe, mais seulement ce jour-là. Ici, tout change de place à
 // chaque ajout, et la place rendue est remplie de déchets : une telle faute se voit alors au premier programme.
 //
-// Ce moteur-là est écrit dans une copie du projet, le compilateur est construit avec lui, et fait passer tests/run.gp en code machine.
+// Ce moteur-là est écrit dans une copie du projet, le compilateur est construit avec lui, et fait passer tests/run.gp.
 //
 // usage : gallop run tests/moving.gp COMPILATEUR, depuis le dossier du projet
 import launch;
@@ -54,16 +54,16 @@ method(int) check(gallop: string, folder: string) {
     let names = listFolder(engine)!.filter(n => n.endsWith(".gp") && n != "machine.gp");
     let all = "${folder}/engine";
     writeFile(all, (["machine.gp"] + names).map(n => readFile("${engine}/${n}")!).join(""));
-    let text = Launch { command: [gallop, "run", "--native", "tools/embed.gp", all, "engineText"] }.run();
+    let text = Launch { command: [gallop, "run", "tools/embed.gp", all, "engineText"] }.run();
     writeFile("${folder}/compiler/engine.gp", text.out);
 
     // Construit deux fois : le second compilateur se sert lui-même de ce moteur.
     let first = "${folder}/first";
     let second = "${folder}/second";
     let source = "${folder}/compiler/gallop.gp";
-    for (let step in [[gallop, "build", "--native", source, "-o", first], [first, "build", "--native", source, "-o", second]]) {
+    for (let step in [[gallop, "build", source, "-o", first], [first, "build", source, "-o", second]]) {
         let built = Launch { command: step, isMixed: true }.run();
         if (built.code != 0) { println(built.out); return 1; }
     }
-    return runProgram(gallop, ["run", "${folder}/tests/run.gp", second, "--native"]) ?? 1;
+    return runProgram(gallop, ["run", "${folder}/tests/run.gp", second]) ?? 1;
 }

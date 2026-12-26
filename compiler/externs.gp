@@ -1,4 +1,4 @@
-// Ce qu'un programme échange avec une bibliothèque C, annoncé par un bloc « extern ». La traduction est dans c_externs.gp.
+// Ce qu'un programme échange avec une bibliothèque C, annoncé par un bloc « extern ». La traduction est dans m_foreign.gp et bridge.gp.
 import ast;
 import modules;
 import source;
@@ -160,10 +160,7 @@ method(string[]) linkOptions(modules: Module[]) {
     let options = ["-lm"];
     for (let m in modules) {
         for (let e in m.tree.externs) {
-            if (e.isShared()) {         // chargée quand le programme démarre
-                if (!options.contains("-ldl")) { options.push("-ldl"); }
-                continue;
-            }
+            if (m.isLibrary || e.isShared()) { continue; }      // chargée quand le programme démarre
             let added = e.libraries.map(l => "-l" + l.text);
             if (e.path != null) { added.push("-iquote."); }
             for (let option in added) { if (!options.contains(option)) { options.push(option); } }

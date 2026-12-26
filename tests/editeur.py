@@ -6,7 +6,7 @@
   3. chaque nom des programmes corrects : l'éditeur doit savoir ce qu'il est, et où il est déclaré
   4. chaque nom des exemples, effacé : l'éditeur doit le proposer
   5. des programmes abîmés au hasard, comme pendant la frappe : le serveur doit répondre à tout sans s'arrêter
-  6. des noms choisis au hasard, renommés : le programme traduit en C doit rester le même
+  6. des noms choisis au hasard, renommés : l'arbre typé du programme doit rester le même
   7. ce que l'éditeur écrit lui-même : une ligne effacée au hasard doit revenir par une correction, un fichier déplacé rester
      importé, et les types affichés pouvoir s'écrire, sans que le programme change
   8. l'extension VS Code : ses couleurs connaissent les mots-clés du compilateur, ses morceaux de code se lisent, et elle
@@ -14,7 +14,7 @@
 
 Le serveur ne doit rien oublier de libérer : il est construit ici avec --leak-check.
 
-Usage : editeur.py GALLOP [--sanitize] [nombre de programmes abîmés] [graine]
+Usage : editeur.py GALLOP [nombre de programmes abîmés] [graine]
 """
 import difflib
 import json
@@ -33,15 +33,12 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-args = [a for a in sys.argv[1:] if a != "--sanitize"]
+args = sys.argv[1:]
 gallop = str(Path(args[0]).resolve())
 count = int(args[1]) if len(args) > 1 else 400
 seed = int(args[2]) if len(args) > 2 else 1
 env = dict(os.environ, NO_COLOR="1", LC_ALL="C.UTF-8")
-if "--sanitize" in sys.argv:
-    env["GALLOP_CFLAGS"] = "-g -fsanitize=address,undefined -fno-sanitize-recover=all"
-    env["ASAN_OPTIONS"] = "quarantine_size_mb=16:malloc_context_size=5"     # sinon, 3 Go pour chaque serveur
-TIMEOUT = 60 if "--sanitize" in sys.argv else 20
+TIMEOUT = 20
 WORKERS = min(8, os.cpu_count() or 1)
 WORD = re.compile(r"[^\W\d]\w*")
 
@@ -715,16 +712,9 @@ def damaged_programs(server, first, amount, files):
 
 # --- 6. Renommer au hasard ---------------------------------------------------------------
 
-def in_c(name, form):
-    """Comment ce nom s'écrit dans le programme traduit, où ses accents ont une autre forme."""
-    return "".join(c if c.isascii() else "".join(form % b for b in c.encode()) for c in name)
-
-
 def without(text, new, old):
-    """Ce programme en C, où l'un des deux noms prend la place de l'autre. Deux types du même nom s'affichent avec leur fichier."""
+    """L'arbre d'un programme, où l'un des deux noms prend la place de l'autre. Deux types du même nom s'affichent avec leur fichier."""
     text = re.sub(r" \((Gallop|[\w/\\]+\.gp)\)", "", text)
-    for form in ("u%02x", "\\%03o"):
-        text = text.replace(in_c(new, form), old).replace(in_c(old, form), old)
     return text.replace(new, old)
 
 
@@ -750,12 +740,16 @@ class Copy:
         self.folder = Path(folder)
         for name in ("examples", "tests/ok", "compiler"):
             shutil.copytree(ROOT / name, self.folder / name, ignore=shutil.ignore_patterns("*.out", ".*"))
+        for path in self.folder.rglob("*.gp"):      # Python lit et écrit ces textes sans leurs \r, que l'arbre compte
+            if b"\r\n" in path.read_bytes():
+                path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
         self.known = {}
 
     def translated(self, path):
-        """Ce programme traduit en C, ou None s'il n'est pas correct."""
-        result = subprocess.run([gallop, "emit-c", str(path)], env=env, capture_output=True, timeout=TIMEOUT)
-        return result.stdout.decode() if result.returncode == 0 else None
+        """Ce programme avec tous ses types, et l'endroit où chaque nom est déclaré ; None s'il n'est pas correct."""
+        result = subprocess.run([gallop, "types", str(path)], env=env, capture_output=True, timeout=TIMEOUT)
+        # Ce que le langage fournit se voit d'un fichier qui ne donne pas le même nom à autre chose.
+        return re.sub(r"(?m)^  voit .* de Gallop\n", "", result.stdout.decode()) if result.returncode == 0 else None
 
     def before(self, path):
         if path not in self.known:
@@ -799,11 +793,6 @@ class Copy:
         return [main] + [p for p in (self.imported(main, name) for name in asked) if p]
 
 
-def parts_of(program):
-    """Les parties du langage que ce programme emporte : elles viennent dès que l'un de ses mots y ressemble."""
-    return {x for x in ("gp_struct_DateTime", "#define GP_TASKS\n", "#define GP_JSON_DEPTH ", " gp_net_fill(", " gp_shape_fill(") if x in program}
-
-
 def random_renames(server, first, amount):
     done = 0
     with tempfile.TemporaryDirectory(prefix="gallop-noms-") as folder:
@@ -819,11 +808,11 @@ def random_renames(server, first, amount):
                 continue
             row, column, old = rnd.choice(names)
             at = place(text, starts_of(text)[int(row) - 1] + int(column) - 1)
-            size = lambda n: (len(n), len(n.encode()))      # le même, pour que rien d'autre ne bouge dans le programme traduit
+            size = lambda n: (len(n), len(n.encode()))      # le même, pour que rien d'autre ne bouge dans l'arbre
             others = sorted({n for _, _, n in names if size(n) == size(old) and n not in (old, "_")})
             is_fresh = not others or rnd.random() < 0.5
             new = "".join(rnd.choice(FRESH if c.isascii() else ACCENTS) for c in old) if is_fresh else rnd.choice(others)
-            if new == old or old.startswith("gp_"):     # en C, un tel nom en prend un autre
+            if new == old or old.startswith("gp_"):
                 continue
             where = f"{seed}:{number} {path.relative_to(folder)}:{row}:{column} {old} -> {new}"
             uri = uri_of(path)
@@ -850,8 +839,6 @@ def random_renames(server, first, amount):
             for program in [main] + rnd.sample(mains, len(mains)):
                 if program == main or program in texts:
                     before, after = copy.before(program), copy.after(program, texts)
-                    if after and parts_of(before) != parts_of(after):
-                        break       # le programme n'emporte plus la partie du langage qu'un de ses noms rappelait
                     is_same = after is not None and without(before, new, old) == without(after, new, old)
                     if problem and not is_same:
                         break       # le refus est justifié
@@ -1007,8 +994,8 @@ def moved_file(e, rnd, copy, main, path, uri, text):
     after = copy.after(main, texts, {path: new})
     e.open(uri, text)
     old_name, new_name = (str(p.relative_to(root)) for p in (path, new))
-    same = after and without(without(after, new_name, old_name), in_c(new_name, "\\%03o"), old_name)
-    assert same and same == without(without(before, new_name, old_name), in_c(new_name, "\\%03o"), old_name), f"vers {new_name} : {main.name} n'a plus le même sens"
+    plain = lambda text: without(re.sub(r"(?m), module .*$", "", text), new_name, old_name)
+    assert after and plain(after) == plain(before), f"vers {new_name} : {main.name} n'a plus le même sens"
     return 1
 
 

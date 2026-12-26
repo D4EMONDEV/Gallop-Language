@@ -1,6 +1,6 @@
 // Les vrais programmes du dossier applications/, sans écran.
 //
-// usage : gallop run tests/applications.gp COMPILATEUR [--sanitize] [--ecrire]
+// usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
 //   1. chaque projet : gallop check, puis gallop test
 //   2. tests/applications/budget.gp et photos.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
@@ -75,7 +75,7 @@ method(bool) hasLibraries() {
 method(int) main(args: string[]) {
     let words = args.filter(a => !a.startsWith("--"));
     if (words.length == 0) {
-        eprintln("usage : gallop run tests/applications.gp compilateur [--sanitize] [--ecrire]");
+        eprintln("usage : gallop run tests/applications.gp compilateur [--ecrire]");
         return 2;
     }
     if (!hasLibraries()) {
@@ -89,13 +89,7 @@ method(int) main(args: string[]) {
         "NO_COLOR=1", "LC_ALL=C.UTF-8", "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_FILE_DIALOG_DRIVER=zenity",
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/absent", "PATH=${folder}/faux:${getEnv("PATH") ?? ""}", "REPONSE=${folder}/reponse.txt", "CORBEILLE=${folder}/corbeille"
     ];
-    let options = ["--debug"];
-    if (args.contains("--sanitize")) {
-        settings.push("GALLOP_CFLAGS=-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all");
-        settings.push("ASAN_OPTIONS=${getEnv("ASAN_OPTIONS") ?? ""}:detect_leaks=0");
-    } else {
-        options.push("--leak-check");
-    }
+    let options = ["--leak-check"];
     // Les réglages de l'utilisateur ne comptent pas.
     for (let name in ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "XDG_CURRENT_DESKTOP"]) {
         settings.insert(0, name);
@@ -124,7 +118,7 @@ method(int) main(args: string[]) {
         createFolder(scene);
         writeFile("${scene}/gallop.toml", SCENE);
         copyFile("tests/applications/${name}.gp", "${scene}/main.gp");
-        for (let f in ["pousse.gp", "pousse.c"]) { copyFile("tests/fenetre/${f}", "${scene}/${f}"); }
+        copyFile("tests/fenetre/pousse.gp", "${scene}/pousse.gp");
         writeFile("${folder}/reponse.txt", "");
         checks.ended("la séance de ${name} se construit", "", build("${folder}/joue-${name}", scene));
         let played = run(["${folder}/joue-${name}", scene], folder);

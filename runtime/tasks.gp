@@ -1,9 +1,9 @@
-// Les tâches. Ce fichier s'ajoute, avec runtime/gallop_task.h, à un programme qui utilise l'un de ces noms.
+// Les tâches. Ce fichier s'ajoute à un programme qui utilise l'un de ces noms. Ce qui suit est fait par runtime/engine/tasks.gp : gp_task_start y
+// devient taskStart.
 //
-// Le compilateur donne à deux fonctions un sens qu'elles n'ont qu'ici : gp_give(x) passe un objet au C, qui en devient
-// propriétaire, et gp_take<T>(objet) le reprend.
+// Le compilateur donne à deux fonctions un sens qu'elles n'ont qu'ici : gp_give(x) passe un objet au moteur, qui en devient propriétaire, et gp_take<T>(objet) le reprend.
 
-extern "gallop_task.h" link "pthread" {
+extern "engine" {
     private class GpObject;
     private class GpTask;
     private class GpChannel;

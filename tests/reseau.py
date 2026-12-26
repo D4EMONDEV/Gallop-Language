@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Le réseau : tests/reseau/client.gp face à un faux site, bien élevé ou non, puis un vrai client face à tests/reseau/serveur.gp.
 
-usage : tests/reseau.py ./gallop [--sanitize]
+usage : tests/reseau.py ./gallop [--debug]
 
 Tout se passe sur cet ordinateur : rien ne sort vers Internet.
 """
@@ -460,18 +460,16 @@ def server_tests(program, env, folder):
 
 
 def main():
-    arguments = [a for a in sys.argv[1:] if a != "--sanitize"]
+    arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
+    options = [a for a in sys.argv[1:] if a.startswith("--")]
     gallop = str(Path(arguments[0]).resolve())
     env = dict(os.environ, NO_COLOR="1")
     for name in "http_proxy", "https_proxy", "SSL_CERT_DIR", "SSL_CERT_FILE":
         env.pop(name, None)
-    if len(arguments) < len(sys.argv) - 1:
-        env["GALLOP_CFLAGS"] = "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
-        env["ASAN_OPTIONS"] = env.get("ASAN_OPTIONS", "") + ":detect_leaks=0"
     with tempfile.TemporaryDirectory(prefix="gallop-reseau-") as name:
         folder = Path(name)
         for program in "client", "serveur":
-            subprocess.run([gallop, "build", "--debug", f"tests/reseau/{program}.gp", "-o", str(folder / program)], cwd=ROOT, env=env, check=True)
+            subprocess.run([gallop, "build", *options, f"tests/reseau/{program}.gp", "-o", str(folder / program)], cwd=ROOT, env=env, check=True)
         if shutil.which("openssl"):
             client_tests(str(folder / "client"), env, folder)
         else:

@@ -4,7 +4,6 @@
 // Une fonction qui lit reçoit l'endroit où ranger la valeur, déjà rempli de zéros. Après une erreur, ce qui s'y trouve peut toujours être
 // relâché, même incomplet : c'est celui qui l'a demandée qui s'en charge.
 import ast;
-import c_json;
 import declarations;
 import json_types;
 import m_builtins;
@@ -542,4 +541,16 @@ class JsonCode {
         });
         finish(here, BRACE);
     }
+}
+
+let MAX_CHOICES = 8;    // cas d'un enum cités dans un message
+
+// Les cas de cet enum, tels qu'ils s'écrivent en JSON : "Vide" ou {"Rond": { }}.
+method(string) choicesOf(type: Type) {
+    let cases = type.symbol!.cases;
+    let all = cases.slice(0, min(cases.length, MAX_CHOICES))
+        .map(c => if (c.fields.length > 0) "{\"${c.name.text}\": { }}" else "\"${c.name.text}\"");
+    if (cases.length > MAX_CHOICES) { return "${all.join(", ")}..."; }
+    let last = all.pop();
+    return if (all.length > 0) "${all.join(", ")} ou ${last}" else last;
 }

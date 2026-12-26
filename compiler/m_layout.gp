@@ -16,11 +16,12 @@ let ERROR_WHERE = 16; let ERROR_VALUE = 24;
 // Un dictionnaire : ses entrées se suivent dans trois tableaux (clés, valeurs, et un résumé de chaque clé, 0 si elle est supprimée). Un
 // quatrième donne la place d'une entrée d'après ce résumé.
 let MAP_LENGTH = 16; let MAP_USED = 24; let MAP_ROOM = 32; let MAP_FIRST = 40; let MAP_KEYS = 48; let MAP_VALUES = 56;
-let MAP_HASHES = 64; let MAP_TABLE = 72; let MAP_MASK = 80; let MAP_WALKERS = 88; let MAP_KEY_SIZE = 96; let MAP_VALUE_SIZE = 104;
+let MAP_HASHES = 64; let MAP_TABLE = 72; let MAP_MASK = 80; let MAP_WALKERS = 88; let MAP_KEY_SIZE = 96; let MAP_VALUE_SIZE = 104; let MAP_SIZE = 112;
 
 // La description d'un type, vers laquelle pointe chaque objet.
 let TYPE_NAME = 0; let TYPE_DROP = 8; let TYPE_LIVE = 16; let TYPE_NUMBER = 24; let TYPE_DESTRUCTOR = 32; let TYPE_WHERE = 40;
 let TYPE_PARENT = 48; let TYPE_DROP_PART = 56; let TYPE_FINISH_PART = 64; let TYPE_TWIN = 72; let TYPE_SHOW = 80; let TYPE_SIZE = 88;
+let TYPE_COPY = 96; let TYPE_ITEM = 104; let TYPE_DEEP = 112;     // seulement dans un programme qui lance des tâches : voir m_copies.gp
 
 class Layout {
     let offsets: int[] = [];    // de chaque champ

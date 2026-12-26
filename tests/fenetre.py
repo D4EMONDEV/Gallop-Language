@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Les fenêtres, les images, les textes et les sons, sans écran ni haut-parleur.
 
-usage : tests/fenetre.py ./gallop [--sanitize] [--ecrire]
+usage : tests/fenetre.py ./gallop [--debug] [--ecrire]
 
-  1. tests/fenetre/fenetres.gp, où pousse.c joue le rôle de l'utilisateur ; la sortie attendue est fenetres.txt (--ecrire la refait)
+  1. tests/fenetre/fenetres.gp, où pousse.gp joue le rôle de l'utilisateur ; la sortie attendue est fenetres.txt (--ecrire la refait)
   2. tests/fenetre/fichiers.gp : des images, des sons et des polices fabriqués ici, corrects ou abîmés
 
 Le dessin lui-même se vérifie au pixel près dans tests/ok/dessin.gp.
@@ -186,7 +186,7 @@ def font(wide=False, long=False, damage=""):
 
 
 
-def text_tests(ask, folder, sanitize):
+def text_tests(ask, folder):
     shown = None
     for wide in False, True:
         for long in False, True:
@@ -220,7 +220,7 @@ def text_tests(ask, folder, sanitize):
     check("police habituelle", "true true true\ntrue true\n", ask("habituelle"))
     dice = random.Random(3)
     system = [p for p in map(Path, ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf")) if p.exists()]
-    for turn in range(4 if sanitize else 8):
+    for turn in range(8):
         names = []
         for i in range(30):
             data = bytearray(system[0].read_bytes() if system and i % 10 == 0 else font(i % 2, i % 3 == 0))
@@ -253,9 +253,9 @@ def sound_tests(ask, folder):
     check("son absent", "panne : impossible de lire le son « /absent.wav » : ce fichier n'existe pas\n", ask("son", "/absent.wav", SDL_AUDIO_DRIVER="dummy"))
 
 
-def task_tests(gallop, env, folder):
+def task_tests(build, env, folder):
     """Un son sert à plusieurs tâches ; une fenêtre reste au programme principal."""
-    subprocess.run([gallop, "build", "tests/fenetre/taches.gp", "-o", str(folder / "taches")], cwd=ROOT, env=env, check=True)
+    subprocess.run([*build, "tests/fenetre/taches.gp", "-o", str(folder / "taches")], cwd=ROOT, env=env, check=True)
     env = env | {"SDL_AUDIO_DRIVER": "dummy", "SDL_VIDEO_DRIVER": "dummy"}
     ask = lambda *a: subprocess.run([str(folder / "taches"), *a], env=env, capture_output=True, text=True, timeout=60)
     p = ask("sons", str(folder / "bip.wav"))
@@ -317,21 +317,23 @@ printf '%s\\n' "$R"
           + [["--file-selection", "--separator=", "--directory"]] * 2 + [["--file-selection", "--separator="]], lines)
 
 
-def missing_tests(gallop, env, folder):
-    """Sur un ordinateur où ces bibliothèques manquent : leurs noms sont changés dans le C."""
-    code = subprocess.run([gallop, "emit-c", "tests/fenetre/fichiers.gp"], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout
-    for name in "libSDL3.", "libpng16.", "libgdk_pixbuf", "/share/fonts", "Sans.ttf", "Regular.ttf":
-        assert name in code, name
-        code = code.replace(name, "absent")
-    (folder / "absent.c").write_text(code)
-    subprocess.run([env.get("GALLOP_CC", "cc"), "-std=gnu17", "-fwrapv", "-w", str(folder / "absent.c"), "-o", str(folder / "absent"), "-lm", "-ldl"], check=True)
+def missing_tests(env, folder):
+    """Sur un ordinateur où ces bibliothèques manquent : leurs noms sont changés dans l'exécutable."""
+    names = "libSDL3.", "libpng16.", "libgdk_pixbuf", "/share/fonts", "Sans.ttf", "Regular.ttf"
+    code = (folder / "fichiers").read_bytes()
+    for name in names:
+        assert name.encode() in code, name
+        code = code.replace(name.encode(), b"absent".ljust(len(name), b"_"))
+    (folder / "absent").write_bytes(code)
+    (folder / "absent").chmod(0o755)
+    (folder / "absent.txt").write_text("bonjour")
     empty = env | {"HOME": str(folder)}
     (folder / "a.png").write_bytes(png(1, 1, 2, 8, [bytes(3)]))
     for arguments, wanted in {
         ("fenetre",): "les fenêtres et les sons demandent SDL3, qui n'est pas installée (sudo apt install libsdl3-0)",
         ("son", "/absent.wav"): "les fenêtres et les sons demandent SDL3, qui n'est pas installée (sudo apt install libsdl3-0)",
         ("image", str(folder / "a.png")): "les images .png demandent libpng, qui n'est pas installée (sudo apt install libpng16-16)",
-        ("image", str(folder / "absent.c")): f"« {folder}/absent.c » : seules les images .png se lisent sans gdk-pixbuf (sudo apt install libgdk-pixbuf-2.0-0)",
+        ("image", str(folder / "absent.txt")): f"« {folder}/absent.txt » : seules les images .png se lisent sans gdk-pixbuf (sudo apt install libgdk-pixbuf-2.0-0)",
         ("habituelle",): "aucune police trouvée pour écrire du texte (sudo apt install fonts-dejavu-core)",
     }.items():
         r = subprocess.run([str(folder / "absent"), *arguments], env=empty, capture_output=True, text=True, timeout=60)
@@ -340,15 +342,9 @@ def missing_tests(gallop, env, folder):
 
 def main():
     arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
-    sanitize = "--sanitize" in sys.argv
     gallop = str(Path(arguments[0]).resolve())
     env = {k: v for k, v in os.environ.items() if not k.startswith("SDL_")} | {"NO_COLOR": "1", "LC_ALL": "C.UTF-8", "SDL_VIDEO_DRIVER": "dummy"}
-    build = [gallop, "build", "--debug"]
-    if sanitize:
-        env["GALLOP_CFLAGS"] = "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
-        env["ASAN_OPTIONS"] = env.get("ASAN_OPTIONS", "") + ":detect_leaks=0"
-    else:
-        build.append("--leak-check")
+    build = [gallop, "build", "--leak-check"] + (["--debug"] if "--debug" in sys.argv else [])
     missing = [name for name in ("libSDL3.so.0", "libpng16.so.16") if not has(name)]
     if missing:
         print(f"{', '.join(missing)} manque sur cet ordinateur : les fenêtres ne sont pas vérifiées")
@@ -374,13 +370,12 @@ def main():
         check("sans écran", re.compile("panne : impossible d'ouvrir une fenêtre : .+ ; ce programme a-t-il un écran \\?\n"), r.stdout + r.stderr)
         choice_tests(env, folder)
         image_tests(ask, folder)
-        text_tests(ask, folder, sanitize)
+        text_tests(ask, folder)
         sound_tests(ask, folder)
-        task_tests(gallop, env, folder)
+        task_tests([gallop, "build"], env, folder)
         ask.env = env
-        if not sanitize:
-            memory_test(ask, folder)
-            missing_tests(gallop, env, folder)
+        memory_test(ask, folder)
+        missing_tests(env, folder)
     print(f"fenêtres : {count - len(failures)}/{count} vérifications")
     sys.exit(1 if failures else 0)
 

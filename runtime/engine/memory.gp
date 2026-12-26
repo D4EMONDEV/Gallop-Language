@@ -2,9 +2,16 @@
 // Chaque objet prend une place dont la taille est l'une de celles-ci : de 16 en 16 octets jusqu'à 256, puis quatre tailles par
 // doublement. Rendue, une place attend le prochain objet de cette taille. Au-delà d'un mégaoctet, chaque place vient de Linux, et lui est
 // rendue.
+//
+// Avec des tâches, chaque fil a ses propres places libres, et n'attend donc personne. Mais celles que l'un rend sont parfois celles qu'un
+// autre a prises, comme les messages d'un canal : dès qu'il en a une poignée d'avance, il la passe à tous, et celui qui en manque la prend.
 
 private let LAST_KEPT = 64;                 // la dernière sorte de place que l'on garde : un mégaoctet
+private let FIRST_CHUNK = 65536;
 private let LAST_CHUNK = 4_194_304;
+// Dans room() : combien de places libres a la poignée en cours, pour chaque taille, puis celle qu'il garde d'avance.
+private let COUNTS = 2048;
+private let SPARES = 2600;
 
 private method(int) kindOf(size: int) {
     if (size <= 256) { return (size + 15) >> 4; }
@@ -28,7 +35,16 @@ private method(int) take(size: int) {
     return takeKind(kindOf(size));
 }
 
+// Il y a presque toujours une place libre de cette sorte : la prendre ne demande que deux lectures et une écriture.
 private method(int) takeKind(kind: int) {
+    let at = if (kind > LAST_KEPT || isCounting()) 0 else peek(room() + kind * 8);
+    if (at == 0) { return takeSlowly(kind); }
+    poke(room() + kind * 8, peek(at));
+    if (hasTasks()) { poke(room() + COUNTS + kind * 8, peek(room() + COUNTS + kind * 8) - 1); }
+    return at;
+}
+
+private method(int) takeSlowly(kind: int) {
     if (isCounting()) {
         let at = findPlace(kind);
         fillBytes(at, 0xDB, sizeOfKind(kind));
@@ -40,16 +56,90 @@ private method(int) takeKind(kind: int) {
 private method(int) findPlace(kind: int) {
     if (kind > LAST_KEPT) { return mapPages(sizeOfKind(kind)); }
     let at = peek(room() + kind * 8);
+    if (at == 0) {
+        if (hasTasks()) { return takeHandful(kind); }
+        return openRoom(kind);
+    }
+    poke(room() + kind * 8, peek(at));
+    if (hasTasks()) { poke(room() + COUNTS + kind * 8, peek(room() + COUNTS + kind * 8) - 1); }
+    return at;
+}
+
+private method(int) handful(kind: int) { return if (kind <= 16) 128 else 8; }
+
+private method(int) takeHandful(kind: int) {
+    var at = peek(room() + SPARES + kind * 8);
+    var count = handful(kind);
+    if (at != 0) { poke(room() + SPARES + kind * 8, 0); }
+    else if (peek(common() + POOLS + kind * 8) != 0) {
+        lock(MEMORY);
+        at = peek(common() + POOLS + kind * 8);
+        if (at != 0) {
+            let next = peek(at + 8);
+            poke(common() + POOLS + kind * 8, next & 0xFFFFFFFFFFFF);
+            count = next >>> 48;
+        }
+        unlock(MEMORY);
+    }
     if (at == 0) { return openRoom(kind); }
     poke(room() + kind * 8, peek(at));
+    poke(room() + COUNTS + kind * 8, count - 1);
     return at;
+}
+
+// La première place d'une poignée dit où est la poignée suivante, et combien elle-même en a.
+private method shareHandful(kind: int, at: int, count: int) {
+    lock(MEMORY);
+    poke(at + 8, count << 48 | peek(common() + POOLS + kind * 8));
+    poke(common() + POOLS + kind * 8, at);
+    unlock(MEMORY);
+}
+
+private method noteGiven(kind: int) {
+    let count = peek(room() + COUNTS + kind * 8) + 1;
+    poke(room() + COUNTS + kind * 8, count);
+    if (count >= handful(kind)) { passHandful(kind, count); }
+}
+private method passHandful(kind: int, count: int) {
+    let spare = peek(room() + SPARES + kind * 8);
+    if (spare != 0) { shareHandful(kind, spare, count); }
+    poke(room() + SPARES + kind * 8, peek(room() + kind * 8));
+    poke(room() + kind * 8, 0);
+    poke(room() + COUNTS + kind * 8, 0);
+}
+
+// Rend ce que ce fil gardait pour aller plus vite, comme les polices déjà lues.
+private method endCaches() {
+    if (Engine.lastly != 0) { callWith(Engine.lastly, 0); }
+    Engine.lastly = 0;
+}
+
+// Ce fil disparaît : tout ce qu'il gardait sert aux autres.
+private method leaveMemory() {
+    endCaches();
+    if (Engine.textRoom != 0) { give(Engine.text, Engine.textRoom); }
+    if (Engine.waitingRoom != 0) { give(Engine.waiting, Engine.waitingRoom * 8); }
+    if (Engine.shownRoom != 0) { give(Engine.shown, Engine.shownRoom * 8); }
+    if (Engine.numbers != 0) { give(Engine.numbers, 3 * BIG_ROOM); }
+    for (let kind in 1..LAST_KEPT) {
+        let count = peek(room() + COUNTS + kind * 8);
+        if (count > 0) { shareHandful(kind, peek(room() + kind * 8), count); }
+        let spare = peek(room() + SPARES + kind * 8);
+        if (spare != 0) { shareHandful(kind, spare, handful(kind)); }
+    }
+    if (Engine.chunkEnd - Engine.chunk < 16) { return; }
+    lock(MEMORY);
+    poke(Engine.chunk, Shared.chunks);
+    poke(Engine.chunk + 8, Engine.chunkEnd);
+    Shared.chunks = Engine.chunk;
+    unlock(MEMORY);
 }
 
 // Une place qui n'a encore servi à personne.
 private method(int) openRoom(kind: int) {
     let size = sizeOfKind(kind);
     var left = Engine.chunkEnd - Engine.chunk;
-    if (left < size) {
+    while (left < size) {
         while (left >= 16) {        // ce qui reste servira à des objets plus petits
             var smaller = kindOf(left);
             if (sizeOfKind(smaller) > left) { smaller--; }
@@ -57,21 +147,46 @@ private method(int) openRoom(kind: int) {
             Engine.chunk += sizeOfKind(smaller);
             left -= sizeOfKind(smaller);
         }
-        if (size > Engine.chunkSize / 4) { return mapPages(size); }
-        Engine.chunk = mapPages(Engine.chunkSize);
-        Engine.chunkEnd = Engine.chunk + Engine.chunkSize;
-        if (Engine.chunkSize < LAST_CHUNK) { Engine.chunkSize *= 2; }
+        let wanted = max(2 * Engine.chunkSize, FIRST_CHUNK);
+        if (size > wanted / 4) { return mapPages(size); }
+        openChunk(min(wanted, LAST_CHUNK));
+        left = Engine.chunkEnd - Engine.chunk;
     }
     let at = Engine.chunk;
     Engine.chunk += size;
     return at;
 }
 
+private method openChunk(size: int) {
+    if (hasTasks() && Shared.chunks != 0) {
+        lock(MEMORY);
+        let at = Shared.chunks;
+        if (at != 0) {
+            Shared.chunks = peek(at);
+            Engine.chunk = at;
+            Engine.chunkEnd = peek(at + 8);
+        }
+        unlock(MEMORY);
+        if (at != 0) { return; }
+    }
+    Engine.chunk = mapPages(size);
+    Engine.chunkEnd = Engine.chunk + size;
+    Engine.chunkSize = size;
+}
+
 private method giveKind(at: int, kind: int) {
+    if (kind > LAST_KEPT || isCounting()) { giveSlowly(at, kind); return; }
+    keepPlace(at, kind);
+}
+private method giveSlowly(at: int, kind: int) {
     if (isCounting()) { fillBytes(at, 0xDB, sizeOfKind(kind)); }        // --leak-check : s'en servir encore se verra
     if (kind > LAST_KEPT) { system(11, at, sizeOfKind(kind), 0); return; }      // munmap
+    keepPlace(at, kind);
+}
+private method keepPlace(at: int, kind: int) {
     poke(at, peek(room() + kind * 8));
     poke(room() + kind * 8, at);
+    if (hasTasks()) { noteGiven(kind); }
 }
 
 private method give(at: int, size: int) { giveKind(at, kindOf(size)); }
@@ -150,14 +265,24 @@ private let DYING = 0x70000000;
 private let MAX_DEPTH = 256;
 private let MAX_DESTRUCTORS = 32;
 
-private method(int) newObject(size: int, type: int) {
-    if (isCounting()) { poke(type + 16, peek(type + 16) + 1); }
-    let kind = kindOf(size);
+private method(int) newObject(size: int, type: int) { return newOfKind(kindOf(size), type); }
+
+private method(int) newOfKind(kind: int, type: int) {
+    if (isCounting()) { countObject(type, 1); }
     let at = takeKind(kind);
     poke(at, 1 | (ONE_WEAK + kind) << 32);
     poke(at + 8, type);
     return at;
 }
+
+// --leak-check : combien d'objets de ce type existent.
+private method countObject(type: int, n: int) {
+    if (hasTasks()) { addTogether(type + 16, n); return; }
+    poke(type + 16, peek(type + 16) + n);
+}
+
+// Avec des tâches, le compteur de ce qui fait partie de l'exécutable, comme un texte écrit dans le programme, est négatif et ne change pas.
+private method(bool) isUntouched(o: int) { return peek4(o) >>> 31 != 0; }
 
 private method weakRetain(o: int) {
     if (o != 0 && peek4(o + 4) < MANY_WEAK) { poke4(o + 4, peek4(o + 4) + ONE_WEAK); }
@@ -182,6 +307,7 @@ private method(int) weakLoad(o: int) {
 
 private method release(o: int) {
     if (o == 0) { return; }
+    if (hasTasks() && isUntouched(o)) { return; }
     let count = peek4(o) - 1;
     poke4(o, count);
     if (count == 0) { destroy(o); }
@@ -191,7 +317,7 @@ private method release(o: int) {
 // objets attendent leur tour.
 private method destroy(o: int) {
     let type = peek(o + 8);
-    if (isCounting()) { poke(type + 16, peek(type + 16) - 1); }
+    if (isCounting()) { countObject(type, -1); }
     if (peek(type + 8) == 0 && peek(type + 32) == 0) { weakRelease(o); return; }
     if (Engine.depth >= MAX_DEPTH) { wait(o, Engine.waitingLength); return; }
     dropNow(o);
@@ -229,10 +355,7 @@ private method dropNow(o: int) {
 private method(string) nameOfType(type: int) { return sharedText(peek(type)); }
 
 // Un texte que quelqu'un d'autre garde.
-private method(string) sharedText(text: int) {
-    poke4(text, peek4(text) + 1);
-    return textAt(text);
-}
+private method(string) sharedText(text: int) { return textAt(again(text)); }
 
 // Un destructeur est du code comme un autre : ce qu'il relâche doit disparaître aussitôt, même si l'on est déjà loin dans une liste
 // chaînée. La profondeur repart donc de 0, sauf si trop de destructeurs se lancent l'un l'autre ; ce qu'il met alors en attente est
@@ -276,7 +399,7 @@ private method abandon(o: int) {
     poke4(o, count);
     if (count != 0) { return; }
     let type = peek(o + 8);
-    if (isCounting()) { poke(type + 16, peek(type + 16) - 1); }
+    if (isCounting()) { countObject(type, -1); }
     if (peek(type + 8) != 0) { callWith(peek(type + 8), o); }
     weakRelease(o);
 }
@@ -304,9 +427,8 @@ private method finishParts(o: int) {
 // qu'une fois complet : aucune méthode de Chien ne voit donc un champ qui n'a pas encore sa valeur.
 private method become(o: int, type: int) {
     if (isCounting()) {
-        let old = peek(o + 8);
-        poke(old + 16, peek(old + 16) - 1);
-        poke(type + 16, peek(type + 16) + 1);
+        countObject(peek(o + 8), -1);
+        countObject(type, 1);
     }
     poke(o + 8, type);
 }
@@ -326,8 +448,7 @@ private method undo(o: int, full: int, done: int) {
         release(o);
         return;
     }
-    let last = peek(o + 8);
-    if (isCounting()) { poke(last + 16, peek(last + 16) - 1); }
+    if (isCounting()) { countObject(peek(o + 8), -1); }
     weakRelease(o);
 }
 

@@ -22,10 +22,16 @@ class Selector {
     let m: Machine;
     let r: Routine;
     let al: Allocator;
+    let blocks: DataBlock[];
     private let slotPlaces: int[] = [];     // où commence chaque emplacement, depuis rsp
     private var spillPlace: int = 0;
+    private var aroundPlace: int = 0;       // où un appel rare range les registres qui servent encore
     private var frame: int = 0;
     private let saved: int[] = [];
+    let note: FunctionNote? = null;         // avec --debug
+
+    // rsp vient de changer.
+    private method height(size: int) { note?.heights?.push(Height { at: m.code.length, size: size }); }
 
     method run() {
         var size = 0;
@@ -39,25 +45,66 @@ class Selector {
         for (let s in r.slots) { slotPlaces.push(size); size += (s + 7) / 8 * 8; }
         spillPlace = size;
         size += al.spillCount * 8;
+        aroundPlace = size;
+        size += al.aroundCount * 8;
+        // gdb ne reconnaît le début d'une méthode que si elle range rsp dans rbp : sinon, y entrer pas à pas montrerait ses paramètres trop tôt.
+        let isFramed = r.file != NONE;
+        if (isFramed) { saved.push(RBP); }
         for (let q in KEPT) { if (al.used[q]) { saved.push(q); } }
         if ((size + saved.length * 8) % 16 != 8) { size += 8; }
         frame = size;
         m.begin(r.depths.length);
-        for (let q in saved) { m.push(q); }
-        if (frame > 0) { m.applyNumber(0x29, RSP, frame); }
+        isBare = canWait();
+        if (!isBare) { settle(isFramed); }
         receive();
         var i = 0;
         while (i < r.code.length) {
-            if (!al.dead[i]) { i += write(i); }
+            if (isBare && i == r.entry) { isBare = false; settle(false); }
+            if (!al.dead[i]) {
+                let kept = al.around[i];
+                if (kept != null) {
+                    for (let k, q in kept) { if (q >= 16) { m.storeReal(aroundOf(k), q - 16, 8); } else { m.store(aroundOf(k), q, 8); } }
+                }
+                i += write(i);
+                if (kept != null) {
+                    for (let k, q in kept) { if (q >= 16) { m.loadReal(q - 16, aroundOf(k), 8); } else { m.load(q, aroundOf(k), 8); } }
+                }
+            }
             i++;
         }
-        m.finish();
+        m.finish(note == null);
     }
 
+    // Le début de la fonction peut-il se passer de la place qu'elle prend d'habitude sur la pile ? Voir splitStart, dans m_optimize.gp.
+    private var isBare: bool = false;
+    private method(bool) canWait() {
+        if (r.entry == 0 || frame == 0 && saved.length == 0) { return false; }
+        let isFine = (v: int) => v < 0 || homeOf(v) == NOWHERE || homeOf(v) >= 0 && (r.reals[v] || !KEPT.contains(homeOf(v)));
+        for (let i in 0..<r.entry) {
+            let x = r.code[i];
+            if (al.dead[i]) { continue; }
+            if (!isFine(x.to) || !isFine(x.a) || !isFine(x.b) || readsThird(x.step) && !isFine(x.c)) { return false; }
+        }
+        return r.params.all(isFine);
+    }
+
+    private method settle(isFramed: bool) {
+        note?.saved?.pushAll(saved);
+        for (let i, q in saved) {
+            m.push(q); height(16 + i * 8);
+            if (isFramed && i == 0) { m.move(RBP, RSP); }
+        }
+        if (frame > 0) { m.applyNumber(0x29, RSP, frame); height(frame + saved.length * 8 + 8); }
+    }
+
+    private method(Memory) aroundOf(k: int) { return Memory { base: RSP, offset: aroundPlace + k * 8 }; }
+
     private method leave() {
-        if (frame > 0) { m.applyNumber(0x01, RSP, frame); }
-        for (let i in saved.length - 1..0 by -1) { m.pop(saved[i]); }
+        if (isBare) { m.leave(); return; }
+        if (frame > 0) { m.applyNumber(0x01, RSP, frame); height(saved.length * 8 + 8); }
+        for (let i in saved.length - 1..0 by -1) { m.pop(saved[i]); height(i * 8 + 8); }
         m.leave();
+        height(frame + saved.length * 8 + 8);
     }
 
     // --- Où est chaque chose ---
@@ -92,7 +139,7 @@ class Selector {
     // La mémoire que désigne cette instruction. Peut se servir de r11 et de r10.
     private method(Memory) placeOf(x: Ins) {
         let index = if (x.b >= 0) whole(x.b, R10) else -1;
-        if (isBlock(x.a)) { return Memory { block: blockOf(x.a), index: index, scale: x.scale, offset: x.n }; }
+        if (isBlock(x.a)) { return Memory { block: blockOf(x.a), index: index, scale: x.scale, offset: x.n, isLocal: blocks[blockOf(x.a)].isLocal }; }
         if (isSlot(x.a)) { return Memory { base: RSP, index: index, scale: x.scale, offset: slotPlaces[slotOf(x.a)] + x.n }; }
         return Memory { base: whole(x.a, R11), index: index, scale: x.scale, offset: x.n };
     }
@@ -226,6 +273,12 @@ class Selector {
                 m.alone(4, R11);
                 keep(x.to, RDX);
             }
+            MultiplySigned => {
+                m.set(R11, x.n);
+                m.move(RAX, whole(x.a, RAX));
+                m.alone(5, R11);
+                keep(x.to, RDX);
+            }
             Negate, Invert => {
                 let to = target(x.to, R11);
                 m.move(to, whole(x.a, to));
@@ -271,6 +324,13 @@ class Selector {
             }
             StoreNumber => m.storeNumber(placeOf(x), x.c, x.size);
             AddNumber => m.applyNumberTo(0x01, placeOf(x), x.c, x.size);
+            Exchange => {
+                let place = Memory { base: whole(x.a, R10), offset: x.n };
+                m.move(R11, whole(x.c, R11));
+                m.exchange(place, R11);
+                keep(x.to, R11);
+            }
+            AddTogether => m.addTogether(Memory { base: whole(x.a, R10), offset: x.n }, whole(x.c, R11));
             CountDown => { m.applyNumberTo(0x29, placeOf(x), 1, x.size); m.jumpIf(4, x.c); }
             Address => { let to = target(x.to, R11); m.address(to, placeOf(x)); keep(x.to, to); }
             Function => { let to = target(x.to, R11); m.function(to, x.n); keep(x.to, to); }
@@ -313,6 +373,10 @@ class Selector {
                 m.raw([0xF3, 0xAA]);
             }
             Label => m.place(x.n);
+            Mark => {
+                let place = if (x.a == NONE) 0 else if (isSlot(x.a)) slotPlaces[slotOf(x.a)] else spillPlace + (-1 - homeOf(x.a)) * 8;
+                note?.marks?.push(Mark { at: m.code.length, kind: x.c, value: x.n, place: place });
+            }
             Jump => { if (!leadsTo(i + 1, x.n)) { m.jump(x.n); } }
             Branch => return writeBranch(i, x);
             BranchReal => return writeRealBranch(i, x);
@@ -464,8 +528,10 @@ class Selector {
         if (other != null) { isNot = !isNot; label = other; }
         if (condition == 4 || condition == 5) {
             if ((condition == 4) != isNot) {        // égaux : ZF, mais pas avec nan
-                m.raw([0x7A, 6]);                   // jp, par-dessus le saut qui suit
+                let skip = m.label();
+                m.jumpIf(10, skip);
                 m.jumpIf(4, label);
+                m.place(skip);
             } else { m.jumpIf(10, label); m.jumpIf(5, label); }
         } else { m.jumpIf(if (isNot) condition ^ 1 else condition, label); }
         return if (other != null) 1 else 0;

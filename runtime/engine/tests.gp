@@ -6,7 +6,7 @@ private let TEST_SIZE = 24;
 
 // Le nom d'un test, précédé d'un signe qui dit s'il a réussi.
 private method showTest(test: int, isPassed: bool) {
-    if (Engine.isLineOpen) { println(); }
+    if (Shared.isLineOpen) { println(); }
     let hasColors = system(16, 1, 0x5401, room() + SCRATCH) == 0 && findEnvironment("NO_COLOR") == 0;
     let color = if (!hasColors) "" else if (isPassed) "\u{1B}[32m" else "\u{1B}[31m";
     println("${marginOf(test)}${color}${if (isPassed) "✓" else "✗"}${if (hasColors) "\u{1B}[0m" else ""} ${sharedText(peek(test))}");
@@ -18,14 +18,14 @@ private method explain(test: int, text: string) { println("${marginOf(test)}    
 
 // Une erreur d'exécution pendant un test.
 private method failTest(message: string, where: string?) {
-    showTest(Engine.test, false);
-    explain(Engine.test, if (where == null) message else "${where} : ${message}");
+    showTest(Shared.test, false);
+    explain(Shared.test, if (where == null) message else "${where} : ${message}");
     leaveProgram(101);
 }
 
 // Une condition fausse. `left` et `right` : les deux valeurs comparées, ou 0 s'il n'y a rien à montrer.
 private method failCheck(where: string, source: string, left: int, right: int) {
-    let test = Engine.test;
+    let test = Shared.test;
     showTest(test, false);
     explain(test, "${where} : ${source}");
     if (Engine.thrown == 0) {           // afficher ces valeurs a pu lancer une erreur
@@ -46,10 +46,10 @@ private method(int) runTests(tests: int, count: int, run: int) {
             println(sharedText(file));
         }
         flushOutput();                  // sinon, le test l'afficherait aussi
-        let child = if (Engine.libc != 0) callLibc(C_FORK, 0, 0, 0, 0) << 32 >> 32 else system(57, 0, 0, 0);
+        let child = if (Shared.libc != 0) callLibc(C_FORK, 0, 0, 0, 0) << 32 >> 32 else system(57, 0, 0, 0);
         if (child < 0) { panic("impossible de lancer un test : trop de programmes en cours ?", null); }
         if (child == 0) {
-            Engine.test = test;
+            Shared.test = test;
             callWith(run, test);
             showTest(test, true);
             leaveProgram(0);

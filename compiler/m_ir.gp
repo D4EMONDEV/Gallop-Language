@@ -6,6 +6,8 @@
 // Un registre contient un nombre, une adresse, ou un nombre à virgule. Ce qui est plus grand (struct, tableau de taille fixe,
 // int?) reste en mémoire, dans un emplacement de la méthode, et le registre en contient l'adresse.
 
+import m_x64;
+
 enum Step {
     Nothing,
     Number,                 // to = n
@@ -15,6 +17,7 @@ enum Step {
     Divide, Modulo,         // de même, une fois écartés 0 et -1
     DivideWhole, ModuloWhole,   // de même, sans signe
     MultiplyHigh,           // les 64 bits du haut de a × b, sans signe
+    MultiplySigned,         // les 64 bits du haut de a × n, avec leur signe
     Negate, Invert,         // to = -a, ~a
     LowestBit, HighestBit,  // le rang du premier et du dernier bit à 1 de a, qui n'est pas nul
     RealAdd, RealSubtract, RealMultiply, RealDivide,    // size : 4 ou 8
@@ -27,6 +30,8 @@ enum Step {
     Store,                  // la mémoire à a + b × scale + n = c, sur `size` octets
     StoreNumber,            // de même, avec le nombre c
     AddNumber,              // ajoute le nombre c à la mémoire
+    Exchange,               // to = la mémoire à a + n, qui devient c, sur 4 octets ; aucune autre tâche ne passe entre les deux
+    AddTogether,            // ajoute c aux 8 octets rangés à a + n, même si d'autres tâches le font en même temps
     CountDown,              // enlève 1 au nombre rangé à a + n, et va à l'étiquette c s'il vaut alors 0
     Address,                // to = a + b × scale + n
     Function,               // to = l'adresse de la fonction n
@@ -43,6 +48,7 @@ enum Step {
     SetIf, SetIfReal,       // to = 1 si a, test, b ; sinon 0
     Return,                 // renvoie a, ou rien ; ou, si n n'est pas nul, ce que contient l'emplacement n - 1, rangé comme pour CallC
     Stop,                   // n'arrive jamais ici
+    Mark,                   // ne fait rien : un repère pour gdb, de la sorte c ; a : le registre ou l'emplacement d'une variable
 }
 
 // Les comparaisons. Les quatre dernières ne regardent pas le signe.
@@ -91,6 +97,9 @@ method(bool) isBlock(base: int) { return base <= FIRST_BLOCK; }
 method(int) slotOf(base: int) { return FIRST_SLOT - base; }
 method(int) blockOf(base: int) { return FIRST_BLOCK - base; }
 
+// Le bloc de données dont se sert cette instruction, ou NONE.
+method(int) blockIn(x: Ins) { return if (isBlock(x.a)) blockOf(x.a) else NONE; }
+
 // Un endroit de la mémoire.
 struct Spot {
     base: int;
@@ -108,6 +117,8 @@ class Routine {
     let params: int[] = [];         // les registres imaginaires qui les reçoivent
     var stacked: int = 0;           // les derniers, que le C donne sur la pile même s'il reste des registres
     var code: Ins[] = [];
+    var coldAt: int = 0x7FFFFFFFFFFF;   // où commence, dans `code`, ce qui était à l'écart
+    var entry: int = 0;             // avant cette instruction, la fonction peut finir sans rien avoir préparé
     private let aways: Ins[][] = []; // ce qui ne sert presque jamais, écrit après tout le reste
     let lists: int[][] = [];        // les arguments des appels
     let reals: bool[] = [];         // ce registre contient un nombre à virgule
@@ -116,6 +127,13 @@ class Routine {
     let depths: int[] = [];         // pour chaque étiquette : le nombre de boucles autour
     var depth: int = 0;
     var isLeft: bool = false;       // la suite n'est jamais atteinte
+    // Avec --debug : voir m_debug.gp.
+    let isDebug: bool = false;
+    var file: int = NONE;           // le fichier et la ligne de cette méthode du programme, et la ligne que l'on traduit
+    var row: int = 0;
+    var line: int = 0;
+    var shownResult: int = NONE;
+    let pinned: int[] = [];         // les registres des variables, qui restent en mémoire
 
     method(int) register(isReal: bool) {
         reals.push(isReal);
@@ -127,6 +145,19 @@ class Routine {
     method(int) slot(size: int) { slots.push(size); return slots.length - 1; }
 
     method(int) label() { depths.push(depth); return depths.length - 1; }
+
+    method mark(kind: int, n: int, a: int) {
+        if (!isDebug || file == NONE) { return; }
+        if (a >= 0) { pinned.push(a); }
+        code.push(Ins { step: Step.Mark, a: a, c: kind, n: n });
+    }
+
+    // Les variables que déclare `action` n'existent que là.
+    method inside(action: () => void) {
+        mark(MARK_OPEN, 0, NONE);
+        action();
+        mark(MARK_CLOSE, 0, NONE);
+    }
 
     method emit(i: Ins) {
         if (isLeft && !(i.step is Label)) { return; }
@@ -300,6 +331,15 @@ class Routine {
 
     // Écrit à l'écart ce que fait `action`, à partir de cette étiquette : une erreur, un objet à détruire.
     method away(label: int, action: () => void) {
+        if (file != NONE) {         // gdb y montre les variables du bloc où il se trouve : l'écart est donc écrit ici même
+            let after = this.label();
+            jump(after);
+            place(label);
+            mark(MARK_ASIDE, line, NONE);
+            action();
+            place(after);
+            return;
+        }
         let outer = code;
         let wasLeft = isLeft;
         let around = depth;
@@ -307,6 +347,7 @@ class Routine {
         isLeft = false;
         depth = -1;
         place(label);
+        mark(MARK_ASIDE, line, NONE);
         action();
         aways.push(code);
         code = outer;
@@ -317,8 +358,15 @@ class Routine {
     // Tout est écrit : ce qui était à l'écart prend sa place, à la fin.
     method finish() {
         if (!isLeft) { stop(); }
+        coldAt = code.length;
         for (let part in aways) { code.pushAll(part); }
         aways.clear();
+    }
+
+    method setCode(main: Ins[], cold: Ins[]) {
+        coldAt = main.length;
+        main.pushAll(cold);
+        code = main;
     }
 
     // Pour comprendre un programme mal traduit : ses instructions, une par ligne.
@@ -346,6 +394,7 @@ class DataBlock {
     let bytes: int[] = [];
     let links: Link[] = [];             // les adresses qu'il contient
     let isFixed: bool = false;          // ne change jamais
+    let isLocal: bool = false;          // chaque tâche a le sien : voir m_elf.gp
     let align: int = 8;
     var empty: int = 0;                 // sinon, sa taille, tout étant à zéro
     var place: int = 0;                 // son adresse, une fois le programme rangé

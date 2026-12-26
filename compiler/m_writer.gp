@@ -1,8 +1,7 @@
 // Traduit les expressions de l'arbre typé en instructions simples (m_ir.gp).
 //
-// Les règles sont celles de c_writer.gp : une valeur est « possédée » (on détient une référence, à relâcher ou à transmettre) ou
-// « empruntée » (quelqu'un d'autre la garde en vie), et les temporaires possédés sont relâchés à la fin de l'instruction. Une
-// différence : tout est calculé dès qu'on l'écrit, là où le C attend parfois que l'on se serve de l'expression.
+// Une valeur est « possédée » (on détient une référence, à relâcher ou à transmettre) ou « empruntée » (quelqu'un d'autre la garde en
+// vie), et les temporaires possédés sont relâchés à la fin de l'instruction. Tout est calculé dès qu'on l'écrit.
 //
 // Une petite valeur est dans un registre. Une grande (struct, tableau de taille fixe, int?) est en mémoire : ce que l'on calcule est
 // l'endroit où elle est. Une fonction reçoit l'adresse de celles qu'on lui donne, et celle où ranger son résultat s'il est grand.
@@ -11,13 +10,16 @@ import conversions;
 import declarations;
 import display;
 import m_builtins;
+import m_debug;
 import m_ir;
 import m_layout;
 import m_program;
+import m_x64;
 import ownership;
 import source;
 import type;
 import typed;
+
 
 // Une valeur calculée.
 struct Got {
@@ -117,6 +119,28 @@ class Writer {
 
     // --- Outils ---
 
+    // Retient où vit cette variable.
+    method house(x: Variable, home: Home) {
+        homes[x] = home;
+        if (x.isObject || x.isKnown) { return; }
+        show(x.name, x.type, x.isParam, home);
+    }
+
+    // Pour gdb, avec --debug.
+    method show(name: string, type: Type, isParam: bool, home: Home) {
+        if (r.file == NONE) { return; }
+        let at = home.got.at;
+        if (home.got.r == NONE && (at.base == NONE || at.index != NONE || isBlock(at.base))) { return; }
+        let isInside = home.isBox || home.got.r == NONE && !isSlot(at.base);
+        gen.shown.push(Shown { name: name, type: type, isParam: isParam, isInside: isInside, offset: if (home.isBox) HEAD else at.offset });
+        r.mark(MARK_SHOWN, gen.shown.length - 1, if (home.got.r != NONE) home.got.r else at.base);
+    }
+    method line(span: Span) {
+        if (r.file == NONE) { return; }
+        r.line = file.places.row(span) + 1;
+        r.mark(MARK_LINE, r.line, NONE);
+    }
+
     method(Layouts) sizes() { return gen.layouts; }
     method(int) sizeOf(type: Type) { return gen.layouts.size(type); }
 
@@ -126,41 +150,21 @@ class Writer {
     method(int) block(number: int) { return r.address(Spot { base: blockBase(number) }); }
     method(int) typeBlock(type: Type) { return block(gen.typeBlock(type)); }
 
-    // Retient la ligne du programme que l'on traduit. Une ligne de la bibliothèque de Gallop ne dirait rien à personne.
-    method follow(span: Span) { if (!file.isLibrary) { gen.asked = "${file.path}:${file.places.row(span) + 1}"; } }
-
-    method(Got) refuse(span: Span, what: string) {
-        follow(span);
-        throw NotYet { what: what, where: gen.asked };
-    }
-
-    private method(string) whyHeader(target: MethodSymbol) {
-        let file = target.decl.header!.file.text;
-        return if (file.endsWith(".c")) "« ${target.name()} », écrite en C dans « ${file} »"
-            else "« ${target.name()} », d'après le fichier « ${file} » ; nommez plutôt sa bibliothèque, comme extern \"libz.so.1\"";
-    }
-
-    // Une méthode écrite en C : dans le programme, ou dans la bibliothèque de Gallop.
-    private method(Got) refuseExtern(span: Span, target: MethodSymbol) {
-        return refuse(span, match (target.decl.header!.file.text) {
-            "gallop_task.h" => "les tâches";
-            "gallop_net.h" => "le réseau";
-            "gallop_draw.h", "gallop_win.h" => "les dessins et les fenêtres";
-            else => whyHeader(target);
-        });
-    }
-
     // Appelle une méthode du moteur, qui ne renvoie rien, un entier ou une adresse.
     method(int) engine(name: string, args: int[]) {
         let to = r.register();
         r.call(to, gen.engine(name), args);
         return to;
     }
-    method(int) engineReal(name: string, args: int[]) {
-        let to = r.register(true);
-        r.call(to, gen.engine(name), args);
-        return to;
+
+    // Une méthode du bloc extern "engine" de runtime/tasks.gp, network.gp ou graphics.gp : gp_task_start devient taskStart dans le moteur.
+    private method(Got) callTwin(v: Value, target: MethodSymbol, args: Value[]) {
+        let words = target.name().split("_");
+        let name = words[1] + words.slice(2).map(t => t[0].toUpper() + t.substring(1)).join("");
+        let given = args.map(a => write(a, false).r);
+        return finishCall(v.type, target.risk, given, (to, all) => r.call(to, gen.engine(name), all));
     }
+
     method run(name: string, args: int[]) { r.call(NONE, gen.engine(name), args); }
 
     // Une erreur d'exécution, si ce test est vrai.
@@ -305,11 +309,23 @@ class Writer {
     method retain(type: Type, got: Got) {
         if (!hasRefs(type)) { return; }
         if (isBig(type)) { eachReference(type, got.at, true); return; }
-        retainAddress(got.r, isNullable(type));
+        retainAddress(got.r, isNullable(type), mayBeFixed(type));
     }
-    method retainAddress(p: int, mayBeNull: bool) {
+
+    // Peut-elle désigner un objet rangé dans l'exécutable, comme un texte écrit dans le programme ? Plusieurs tâches s'en servent alors en même
+    // temps, et aucune ne doit toucher à son compteur : voir UNTOUCHED dans m_program.gp.
+    private method(bool) mayBeFixed(type: Type) {
+        return gen.hasTasks && match (underlying(type).shape) {
+            String, Function, Enum => true;
+            else => isAnyException(type);
+        };
+    }
+    private method skipFixed(p: int, label: int) { r.branchNumber(Test.Less, r.load(Spot { base: p }, -4), 0, label); }
+
+    private method retainAddress(p: int, mayBeNull: bool, mayBeFixed: bool) {
         let end = r.label();
         if (mayBeNull) { r.branchNumber(Test.Equal, p, 0, end); }
+        if (mayBeFixed) { skipFixed(p, end); }
         r.addNumber(Spot { base: p }, 1, 4);
         r.place(end);
     }
@@ -317,12 +333,14 @@ class Writer {
     method release(type: Type, got: Got) {
         if (!hasRefs(type)) { return; }
         if (isBig(type)) { eachReference(type, got.at, false); return; }
-        releaseAddress(got.r);
+        releaseAddress(got.r, mayBeFixed(type));
     }
-    method releaseAddress(p: int) {
+    method releaseAddress(p: int) { releaseAddress(p, gen.hasTasks); }
+    private method releaseAddress(p: int, mayBeFixed: bool) {
         let end = r.label();
         let last = r.label();
         r.branchNumber(Test.Equal, p, 0, end);
+        if (mayBeFixed) { skipFixed(p, end); }
         r.countDown(Spot { base: p }, 4, last);
         r.away(last, () => {
             run("destroy", [p]);
@@ -347,7 +365,7 @@ class Writer {
             if (!isWeak && isBig(type)) { eachReference(type, spot, isKept); return; }
             let p = r.load(spot);
             if (isWeak) { run(if (isKept) "weakRetain" else "weakRelease", [p]); }
-            else if (isKept) { retainAddress(p, true); } else { releaseAddress(p); }
+            else if (isKept) { retainAddress(p, true, mayBeFixed(type)); } else { releaseAddress(p, mayBeFixed(type)); }
         };
         if (base.shape is Fixed(element, count)) {
             let size = sizeOf(element);
@@ -402,7 +420,7 @@ class Writer {
     method release(k: Kept) {
         if (let action = k.action) { action(); return; }
         if (k.isWalked) { r.addNumber(Spot { base: k.got.r, offset: MAP_WALKERS }, -1, 4); }
-        if (k.isBox) { releaseAddress(k.got.r); } else { release(k.type, k.got, k.isWeak); }
+        if (k.isBox) { releaseAddress(k.got.r, false); } else { release(k.type, k.got, k.isWeak); }
     }
 
     // Calcule v et transmet la propriété du résultat à l'appelant.
@@ -441,6 +459,7 @@ class Writer {
     method(Nest) enter(isLoop: bool, stop: int, next: int) {
         let nest = Nest { outer: scope, first: locals.length, isLoop: isLoop, stop: stop, next: next };
         scope = nest;
+        r.mark(MARK_OPEN, 0, NONE);
         return nest;
     }
     method enter() { enter(false, NONE, NONE); }
@@ -452,6 +471,7 @@ class Writer {
         while (locals.length > nest.first) { locals.pop(); }
         for (let s in nest.slots) { give(s); }
         scope = nest.outer;
+        r.mark(MARK_CLOSE, 0, NONE);
     }
 
     // --- Erreurs ---
@@ -688,6 +708,7 @@ class Writer {
         if (v.kind is Call(_, target, _) && gen.isMachine(target)) {
             if (target.name() == "isCounting") { return gen.isLeakCheck; }
             if (target.name() == "isTesting") { return gen.isTest; }
+            if (target.name() == "hasTasks") { return gen.hasTasks; }
         }
         if (v.kind is Binary(op, left, _) && op == Op.And && knownCondition(left) == false) { return false; }
         return null;
@@ -931,7 +952,7 @@ class Writer {
     // --- Constantes ---
 
     method(Got) writeConstant(c: ConstantSymbol) {
-        if (let reader = c.reader) { return if (reader.decl.header!.isShared()) callForeign(reader, []) else refuse(c.decl.name.span, whyHeader(reader)); }
+        if (let reader = c.reader) { return callForeign(reader, []); }
         if (sizeOfRow(c.type) != null) { return Got { at: Spot { base: blockBase(gen.constant(c)) } }; }
         return write(c.value!, true);
     }
@@ -1102,8 +1123,13 @@ class Writer {
 
     method(Got) writeCall(v: Value, receiver: Value?, target: MethodSymbol, args: Value[]) {
         if (gen.isMachine(target)) { return Builtins { w: this }.writeMachine(v, target, args); }
-        follow(v.span);
-        if (let header = target.decl.header) { return if (header.isShared()) callForeign(target, args) else refuseExtern(v.span, target); }
+        if (let header = target.decl.header) {
+            if (header.isShared() || !target.module.isLibrary) {
+                if (gen.hasTasks && target.params.any(p => holdsAddress(p))) { r.store(gen.site(), where(v.span)); }
+                return callForeign(target, args);
+            }
+            return callTwin(v, target, args);
+        }
         if (receiver != null && target.changedAt != null) { return writeChange(v, receiver, target, args); }
         let given: int[] = [];
         var function = NONE;
@@ -1117,11 +1143,11 @@ class Writer {
         for (let a in args) { given.push(this.given(write(a, false), a.type)); }
         if (function == NONE) { function = gen.callee(target); }
         // Une erreur lancée par ce que le langage fournit montre la ligne du programme qui s'en sert.
-        if (target.module.isLibrary && target.risk.isReal && !file.isLibrary) { r.store(gen.site(), where(v.span)); }
+        if (target.module.isLibrary && (target.risk.isReal || gen.hasTasks) && !file.isLibrary) { r.store(gen.site(), where(v.span)); }
         return finishCall(v.type, target.risk, given, (to, all) => r.call(to, function, all));
     }
 
-    // Une fonction ou une variable d'une bibliothèque déjà compilée : voir m_foreign.gp.
+    // Une fonction ou une variable du C : voir m_foreign.gp.
     private method(Got) callForeign(target: MethodSymbol, args: Value[]) {
         let given: int[] = [];
         for (let i, a in args) {
@@ -1130,7 +1156,11 @@ class Writer {
             let l = lambdaOf(bare);
             if (l == null) { given.push(r.number(0)); continue; }
             gen.lambda(l, bare, this);
-            given.push(r.function(gen.callback(gen.lambdaCode(l), target, i, "${file.path}:${file.places.row(bare.span) + 1}")));
+            let code = gen.callback(gen.lambdaCode(l), target, i, "${file.path}:${file.places.row(bare.span) + 1}");
+            if (target.decl.header!.isShared()) { given.push(r.function(code)); continue; }
+            let real = r.register();
+            r.callC(real, r.load(gen.bridgeOf(this, gen.bridge.placeOf(code, underlying(target.params[i])))), [r.function(code)], [], NONE);
+            given.push(real);
         }
         return finishCall(target.result, target.risk, given, (to, all) => r.call(to, gen.foreign(target), all));
     }
@@ -1205,7 +1235,7 @@ class Writer {
         return got with { key: 0 };
     }
 
-    method(int) allocate(size: int, type: int) { return engine("newObject", [r.number(size), type]); }
+    method(int) allocate(size: int, type: int) { return engine("newOfKind", [r.number(kindOf(size)), type]); }
 
     method(Got) writeObject(symbol: TypeSymbol, given: GivenField[]) {
         let values: Got[int] = [];      // calculées dans l'ordre où elles sont écrites
@@ -1341,12 +1371,12 @@ class Writer {
     // Déclare ce que nomme ce motif, qui a reconnu cette valeur : des données qui lui sont empruntées.
     method nameParts(p: TypedPattern, type: Type, got: Got) {
         match (p.kind) {
-            Type(_, name) => { if (let variable = name?.variable) { homes[variable] = Home { got: Got { r: got.r } }; } }
+            Type(_, name) => { if (let variable = name?.variable) { house(variable, Home { got: Got { r: got.r } }); } }
             Case(which, bindings) => {
                 let layout = sizes().ofCase(which);
                 for (let i, binding in bindings) {
                     if (let variable = binding.variable) {
-                        homes[variable] = Home { got: loadFrom(Spot { base: got.r, offset: layout.offsets[i] }, variable.type) };
+                        house(variable, Home { got: loadFrom(Spot { base: got.r, offset: layout.offsets[i] }, variable.type) });
                     }
                 }
             }
@@ -1369,8 +1399,10 @@ class Writer {
         r.jump(labels[last]);
         for (let i, arm in choice.arms) {
             r.place(labels[i]);
-            for (let p in arm.patterns) { nameParts(p, type, got); }
-            body(i);
+            r.inside(() => {
+                for (let p in arm.patterns) { nameParts(p, type, got); }
+                body(i);
+            });
             r.jump(end);
         }
         r.place(end);
@@ -1408,7 +1440,7 @@ class Writer {
                     r.branchNumber(Test.Equal, presence(value.type, got), 0, fail);
                     writeFailure(fail, first, no);
                     let content = content(value.type, got);
-                    homes[variable] = Home { got: content with { key: 0 } };
+                    house(variable, Home { got: content with { key: 0 } });
                     if (!isLasting(value)) { track(content, variable.type, false); }
                     continue;
                 }
@@ -1476,7 +1508,7 @@ class Writer {
         if (!isVoid(type)) { set(to, nothing(type), type); }
         let end = r.label();
         r.branchNumber(Test.Equal, presence(value.type, object), 0, end);
-        homes[known] = Home { got: content(value.type, object) with { key: 0 } };
+        house(known, Home { got: content(value.type, object) with { key: 0 } });
         if (isVoid(type)) {
             let mark = temps.length;
             write(result, true);
@@ -1493,7 +1525,7 @@ class Writer {
         let no = r.label();
         let end = r.label();
         r.branchNumber(Test.Equal, presence(value.type, object), 0, no);
-        homes[known] = Home { got: own(known.type, content(value.type, object)) };
+        house(known, Home { got: own(known.type, content(value.type, object)) });
         writeResult(to, values[0]);
         r.jump(end);
         r.place(no);
@@ -1589,4 +1621,12 @@ class Writer {
         }
         return own(v.type, Got { r: f });
     }
+}
+
+// La sorte de place que prend un objet de cette taille : comme kindOf, dans runtime/engine/memory.gp.
+private method(int) kindOf(size: int) {
+    if (size <= 256) { return (size + 15) >> 4; }
+    var bit = 8;
+    while (size - 1 >> bit + 1 != 0) { bit++; }
+    return 4 * bit + ((size - 1) >> (bit - 2)) - 19;
 }

@@ -3,46 +3,52 @@
 // Rien n'est écrit d'avance. On part de la fonction qui lance le programme ; chaque fonction, chaque texte et chaque description de type
 // dont elle a besoin reçoit un numéro, puis son tour vient. Ce dont personne ne se sert n'est donc pas dans l'exécutable, qu'il vienne du
 // programme ou du moteur (runtime/engine/).
+import bridge;
 import declarations;
 import display;
+import m_copies;
+import m_debug;
 import m_elf;
 import m_foreign;
 import m_ir;
 import m_json;
 import m_layout;
+import m_optimize;
 import m_registers;
 import m_select;
 import m_statements;
 import m_types;
 import m_writer;
 import m_x64;
-import c_program;
-import c_risks;
 import externs;
 import ownership;
+import risks;
 import source;
 import type;
 import typed;
 
-// Ce que ce générateur ne sait pas encore traduire.
-exception NotYet {
+// Une faute de Gallop lui-même : ce fichier et le moteur ne se correspondent plus.
+exception EngineFault {
     what: string;
-    where: string;
-    method(string) toString() { return "pas encore en code machine : ${what} (${where})"; }
+    method(string) toString() { return "erreur de Gallop lui-même, et non de votre programme : ${what}"; }
 }
 
-private let IMMORTAL = 0x40000000;      // le compteur de ce qui n'est jamais libéré : il peut monter et descendre sans rien changer
+// Le compteur de ce qui n'est jamais libéré. Il peut monter et descendre sans rien changer ; mais pas depuis plusieurs tâches à la fois, qui
+// le reconnaissent donc à son signe et n'y touchent pas.
+private let IMMORTAL = 0x40000000;
+private let UNTOUCHED = 0x80000000;
 private let ONE_WEAK = 256;
 private let ENTRY = 0;                  // la fonction par où commence le programme
 private let START = 1;                  // celle qu'elle appelle
 private let ROUNDS = 1000;
 private let ENGINE_ROOM = 8192;
+private let COMMON_ROOM = 2048;
+private let OWN_SIZE = 64;              // au début de ce qui appartient à un fil : voir runtime/engine/tasks.gp
 
 // Une fonction qui attend d'être écrite.
 private struct Task {
     id: int;
     name: string;
-    asked: string = "";                 // la ligne du programme qui l'a demandée, directement ou non
     write: (Routine) => void;
 }
 
@@ -60,18 +66,22 @@ class Generator {
     let typed: TypedProgram;
     let isLeakCheck: bool;
     let isTest: bool;                   // lance les tests au lieu de « main »
+    let isDebug: bool;                  // pour gdb : voir m_debug.gp
+    let shown: Shown[] = [];            // les variables qu'il peut montrer
+    private let writers: Writer[] = [];     // ceux qui écrivent la fonction en cours
     let files: SourceFile[];
     let layouts: Layouts = Layouts { };
     let classes: TypeSymbol[];
     let hasThrow: bool;
+    let hasTasks: bool;                 // le programme lance des tâches : chacune a son propre exemplaire de ce qui peut changer
     let applied: Risk;                  // celui de n'importe quelle fonction rangée dans une valeur
     let texts: Risk;                    // et de n'importe quel « toString »
     let blocks: DataBlock[] = [];
     private let machine: Machine = Machine { };
     private var starts: int[] = [-1, -1];       // où commence chaque fonction
     private var tasks: Task[] = [];
-    var asked: string = "";                     // la ligne du programme que l'on traduit
-    private var testRunner: int = NONE;         // la fonction qui lance un test
+    private let routines: Routine?[] = [];
+    private let finals: Task[] = [];            // les fonctions qui dépendent des champs « static » dont se sert le programme
     private let functions: int[string] = [];
     private let methodNumbers: int[MethodSymbol] = [];
     private let bodies: TypedMethod[MethodSymbol] = [];
@@ -84,27 +94,44 @@ class Generator {
     private let engineStatics: ConstantSymbol[string] = [];
     private let described: int[] = [];          // les descriptions des types dont on compte les objets
     private let shared: MethodSymbol[];         // les fonctions et les variables des bibliothèques déjà compilées
-    private let hasLibraries: bool;
+    var hasLibraries: bool;                     // la bibliothèque du C se charge avec le programme
+    let bridge: Bridge;                         // les blocs qui nomment un fichier .h ou .c
+    private let makeBridge: (string) => int[];  // fait de ce code C une bibliothèque
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
-    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool) {
+    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, makeBridge: (string) => int[]) {
+        this.makeBridge = makeBridge;
         this.program = program;
         this.typed = typed;
         this.isLeakCheck = isLeakCheck;
         this.isTest = isTest;
+        this.isDebug = isDebug;
         files = program.modules.map(m => SourceFile {
             path: m.source.path, text: m.source.text, places: Places(m.source.text), isLibrary: m.isLibrary
         });
         classes = typed.types.map(t => t.symbol).filter(s => s.isClass());
         for (let c in classes) { markReplaced(c); }
-        let risks = RiskFinder { typed: typed, hasTasks: false };
+        let risks = RiskFinder { typed: typed, hasTasks: program.hasTasks() };
         if (program.hasThrow) { risks.run(); }
         hasThrow = program.hasThrow;
+        hasTasks = program.hasTasks();
         applied = risks.applied;
         texts = risks.texts;
         for (let i, c in classes) { classNumbers[c] = i + 1; }
         shared = typed.foreign.filter(m => m.decl.header!.isShared());
-        hasLibraries = program.modules.any(m => m.tree.externs.any(e => e.isShared()));
+        let isBridged = (s: TypeSymbol) => s.decl.header != null && !s.decl.header!.isShared() && !s.module.isLibrary;
+        let foreignTypes = typed.types.map(t => t.symbol).filter(isBridged);
+        bridge = Bridge {
+            files: files,
+            methods: typed.foreign.filter(m => !m.decl.header!.isShared() && !m.module.isLibrary),
+            structs: foreignTypes.filter(s => !s.isForeign()),
+            objects: foreignTypes.filter(s => s.isForeign())
+        };
+        for (let m in program.modules) {
+            if (m.isLibrary) { continue; }
+            for (let e in m.tree.externs) { if (!e.isShared()) { bridge.add(e, m.rank); } }
+        }
+        hasLibraries = bridge.externs.length > 0 || program.modules.any(m => m.tree.externs.any(e => e.isShared()));
         for (let t in typed.types) {
             types[t.symbol] = t;
             for (let m in t.constructors + t.methods) { bodies[m.symbol] = m; }
@@ -122,42 +149,121 @@ class Generator {
     // L'exécutable, octet par octet.
     method(int[]) run() {
         try { return build(); }
-        catch (e: NotYet) {
+        finally {
             tasks.clear();          // elles se servent de ce générateur : l'un retiendrait l'autre
-            throw e;
+            finals.clear();
         }
     }
 
     private method(int[]) build() {
+        if (hasTasks) { add(DataBlock { bytes: [0; OWN_SIZE], isLocal: true, align: 16 }); }
         var count = -1;
-        while (count != statics.length) {       // finir le programme peut demander d'autres champs « static »
+        var hadLibraries = hasLibraries;
+        while (count != statics.length || hadLibraries != hasLibraries) {       // finir le programme peut demander d'autres champs « static »
             count = statics.length;
+            hadLibraries = hasLibraries;
             translate(Task { id: START, name: "début", write: r => { if (isTest) { writeTests(r); } else { writeStart(r); } } });
-            while (tasks.length > 0) { translate(tasks.pop()); }
+            var next = 0;
+            while (tasks.length > 0 || next < finals.length) {
+                if (tasks.length > 0) { translate(tasks.pop()); continue; }
+                translate(finals[next]);
+                next++;
+            }
         }
+        if (bridge.externs.length > 0) {
+            let bytes = makeBridge(bridge.text());
+            let block = blocks[bridgeBlock()];
+            block.bytes.pushLittleInt(bytes.length, 8);
+            block.bytes.pushAll(bytes);
+        }
+        finish();
         starts[ENTRY] = machine.code.length;
+        if (hasTasks) { openLocals(machine, 0); }
         if (hasLibraries) {
             writeEntry();
-            return executable(machine, starts, blocks, ENTRY, linked(NEEDED.copy(), ["libc.so.6", "libdl.so.2"], neededBlock(), b => add(b)));
+            let libraries = ["libc.so.6", "libdl.so.2"] + (if (hasTasks) ["libpthread.so.0"] else []);
+            return executable(machine, starts, blocks, ENTRY, linked(neededNames(), libraries, neededBlock(), b => add(b)), describer());
         }
         machine.raw([0x48, 0x89, 0xE7, 0x48, 0x83, 0xE4, 0xF0]);        // rdi = rsp, puis rsp devient un multiple de 16
         machine.call(START);
-        return executable(machine, starts, blocks, ENTRY, null);
+        return executable(machine, starts, blocks, ENTRY, null, describer());
+    }
+    private method(((int) => Section[])?) describer() {
+        if (!isDebug) { return null; }
+        let machine = this.machine; let shown = this.shown; let files = this.files; let layouts = this.layouts;
+        return base => DebugWriter { machine: machine, shown: shown, files: files, layouts: layouts, base: base }.run();
+    }
+
+    // Cette fonction traduit une méthode du programme, ou une fonction x => ..., écrite ici.
+    private method locate(w: Writer, file: int, span: Span, result: Type) {
+        if (!isDebug || w.file.isLibrary) { return; }
+        if (!isVoid(result) && !isBig(result)) {
+            w.r.shownResult = shown.length;
+            shown.push(Shown { name: "", type: result, isParam: false, isInside: false, offset: 0 });
+        }
+        w.r.file = file;
+        w.r.row = w.file.places.row(span) + 1;
+        w.r.line = w.r.row;
+    }
+
+    // Écrit le code de toutes ces fonctions, du moins de celles dont le programme se sert encore une fois qu'elles sont améliorées.
+    private method finish() {
+        while (routines.length < starts.length) { routines.push(null); }
+        let better = Optimizer { routines: routines };
+        if (!isDebug) { better.run(); }
+        let isUsed = [false; starts.length];
+        let isRead = [false; blocks.length];
+        let waiting = [START];
+        let note = (id: int) => { if (id >= 0 && !isUsed[id]) { isUsed[id] = true; waiting.push(id); } };
+        isUsed[START] = true;
+        let order: Routine[] = [];
+        let read: int[] = [];
+        while (waiting.length > 0) {
+            let r = routines[waiting.pop()];
+            if (r == null) { continue; }        // écrite octet par octet : voir spawner
+            if (!isDebug) { better.finish(r); }
+            order.push(r);
+            for (let x in r.code) {
+                if (x.step is Call || x.step is Function) { note(x.n); }
+                let data = blockIn(x);
+                if (data != NONE && !isRead[data]) { isRead[data] = true; read.push(data); }
+            }
+            while (read.length > 0) {
+                for (let l in blocks[read.pop()].links) {
+                    note(l.function);
+                    if (l.base >= 0 && !isRead[l.base]) { isRead[l.base] = true; read.push(l.base); }
+                }
+            }
+        }
+        for (let r in order) { write(r); }
     }
 
     private method translate(task: Task) {
-        asked = task.asked;
-        let r = Routine { name: task.name, id: task.id };
+        let r = Routine { name: task.name, id: task.id, isDebug: isDebug };
         let write = task.write;
-        write(r);
+        // Ce qu'un Writer garde pour plus tard peut le désigner lui-même : s'il s'arrête en route, rien d'autre ne l'oublierait.
+        try { write(r); }
+        finally {
+            for (let w in writers) { w.temps.clear(); w.locals.clear(); }
+            writers.clear();
+        }
         r.finish();
+        while (routines.length <= task.id) { routines.push(null); }
+        routines[task.id] = r;
+    }
+
+    private method write(r: Routine) {
         if (isTraced) { eprintln(r.toText()); }
         let al = Allocator { r: r };
         al.run();
         while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
-        starts[task.id] = machine.code.length;
-        Selector { m: machine, r: r, al: al }.run();
-        if (isTraced) { eprintln("=> ${(0x401000 + starts[task.id]).toHex()} ${task.name}"); }
+        starts[r.id] = machine.code.length;
+        let note = if (!isDebug) null else FunctionNote {
+            name: r.name, file: r.file, row: r.row, result: r.shownResult, isFirst: r.id == START || r.name == "workInThread", start: machine.code.length
+        };
+        Selector { m: machine, r: r, al: al, blocks: blocks, note: note }.run();
+        if (note != null) { note.end = machine.code.length; machine.notes.push(note); }
+        if (isTraced) { eprintln("=> ${(0x401000 + starts[r.id]).toHex()} ${r.name}"); }
     }
 
     // Le numéro de cette fonction, qui sera écrite plus tard si c'est la première fois qu'on la demande.
@@ -167,8 +273,36 @@ class Generator {
         let id = starts.length;
         starts.push(-1);
         functions[key] = id;
-        tasks.push(Task { id: id, name: name, asked: asked, write: write });
+        tasks.push(Task { id: id, name: name, write: write });
         return id;
+    }
+
+    // De même, mais elle est écrite en dernier, et de nouveau à chaque tour : voir build.
+    private method(int) finalFunction(name: string, write: (Routine) => void) {
+        let known = functions[name];
+        if (known != null) { return known; }
+        let id = starts.length;
+        starts.push(-1);
+        functions[name] = id;
+        finals.push(Task { id: id, name: name, write: write });
+        return id;
+    }
+
+    // Lance un fil : `spawn` de runtime/engine/tasks.gp reçoit le haut de sa pile, où Linux écrira 0 quand il aura disparu, la fonction à
+    // appeler, son argument, et la taille de la pile. Celle-ci est rendue à Linux si la fonction renvoie son adresse.
+    method(int) spawner() {
+        let known = functions["fil"];
+        if (known != null) { return known; }
+        while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
+        functions["fil"] = starts.length;
+        starts.push(machine.code.length);
+        machine.raw([0x49, 0x89, 0xD1, 0x48, 0x89, 0xCA, 0x49, 0x89, 0xF2, 0x48, 0x89, 0xFE]);  // r9 = rdx, rdx = rcx, r10 = rsi, rsi = rdi
+        machine.raw([0xBF, 0, 0x0F, 0x25, 0, 0xB8, 56, 0, 0, 0, 0x0F, 5]);      // clone, avec toute la mémoire et les fichiers en commun
+        machine.raw([0x48, 0x85, 0xC0, 0x74, 1, 0xC3]);                         // celui qui l'a lancé repart avec son numéro
+        machine.raw([0x31, 0xED, 0x48, 0x89, 0xD7, 0x4D, 0x89, 0xC4, 0x41, 0xFF, 0xD1]);        // le fil : r12 = r8, puis r9(rdx)
+        machine.raw([0x48, 0x85, 0xC0, 0x74, 13, 0x48, 0x89, 0xC7, 0x4C, 0x89, 0xE6, 0xB8, 11, 0, 0, 0, 0x0F, 5]);      // munmap(rax, r12)
+        machine.raw([0x31, 0xFF, 0xB8, 60, 0, 0, 0, 0x0F, 5]);                  // et ce fil s'arrête
+        return starts.length - 1;
     }
 
     private method(int) numberOf(m: MethodSymbol) {
@@ -176,7 +310,12 @@ class Generator {
         return methodNumbers[m]!;
     }
 
-    method(Writer) writer(r: Routine, rank: int) { return Writer { gen: this, r: r, file: files[rank] }; }
+    method(Writer) writer(r: Routine, rank: int) { return writer(r, files[rank]); }
+    private method(Writer) writer(r: Routine, file: SourceFile) {
+        let w = Writer { gen: this, r: r, file: file };
+        writers.push(w);
+        return w;
+    }
     private method(TypeWriter) typeWriter(r: Routine) { return TypeWriter { w: writer(r, 0) }; }
 
     // --- Méthodes ---
@@ -195,11 +334,11 @@ class Generator {
 
     method(int) engine(name: string) {
         let m = engines[name];
-        if (m == null) { throw NotYet { what: "« ${name} » manque au moteur", where: "runtime/engine/" }; }
+        if (m == null) { throw EngineFault { what: "« ${name} » manque dans runtime/engine" }; }
         return body(m);
     }
 
-    method(bool) isMachine(m: MethodSymbol) { return m.module.isLibrary && m.decl.header != null && m.decl.header!.file.text == "machine.h"; }
+    method(bool) isMachine(m: MethodSymbol) { return m.module.isLibrary && m.decl.header != null && m.decl.header!.file.text == "machine"; }
 
     // La fonction à appeler pour cette méthode d'un objet de type `from`.
     method(int) chosen(target: MethodSymbol, from: TypeSymbol) {
@@ -236,7 +375,7 @@ class Generator {
         let owner = s.owner;
         let isConstructor = s.decl.isConstructor;
         let w = writer(r, s.module.rank);
-        w.follow(s.decl.name.span);
+        locate(w, s.module.rank, s.decl.name.span, s.result);
         w.inConstructor = isConstructor;
         w.isPart = isConstructor && owner!.isInFamily();
         w.owner = owner;
@@ -245,10 +384,14 @@ class Generator {
         if (!isConstructor) { receiveResult(w, s.result); }
         if (s.host != null || owner != null && (!isConstructor || w.isPart) && !s.decl.isStatic) {
             w.self = receive(w, w.selfType!, w.isChanging);
+            w.show("this", w.selfType!, true, Home { got: w.self });
         }
-        for (let x in m.params) { w.homes[x] = Home { got: receive(w, x.type, false) }; }
+        for (let x in m.params) { w.house(x, Home { got: receive(w, x.type, false) }); }
         if (w.isPart) { if (owner!.needsSuper()) { w.done = r.copyOf(r.number(0)); } }
-        else if (isConstructor && owner != null) { writeNewObject(w, owner); }
+        else if (isConstructor && owner != null) {
+            writeNewObject(w, owner);
+            w.show("this", owner.type, false, Home { got: w.self });
+        }
         let ends = StatementWriter { w: w }.writeBlock(m.body);
         if (ends) { return; }
         if (isConstructor) { w.become(); }
@@ -377,6 +520,11 @@ class Generator {
         return Spot { base: blockBase(blockOf("liens", () => add(DataBlock { empty: shared.length * 8 }))), offset: shared.indexOf(m)! * 8 };
     }
 
+    // Où le pont donne l'adresse de cette fonction-ci.
+    method(Spot) bridgeOf(w: Writer, place: int) { return Spot { base: w.r.load(Spot { base: blockBase(bridgeLink()) }), offset: place * 8 }; }
+    private method(int) bridgeLink() { return blockOf("adresses du pont", () => add(DataBlock { empty: 8 })); }
+    private method(int) bridgeBlock() { return blockOf("pont", () => add(DataBlock { })); }
+
     method(int) structToC(s: TypeSymbol) {
         return function("vers le C ${s.type.id}", "${s.name()} vers le C", r => foreignCode(r, s.module.rank).writeStructToC(s));
     }
@@ -394,15 +542,19 @@ class Generator {
     private method(int) neededBlock() {
         return blockOf("bibliothèque du C", () => {
             let block = DataBlock { };
-            fill(block, NEEDED.length * 8, 0);
+            fill(block, neededNames().length * 8, 0);
             return add(block);
         });
     }
+    private method(string[]) neededNames() { return NEEDED.copy() + (if (hasTasks) NEEDED_BY_TASKS.copy() else []) + [STARTER]; }
 
     // Charge les bibliothèques, avant quoi que ce soit d'autre.
     private method writeLibraries(r: Routine) {
         if (!hasLibraries) { return; }
         writer(r, 0).run("openLibraries", [writer(r, 0).block(neededBlock())]);
+        if (bridge.externs.length > 0) {
+            r.store(Spot { base: blockBase(bridgeLink()) }, writer(r, 0).engine("loadBridge", [writer(r, 0).block(bridgeBlock())]));
+        }
         for (let m in program.modules) {
             let w = writer(r, m.rank);
             for (let e in m.tree.externs) {
@@ -426,7 +578,7 @@ class Generator {
         m.raw([0x45, 0x31, 0xC0, 0x31, 0xC9]);                          // r8 = 0, rcx = 0 : rien à lancer avant ni après
         m.raw([0x48, 0x8D, 0x3D, 8, 0, 0, 0]);                          // rdi = la suite, 8 octets après cette instruction
         m.raw([0xFF, 0x14, 0x25]);                                      // appelle __libc_start_main
-        m.holes.push(Hole { at: m.code.length, block: neededBlock(), offset: (NEEDED.length - 1) * 8 });
+        m.holes.push(Hole { at: m.code.length, block: neededBlock(), offset: (neededNames().length - 1) * 8 });
         m.four(0);
         m.byte(0xF4);
         m.raw([0x48, 0x8D, 0x7E, 0xF8, 0x48, 0x83, 0xEC, 8]);           // rdi = rsi - 8, et rsp redevient un multiple de 16
@@ -435,10 +587,13 @@ class Generator {
 
     // --- Champs « static » ---
 
+    // Est-ce un champ de cette classe du moteur ? Ceux d'Engine sont propres à chaque tâche, et ceux de Shared communs à toutes.
+    private method(bool) isOfEngine(c: ConstantSymbol, name: string) { return c.module.isLibrary && c.owner?.name() == name; }
+
     method(int) staticBlock(c: ConstantSymbol) {
         let known = statics[c];
         if (known != null) { return known; }
-        let block = DataBlock { };
+        let block = DataBlock { isLocal: hasTasks && !isOfEngine(c, "Shared") };
         fill(block, layouts.size(c.type), 0);
         if (isFixedValue(c.value!)) { putValue(block, 0, c.type, c.value!); }
         if (block.links.length == 0 && !block.bytes.any(b => b != 0)) {
@@ -453,10 +608,18 @@ class Generator {
     method(Spot) thrown() { return engineSpot("thrown"); }      // l'erreur en cours
     method(Spot) site() { return engineSpot("site"); }          // la ligne qui appelle ce que le langage fournit
 
+    method(Spot) isLost() { return engineSpot("isLost"); }      // une adresse du C n'a pas pu être recopiée
+    // Ce qui sort d'une tâche que l'on arrête. Aucun « catch » ne l'attrape : voir tryStop dans runtime/engine/tasks.gp.
+    method(int) stoppedBlock() {
+        return blockOf("arrêt", () => add(fixedObject(blockOf("type arrêt", () => describe("arrêt d'une tâche", NONE, 0)), ERROR_VALUE)));
+    }
+
     method(Spot) textTop() { return engineSpot("textTop"); }    // la fin du texte en construction
 
     // De la place à zéro pour le moteur.
-    method(int) engineRoom() { return blockOf("moteur", () => add(DataBlock { empty: ENGINE_ROOM })); }
+    method(int) engineRoom() { return blockOf("moteur", () => add(DataBlock { empty: ENGINE_ROOM, isLocal: hasTasks })); }
+    // De même, mais toutes les tâches ont la même.
+    method(int) commonRoom() { return blockOf("en commun", () => add(DataBlock { empty: COMMON_ROOM, align: 64 })); }
 
     // Peut-on ranger cette valeur dans l'exécutable, sans rien calculer au départ ?
     private method(bool) isFixedValue(v: Value) {
@@ -515,14 +678,14 @@ class Generator {
     private method(DataBlock) fixedObject(type: int, size: int) {
         let block = DataBlock { };
         fill(block, size, 0);
-        put(block, 0, IMMORTAL, 4);
+        put(block, 0, if (hasTasks) UNTOUCHED else IMMORTAL, 4);
         put(block, 4, ONE_WEAK, 4);
         block.links.push(Link { at: 8, base: type });
         return block;
     }
 
     method(int) textType() {
-        return blockOf("type string", () => describe("string", NONE, 0));
+        return blockOf("type string", () => describe("string", NONE, 0));       // la taille d'un texte n'est pas la même pour tous
     }
 
     // Un bloc que l'on n'écrit qu'une fois.
@@ -569,7 +732,7 @@ class Generator {
     // `drop` : la fonction qui relâche ce que contient un objet de ce type, ou NONE.
     private method(int) describe(name: string, drop: int, number: int) {
         let block = DataBlock { };
-        fill(block, TYPE_SIZE + 8, 0);
+        fill(block, if (hasTasks) TYPE_DEEP + 8 else TYPE_SIZE + 8, 0);
         let at = add(block);
         described.push(at);
         if (drop != NONE) { block.links.push(Link { at: TYPE_DROP, function: drop }); }
@@ -585,16 +748,60 @@ class Generator {
 
     method(int) typeBlock(type: Type) {
         return blockOf("type ${type.id}", () => {
+            let name = typeName(type);
+            let made = (drop: (TypeWriter) => void) => describe(name, function("vide ${type.id}", "fin de ${name}", r => drop(typeWriter(r))), 0);
             match (type.shape) {
-                List => return describe(typeName(type), function("vide ${type.id}", "fin de ${typeName(type)}", r => typeWriter(r).writeDropList(type)), 0);
-                Map => return describe(typeName(type), function("vide ${type.id}", "fin de ${typeName(type)}", r => typeWriter(r).writeDropMap(type)), 0);
-                Enum => return describe(typeName(type), function("vide ${type.id}", "fin de ${typeName(type)}", r => typeWriter(r).writeDropCases(type.symbol!)), 0);
+                List(element) => {
+                    let at = made(t => t.writeDropList(type));
+                    if (hasTasks) {
+                        put(blocks[at], TYPE_ITEM, layouts.size(element), 8);
+                        put(blocks[at], TYPE_DEEP, if (needsCopy(element)) 1 else 0, 8);
+                    }
+                    return describeCopy(at, LIST_SIZE, "${type.id}", c => c.writeList(type));
+                }
+                Map => return describeCopy(made(t => t.writeDropMap(type)), MAP_SIZE, "${type.id}", c => c.writeMap(type));
+                Enum => {
+                    let s = type.symbol!;
+                    return describeCopy(made(t => t.writeDropCases(s)), layouts.objectSize(s), "${type.id}", c => c.writeCases(s));
+                }
                 else => return classBlock(type.symbol!);
             }
         });
     }
 
+    // Ce qu'il faut savoir d'un objet de ce type pour le recopier dans une autre tâche. `write` : la fonction qui remplace ce que contient la
+    // copie par d'autres copies ; null s'il n'y a rien à remplacer. Renvoie `at`.
+    private method(int) describeCopy(at: int, size: int, key: string, write: ((CopyCode) => void)?) {
+        if (!hasTasks) { return at; }
+        put(blocks[at], TYPE_SIZE, size, 8);
+        if (write != null) {
+            blocks[at].links.push(Link { at: TYPE_COPY, function: function("recopie ${key}", "recopie de ${key}", r => write(CopyCode { w: writer(r, 0) })) });
+        }
+        return at;
+    }
+
+    // De même pour une struct ou un tableau de taille fixe, rangés dans un autre objet.
+    method(int) innerCopy(type: Type) {
+        return function("recopie ${type.id}", "recopie de ${typeName(type)}", r => CopyCode { w: writer(r, 0) }.writeInner(type));
+    }
+
+    // Ce que devient la copie d'un objet auquel il manque une adresse du C : son destructeur ne doit pas y toucher.
+    method(int) lostBlock(s: TypeSymbol) {
+        let at = blockOf("perdu ${s.type.id}", () => describe(typeName(s.type), NONE, numberOf(s)));
+        let block = blocks[at];
+        if (block.links.length == 1) { fillClass(at, s, false); }
+        return at;
+    }
+
     private method(int) classBlock(s: TypeSymbol) {
+        let at = describe(typeName(s.type), NONE, numberOf(s));
+        known["type ${s.type.id}"] = at;        // elle peut se contenir
+        fillClass(at, s, true);
+        return at;
+    }
+
+    // `isWhole` : ses objets ont leur destructeur, s'il y en a un.
+    private method fillClass(at: int, s: TypeSymbol, isWhole: bool) {
         let isInFamily = s.isInFamily();
         let own = s.ownFields();
         var part = NONE;
@@ -603,12 +810,11 @@ class Generator {
                 r => typeWriter(r).writeDropFields(own, f => layouts.offset(s, f)));
         }
         let drop = if (!s.hasRefs) NONE else if (isInFamily) engine("dropParts") else part;
-        let at = describe(typeName(s.type), drop, numberOf(s));
         let links = blocks[at].links;
-        put(blocks[at], TYPE_SIZE, layouts.objectSize(s), 8);
-        known["type ${s.type.id}"] = at;        // elle peut se contenir
+        if (drop != NONE) { links.push(Link { at: TYPE_DROP, function: drop }); }
+        describeCopy(at, layouts.objectSize(s), "${s.type.id}", if (s.fields.any(f => f.isWeak() || needsCopy(f.type))) c => c.writeClass(s) else null);
         let owner = s.line().find(c => c.cleanup != null);
-        if (owner != null) {
+        if (owner != null && isWhole) {
             let cleanup = owner.cleanup!;
             let file = files[owner.module.rank];
             links.push(Link { at: TYPE_DESTRUCTOR, function: if (isInFamily) engine("finishParts") else body(cleanup) });
@@ -622,7 +828,6 @@ class Generator {
         if (s.line().any(c => c.isCopied)) {
             links.push(Link { at: TYPE_TWIN, function: function("copie ${s.type.id}", "copie de ${s.name()}", r => typeWriter(r).writeTwin(s)) });
         }
-        return at;
     }
 
     // La boîte où vit une variable partagée avec une fonction x => ...
@@ -631,7 +836,8 @@ class Generator {
             let isCounted = x.isWeak || hasRefs(x.type);
             let drop = if (!isCounted) NONE else function("boîte ${x.type.id} ${x.isWeak}", "fin de variable",
                 r => typeWriter(r).writeDropValue(x.type, HEAD, x.isWeak));
-            return describe("variable ${x.name}", drop, 0);
+            return describeCopy(describe("variable ${x.name}", drop, 0), HEAD + roundUp(layouts.size(x.type), 8), "variable ${x.type.id} ${x.isWeak}",
+                if (x.isWeak || needsCopy(x.type)) c => c.writeValue(x.type, HEAD, x.isWeak) else null);
         });
     }
 
@@ -643,7 +849,8 @@ class Generator {
             let at = describe(typeName(type), drop, 0);
             blocks[at].links.push(Link { at: TYPE_SHOW, function: function("montre erreur ${type.id}", "texte de ${typeName(type)}",
                 r => typeWriter(r).writeShowError(type)) });
-            return at;
+            return describeCopy(at, ERROR_VALUE + roundUp(layouts.size(type), 8), "erreur ${type.id}",
+                if (needsCopy(type)) c => c.writeValue(type, ERROR_VALUE, false) else null);
         });
     }
 
@@ -709,12 +916,14 @@ class Generator {
         let label = "fonction (${w.file.path}:${w.file.places.row(v.span) + 1})";
         let file = w.file;
         let owner = w.owner;
+        let rank = w.r.file;
         let result = elementOf(v.type);
         let number = lambdas.length;
         let code = function("fonction ${number}", label, r => {
-            let inner = Writer { gen: this, r: r, file: file };
+            let inner = writer(r, file);
             inner.owner = owner;
             inner.selfType = selfType;
+            locate(inner, rank, v.span, result);
             writeLambdaCode(inner, l, layout, result);
         });
         lambdas[l] = LambdaInfo { layout: layout, label: label, code: code, selfType: if (l.usesThis) selfType else null };
@@ -729,7 +938,8 @@ class Generator {
         let kept = l.captures.filter(c => c.isShared || hasRefs(c.type));
         let hasDrop = kept.length > 0 || info.selfType != null && hasRefs(info.selfType!);
         info.type = describe(info.label, if (hasDrop) function("fonction ${info.code} fin", "fin de ${info.label}", r => writeLambdaDrop(r, l, info)) else NONE, 0);
-        return info.type;
+        let isDeep = l.captures.any(c => c.isShared || needsCopy(c.type)) || info.selfType != null && needsCopy(info.selfType!);
+        return describeCopy(info.type, info.layout.size, info.label + " ${info.code}", if (isDeep) c => c.writeLambda(l, info.layout, info.selfType) else null);
     }
 
     // La seule valeur d'une fonction qui ne garde rien.
@@ -746,14 +956,17 @@ class Generator {
         let r = w.r;
         receiveResult(w, result);
         let kept = receive(w, program.types.intType, false).r;
-        for (let x in l.variables) { w.homes[x] = Home { got: receive(w, x.type, false) }; }
+        for (let x in l.variables) { w.house(x, Home { got: receive(w, x.type, false) }); }
         // Ce qu'elle garde est emprunté à la fonction elle-même, que l'appelant garde en vie.
         var i = 0;
         let next = () => { i++; return Spot { base: kept, offset: layout.offsets[i - 1] }; };
-        if (l.usesThis) { w.self = w.loadFrom(next(), w.selfType!); }
+        if (l.usesThis) {
+            w.self = w.loadFrom(next(), w.selfType!);
+            w.show("this", w.selfType!, false, Home { got: w.self });
+        }
         for (let c in l.captures) {
             let at = next();
-            w.homes[c] = if (c.isShared) Home { got: Got { r: r.load(at) }, isBox: true } else Home { got: w.loadFrom(at, c.type) };
+            w.house(c, if (c.isShared) Home { got: Got { r: r.load(at) }, isBox: true } else Home { got: w.loadFrom(at, c.type) });
         }
         let block = l.statements;
         if (block != null) {
@@ -806,14 +1019,60 @@ class Generator {
             let fine = r.label();
             r.branchNumber(Test.Equal, r.load(thrown()), 0, fine);
             w.run("reportUncaught", [r.number(0)]);
-            r.copy(code, r.number(101));
+            if (hasTasks) { w.run("leaveProgram", [r.number(101)]); r.stop(); } else { r.copy(code, r.number(101)); }
             r.place(fine);
         }
         for (let list in args) { w.releaseAddress(list); }
-        writeEnd(w, used);
-        if (isLeakCheck) { writeLeakReport(w); }
-        w.run("leaveProgram", [code]);
+        writeClosing(w, used);
+        w.run("endProgram", [code]);
         r.stop();
+    }
+
+    // Ce qui suit « main », ou un test.
+    private method writeClosing(w: Writer, used: ConstantSymbol[]) {
+        if (hasTasks) {
+            w.run("finishTasks", []);
+            w.r.call(NONE, staticsEnd(), []);
+        } else { writeEnd(w, used); }
+        if (isLeakCheck) { writeLeakReport(w); }
+    }
+
+    // --- Les champs « static » d'une tâche ---
+
+    // Chaque tâche a les siens, qui partent d'une copie de ceux de la tâche qui la lance, et les vide quand elle est finie.
+    private method(ConstantSymbol[]) copiedStatics() {
+        return typed.statics.filter(c => statics.contains(c) && !c.module.isLibrary);
+    }
+    private method(Layout) staticsLayout() {
+        let layout = Layout { };
+        for (let c in copiedStatics()) { layout.add(layouts.size(c.type), layouts.align(c.type)); }
+        return layout;
+    }
+
+    // Renvoie l'adresse de la copie, ou 0 s'il n'y a rien à copier.
+    method(int) staticsCopy() {
+        return finalFunction("copie des champs static", r => {
+            let layout = staticsLayout();
+            if (layout.size == 0) { r.leave(r.number(0)); return; }
+            let copies = CopyCode { w: writer(r, 0) };
+            let to = copies.w.engine("take", [r.number(layout.size)]);
+            for (let i, c in copiedStatics()) { copies.copyFrom(spotOf(c), Spot { base: to, offset: layout.offsets[i] }, c.type, c.isWeak()); }
+            r.leave(to);
+        });
+    }
+    // Range cette copie à la place des champs de la tâche qui commence.
+    method(int) staticsPlace() {
+        return finalFunction("départ des champs static", r => {
+            let w = writer(r, 0);
+            let from = receive(w, program.types.intType, false).r;
+            let layout = staticsLayout();
+            for (let i, c in copiedStatics()) { w.copyBytes(spotOf(c), Spot { base: from, offset: layout.offsets[i] }, layouts.size(c.type)); }
+            w.run("give", [from, r.number(layout.size)]);
+            r.leave(NONE);
+        });
+    }
+    method(int) staticsEnd() {
+        return finalFunction("fin des champs static", r => { writeEnd(writer(r, 0), copiedStatics()); r.leave(NONE); });
     }
 
     // Donne leur valeur de départ aux champs « static » dont le programme se sert.
@@ -838,13 +1097,8 @@ class Generator {
             if (!isSingle) { block.links.push(Link { at: i * 24 + 8, base: literal(files[t.symbol.module.rank].path) }); }
             block.links.push(Link { at: i * 24 + 16, function: body(t.symbol) });
         }
-        // Les champs « static » qui servent ne sont connus qu'à la fin : cette fonction est écrite de nouveau à chaque tour, voir build.
-        if (testRunner == NONE) {
-            testRunner = starts.length;
-            starts.push(-1);
-        }
-        tasks.insert(0, Task { id: testRunner, name: "lance un test", write: r => writeTest(r) });
-        w.run("leaveProgram", [w.engine("runTests", [w.block(table), r.number(typed.tests.length), r.function(testRunner)])]);
+        let run = finalFunction("lance un test", r => writeTest(r));
+        w.run("endProgram", [w.engine("runTests", [w.block(table), r.number(typed.tests.length), r.function(run)])]);
         r.stop();
     }
 
@@ -860,8 +1114,7 @@ class Generator {
             w.run("reportUncaught", [r.number(0)]);
             r.place(fine);
         }
-        writeEnd(w, used);
-        if (isLeakCheck) { writeLeakReport(w); }
+        writeClosing(w, used);
         r.leave(NONE);
     }
     private method(Spot) spotOf(c: ConstantSymbol) { return Spot { base: blockBase(staticBlock(c)) }; }
@@ -905,6 +1158,7 @@ class Generator {
 
     // Les objets jamais libérés, type par type. La liste des types s'allonge jusqu'à la fin : voir run.
     private method writeLeakReport(w: Writer) {
+        w.run("endCaches", []);
         let table = blockOf("types", () => add(DataBlock { }));
         let block = blocks[table];
         block.links.clear();
@@ -913,4 +1167,31 @@ class Generator {
         for (let i, type in described) { block.links.push(Link { at: i * 8, base: type }); }
         w.run("reportLeaks", [w.block(table)]);
     }
+}
+
+// Note les méthodes que cette classe remplace, dans celles dont elle hérite.
+method markReplaced(c: TypeSymbol) {
+    for (let m in c.methods) { if (m.decl.isAbstract) { m.isReplaced = true; } }
+    for (let parent in c.line().slice(1)) {
+        for (let m in parent.methods) {
+            if (!m.decl.isPrivate && !m.decl.isStatic && implementationOf(c, m) != m) { m.isReplaced = true; }
+        }
+    }
+}
+
+// Une valeur de ce type peut-elle garder un objet en vie ? `seen` : les types déjà examinés.
+method(bool) mayHoldObject(type: Type, seen: Type[]) {
+    if (!hasRefs(type) || seen.contains(type)) { return false; }
+    seen.push(type);
+    let symbol = type.symbol;
+    return match (type.shape) {
+        Class, Interface, Function => true;
+        Struct => symbol!.fields.any(f => !f.isWeak() && mayHoldObject(f.type, seen));
+        Enum => symbol!.cases.any(c => c.fields.any(f => mayHoldObject(f.type, seen)));
+        Nullable(base) => mayHoldObject(base, seen);
+        List(element) => mayHoldObject(element, seen);
+        Fixed(element, _) => mayHoldObject(element, seen);
+        Map(value, key) => mayHoldObject(value, seen) || mayHoldObject(key, seen);
+        else => false;
+    };
 }

@@ -70,30 +70,50 @@ private method(int) changeCase(c: int, isUpper: bool) {
         let isOther = if (isUpper) c >= 97 && c <= 122 else c >= 65 && c <= 90;
         return if (isOther) c ^ 32 else c;
     }
-    return if (isUpper) shiftedBy(TO_UPPER.copy(), c) else shiftedBy(TO_LOWER.copy(), c);
+    // é, à, ç... : tous à la même distance, sauf « ß », « × » et « ÷ ».
+    if (c >= 0xC0 && c < 0xFF && c != 0xDF && c & 0xDF != 0xD7) { return if (isUpper == c >= 0xE0) c ^ 32 else c; }
+    return farCase(c, isUpper);
 }
 
-private method(int) shiftedBy(runs: int[], c: int) {
+private method(int) run(isUpper: bool, i: int) { return if (isUpper) TO_UPPER[i] else TO_LOWER[i]; }
+
+private method(int) farCase(c: int, isUpper: bool) {
+    let count = (if (isUpper) TO_UPPER.length else TO_LOWER.length) / 4;
     var low = 0;
-    var high = runs.length / 4;
+    var high = count;
     while (low < high) {                    // la première suite qui ne finit pas avant c
         let middle = (low + high) / 2;
-        if (runs[middle * 4 + 1] < c) { low = middle + 1; } else { high = middle; }
+        if (run(isUpper, middle * 4 + 1) < c) { low = middle + 1; } else { high = middle; }
     }
-    if (low * 4 == runs.length || c < runs[low * 4] || (c - runs[low * 4]) % runs[low * 4 + 2] != 0) { return c; }
-    return c + runs[low * 4 + 3];
+    if (low == count || c < run(isUpper, low * 4) || (c - run(isUpper, low * 4)) % run(isUpper, low * 4 + 2) != 0) { return c; }
+    return c + run(isUpper, low * 4 + 3);
+}
+
+// Change les octets qui valent de `first` à `first` + 25. En leur ajoutant ce qui manque pour atteindre 128, leur dernier bit le dit.
+private method(int) changeBlock(block: int, first: int) {
+    let isAfter = block + (128 - first) * ONES;
+    let isBeyond = block + (128 - first - 26) * ONES;
+    return block ^ (isAfter & ~isBeyond & HIGHS) >>> 2;
 }
 
 private method(int) changeTextCase(s: int, isUpper: bool) {
     let length = peek(s + 16);
-    let runs: int[] = if (lengthOf(s) == length) [] else if (isUpper) TO_UPPER.copy() else TO_LOWER.copy();
     let start = Engine.textTop;
     var hasChanged = false;
     var i = 0;
     while (i < length) {
+        let block = if (i + 8 <= length) peek(s + 40 + i) else -1;
+        if (block & HIGHS == 0) {           // huit lettres sans accent, toutes à la fois
+            let other = changeBlock(block, if (isUpper) 97 else 65);
+            if (other != block) { hasChanged = true; }
+            poke(openText(8), other);
+            Engine.textTop += 8;
+            i += 8;
+            continue;
+        }
         let c = readChar(s + 40 + i);
         i += charSize(peek1(s + 40 + i));
-        let other = if (c < 0x80) changeCase(c, isUpper) else shiftedBy(runs, c);
+        let other = changeCase(c, isUpper);
         if (other != c) { hasChanged = true; }
         addChar(other);
     }

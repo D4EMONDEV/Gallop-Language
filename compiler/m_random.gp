@@ -3,9 +3,11 @@
 //     gallop run compiler/m_random.gp [nombre de programmes] [graine] [taille des fonctions]
 //
 // Chaque programme est fait de fonctions tirées au hasard, écrites en instructions simples (compiler/m_ir.gp). Elles sont d'abord suivies
-// une à une par un petit interprète, puis traduites, et l'exécutable doit donner les mêmes nombres.
+// une à une par un petit interprète, puis traduites, et l'exécutable doit donner les mêmes nombres. L'un de ses deux blocs de données est rangé
+// comme ce qui appartient à une tâche.
 import m_elf;
 import m_ir;
+import m_optimize;
 import m_registers;
 import m_select;
 import m_x64;
@@ -13,6 +15,7 @@ import m_x64;
 let FUNCTIONS = 14;         // par programme ; chacune n'appelle que les suivantes
 let BUDGET = 3_000_000;     // d'instructions suivies par l'interprète : au-delà, le programme ne sert à rien
 let BLOCK_SIZE = 256;
+let RESULTS = 3;            // le bloc des résultats ; les données sont dans les blocs 1 et 2
 
 exception TooLong { }
 
@@ -54,7 +57,7 @@ class Writer {
 
     method(Spot) spot(size: int) {
         let isBlockSpot = random(1..3) == 1;
-        let base = if (isBlockSpot) blockBase(random(0..1)) else slotBase(pick(slots));
+        let base = if (isBlockSpot) blockBase(random(1..2)) else slotBase(pick(slots));
         let bytes = max(size, -size);
         match (random(1..4)) {
             1 => return Spot { base: base, offset: random(0..64 - bytes) };
@@ -75,7 +78,7 @@ class Writer {
 
     method step() {
         left--;
-        match (random(1..24)) {
+        match (random(1..25)) {
             1, 2, 3, 4, 5 => r.applyTo(pick(wholes), pick(WHOLES.copy()), whole(), whole());
             6 => {
                 let count = if (random(1..2) == 1) r.number(random(0..63)) else r.applyNumber(Step.And, pick(wholes), 63);
@@ -112,10 +115,19 @@ class Writer {
                 r.addNumber(spot(size), random(-100..100), size);
             }
             22 => {
-                let to = r.address(Spot { base: slotBase(pick(slots)) }); let from = r.address(Spot { base: blockBase(random(0..1)) });
+                let to = r.address(Spot { base: slotBase(pick(slots)) }); let from = r.address(Spot { base: blockBase(random(1..2)) });
                 let count = if (random(1..2) == 1) r.number(random(0..64)) else r.applyNumber(Step.And, pick(wholes), 63);
                 if (random(1..2) == 1) { r.emit(Ins { step: Step.MoveBytes, a: to, b: from, c: count }); }
                 else { r.emit(Ins { step: Step.FillBytes, a: to, b: r.applyNumber(Step.And, whole(), 255), c: count }); }
+            }
+            23 => {     // d'un seul geste
+                let base = if (random(1..2) == 1) blockBase(random(1..2)) else slotBase(pick(slots));
+                let at = r.address(Spot { base: base, offset: random(8..48) });
+                let n = random(-8..8);
+                if (random(1..2) == 1) { r.emit(Ins { step: Step.AddTogether, a: at, n: n, c: pick(wholes) }); return; }
+                let to = r.register();
+                r.emit(Ins { step: Step.Exchange, to: to, a: at, n: n, c: whole(), size: 4 });
+                setWhole(to);
             }
             else => call();
         }
@@ -182,7 +194,7 @@ class Writer {
                 r.place(end);
             } else if (kind == 4) {
                 let size = pick([4, 8]); let end = r.label();
-                let place = Spot { base: if (random(1..2) == 1) blockBase(random(0..1)) else slotBase(pick(slots)), offset: random(0..56) };
+                let place = Spot { base: if (random(1..2) == 1) blockBase(random(1..2)) else slotBase(pick(slots)), offset: random(0..56) };
                 if (random(1..2) == 1) { r.store(place, r.number(1), size); }
                 r.countDown(place, size, end);
                 step();
@@ -291,7 +303,7 @@ class Interpreter {
         for (let s in r.slots) { places.push(memory.length); memory.pushAll([0; s]); }
         let labels = [0; r.depths.length];
         for (let i, x in r.code) { if (x.step is Label) { labels[x.n] = i; } }
-        let base = (a: int) => if (isBlock(a)) blockOf(a) * BLOCK_SIZE else if (isSlot(a)) places[slotOf(a)] else ints[a];
+        let base = (a: int) => if (isBlock(a)) (blockOf(a) - 1) * BLOCK_SIZE else if (isSlot(a)) places[slotOf(a)] else ints[a];
         var i = 0;
         while (true) {
             let x = r.code[i];
@@ -357,6 +369,11 @@ class Interpreter {
                     run(other, ws, rs);
                     if (x.to >= 0) { if (returnsReal(other.id)) { reals[x.to] = realResult; } else { ints[x.to] = wholeResult; } }
                 }
+                Exchange => {
+                    ints[x.to] = memory.littleIntAt(a + x.n, 4);
+                    write(a + x.n, ints[x.c], 4);
+                }
+                AddTogether => write(a + x.n, memory.littleIntAt(a + x.n, 8) + ints[x.c], 8);
                 MoveBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = memory[b + k]; } }
                 FillBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = b & 255; } }
                 Jump => i = labels[x.n];
@@ -413,10 +430,11 @@ method(int[]) expected(t: Trial) {
     return results;
 }
 
-// L'exécutable, qui écrit ces nombres.
-method(int[]) translate(t: Trial) {
+// L'exécutable, qui écrit ces nombres. `isFast` : ses fonctions sont d'abord améliorées, ce qui les change.
+method(int[]) translate(t: Trial, isFast: bool) {
     let start = Routine { name: "départ", id: FUNCTIONS };
-    let blocks = [DataBlock { empty: BLOCK_SIZE }, DataBlock { empty: BLOCK_SIZE }, DataBlock { empty: FUNCTIONS * 8 }];
+    let blocks = [DataBlock { bytes: [0; 16], isLocal: true }, DataBlock { empty: BLOCK_SIZE }, DataBlock { empty: BLOCK_SIZE, isLocal: true },
+        DataBlock { empty: FUNCTIONS * 8 }];
     for (let r in t.routines) {
         let args: int[] = [];
         for (let k, p in r.params) {
@@ -434,26 +452,42 @@ method(int[]) translate(t: Trial) {
             start.copy(value, start.wholeOf(to, 8));
             start.place(end);
         }
-        start.store(Spot { base: blockBase(2), offset: r.id * 8 }, value);
+        start.store(Spot { base: blockBase(RESULTS), offset: r.id * 8 }, value);
     }
-    for (let part in [2, 0, 1]) {
+    for (let part in [RESULTS, 1, 2]) {
         start.emit(Ins {
             step: Step.System, to: NONE,
             c: start.list([start.number(1), start.number(1), start.address(Spot { base: blockBase(part) }),
-                start.number(if (part == 2) FUNCTIONS * 8 else BLOCK_SIZE)])
+                start.number(if (part == RESULTS) FUNCTIONS * 8 else BLOCK_SIZE)])
         });
     }
     start.emit(Ins { step: Step.System, to: NONE, c: start.list([start.number(60), start.number(0)]) });
     start.stop();
     let m = Machine { };
     let starts: int[] = [];
+    // Une partie de chaque fonction, tirée au hasard, passe pour rarement utile : elle est traduite autrement, avec le même résultat.
+    for (let r in t.routines) {
+        let ends: int[] = [r.code.length];
+        for (let i, x in r.code) { if (x.step is Jump || x.step is Return || x.step is Stop) { ends.push(i + 1); } }
+        r.coldAt = ends.pick();
+    }
+    let all: Routine?[] = [];
+    for (let r in t.routines + [start]) { all.push(r); }
+    if (isFast) {
+        let better = Optimizer { routines: all };
+        better.run();
+        for (let r in all) { better.finish(r!); }
+    }
     for (let r in t.routines + [start]) {
         starts.push(m.code.length);
         let al = Allocator { r: r };
         al.run();
-        Selector { m: m, r: r, al: al }.run();
+        Selector { m: m, r: r, al: al, blocks: blocks }.run();
     }
-    return executable(m, starts, blocks, FUNCTIONS, null);
+    starts.push(m.code.length);
+    openLocals(m, 0);
+    m.call(FUNCTIONS);
+    return executable(m, starts, blocks, FUNCTIONS + 1, null, null);
 }
 
 method(int) main(args: string[]) {
@@ -468,7 +502,8 @@ method(int) main(args: string[]) {
         let t = invent(size);
         var wanted: int[] = [];
         try { wanted = expected(t); } catch (e: TooLong) { skipped++; continue; }
-        let file = translate(t);
+        for (let isFast in [false, true]) {
+        let file = translate(t, isFast);
         bytes += file.length;
         for (let r in t.routines) { steps += r.code.length; }
         writeBytes(exe, file);
@@ -481,12 +516,13 @@ method(int) main(args: string[]) {
         let all = t.routines.map(r => r.toText());
         var first = 0;
         while (first < min(got.length, wanted.length) && got[first] == wanted[first]) { first++; }
-        eprintln("programme ${i} (graine ${seed}) : code ${code ?? -1}, ${got.length} octets sur ${wanted.length}, premier écart à ${first} "
+        eprintln("programme ${i} (graine ${seed})${if (isFast) ", amélioré" else ""} : code ${code ?? -1}, ${got.length} octets sur ${wanted.length}, premier écart à ${first} "
             + "(${if (first < FUNCTIONS * 8) "f${first / 8}" else "données"})");
         if (failures == 1) {
             writeBytes("${TRACE}.exe", file);
             writeFile("${TRACE}.txt", all.join("\n"));
             eprintln("  gardé : ${TRACE}.exe et ${TRACE}.txt");
+        }
         }
     }
     deleteFile(exe); deleteFile(out); deleteFolder(folder);

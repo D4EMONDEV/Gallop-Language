@@ -9,7 +9,6 @@ gallop
     !   gallop tokens fichier.gp           affiche le découpage en mots et symboles
     !   gallop tree fichier.gp             affiche l'arbre syntaxique
     !   gallop types fichier.gp            affiche le programme avec tous ses types
-    !   gallop emit-c fichier.gp           affiche le code C généré
     !   gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
     !
     ! Projets :
@@ -26,11 +25,10 @@ gallop
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
-    !   --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
     !   --version      affiche la version
     !   --             ce qui suit va au programme
     !
-    ! Environnement :
+    ! Environnement, si un bloc « extern » nomme un fichier .h ou .c :
     !   GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
     !   GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 2
@@ -46,7 +44,6 @@ gallop --help
       gallop tokens fichier.gp           affiche le découpage en mots et symboles
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
-      gallop emit-c fichier.gp           affiche le code C généré
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
 
     Projets :
@@ -63,11 +60,10 @@ gallop --help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
-      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
-    Environnement :
+    Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
       GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 0
@@ -83,7 +79,6 @@ gallop -h
       gallop tokens fichier.gp           affiche le découpage en mots et symboles
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
-      gallop emit-c fichier.gp           affiche le code C généré
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
 
     Projets :
@@ -100,11 +95,10 @@ gallop -h
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
-      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
-    Environnement :
+    Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
       GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 0
@@ -120,7 +114,6 @@ gallop help
       gallop tokens fichier.gp           affiche le découpage en mots et symboles
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
-      gallop emit-c fichier.gp           affiche le code C généré
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
 
     Projets :
@@ -137,11 +130,10 @@ gallop help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
-      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
-    Environnement :
+    Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
       GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 0
@@ -173,7 +165,6 @@ gallop ''
     !   gallop tokens fichier.gp           affiche le découpage en mots et symboles
     !   gallop tree fichier.gp             affiche l'arbre syntaxique
     !   gallop types fichier.gp            affiche le programme avec tous ses types
-    !   gallop emit-c fichier.gp           affiche le code C généré
     !   gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
     !
     ! Projets :
@@ -190,11 +181,10 @@ gallop ''
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
-    !   --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
     !   --version      affiche la version
     !   --             ce qui suit va au programme
     !
-    ! Environnement :
+    ! Environnement, si un bloc « extern » nomme un fichier .h ou .c :
     !   GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
     !   GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 2
@@ -242,7 +232,6 @@ gallop help bon.gp
       gallop tokens fichier.gp           affiche le découpage en mots et symboles
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
-      gallop emit-c fichier.gp           affiche le code C généré
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
 
     Projets :
@@ -259,11 +248,10 @@ gallop help bon.gp
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --leak-check   signale en fin d'exécution les objets jamais libérés
-      --native       essai : écrit lui-même le code machine, sans compilateur C ; tout n'est pas encore possible ainsi
       --version      affiche la version
       --             ce qui suit va au programme
 
-    Environnement :
+    Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
       GALLOP_CFLAGS  options supplémentaires pour ce compilateur
     = 0
@@ -336,11 +324,11 @@ gallop run --leak-check 'mon jeu.gp' -o x
 
 gallop run --leak-check fuite.gp
     ! fuite mémoire : 1 objet(s) « string » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Noeud » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Arbre[] » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
     = 0
@@ -362,10 +350,6 @@ gallop types sans.gp
     f() => void 1:8+1
       bloc 1:13+1
     = 0
-
-gallop emit-c sans.gp
-    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
-    = 1
 
 gallop build sans.gp
     ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
@@ -1600,10 +1584,6 @@ gallop test --debug teste.gp --leak-check
     2 tests réussis, 1 échec
     = 1
 
-GALLOP_CC=false gallop test a_tester.gp
-    ! gallop: la compilation native a échoué
-    = 1
-
 gallop types colonnes.gp
     fichier colonnes.gp, module colonnes
       voit main() => void de colonnes.gp
@@ -1875,8 +1855,8 @@ gallop run --leak-check vivant.gp rien
 
 gallop run --leak-check vivant.gp cycle
     fin de dedans
-    ! fuite mémoire : 1 objet(s) « Porte » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Porte[] » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Porte » jamais libéré(s)
     = 4
 
 gallop run --leak-check vivant.gp panique
@@ -1915,94 +1895,20 @@ gallop run --debug sous/pont2.gp
     8
     = 0
 
-gallop emit-c sous/pont2.gp
-    (le runtime)
-
-    static void gp_method_main_1(void);
-    typedef void (*gp_c_function)(void);
-    static void gp_load_libraries(void);
-    static int64_t gp_method_double_c_2(int64_t gp_p0);
-
-
-    static void gp_method_main_1(void) {
-        int64_t t0 = gp_method_double_c_2(4LL);
-        gp_string *t1 = gp_interp(1, (gp_part[]){gp_part_int(t0)});
-        gp_println(t1);
-        gp_release(t1);
-    }
-
-    int main(void) {
-        gp_method_main_1();
-        return 0;
-    }
-
-    // ===== Bibliothèques C =====
-
-    #define GP_C_NUMBER(v) (__builtin_classify_type(v) != 5 && __builtin_classify_type(v) != 12 && __builtin_classify_type(v) != 13)
-    #define GP_C_INT(v) _Generic((v), float: 0, double: 0, long double: 0, default: GP_C_NUMBER(v))
-    #define GP_C_TEXT(v) _Generic((v), char *: 1, const char *: 1, unsigned char *: 1, const unsigned char *: 1, default: 0)
-    #define GP_C_ADDRESS(v, type) _Generic((v), type *: 1, const type *: 1, void *: 1, const void *: 1, default: 0)
-    static inline char *gp_text_to_c(gp_string *s) { return s ? s->data : NULL; }
-    static inline void *gp_items(gp_array *a) { return a->data; }
-    static inline int64_t gp_count(gp_array *a) { return a->len; }
-    static gp_string *gp_text_from_c(const void *s) { return s ? gp_string_from_bytes(s, (int64_t)strlen(s)) : NULL; }
-    // Un texte peut aussi être rangé dans la struct elle-même : char nom[32]. `room` est alors sa place, et 0 pour un char *.
-    #define GP_C_ROOM(f) (__builtin_types_compatible_p(__typeof__(f), __typeof__((f) + 0)) ? 0 : sizeof(f))
-    static void gp_text_into_c(void *field, size_t room, gp_string *s) {
-        const char *data = gp_text_to_c(s);
-        if (!room) {
-            memcpy(field, &data, sizeof data);
-            return;
-        }
-        size_t n = s ? (size_t)s->len : 0;
-        if (n >= room) for (n = room - 1; n && ((unsigned char)data[n] & 0xC0) == 0x80;) n--; // sans couper une lettre
-        memcpy(field, s ? data : "", n); // la suite est déjà à zéro
-    }
-    static gp_string *gp_text_in_c(const void *s, size_t room) {
-        return room ? gp_string_from_bytes(s, (int64_t)strnlen(s, room)) : gp_text_from_c(s);
-    }
-    static uint32_t gp_char_from_c(int64_t c) { return c < 0 || c > 0x10FFFF || (c >= 0xD800 && c < 0xE000) ? 0xFFFD : (uint32_t)c; }
-    static inline void *gp_given(const void *p, const char *where, const char *message) {
-        if (__builtin_expect(!p, 0)) gp_panic(where, message);
-        return (void *)p;
-    }
-    static void *gp_c_items(int64_t n, size_t size) {
-        void *items = calloc(n ? (size_t)n : 1, size);
-        if (!items) gp_panic(NULL, "mémoire insuffisante");
-        return items;
-    }
-    __attribute__((noreturn, cold)) static void gp_stop_in_c(void) {
-        gp_report_uncaught("une fonction appelée par le C", NULL);
-        exit(101);
-    }
-    static void gp_load_libraries(void) {
-    }
-    #line 1 "sous/pont2.gp"
-    #include"sous/pont.c"
-    static int64_t gp_method_double_c_2(int64_t gp_p0) {
-    #line 1 "sous/pont2.gp"
-               __auto_type gp_r = double_c(gp_p0);
-    #line 1 "sous/pont2.gp"
-                                  _Static_assert(GP_C_INT(gp_r), "double_c ne renvoie pas un entier");
-    #line 1 "sous/pont2.gp"
-    int64_t gp_result = (int64_t )gp_r;
-    return gp_result;
-    }
-    = 0
-
 gallop check sans_c.gp
     = 0
 
 GALLOP_CC=echo GALLOP_CFLAGS='' gallop build pont.gp
-    -std=gnu17 -fwrapv -w -O2 -funswitch-loops /provisoire/gallop-X/programme.c -o pont -lm -iquote.
-    = 0
+    -std=gnu17 -fwrapv -shared -fPIC -pthread -fvisibility=hidden -Wl,-Bsymbolic -Wl,--no-undefined -w -O2 /provisoire/gallop-X/pont.c -o /provisoire/gallop-X/pont.so -lm -iquote.
+    ! gallop: impossible de relire « /provisoire/gallop-X/pont.so »
+    = 1
 
 GALLOP_CC=false gallop run pont.gp
-    ! gallop: la compilation native a échoué : le programme utilise du C ; vérifiez ses blocs « extern », et que les bibliothèques citées par « link » sont installées
+    ! gallop: le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus ; vérifiez aussi que les bibliothèques citées par « link » sont installées
     = 1
 
 gallop build sans_lien.gp
-    ! gallop: la compilation native a échoué : le programme utilise du C ; vérifiez ses blocs « extern », et que les bibliothèques citées par « link » sont installées
+    ! gallop: le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus ; vérifiez aussi que les bibliothèques citées par « link » sont installées
     = 1
 
 gallop run appel.gp
@@ -2044,16 +1950,27 @@ gallop types appel.gp
             entier 1 : int 1:68+1
     = 0
 
-GALLOP_CC=echo GALLOP_CFLAGS='' gallop build a_lui.gp
-    -std=gnu17 -fwrapv -w -O2 -funswitch-loops /provisoire/gallop-X/programme.c -o a_lui -lm
-    = 0
-
-GALLOP_CC=echo GALLOP_CFLAGS='' gallop build appel.gp
-    -std=gnu17 -fwrapv -w -O2 -funswitch-loops /provisoire/gallop-X/programme.c -o appel -lm -ldl
-    = 0
-
 GALLOP_CC=false gallop run appel.gp
-    ! gallop: la compilation native a échoué
+    %C3%A9
+    ! erreur non attrapée à appel.gp:1 :
+    ! NetworkError { message: "connexion refusée : localhost:1" }
+    = 101
+
+GALLOP_CC=echo GALLOP_CFLAGS='  -DA  -DB ' gallop build --debug pont.gp
+    -std=gnu17 -fwrapv -shared -fPIC -pthread -fvisibility=hidden -Wl,-Bsymbolic -Wl,--no-undefined -w -O0 -g -fdebug-prefix-map=/provisoire/gallop-X=. -DA -DB /provisoire/gallop-X/pont.c -o /provisoire/gallop-X/pont.so -lm -iquote.
+    ! gallop: impossible de relire « /provisoire/gallop-X/pont.so »
+    = 1
+
+GALLOP_CC=absent gallop run pont.gp
+    ! gallop: impossible de lancer « absent », le compilateur C que demande GALLOP_CC ; corrigez cette variable, ou retirez-la
+    = 1
+
+GALLOP_CC='' PATH=/absent gallop run pont.gp
+    ! gallop: il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; (ce qu'il faut taper sur ce système)
+    = 1
+
+TMPDIR=/absent gallop run pont.gp
+    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
     = 1
 
 gallop check sous/importe.gp
@@ -2064,24 +1981,13 @@ gallop check sous/importe.gp
     ! 1 erreur
     = 1
 
-gallop --leak-check emit-c --debug bon.gp
-    (le runtime)
+gallop emit-c bon.gp
+    ! gallop: commande inconnue « emit-c » ; voir gallop --help
+    = 1
 
-    static void gp_method_main_1(void);
-
-    static gp_string gp_literal_0 = {{GP_IMMORTAL, GP_WEAK, &gp_type_string}, 3, 3, 0, "bon"};
-
-    static void gp_method_main_1(void) {
-    #line 1 "bon.gp"
-        gp_println((&gp_literal_0));
-    }
-
-    int main(void) {
-        gp_method_main_1();
-        gp_report_leaks((gp_type *const[]){&gp_type_string}, 1);
-        return 0;
-    }
-    = 0
+gallop run --native bon.gp
+    ! gallop: « --native » ne sert plus : Gallop se passe maintenant toujours du C
+    = 1
 
 gallop build bon.gp
     + bon
@@ -2100,7 +2006,7 @@ gallop build bon.gp -o 'sous/y z'
     = 0
 
 gallop build bon.gp -o absent/y
-    ! gallop: la compilation native a échoué
+    ! gallop: impossible d'écrire « absent/y » : le dossier « absent/ » n'existe pas
     = 1
 
 gallop build ./-tiret.gp
@@ -2112,47 +2018,22 @@ gallop check -tiret.gp
     = 1
 
 gallop build bon.gp -o ''
-    ! gallop: la compilation native a échoué
+    ! gallop: « -o » doit être suivi d'un nom
     = 1
 
 gallop build --debug sous/../lit.gp
     + lit
     = 0
 
-GALLOP_CC=absent gallop run bon.gp
-    ! gallop: impossible de lancer « absent », le compilateur C que demande GALLOP_CC ; corrigez cette variable, ou retirez-la
-    = 1
-
-GALLOP_CC='' PATH=/absent gallop run bon.gp
-    ! gallop: il manque un compilateur C, à qui Gallop confie la dernière étape ; (ce qu'il faut taper sur ce système)
-    = 1
-
-GALLOP_CC='' PATH=/absent gallop build bon.gp
-    ! gallop: il manque un compilateur C, à qui Gallop confie la dernière étape ; (ce qu'il faut taper sur ce système)
-    = 1
-
-PATH=/absent gallop check bon.gp
-    = 0
-
-GALLOP_CC='' gallop run bon.gp
+PATH=/absent gallop run bon.gp
     bon
     = 0
 
-GALLOP_CC=false gallop run bon.gp
-    ! gallop: la compilation native a échoué
-    = 1
-
-GALLOP_CC=echo GALLOP_CFLAGS='' gallop run bon.gp
-    -std=gnu17 -fwrapv -w -O2 -funswitch-loops /provisoire/gallop-X/programme.c -o /provisoire/gallop-X/programme -lm
-    ! gallop: impossible de lancer « /provisoire/gallop-X/programme » ; si ce dossier n'accepte pas les programmes, choisissez-en un autre avec TMPDIR
-    = 127
-
-GALLOP_CC=echo GALLOP_CFLAGS='  -DA  -DB ' gallop build bon.gp
-    -std=gnu17 -fwrapv -w -O2 -funswitch-loops -DA -DB /provisoire/gallop-X/programme.c -o bon -lm
+PATH=/absent gallop build bon.gp
+    + bon
     = 0
 
-GALLOP_CC=echo GALLOP_CFLAGS='' gallop build --debug bon.gp
-    -std=gnu17 -fwrapv -w -O0 -g /provisoire/gallop-X/programme.c -o bon -lm
+PATH=/absent gallop check bon.gp
     = 0
 
 TMPDIR=/absent gallop run bon.gp
@@ -2171,63 +2052,7 @@ NO_COLOR='' gallop check faux.gp
     ! 1 erreur
     = 1
 
-GALLOP_CC=absent gallop run --native bon.gp
-    bon
-    = 0
-
-GALLOP_CC=absent gallop build --native bon.gp
-    + bon
-    = 0
-
-gallop build bon.gp --native -o 'sous/y z'
-    + sous/y z
-    = 0
-
-gallop build --native bon.gp -o absent/y
-    ! gallop: impossible d'écrire « absent/y » (disque plein ?)
-    = 1
-
-gallop run --native 'mon jeu.gp' 'deux mots' '' --help 'é'
-    4 deux mots||--help|é
-    ! fin
-    = 3
-
-gallop run --native panique.gp
-    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
-    = 101
-
-gallop run --native --leak-check fuite.gp
-    ! fuite mémoire : 1 objet(s) « string » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Noeud » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Arbre[] » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
-    = 0
-
-gallop run --native lance.gp
-    fin de b
-    = 4
-
-gallop run --native faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
-    ! 1 erreur
-    = 1
-
-gallop run --native reseau.gp
-    ! gallop: pas encore en code machine : le réseau (reseau.gp:3)
-    = 1
-
-gallop check --native bon.gp
-    ! gallop: « --native » ne s'utilise qu'avec « run », « build » et « test »
-    = 1
-
-GALLOP_CC=absent gallop test --native teste.gp
+PATH=/absent gallop test teste.gp
     teste.gp
     affiché
       ✓ rien
@@ -2240,43 +2065,20 @@ GALLOP_CC=absent gallop test --native teste.gp
     2 tests réussis, 1 échec
     = 1
 
-gallop test --native a_tester.gp
-    ✓ double un nombre
-    ✗ se trompe
-        a_tester.gp:3 : check(n < 8)
-        à gauche : 8
-        à droite : 8
-    1 test réussi, 1 échec
-    = 1
+gallop run reseau.gp
+    avant
+    ! erreur non attrapée à reseau.gp:3 :
+    ! NetworkError { message: "connexion refusée : localhost:1" }
+    = 101
 
-gallop test --native essais.gp
-    ! erreur: le nom d'un test est un simple texte, sans ${...}
-    !   --> essais.gp:2:6
-    !  2 | test "a ${1} b" { }
-    !    |      ^~~~~~~~~~
-    ! erreur: « private » est inutile devant un test : rien ne peut l'appeler
-    !   --> essais.gp:5:1
-    !  5 | private test "caché" { check; }
-    !    | ^~~~~~~
-    ! erreur: un test s'écrit en dehors des types ; il manque peut-être « } » avant
-    !   --> essais.gp:7:5
-    !  7 |     test "dedans" { }
-    !    |     ^~~~
-    ! erreur: « test » dans le corps d'une méthode ; il manque sans doute « } » avant
-    !    --> essais.gp:11:5
-    !  11 |     test "dans f" { }
-    !     |     ^~~~
-    ! erreur: « let », « method », « class », « struct », « enum », « interface », « exception » ou « test » attendu ici
-    !    --> essais.gp:12:1
-    !  12 | }
-    !     | ^
-    ! 5 erreurs
-    = 1
+gallop build --debug bon.gp
+    + bon
+    = 0
 
-gallop run --native --debug bon.gp
-    ! gallop: « --debug » n'existe pas encore avec « --native »
-    = 1
+gallop run --debug bon.gp
+    bon
+    = 0
 
-TMPDIR=/absent gallop run --native bon.gp
-    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
-    = 1
+gallop run --debug panique.gp
+    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
+    = 101

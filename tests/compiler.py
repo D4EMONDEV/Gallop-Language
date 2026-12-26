@@ -4,20 +4,20 @@
   gallop tokens   le lexer
   gallop tree     le parser
   gallop types    les imports, les déclarations et les corps
-  gallop emit-c   le C produit, pour les programmes corrects
+  gallop build    l'exécutable, pour les programmes corrects
 
 Il reçoit tous les fichiers .gp du projet, puis des textes et des programmes tirés au hasard, souvent faux.
 Il ne doit jamais s'arrêter brusquement, tourner sans fin ni oublier de libérer un objet ; il doit accepter
-les programmes corrects par construction, et produire du C valide.
+les programmes corrects par construction, et en faire un exécutable.
 
 Quelques résultats ont été relus à la main et ne doivent pas changer : l'arbre de tests/arbre/X.gp est X.txt,
 l'arbre typé de tests/types/X.gp aussi, et tests/commandes.txt montre ce que donne chaque ligne de commande.
 
-Une faute dans le C produit, comme une référence relâchée trop tôt, ne se voit pas toujours en lançant les
+Une faute dans l'exécutable, comme une référence relâchée trop tôt, ne se voit pas toujours en lançant les
 programmes. Le compilateur est donc aussi comparé à sa version précédente, celle de bootstrap/ : tout ce qui
 change sans qu'on l'ait voulu est une faute.
 
-Usage : compiler.py GALLOP [--avant ANCIEN] [--strict] [--ecrire] [--sanitize] [nombre de programmes] [graine]
+Usage : compiler.py GALLOP [--avant ANCIEN] [--strict] [--ecrire] [nombre de programmes] [graine]
 
   --avant    compare chaque résultat à celui d'un autre gallop ; compte ce qui a changé
   --strict   montre ces changements, et les traite comme des échecs
@@ -41,7 +41,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-args = [a for a in sys.argv[1:] if a not in ("--sanitize", "--ecrire", "--strict")]
+args = [a for a in sys.argv[1:] if a not in ("--ecrire", "--strict")]
+signal.signal(signal.SIGINT, signal.default_int_handler)    # un shell rend Ctrl-C sans effet sur ce qu'il lance en arrière-plan
 before = None
 if "--avant" in args:
     i = args.index("--avant")
@@ -53,14 +54,7 @@ seed = int(args[2]) if len(args) > 2 else 1
 env = dict(os.environ, NO_COLOR="1", LC_ALL="C.UTF-8")
 # Une boucle sans fin dans le compilateur ne doit pas remplir la mémoire.
 PATIENCE = 20       # secondes pour un fichier
-if "--sanitize" in sys.argv:
-    PATIENCE = 60   # sans optimisation, et vérifié à chaque pas : le compilateur entier demande plus de temps
-    env["GALLOP_CFLAGS"] = "-g -fsanitize=address,undefined -fno-sanitize-recover=all"
-    # Un code de fin à part : 1, celui par défaut, est aussi celui d'un programme refusé.
-    env["UBSAN_OPTIONS"] = "exitcode=99"
-    env["ASAN_OPTIONS"] = "exitcode=99:hard_rss_limit_mb=1200:quarantine_size_mb=16:malloc_context_size=5"
-else:
-    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
 
 # Morceaux choisis pour tomber sur les cas limites : chaînes imbriquées, nombres, échappements...
 PIECES = """method class let var weak if else import throw été _x x1 日本 a × ÷ ’ “ » € # @ ~ & | \\ ' " " " ${ ${ } } { { ( ) [ ]
@@ -652,9 +646,9 @@ enum { CINQ = 5 };
 #define AUCUN ((Objet *)0)
 static const Zone ZONE;
 static const char LETTRES[4] = "abc";
-long c_total(const int64_t *t, int n); float c_norme(const Zone *z); Zone c_change(Zone z, const Objet *o); const Zone *c_adresse(int n);
-void c_zones(Zone *t, size_t n); int c_rappelle(int64_t (*f)(int64_t), int x); void c_appelle(void (*f)(const char *, Objet *, Zone)); int c_teste(bool (*f)(double, Zone *));
-Objet *c_objet(const char *s); const char *c_texte(Objet *o, char *s); int c_lettre(int c, float f);
+long c_total(const int64_t *t, int n) { return n; } float c_norme(const Zone *z) { return 0; } Zone c_change(Zone z, const Objet *o) { return z; } const Zone *c_adresse(int n) { return &ZONE; }
+void c_zones(Zone *t, size_t n) { } int c_rappelle(int64_t (*f)(int64_t), int x) { return x; } void c_appelle(void (*f)(const char *, Objet *, Zone)) { } int c_teste(bool (*f)(double, Zone *)) { return 0; }
+Objet *c_objet(const char *s) { return OBJET; } const char *c_texte(Objet *o, char *s) { return s; } int c_lettre(int c, float f) { return c; }
 """
     TYPES = """int int int double float string string char bool bool bool? int? string? double? float? Noeud Noeud Noeud? Point Point? Forme Forme? Dir Dir?
 Boite int[] int[] string[] double[] Noeud[] int?[] int[string] string[int] double[Dir] Etre Etre Etre? Vivant Etre[] Etre[string] Case Case string[Case] int[][] int[3] int[3] int[3]? Point[2] string[2] string[2][2] Souche Souche Souche? Rameau Feuille Souche[] Objet Objet? Zone Zone? Zone[] int[Noeud] int[Noeud] string[Etre] Lieu int[Lieu]""".split() + ["(int) => int", "(int) => bool", "() => void"]
@@ -1391,22 +1385,24 @@ def execute(arguments, **options):
 def check(job):
     """None si tout va bien, sinon ce qui ne va pas."""
     command, path, *options = job
+    exes = [Path(tmp, f"exe{next(numbers)}") for _ in range(2)] if command == "build" else [None, None]
     try:
-        r, *old = [subprocess.run([program, command, *options, path], capture_output=True, env=env, timeout=PATIENCE, cwd=ROOT)
-                   for program in ([tested, before] if before else [tested])]
-        isForeign = path.name.startswith("altéré") and 'extern "' in path.read_text() or path.parent.name == "natif"
-        if command == "emit-c" and r.returncode == 0 and not isForeign:  # un bloc « extern » abîmé annonce ce qui n'existe pas en C
-            c = subprocess.run([env.get("GALLOP_CC", "cc"), "-std=gnu17", "-w", "-iquote.", "-fsyntax-only", "-x", "c", "-"], input=r.stdout,
-                               capture_output=True, env=env, timeout=60)
-            if c.returncode:
-                return f"C invalide\n{c.stderr.decode(errors='replace')[:1500]}"
+        r, *old = [subprocess.run([program, command, *options, path, *(["-o", exe] if exe else [])], capture_output=True, env=env, timeout=PATIENCE, cwd=ROOT)
+                   for program, exe in zip([tested, before] if before else [tested], exes)]
     except subprocess.TimeoutExpired:
         return "ne se termine pas"
+    made = [exe.read_bytes() if exe and exe.exists() else b"" for exe in exes]
+    for exe in exes:
+        if exe:
+            exe.unlink(missing_ok=True)
+    # Un bloc « extern » abîmé annonce ce qui n'existe pas en C.
+    isForeign = path.name.startswith("altéré") and 'extern "' in path.read_text() or path.parent.name == "pont"
+    if command == "build" and not made[0] and not isForeign and "aucun point d'entrée".encode() not in r.stderr:
+        return f"pas d'exécutable\n{r.stderr.decode(errors='replace')[:1500]}"
     errors = r.stderr.decode(errors="replace")
     if r.returncode not in (0, 1) or re.search("^fuite mémoire : ", errors, re.M):
         return f"code {r.returncode}\n{errors[-2000:]}"
-    # Le runtime, recopié en tête du C, a le droit de changer.
-    if old and (problem := difference(*[(x.returncode, x.stdout.split(b"// ===== Programme =====")[-1], x.stderr) for x in (*old, r)])):
+    if old and (problem := difference(*[(x.returncode, x.stdout + exe, x.stderr) for x, exe in ((*old, made[1]), (r, made[0]))])):
         changed.append((command, path, problem))
         if "--strict" in sys.argv:
             return problem
@@ -1418,6 +1414,8 @@ def check(job):
 
 def difference(old, new):
     for what, a, b in zip(("code", "affichage", "erreurs"), old, new):
+        if what == "erreurs":       # le dossier provisoire change à chaque fois
+            a, b = [re.sub(rb"gallop-\w{6}/", b"gallop-X/", r) for r in (a, b)]
         if a != b:
             a, b = [r.split(b"\n") if isinstance(r, bytes) else [r] for r in (a, b)]
             i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
@@ -1880,26 +1878,23 @@ LINES = [
     ["run", ".gp"], ["run", "sous/.gp"], ["run", "bon.txt"], ["run", "absent.gp"], ["run", "dossier.gp"], ["run", "ferme.gp"], ["run", "bon.gp/x.gp"],
     ["run", "bon.gp"], ["run", "./bon.gp"], ["run", "bon.gp", "--debug"], ["run", "bon.gp", "x"], ["--debug", "run", "bon.gp"], ["run", "bom.gp"],
     ["run", "mon jeu.gp"], ["run", "mon jeu.gp", "deux mots", "", "--help", "é"], ["run", "--leak-check", "mon jeu.gp", "-o", "x"], ["run", "--leak-check", "fuite.gp"],
-    ["run", "lit.gp"], ["run", "sans.gp"], ["check", "sans.gp"], ["types", "sans.gp"], ["emit-c", "sans.gp"], ["build", "sans.gp"], ["tree", "faux.gp"],
+    ["run", "lit.gp"], ["run", "sans.gp"], ["check", "sans.gp"], ["types", "sans.gp"], ["build", "sans.gp"], ["tree", "faux.gp"],
     ["run", "faux.gp"], ["types", "faux.gp"], ["build", "faux.gp"], ["run", "attention.gp"], ["check", "attention.gp"], ["check", "pleins.gp"], ["check", "fige.gp"], ["check", "prive.gp"], ["check", "constantes.gp"], ["check", "static.gp"], ["check", "null.gp"], ["check", "suites.gp"], ["check", "egal.gp"], ["check", "affiche.gp"], ["check", "hasard.gp"], ["check", "calcul.gp"], ["check", "heure.gp"], ["types", "date.gp"], ["check", "dates.gp"], ["check", "aligner.gp"], ["check", "bloc.gp"], ["check", "bloc_ouvert.gp"], ["check", "bloc_fin.gp"], ["check", "bloc_double.gp"], ["check", "bloc_types.gp"], ["tokens", "bloc_arbre.gp"], ["tree", "bloc_arbre.gp"], ["check", "remplacer.gp"], ["check", "essais.gp"], ["check", "essais_types.gp"], ["check", "attrape.gp"], ["run", "lance.gp"], ["run", "--leak-check", "lance.gp", "x"], ["check", "versions.gp"], ["tree", "a_tester.gp"], ["types", "a_tester.gp"],
     ["test"], ["test", "a_tester.gp"], ["test", "teste.gp"], ["test", "a_tester.gp", "x"], ["test", "-o", "x", "a_tester.gp"], ["test", "bon.gp"], ["test", "essais.gp"], ["test", "absent.gp"],
-    ["run", "a_tester.gp", "x"], ["run", "teste.gp"], ["test", "--debug", "teste.gp", "--leak-check"], (["test", "a_tester.gp"], {"GALLOP_CC": "false"}), ["types", "colonnes.gp"], ["check", "cache.gp"], ["types", "tri.gp"], ["check", "interfaces.gp"], ["check", "melanges.gp"], ["check", "corps.gp"], ["types", "tailles.gp"],
+    ["run", "a_tester.gp", "x"], ["run", "teste.gp"], ["test", "--debug", "teste.gp", "--leak-check"], ["types", "colonnes.gp"], ["check", "cache.gp"], ["types", "tri.gp"], ["check", "interfaces.gp"], ["check", "melanges.gp"], ["check", "corps.gp"], ["types", "tailles.gp"],
     ["run", "--debug", "tombe.gp"], ["run", "tue.gp", "9"], ["run", "tue.gp", "15"], ["run", "tue.gp", "6"], ["run", "tue.gp", "2"], ["run", "tue.gp", "13"],
     ["run", "panique.gp"], *[["run", "--leak-check", "vivant.gp", mode] for mode in ("rien", "cycle", "panique", "survie")],
     ["lsp", "bon.gp"], ["check", "--stdio", "bon.gp"], ["lsp", "--stdio", "--absent"],
-    ["run", "pont.gp"], ["test", "pont.gp"], ["run", "--debug", "sous/pont2.gp"], ["emit-c", "sous/pont2.gp"], ["check", "sans_c.gp"],
+    ["run", "pont.gp"], ["test", "pont.gp"], ["run", "--debug", "sous/pont2.gp"], ["check", "sans_c.gp"],
     (["build", "pont.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["run", "pont.gp"], {"GALLOP_CC": "false"}), ["build", "sans_lien.gp"],
-    ["run", "appel.gp"], ["types", "appel.gp"], (["build", "a_lui.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["build", "appel.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["run", "appel.gp"], {"GALLOP_CC": "false"}),
-    ["check", "sous/importe.gp"], ["--leak-check", "emit-c", "--debug", "bon.gp"],
+    ["run", "appel.gp"], ["types", "appel.gp"], (["run", "appel.gp"], {"GALLOP_CC": "false"}), (["build", "--debug", "pont.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": "  -DA  -DB "}),
+    (["run", "pont.gp"], {"GALLOP_CC": "absent"}), (["run", "pont.gp"], {"GALLOP_CC": "", "PATH": "/absent"}), (["run", "pont.gp"], {"TMPDIR": "/absent"}),
+    ["check", "sous/importe.gp"], ["emit-c", "bon.gp"], ["run", "--native", "bon.gp"],
     ["build", "bon.gp"], ["build", "mon jeu.gp"], ["build", "bon.gp", "-o", "-x"], ["build", "bon.gp", "-o", "sous/y z"], ["build", "bon.gp", "-o", "absent/y"],
     ["build", "./-tiret.gp"], ["check", "-tiret.gp"], ["build", "bon.gp", "-o", ""], ["build", "--debug", "sous/../lit.gp"],
-    (["run", "bon.gp"], {"GALLOP_CC": "absent"}), (["run", "bon.gp"], {"GALLOP_CC": "", "PATH": "/absent"}), (["build", "bon.gp"], {"GALLOP_CC": "", "PATH": "/absent"}), (["check", "bon.gp"], {"PATH": "/absent"}), (["run", "bon.gp"], {"GALLOP_CC": ""}), (["run", "bon.gp"], {"GALLOP_CC": "false"}),
-    (["run", "bon.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["build", "bon.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": "  -DA  -DB "}),
-    (["build", "--debug", "bon.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["run", "bon.gp"], {"TMPDIR": "/absent"}), (["run", "bon.gp"], {"TMPDIR": "sous"}), (["check", "faux.gp"], {"NO_COLOR": ""}),
-    # En code machine, sans compilateur C.
-    (["run", "--native", "bon.gp"], {"GALLOP_CC": "absent"}), (["build", "--native", "bon.gp"], {"GALLOP_CC": "absent"}), ["build", "bon.gp", "--native", "-o", "sous/y z"], ["build", "--native", "bon.gp", "-o", "absent/y"],
-    ["run", "--native", "mon jeu.gp", "deux mots", "", "--help", "é"], ["run", "--native", "panique.gp"], ["run", "--native", "--leak-check", "fuite.gp"], ["run", "--native", "lance.gp"], ["run", "--native", "faux.gp"], ["run", "--native", "reseau.gp"],
-    ["check", "--native", "bon.gp"], (["test", "--native", "teste.gp"], {"GALLOP_CC": "absent"}), ["test", "--native", "a_tester.gp"], ["test", "--native", "essais.gp"], ["run", "--native", "--debug", "bon.gp"], (["run", "--native", "bon.gp"], {"TMPDIR": "/absent"}),
+    (["run", "bon.gp"], {"PATH": "/absent"}), (["build", "bon.gp"], {"PATH": "/absent"}), (["check", "bon.gp"], {"PATH": "/absent"}), (["run", "bon.gp"], {"TMPDIR": "/absent"}),
+    (["run", "bon.gp"], {"TMPDIR": "sous"}), (["check", "faux.gp"], {"NO_COLOR": ""}), (["test", "teste.gp"], {"PATH": "/absent"}),
+    ["run", "reseau.gp"], ["build", "--debug", "bon.gp"], ["run", "--debug", "bon.gp"], ["run", "--debug", "panique.gp"],
 ]
 
 
@@ -1916,11 +1911,10 @@ def command_lines():
         temp.mkdir()
         known = {p for p in folder.rglob("*")}
         r = execute([tested, *arguments], cwd=folder, input=b"une ligne\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    env=env | {"TMPDIR": str(temp), "ASAN_OPTIONS": "handle_segv=0:handle_abort=0:detect_leaks=0:exitcode=99"} | variables)
+                    env=env | {"TMPDIR": str(temp)} | variables)
         shown = [" ".join([*(f"{k}={shlex.quote(v)}" for k, v in variables.items()), "gallop", *map(shlex.quote, arguments)])]
         for mark, text in ("", r.stdout), ("! ", r.stderr):
-            text = re.sub(r"^// Généré par.*===== Programme =====\n", "(le runtime)\n", text.decode(), flags=re.S)
-            text = re.sub(r"gallop-\w{6}/", "gallop-X/", text.replace(str(folder), ""))  # ce nom change à chaque fois
+            text = re.sub(r"gallop-\w{6}(?=[/=])", "gallop-X", text.decode().replace(str(folder), ""))  # ce nom change à chaque fois
             text = re.sub(r"installez GCC ou Clang\n|pour en installer un :\n\n    .*\n\n", "(ce qu'il faut taper sur ce système)\n", text)
             # Les messages du compilateur C dépendent de la machine.
             lines = [l for l in text.split("\n") if not re.match(r"\S*\b(ld|ld\.\w+|collect2|cc|gcc|clang)\b.*: |compilation terminated", l)]
@@ -1932,14 +1926,20 @@ def command_lines():
         """Ctrl-C arrête le programme lancé ; gallop doit encore ranger derrière lui."""
         folder = Path(tmp, "interrompu")
         folder.mkdir()
-        (folder / "x.gp").write_text('method main() { println("prêt"); println(runProgram("sleep", ["30"])!); while (true) {} }')
+        (folder / "x.gp").write_text('method main() { println("prêt"); let code = runProgram("sleep", ["30"])!; writeFile("${code}", ""); while (true) {} }')
         p = subprocess.Popen([tested, "run", "--debug", "x.gp"], cwd=folder, env=env | {"TMPDIR": str(folder)}, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, start_new_session=True)
         try:
             p.stdout.readline()  # « prêt » n'arrive qu'au lancement de sleep, qui vide l'affichage en attente
-            time.sleep(0.2)
-            os.killpg(p.pid, signal.SIGINT)  # sleep s'arrête, puis le programme affiche 130 et tourne sans fin
-            time.sleep(0.2)
+            for _ in range(200):
+                if any(f.read_text().split()[1:5:3] == ["(sleep)", str(p.pid)] for f in Path("/proc").glob("[0-9]*/stat") if f.exists()):
+                    break
+                time.sleep(0.05)
+            os.killpg(p.pid, signal.SIGINT)  # sleep s'arrête, puis le programme écrit ce fichier et tourne sans fin
+            for _ in range(200):
+                if (folder / "130").exists():
+                    break
+                time.sleep(0.05)
             os.killpg(p.pid, signal.SIGINT)
             out, err = p.communicate(timeout=20)
         except subprocess.TimeoutExpired:
@@ -1949,7 +1949,7 @@ def command_lines():
                 os.killpg(p.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-        return (p.returncode, err, [f.name for f in folder.iterdir()]) == (130, b"", ["x.gp"])
+        return (p.returncode, err, sorted(f.name for f in folder.iterdir())) == (130, b"", ["130", "x.gp"])
 
     def on_terminal():
         """Sur un terminal, les messages sont en couleur, sauf si NO_COLOR existe."""
@@ -1979,7 +1979,7 @@ def command_lines():
         shown = []
         for variables in colored, colored | {"NO_COLOR": ""}:
             mine, terminal = pty.openpty()
-            subprocess.run([tested, "test", "--debug", "x.gp"], cwd=folder, stdout=terminal, timeout=30, env=variables)
+            subprocess.run([tested, "test", "x.gp"], cwd=folder, stdout=terminal, timeout=30, env=variables)
             shown.append(os.read(mine, 4096).decode().split("\r\n")[:2] if select.select([mine], [], [], 0)[0] else [])
             os.close(terminal)
             os.close(mine)
@@ -1991,7 +1991,7 @@ def command_lines():
         """Sans « cc », gallop essaie gcc puis clang ; et il dit quand la bibliothèque C n'est pas installée."""
         folder = Path(tmp, "compilateurs")
         folder.mkdir()
-        (folder / "x.gp").write_text('method main() { println("lancé"); }')
+        (folder / "x.gp").write_text('extern "stdlib.h" { method(int) abs(x: int); }\nmethod main() { println("lancé ${abs(-2)}"); }')
         real = shutil.which(env.get("GALLOP_CC", "cc"))
         scripts = {
             "clang": f'PATH={shlex.quote(os.environ["PATH"])} exec {shlex.quote(real)} "$@"',
@@ -2006,7 +2006,7 @@ def command_lines():
             r = execute([tested, "run", "--debug", "x.gp"], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         env={k: v for k, v in env.items() if k != "GALLOP_CC"} | {"PATH": str(folder)})
             shown.append((r.returncode, r.stdout.decode(), "« gcc » les fichiers de la bibliothèque C, comme stdio.h" in r.stderr.decode()))
-        return shown == [(0, "lancé\n", False), (1, "", True)]
+        return shown == [(0, "lancé 2\n", False), (1, "", True)]
 
     def in_order():
         """Affichage et erreurs mêlés sur le même écran gardent l'ordre du programme."""
@@ -2046,14 +2046,14 @@ def command_lines():
     return len(problems)
 
 
-COMMANDS = {"tokens": "lexer", "tree": "parser", "types": "types", "emit-c": "génération de C"}
+COMMANDS = {"tokens": "lexer", "tree": "parser", "types": "types", "build": "exécutables"}
+numbers = itertools.count()
 accepted = []  # les programmes que « gallop types » trouve corrects
 changed = []   # avec --avant, les résultats différents
 
 with tempfile.TemporaryDirectory() as tmp:
-    fast = {"GALLOP_CFLAGS": env.get("GALLOP_CFLAGS", "-O1")}
     tested = f"{tmp}/gallop"  # le compilateur, qui signale ce qu'il oublie de libérer
-    if subprocess.run([gallop, "build", "--leak-check", ROOT / "compiler/gallop.gp", "-o", tested], env=env | fast).returncode:
+    if subprocess.run([gallop, "build", "--leak-check", ROOT / "compiler/gallop.gp", "-o", tested], env=env).returncode:
         sys.exit("le compilateur ne se compile pas")
     paths = [p for d in ("compiler", "examples", "tests") for p in sorted((ROOT / d).rglob("*.gp")) if p.is_file()]
     files = [p.read_text(errors="replace") for p in paths]
@@ -2091,7 +2091,7 @@ with tempfile.TemporaryDirectory() as tmp:
         jobs.append(("tree", path))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(check, jobs))
-        translated = [("emit-c", path, *option) for path, option in
+        translated = [("build", path, *option) for path, option in
                       zip(sorted(accepted), itertools.cycle([[], ["--debug"], ["--leak-check"]]))]
         results += pool.map(check, translated)
         jobs += translated

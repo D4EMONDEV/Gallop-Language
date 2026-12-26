@@ -1,0 +1,91 @@
+Breakpoint 1 at 0x…: file tests/debogage/blocs.gp, line 21.
+Breakpoint 2 at 0x…: file tests/debogage/blocs.gp, line 36.
+Breakpoint 3 at 0x…: file tests/debogage/blocs.gp, line 44.
+Breakpoint 4 at 0x…: file tests/debogage/blocs.gp, line 25.
+Breakpoint 5 at 0x…: file tests/debogage/blocs.gp, line 16.
+Breakpoint 6 at 0x…: file tests/debogage/blocs.gp, line 48.
+
+Breakpoint 1, tracer (a=..., n=4) at tests/debogage/blocs.gp:21
+21	    let b = Point { x: a.x + n, y: a.y * 2 };
+a = {x = 1, y = 2.5}
+n = 4
+No locals.
+22	    return Trait { a: a, b: b, nom: "t${n}" };
+b = {x = 5, y = 5}
+main () at tests/debogage/blocs.gp:30
+30	    var grille: int[3] = [7, 8, 9];
+31	    var total = 0;
+32	    let ajoute = (n: int) => { total += n; };
+total = 0
+grille = {7, 8, 9}
+tr = {a = {x = 1, y = 2.5}, b = {x = 5, y = 5}, nom = "t4"}
+
+Breakpoint 2, main () at tests/debogage/blocs.gp:36
+36	        match (f) {
+f = 0x…
+formes = {0x…, 0x…, 0x…}
+ajoute = 0x…
+total = 26
+grille = {7, 8, 9}
+tr = {a = {x = 1, y = 2.5}, b = {x = 5, y = 5}, nom = "t4"}
+
+Breakpoint 2, main () at tests/debogage/blocs.gp:36
+36	        match (f) {
+
+Breakpoint 2, main () at tests/debogage/blocs.gp:36
+36	        match (f) {
+$1 = {case = Mot, texte = "été"}
+
+Breakpoint 3, main () at tests/debogage/blocs.gp:44
+44	    let c = Compte("livret");
+vide = 0x0
+n = 0x…
+formes = {0x…, 0x…, 0x…}
+ajoute = 0x…
+total = 26
+grille = {7, 8, 9}
+tr = {a = {x = 1, y = 2.5}, b = {x = 5, y = 5}, nom = "t4"}
+$2 = {nom = "a", suivant = 0x…, avant = 0x0}
+$3 = {nom = "b", suivant = 0x0, avant = 0x0}
+
+Breakpoint 5, Compte.verser (this=0x…, n=12.5) at tests/debogage/blocs.gp:16
+16	        if (n < 0) { throw Panne { quoi: "négatif" }; }
+#0  Compte.verser (this=0x…, n=12.5) at tests/debogage/blocs.gp:16
+#1  0x… in main () at tests/debogage/blocs.gp:45
+this = 0x…
+n = 12.5
+$4 = {titre = "livret", solde = 0}
+
+Breakpoint 5, Compte.verser (this=0x…, n=-1) at tests/debogage/blocs.gp:16
+16	        if (n < 0) { throw Panne { quoi: "négatif" }; }
+
+Breakpoint 4, premier (t=...) at tests/debogage/blocs.gp:25
+25	    let x = t[0];
+#0  premier (t=...) at tests/debogage/blocs.gp:25
+#1  0x… in main () at tests/debogage/blocs.gp:47
+t = {0x…, 0x…}
+26	    return x;
+x = "un"
+0x… in main () at tests/debogage/blocs.gp:47
+47	    let p = premier(["un", "deux"]);
+Value returned is $5 = (struct string *) 0x…
+
+Breakpoint 6, main () at tests/debogage/blocs.gp:48
+48	    for (let k in 1..2) {
+p = "un"
+c = 0x…
+vide = 0x0
+n = 0x…
+formes = {0x…, 0x…, 0x…}
+ajoute = 0x…
+total = 26
+grille = {7, 8, 9}
+tr = {a = {x = 1, y = 2.5}, b = {x = 5, y = 5}, nom = "t4"}
+$6 = {titre = "livret", solde = 12.5}
+rien
+5 1.5
+été
+panne négatif true
+1 un t4 a 26
+4 un t4 a 26
+[Inferior 1 (process …) exited normally]

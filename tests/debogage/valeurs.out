@@ -1,0 +1,51 @@
+Breakpoint 1 at 0x…: file tests/debogage/valeurs.gp, line 15.
+
+Breakpoint 1, arret () at tests/debogage/valeurs.gp:15
+15	method arret() { println(""); }
+#1  0x… in main () at tests/debogage/valeurs.gp:41
+41	    arret();
+moi = 3
+quand = {year = 2026, month = 12, day = 26, hour = 0, minute = 0, second = 0, weekday = 6}
+ajoute = 0x…
+texte = "début!"
+enorme = <error reading variable enorme (value requires 262144 bytes, which is more than max-value-size)>
+long = "abcdefghij100000"
+grand = <error reading variable grand (value requires 800000 bytes, which is more than max-value-size)>
+rex = 0x…
+dire = 0x…
+base = 0x…
+formes = {0x…, 0x…, 0x…}
+lieux = 0x…
+ages = 0x…
+tl2 = 0x…
+tl = 0x0
+trous = {{exists = true, value = 1}, {exists = false, value = 0}, {exists = true, value = 3}}
+ffixe = {{1, 2}, {3, 4}}
+fixe = {0x…, 0x…}
+grille = {0x…, 0x…}
+textes = {0x…, 0x…}
+fiches = {{nom = 0x…, age = {exists = true, value = 9}, notes = 0x…, ou = {exists = false, value = {x = 0, y = 0}}}, {nom = 0x…, age = {exists = false, value = 0}, notes = 0x…, ou = {exists = false, value = {x = 0, y = 0}}}}
+g = {nom = 0x… "", age = {exists = false}, notes = 0x0, ou = {exists = false}}
+f = {nom = "Zoé", age = {exists = true, value = 9}, notes = {4, 5, 6}, ou = {exists = false}}
+sn = {exists = true, value = Haut}
+s = Bas
+pplein = {exists = true, value = {x = 1, y = 2}}
+pvide = {exists = false}
+plein = {exists = true, value = 12}
+vide = {exists = false}
+e = -7
+d = 2.5
+c = 1.25
+b = true
+a = 233 U'é'
+$1 = {length = 2, items = {1, 2}}
+$2 = {length = 4, text = "deux"}
+$3 = {length = 3, text = "Zoé"}
+$4 = {length = 2, keys = {0x…, 0x…}, values = {12, 9}}
+$5 = {length = 1, keys = {{x = 1, y = 1}}, values = {{nom = 0x…, age = {exists = true, value = 9}, notes = 0x…, ou = {exists = false, value = {x = 0, y = 0}}}}}
+$6 = {case = Rond, centre = {x = 5, y = 6}, rayon = 1.5}
+$7 = {case = Mot, texte = "été"}
+$8 = {nom = "Rex", age = 3, fiche = {nom = "Rex", age = {exists = false}, notes = {1, 2}, ou = {exists = false}}}
+$9 = {nom = "Rex"}
+$10 = {length = 2, items = {8, 9}}
+$11 = 0

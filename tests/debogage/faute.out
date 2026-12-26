@@ -1,0 +1,16 @@
+Breakpoint 1 at 0x…
+
+Breakpoint 1, 0x… in panic ()
+#0  0x… in panic ()
+#1  0x… in panicIndex ()
+#2  0x… in meilleur (joueurs=..., rang=1) at tests/debogage/faute.gp:3
+#3  0x… in main () at tests/debogage/faute.gp:8
+#2  0x… in meilleur (joueurs=..., rang=1) at tests/debogage/faute.gp:3
+3	    let trouve = joueurs[rang];
+joueurs = {{nom = 0x…, score = 12}}
+rang = 1
+No locals.
+#3  0x… in main () at tests/debogage/faute.gp:8
+8	    for (let i in 0..2) { println(meilleur(equipe, i)); }
+i = 1
+equipe = {{nom = 0x…, score = 12}}

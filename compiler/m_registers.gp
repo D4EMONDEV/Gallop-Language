@@ -29,12 +29,12 @@ private class Zone {
 }
 
 method(bool) hasList(s: Step) { return s is Call || s is CallAt || s is CallC || s is System; }
-private method(bool) readsThird(s: Step) { return s is Store || s is MoveBytes || s is FillBytes; }
+method(bool) readsThird(s: Step) { return s is Store || s is MoveBytes || s is FillBytes || s is Exchange || s is AddTogether; }
 
 // Ce que l'on peut retirer si le résultat ne sert pas.
 private method(bool) isPure(s: Step) {
     return match (s) {
-        Call, CallAt, CallC, System, Store, StoreNumber, AddNumber, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop => false;
+        Call, CallAt, CallC, System, Store, StoreNumber, AddNumber, Exchange, AddTogether, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop, Mark => false;
         else => true;
     };
 }
@@ -63,6 +63,7 @@ class Allocator {
     private let friends: int[] = [];
     private let others: int[] = [];
     private let wishes: int[] = [];
+    private let isPinned: bool[] = [];
 
     method run() {
         let count = r.reals.length;
@@ -76,6 +77,8 @@ class Allocator {
         friends.pushAll([-1; count]);
         others.pushAll([-1; count]);
         wishes.pushAll([-1; count]);
+        isPinned.pushAll([false; count]);
+        for (let v in r.pinned) { isPinned[v] = true; }
         findZones();
         findShared();
         findLives();
@@ -184,7 +187,7 @@ class Allocator {
                 let x = r.code[at];
                 if (x.to >= 0) {
                     if (until[x.to] >= 0) { occupy(x.to, at * 3 + 2); }
-                    else if (isPure(x.step)) { dead[at] = true; continue; }
+                    else if (isPure(x.step) && !isPinned[x.to]) { dead[at] = true; continue; }
                     else { until[x.to] = at * 3 + 2; occupy(x.to, at * 3 + 2); }
                     weights[x.to] += z.weight;
                 }
@@ -211,7 +214,7 @@ class Allocator {
         for (let k, p in r.params) {
             let rank = ranks[p];
             let isShared = rank >= 0 && zones[0].before.length > 0 && (zones[0].before[rank >> 6] >> (rank & 63) & 1) == 1;
-            arrives.push(isShared || until[p] >= 0);
+            arrives.push(isShared || until[p] >= 0 || isPinned[p]);
             if (until[p] >= 0) { occupy(p, 0); }        // lu dans la première zone seulement
             if (k >= r.params.length - r.stacked) { continue; }
             if (r.reals[p]) { if (reals < 8 && wishes[p] < 0) { wishes[p] = reals; } reals++; }
@@ -262,11 +265,12 @@ class Allocator {
             let x = r.code[i];
             match (x.step) {
                 Call, CallAt, CallC => {
+                    if (i >= r.coldAt) { continue; }        // voir saveAround
                     for (let q in WHOLES) { if (!KEPT.contains(q)) { mark(q, i * 3 + 1); } }
                     for (let q in REALS) { mark(16 + q, i * 3 + 1); }
                 }
                 System => { for (let q in [RAX, RCX, RDX, RSI, RDI, R8, R9]) { mark(q, i * 3 + 1); } }
-                Divide, Modulo, DivideWhole, ModuloWhole, MultiplyHigh => { mark(RAX, i * 3 + 1); mark(RDX, i * 3 + 1); }
+                Divide, Modulo, DivideWhole, ModuloWhole, MultiplyHigh, MultiplySigned => { mark(RAX, i * 3 + 1); mark(RDX, i * 3 + 1); }
                 ShiftLeft, ShiftRight, ShiftZero => { if (x.b >= 0) { mark(RCX, i * 3 + 1); } }
                 MoveBytes, FillBytes => { mark(RCX, i * 3 + 1); mark(RSI, i * 3 + 1); mark(RDI, i * 3 + 1); mark(RAX, i * 3 + 1); }
                 else => {}
@@ -279,10 +283,31 @@ class Allocator {
             var s = heads[v];
             while (s >= 0) { length += ends[s] - starts[s] + 1; s = nexts[s]; }
             ranks.push(-double(weights[v]) / (length + 12));
-            if (heads[v] >= 0) { order.push(v); }
+            if (isPinned[v]) {          // une place pour elle seule
+                spills.pushAll([-1; words]);
+                homes[v] = -1 - spillCount;
+                spillCount++;
+            } else if (heads[v] >= 0) { order.push(v); }
         }
         order.sortBy(v => ranks[v]);
         for (let v in order) { settle(v); }
+        saveAround();
+    }
+
+    // Un appel à l'écart est rare : plutôt que d'interdire ses registres à tout le reste, il range ceux qui servent et les reprend ensuite.
+    let around: int[][int] = [];        // pour ces appels, les registres à ranger ; 16 + q pour ceux des nombres à virgule
+    var aroundCount: int = 0;
+    private method saveAround() {
+        for (let i in r.coldAt..<r.code.length) {
+            let s = r.code[i].step;
+            if (dead[i] || !(s is Call || s is CallAt || s is CallC)) { continue; }
+            let at = i * 3 + 1;
+            let all: int[] = [];
+            for (let q in 0..<32) { if (!(q < 16 && KEPT.contains(q)) && (busy[q * words + (at >> 6)] >> (at & 63) & 1) == 1) { all.push(q); } }
+            if (all.length == 0) { continue; }
+            around[i] = all;
+            aroundCount = max(aroundCount, all.length);
+        }
     }
 
     private method mark(q: int, at: int) { busy[q * words + (at >> 6)] |= 1 << (at & 63); }
@@ -342,7 +367,7 @@ class Allocator {
 
     private method(bool) take(v: int, q: int, isReal: bool) {
         let base = (if (isReal) 16 + q else q) * words;
-        if (!isFree(base, busy, v)) { return false; }
+        if (!isFree(base, busy, v) || q == RBP && !isReal && r.file != NONE) { return false; }      // --debug : voir m_select.gp
         fill(base, busy, v);
         homes[v] = q;
         if (!isReal) { used[q] = true; }

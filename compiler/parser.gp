@@ -10,6 +10,7 @@ class Parser {
     let source: Source;
     let tokens: Token[];        // le dernier est toujours End
     let program: Program = Program { };
+    let isLibrary: bool = false;    // ce que le langage fournit, dont les blocs « extern » nomment le moteur
     var pos: int = 0;
     var depth: int = 0;
     // Après une erreur, plus rien n'est consommé ni signalé jusqu'à la resynchronisation,
@@ -1711,7 +1712,7 @@ class Parser {
         let name = parsePlainText("nom de fichier attendu : ${EXTERN_USAGE}");
         if (name == null) { return Name { text: MISSING_NAME, span: here() }; }
         let text = name.text;
-        if (text == MISSING_NAME) { return name; }
+        if (text == MISSING_NAME || isLibrary) { return name; }
         if (text.startsWith("<")) {
             error(name.span, "le nom du fichier s'écrit seul : extern \"${text.replace("<", "").replace(">", "")}\"");
         } else if (text.endsWith(".gp")) {

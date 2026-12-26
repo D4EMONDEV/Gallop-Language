@@ -1109,7 +1109,7 @@ method main() {
 | faire plusieurs choses à la fois | [Tâches](decisions.md#tâches) | [cherche.gp](../examples/cherche.gp) |
 | lire une image ou un son, écrire un fichier d'un autre logiciel | [Lire et écrire des octets](decisions.md#lire-et-écrire-des-octets) | [nature.gp](../examples/nature.gp) |
 | calculer sur les bits d'un nombre | [Calcul sur les bits](decisions.md#calcul-sur-les-bits) | [pixels.gp](../examples/pixels.gp) |
-| se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c), et [sans compilateur C](decisions.md#nommer-la-bibliothèque) | [compresse.gp](../examples/compresse.gp) |
+| se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
 | une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos) |
 
@@ -1127,7 +1127,7 @@ partie du langage dans le détail.
 - `n & 1 == 0` se lit `(n & 1) == 0`, contrairement au C et à Java. `>>` garde le signe, `>>>` met des 0.
 - La mémoire est gérée par comptage de références : un objet disparaît aussitôt, à un moment prévisible, avec son `destructor`. Un cycle demande un `weak`.
 - Les exceptions ne s'annoncent pas dans l'en-tête d'une méthode. Les fautes d'exécution ne s'attrapent pas.
-- Le programme est compilé, par l'intermédiaire du C. `gallop emit-c x.gp` montre ce C.
+- Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre.
 
 ## Aide-mémoire
 

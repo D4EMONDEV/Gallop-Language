@@ -1,5 +1,5 @@
 // Compresse un fichier avec zlib, une bibliothèque écrite en C, et vérifie que rien ne s'est perdu.
-// Elle est déjà sur presque tous les Linux : il ne faut ni ses fichiers de développement, ni même un compilateur C, avec « gallop run --native ».
+// Elle est déjà sur presque tous les Linux : il ne faut ni ses fichiers de développement, ni même un compilateur C.
 
 // Une bibliothèque ne contient pas ses constantes : leur valeur vient de la documentation de zlib.
 let Z_BEST_SPEED = 1;

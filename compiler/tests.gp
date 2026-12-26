@@ -1,12 +1,12 @@
 // Les tests des étapes enchaînées : un petit programme traverse le lexer, le parser et la vérification des types, puis
-// devient du C. Ceux d'une seule méthode sont à côté d'elle, dans son fichier.
+// devient un exécutable. Ceux d'une seule méthode sont à côté d'elle, dans son fichier.
 // Ce fichier importe gallop.gp : « gallop test compiler/tests.gp » lance donc tous les tests du compilateur.
 import ast;
-import c_program;
 import checker;
 import declarations;
 import gallop;
 import lexer;
+import m_program;
 import modules;
 import parser;
 import project;
@@ -470,25 +470,35 @@ test "distingue un type choisi d'une comparaison" {
     check(parseErrors("method main() { let x = a > > b; }").length == 1);
 }
 
-// --- C ------------------------------------------------------------------------------
+// --- Exécutable ---------------------------------------------------------------------
 
-private method(string) translated(text: string, isTest: bool) {
-    let result = analyse(text);
-    return ProgramWriter(result.program, result.typed, false, false, isTest).run("");
+private method(int[]) built(text: string, isTest: bool) {
+    let source = sourceOf(text);
+    let loader = Loader(source, plainProject("", source.report), [], false);
+    loader.needsEngine = true;
+    let program = Declarations(loader.run());
+    let checker = Checker(program);
+    program.run();
+    return Generator(program, checker.run(), false, isTest, false, code => []).run();
 }
 
-test "un même programme donne toujours le même C" {
+private method(bool) holds(bytes: int[], text: string) {
+    let wanted = text.toBytes();
+    for (let i in 0..bytes.length - wanted.length) {
+        if (bytes[i] == wanted[0] && bytes.slice(i, i + wanted.length) == wanted) { return true; }
+    }
+    return false;
+}
+
+test "un même programme donne toujours le même exécutable" {
     let text = "class Chat { let nom: string; } method main() { let c = Chat { nom: \"Mia\" }; println(c.nom); }";
-    check(translated(text, false) == translated(text, false));
+    let bytes = built(text, false);
+    check(bytes.slice(0, 4) == [0x7F, 0x45, 0x4C, 0x46]);
+    check(bytes == built(text, false));
 }
 
-test "les tests ne vont que dans le C de « gallop test »" {
-    let text = "method main() { println(1); } test \"un\" { check(1 + 1 == 2); }";
-    check(!translated(text, false).contains("gp_test_"));
-    check(translated(text, true).contains("gp_test_"));
-}
-
-test "libère les textes en fin de méthode" {
-    let c = translated("method main() { let nom = readLine() ?? \"personne\"; println(nom); }", false);
-    check(c.contains("gp_release(nom_1);"));
+test "les tests ne vont que dans l'exécutable de « gallop test »" {
+    let text = "method main() { println(1); } test \"addition\" { check(1 + 1 == 2); }";
+    check(!holds(built(text, false), "addition"));
+    check(holds(built(text, true), "addition"));
 }

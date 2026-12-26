@@ -5,8 +5,7 @@ Chaque programme a des types tirés au hasard : struct, classes, enums, tableaux
 abîmés, et écrit ce qu'il y a trouvé. Python dit de son côté ce qu'il fallait y trouver ou, si le texte ne convient pas, où est
 la première erreur. Chaque valeur lue passe aussi par toJson(valeur, 3) et par un Json, et doit rester la même.
 
-Usage : hasard_json.py COMPILATEUR [--sanitize | --native] [nombre de programmes] [graine]
---native : en code machine, sans compilateur C.
+Usage : hasard_json.py COMPILATEUR [nombre de programmes] [graine]
 """
 import json
 import os
@@ -21,16 +20,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-SANITIZE = "--sanitize" in sys.argv
-NATIVE = ["--native"] if "--native" in sys.argv else []
-WORKERS = 4 if SANITIZE else 8
+WORKERS = 8
 ZONE = "Europe/Paris"
 TEXTS = 60          # par type
 MOST = 1 << 63
 
-env = dict(os.environ, NO_COLOR="1", TZ=ZONE, GALLOP_CFLAGS="-O0")
-if SANITIZE:
-    env["GALLOP_CFLAGS"] = "-O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
+env = dict(os.environ, NO_COLOR="1", TZ=ZONE)
 
 
 class Refused(Exception):
@@ -511,7 +506,7 @@ def check(gallop, seed):
         for i, (_, text) in enumerate(texts):
             (folder / f"{i}.json").write_bytes(text.encode("utf-8", "replace"))
         (folder / "types").write_text("".join(f"{n}\n" for n, _ in texts))
-        p = subprocess.run([gallop, "run", "--leak-check", *NATIVE, str(folder / "essai.gp"), str(folder)], env=env, capture_output=True, text=True, timeout=300)
+        p = subprocess.run([gallop, "run", "--leak-check", *(["--debug"] if seed % 4 == 3 else []), str(folder / "essai.gp"), str(folder)], env=env, capture_output=True, text=True, timeout=300)
         if p.returncode or p.stderr or p.stdout:
             return [f"graine {seed} : code {p.returncode}\n{p.stdout[:500]}{p.stderr[:1500]}\n{program[:3000]}"], 0, 0
         good = 0
@@ -544,7 +539,7 @@ def check(gallop, seed):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     gallop = str(Path(args[0]).resolve())
-    count = int(args[1]) if len(args) > 1 else 60 if SANITIZE else 150
+    count = int(args[1]) if len(args) > 1 else 150
     seed = int(args[2]) if len(args) > 2 else 1
     failed = total = right = 0
     with ProcessPoolExecutor(WORKERS) as pool:

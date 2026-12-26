@@ -250,7 +250,7 @@ private method(int) wholePath(path: int) {
 private method(int) findEnvironment(name: string) {
     let s = addressOf(name);
     let size = peek(s + 16);
-    var at = Engine.stack + peek(Engine.stack) * 8 + 16;
+    var at = Shared.stack + peek(Shared.stack) * 8 + 16;
     while (peek(at) != 0) {
         if (sameStart(peek(at), s + 40, size) && peek1(peek(at) + size) == 61) { return peek(at) + size + 1; }
         at += 8;
@@ -317,14 +317,21 @@ private method(int?) launch(program: int, args: int) {
     let reading = peek4(pipe);
     let writing = peek4(pipe + 4);
     // Ctrl-C s'adresse à l'autre programme : celui-ci continue, pour pouvoir finir son travail. SIGCHLD ignoré ferait perdre le code de fin.
-    let old = take(256);
-    let none = old + 128;
-    for (let i, signal in [2, 3, 17]) {
-        fillBytes(none, 0, 32);
-        poke(none, if (signal == 17) 0 else 1);
-        systemLong(13, signal, none, old + i * 32, 8, 0, 0);
+    // Plusieurs tâches peuvent en lancer un : la dernière remet tout en place.
+    let old = common() + SIGNALS + 16;
+    let none = room() + STATE;
+    if (hasTasks()) { lock(SIGNALS); }
+    if (Shared.running == 0) {
+        for (let i, signal in [2, 3, 17]) {
+            fillBytes(none, 0, 32);
+            poke(none, if (signal == 17) 0 else 1);
+            systemLong(13, signal, none, old + i * 32, 8, 0, 0);
+        }
     }
+    Shared.running++;
+    if (hasTasks()) { unlock(SIGNALS); lock(MEMORY); }      // personne ne doit être en train de prendre de la mémoire : la copie l'attendrait
     let child = system(57, 0, 0, 0);
+    if (hasTasks()) { unlock(MEMORY); }
     if (child == 0) {
         for (let i in 0..1) {
             fillBytes(none, 0, 32);
@@ -344,8 +351,10 @@ private method(int?) launch(program: int, args: int) {
     }
     let status = peek4(pipe);
     system(3, reading, 0, 0);
-    for (let i, signal in [2, 3, 17]) { systemLong(13, signal, old + i * 32, 0, 8, 0, 0); }
-    give(old, 256);
+    if (hasTasks()) { lock(SIGNALS); }
+    Shared.running--;
+    if (Shared.running == 0) { for (let i, signal in [2, 3, 17]) { systemLong(13, signal, old + i * 32, 0, 8, 0, 0); } }
+    if (hasTasks()) { unlock(SIGNALS); }
     give(list, count * 8);
     if (!isStarted) { return null; }
     return if ((status & 127) != 0) 128 + (status & 127) else status >> 8 & 255;
@@ -353,7 +362,7 @@ private method(int?) launch(program: int, args: int) {
 
 // Remplace ce programme par celui-là, cherché dans les dossiers de PATH si son nom n'en donne pas. Ne revient qu'en cas d'échec.
 private method runInstead(program: int, list: int) {
-    let environment = Engine.stack + peek(Engine.stack) * 8 + 16;
+    let environment = Shared.stack + peek(Shared.stack) * 8 + 16;
     if (containsText(program, addressOf("/"))) { system(59, program + 40, list, environment); return; }
     if (peek(program + 16) == 0) { return; }
     let path = findEnvironment("PATH");

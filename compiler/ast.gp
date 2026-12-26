@@ -290,7 +290,6 @@ class Extern {
     let file: Name;             // zlib.h, ou libz.so.1
     let libraries: Name[] = [];
     var path: string? = null;   // si ce fichier est à côté du programme ; null si le système le fournit. Voir modules.gp
-    var text: string? = null;   // ce qu'il contient, si c'est le langage qui le fournit
     var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
 
     method(bool) isShared() { return isSharedName(file.text); }

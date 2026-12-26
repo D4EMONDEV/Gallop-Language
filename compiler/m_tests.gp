@@ -1,7 +1,6 @@
 // Traduit ce qui ne sert qu'à « gallop test » : les appels de « check ». Ce qui lance les tests est dans m_program.gp et
 // runtime/engine/tests.gp.
 import ast;
-import c_tests;
 import flow;
 import m_ir;
 import m_types;
@@ -34,7 +33,7 @@ class TestCode {
     private method(Value) keep(v: Value) {
         if (isNullLiteral(v)) { return v; }
         let known = Variable { name: "valeur", span: v.span, type: v.type, owner: null, isKnown: true };
-        w.homes[known] = Home { got: w.own(v.type, w.copied(w.writeOwned(v), v.type)) with { key: 0 } };
+        w.house(known, Home { got: w.own(v.type, w.copied(w.writeOwned(v), v.type)) with { key: 0 } });
         return newValue(v.span, v.type, ValueKind.Local(known));
     }
 
@@ -44,4 +43,26 @@ class TestCode {
         TypeWriter { w: w }.addValue(v.type, w.write(v, true));
         return w.engine("endText", [start]);
     }
+}
+
+// Ce que le programme a écrit entre ces deux endroits, sur une seule ligne.
+method(string) sourceOf(span: Span, file: SourceFile) {
+    return file.text.substring(span.start, span.end()).split('\n').map(line => line.trim()).join(" ");
+}
+
+// Montre-t-on ces deux valeurs comparées ? « null », écrit dans la condition, n'apprend rien de plus.
+method(bool) areShown(sides: Value[]) {
+    return sides.length > 0 && sides.all(v => isNullLiteral(v) || obstacleIn(v.type, Use.Show, []) == null);
+}
+
+// Deux dates se comparent par le nombre que donne leur méthode « order » : c'est la date qu'il faut montrer. null si cette
+// valeur n'est pas un tel nombre.
+method(Value?) dateOf(v: Value) {
+    return if (v.kind is Call(receiver, target, _) && target.isOrder()) receiver else null;
+}
+
+// Ce côté de la comparaison, calculé à partir de la valeur gardée.
+method(Value) sideWith(v: Value, kept: Value) {
+    return if (v.kind is Call(_, target, args) && target.isOrder()) newValue(v.span, v.type, ValueKind.Call(kept, target, args))
+        else kept;
 }

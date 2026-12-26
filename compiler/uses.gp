@@ -256,11 +256,15 @@ private method(string?) whyFixed(m: MethodSymbol) {
     return null;
 }
 
+// Le bloc « extern » hors duquel ce nom est connu. Une bibliothèque compilée ne contient pas les noms de ses types ni de leurs champs :
+// ceux-là ne viennent que du programme.
 private method(Extern?) headerFor(thing: Thing) {
+    let inHeader = (s: TypeSymbol) => if (s.decl.header == null || s.decl.header!.isShared()) null else s.decl.header;
     return match (thing) {
         Method(target) => target.decl.header;
-        Type(symbol) => symbol.decl.header;
         Constant(symbol) => symbol.decl.header;
+        Type(symbol) => inHeader(symbol);
+        Field(_, owner) => inHeader(owner);
         else => null;
     };
 }

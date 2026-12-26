@@ -132,7 +132,7 @@ class TypeWriter {
             let got = w.loadFrom(Spot { base: copy, offset: w.sizes().offset(s, f) }, f.type);
             if (f.isWeak()) { w.run("weakRetain", [got.r]); }
             else if (isBig(f.type)) { w.retain(f.type, got); }
-            else { w.retainAddress(got.r, true); }
+            else { w.retain(f.type, got); }
         }
         r.leave(copy);
     }

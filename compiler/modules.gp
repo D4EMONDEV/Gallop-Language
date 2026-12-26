@@ -2,23 +2,20 @@
 import ast;
 import externs;
 import lexer;
-import draw_c;
 import engine;
+import engine_network;
+import engine_graphics;
 import graphics;
-import json_c;
 import json_text;
 import library;
 import network;
-import network_c;
 import parser;
 import project;
 import server;
 import shared;
 import source;
-import task_c;
 import tasks;
 import token;
-import window_c;
 
 class Module {
     let rank: int;              // sa place dans la liste des fichiers
@@ -38,7 +35,7 @@ class Loader {
     let openFiles: string[string];  // le texte des fichiers qu'un éditeur est en train de modifier, par leur chemin
     let modules: Module[] = [];
     var needsLibrary: bool = false;
-    var isNative: bool = false;         // en code machine : le moteur fait aussi partie du programme
+    var needsEngine: bool = false;      // pour en faire un exécutable : le moteur fait aussi partie du programme
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -83,12 +80,14 @@ class Loader {
         }
         let used = providedNames.filter(name => !modules.any(m => declares(m.tree, name)));
         let usesNetwork = used.any(isNetwork);
+        let usesGraphics = used.any(isGraphics);
         let isServer = used.contains("serve");      // un serveur web s'occupe de plusieurs visiteurs à la fois
         let usesTasks = isServer || used.any(isTasks);
         let text = (if (needsLibrary) libraryText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
-            + (if (isServer) serverText() else "") + (if (used.any(isGraphics)) graphicsText() else "")
-            + (if (used.any(isJson)) jsonText() else "") + (if (isNative) engineText() else "");
+            + (if (isServer) serverText() else "") + (if (usesGraphics) graphicsText() else "")
+            + (if (used.any(isJson)) jsonText() else "") + (if (needsEngine) engineText() else "")
+            + (if (needsEngine && usesNetwork) engineNetworkText() else "") + (if (needsEngine && usesGraphics) engineGraphicsText() else "");
         if (text != "") { addLibrary(text); }
         return modules;
     }
@@ -112,16 +111,7 @@ class Loader {
 
     method addLibrary(text: string) {
         let source = Source { path: "Gallop", text: text, report: report };
-        let tree = Parser { source: source, tokens: Lexer(source).run() }.run();
-        for (let e in tree.externs) {
-            e.text = match (e.file.text) {
-                "gallop_net.h" => networkCode();
-                "gallop_task.h" => taskCode();
-                "gallop_draw.h" => drawCode();
-                "machine.h" => "";            // écrit par le générateur de code machine
-                else => windowCode();
-            };
-        }
+        let tree = Parser { source: source, tokens: Lexer(source).run(), isLibrary: true }.run();
         modules.push(Module {
             rank: modules.length, home: Package { folder: "" }, name: "Gallop", file: "Gallop", source: source, tree: tree, isLibrary: true
         });
