@@ -350,6 +350,10 @@ class TypePrinter {
                 node("valeur si null", v);
                 inside(() => { show(value); showAll(values); });
             }
+            OrLeave(_, value, _, exit) => {
+                node("sortie si null", v);
+                inside(() => { show(value); show(exit); });
+            }
             Lambda(lambda) => {
                 node("fonction${if (lambda.usesThis) " avec this" else ""}", v);
                 inside(() => show(lambda));

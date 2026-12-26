@@ -125,8 +125,7 @@ method(int) main(args: string[]) {
 
     let path = words[0];
     if (!path.endsWith(".gp") || path == ".gp" || path.endsWith("/.gp")) { return fail("« ${path} » n'est pas un fichier .gp"); }
-    let text = readFile(path);
-    if (text == null) { return fail(readProblem(path)); }
+    let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text };
     if (command == "tokens" || command == "tree") { return showFile(source, command == "tree"); }
     let folder = projectAround(path);
@@ -162,8 +161,7 @@ method(int) manage(command: string, words: string[]) {
 
 // Un projet sans aucun test peut aussi être publié.
 method(int) testProject() {
-    let project = openHere();
-    if (project == null) { return 1; }
+    let project = openHere() ?? return 1;
     let hasTests = project.files().any(path => {
         let source = Source { path: path, text: readFile(path) ?? "" };
         return Parser { source: source, tokens: Lexer(source).run() }.run().tests.length > 0;
@@ -177,8 +175,7 @@ method(int) runProject(request: CommandLine) {
     if (projectAround("") == null) {
         return fail("fichier manquant : gallop ${command} fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »");
     }
-    let project = openHere();
-    if (project == null) { return 1; }
+    let project = openHere() ?? return 1;
     let isWhole = command == "test" || command == "check";
     let files = if (isWhole) project.files() else [];
     let path = project.mainFile() ?? (if (files.length > 0) files[0] else null);
@@ -186,8 +183,7 @@ method(int) runProject(request: CommandLine) {
         return fail("ce projet n'a pas de fichier principal : ajoutez ${project.folder}main.gp"
             + (if (project.root().name == "") "" else " ou ${project.folder}${project.root().entryFile()}"));
     }
-    let text = readFile(path);
-    if (text == null) { return fail(readProblem(path)); }
+    let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text, report: project.report };
     if (command == "tokens" || command == "tree") { return showFile(source, command == "tree"); }
     let loader = Loader(source, project, [], false);
@@ -214,8 +210,7 @@ method(bool) isBuilt(command: string) { return command == "run" || command == "b
 method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let command = request.command;
     let build = Build { };
-    let bytes = translate(loader, request, build);
-    if (bytes == null) { return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0; }
+    let bytes = translate(loader, request, build) ?? return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0;
     return build.run(bytes, request.output ?? exe, if (command == "build") null else request.programArgs);
 }
 
@@ -281,8 +276,7 @@ class Build {
         let exe = "${folder}/programme";
         var exitCode = write(bytes, exe);
         if (exitCode == 0) { exitCode = launch(exe, args); }
-        deleteFile(exe);
-        deleteFolder(folder);
+        deleteWholeFolder(folder);
         return exitCode;
     }
 

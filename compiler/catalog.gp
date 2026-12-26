@@ -27,7 +27,7 @@ method(Listed[]?) readCatalog(problems: string[]) {
     // Le dépôt sans aucun fichier, puis celui-là seulement.
     var result = git(["clone", "-q", "--bare", "--depth", "1", "--filter=blob:none", PLACE, copy]);
     if (result.isOk) { result = gitIn(copy, ["show", "HEAD:${FILE}"]); }
-    runProgram("rm", ["-rf", "--", folder]);
+    deleteWholeFolder(folder);
     if (!result.isOk) { problems.push(result.problem); return null; }
     let list = listedIn(result.text);
     if (list == null) { problems.push("${FILE} est mal écrit"); }

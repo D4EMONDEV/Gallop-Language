@@ -168,6 +168,7 @@ class RiskFinder {
             Match(choice) => visit(choice);
             If(condition, values) => { visit(condition); visitAll(values); }
             Otherwise(_, value, values) => { visit(value); visitAll(values); }
+            OrLeave(_, value, _, exit) => { visit(value); visit(exit); }
             Lambda(l) => visit(l);
             Unary(_, operand) => visit(operand);
             Binary(_, left, right) => { visit(left); visit(right); }

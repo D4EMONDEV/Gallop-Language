@@ -56,6 +56,8 @@ class Checker {
     let flow: Flow;
     let changes: Changes;
     var current: MethodSymbol? = null;  // méthode dont on analyse le corps
+    var body: Statements? = null;       // le corps que l'on analyse, s'il est fait d'instructions
+    var isShort: bool = false;          // on est dans une fonction x => valeur donnée à map, filter...
     var letName: string? = null;        // variable dont on analyse la valeur initiale
     var watch: Watch? = null;           // ce que demande un éditeur
     var checkedTypes: int = 0;          // le nombre de types déjà vérifiés, dans l'ordre de program.symbols
@@ -282,8 +284,7 @@ class Checker {
 
     method(Value?) checkDefault(field: FieldSymbol, owner: TypeSymbol) {
         program.here = program.scopes[owner.module.rank];
-        let source = field.decl.value;
-        if (source == null) { return null; }
+        let source = field.decl.value ?? return null;
         flow.enter(null, false, []); // une valeur par défaut ne voit ni « this » ni variable
         current = null;
         let v = checkValue(source);
@@ -308,7 +309,11 @@ class Checker {
         if (host != null) { flow.self = host; }
         current = m;
         let source = decl.body!;
-        let body = Statements(this).check(source, 0); // les paramètres comptent aussi
+        let around = this.body;
+        let statements = Statements(this);
+        this.body = statements;
+        let body = statements.check(source, 0); // les paramètres comptent aussi
+        this.body = around;
         if (decl.isConstructor) {
             if (!body.ends) { checkConstructorExit(source.close); }
         } else if (!body.ends && m.result != types.voidType && m.result != types.error) {
@@ -396,8 +401,7 @@ class Checker {
 
     // Celles de son type ; à défaut, celles que l'on voit d'ici et qui s'y ajoutent.
     method(MethodSymbol[]) ownMethods(name: string) {
-        let type = flow.self;
-        if (type == null) { return []; }
+        let type = flow.self ?? return [];
         let owner = type.symbol;
         let added = Added { program: program };
         let own = if (owner != null) added.seenMethods(owner, name) else [];
@@ -414,8 +418,7 @@ class Checker {
 
     // Un membre de l'objet courant que cache son type, si ce nom ne désigne rien d'autre ? Si oui, le signale.
     method(bool) isHiddenHere(name: Name) {
-        let owner = flow.owner;
-        if (owner == null) { return false; }
+        let owner = flow.owner ?? return false;
         let field = owner.findField(name.text);
         if (field != null && !sees(owner, field)) {
             reportField(owner, field, name.span);
@@ -460,8 +463,7 @@ class Checker {
     // cartes.Point se lit d'abord comme un champ : c'est un nom, s'il vient d'un fichier importé.
     method(Expr) named(e: Expr) {
         if (e.kind is Field(base, name)) {
-            let from = importIn(base);
-            if (from == null) { return e; }
+            let from = importIn(base) ?? return e;
             let full = "${from}.${name.text}";
             return Expr {
                 span: e.span,
@@ -657,6 +659,7 @@ class Checker {
             Binary(op, left, right) => if (op == Op.Otherwise) checkOtherwise(span, left, right)
                 else if (op == Op.And) checkBoth(e, span, left, right) else checkBinary(span, op, checkValue(left), right);
             Is(value, pattern) => checkIs(e, span, value, pattern);
+            Leave(exit) => refuse(span, "« ${sourceOf(span, "return")} » ne s'écrit qu'après « ?? »");
             Unwrap(operand) => checkUnwrap(span, checkValue(operand));
             Convert(target, value) => checkConvert(span, target, checkValue(value));
             Let(name, value) => checkNamed(span, name, value);
@@ -960,6 +963,14 @@ class Checker {
         let errors = errorCount();
         let value = checkValue(first);
         let isValid = checkMayBeNull(value, "« ?? » est inutile", errors);
+        if (second.kind is Leave(exit)) {
+            let typed = checkLeave(exit);
+            if (!isValid) { return invalid(span); }
+            let known = knownPart(value);
+            known.isTaken = true;
+            let values = [newValue(value.span, known.type, ValueKind.Local(known))];
+            return newValue(span, known.type, ValueKind.OrLeave(known, value, values, typed));
+        }
         let other = checkValue(second);
         if (!isValid || other.type == types.error) { return invalid(span); }
         if (isNullLiteral(other)) {
@@ -971,6 +982,17 @@ class Checker {
         let values = [newValue(value.span, known.type, ValueKind.Local(known)), other];
         let type = unify(values, span, "les deux côtés de « ?? »");
         return newValue(span, type, ValueKind.Otherwise(known, value, values));
+    }
+
+    // return, throw, break ou continue, à droite de « ?? ».
+    method(TypedStmt) checkLeave(exit: Stmt) {
+        if (let inside = body) { return inside.check(exit); }
+        if (exit.kind is Return) {
+            error(exit.span, if (isShort || flow.lambda != null) "« return » ne s'écrit que dans une fonction à accolades : x => { ... }"
+                else "« return » ne s'écrit que dans une méthode");
+            return TypedStmt { span: exit.span, kind: TypedStmtKind.Invalid, ends: true };
+        }
+        return Statements(this).check(exit);
     }
 
     // a + b ?? c se lit (a + b) ?? c, où la valeur de gauche n'est jamais null : ce n'est pas ce que l'on voulait écrire.
@@ -1569,8 +1591,7 @@ class Checker {
         let known: Type[] = [];
         let data: Value[] = [];
         for (let i, one in given) {
-            let field = symbol.findField(one.name.text);
-            if (field == null) { continue; }
+            let field = symbol.findField(one.name.text) ?? continue;
             known.push(field.type);
             data.push(values[i]);
         }
@@ -1617,8 +1638,7 @@ class Checker {
         }
         let symbol = type.symbol!;
         if (symbol.isClass() && symbol.module.isLibrary) { return "« ${name} » désigne quelque chose d'unique, qui ne se copie pas"; }
-        let owner = program.symbols.find(s => s.cleanup != null && (s.isKindOf(symbol) || symbol.isKindOf(s)));
-        if (owner == null) { return null; }
+        let owner = program.symbols.find(s => s.cleanup != null && (s.isKindOf(symbol) || symbol.isKindOf(s))) ?? return null;
         return if (symbol.isKindOf(owner)) "« ${owner.name()} » a un destructeur, qui servirait alors deux fois : ses objets ne se copient pas"
             else "cet objet est peut-être un « ${owner.name()} », dont le destructeur servirait alors deux fois : il ne se copie pas";
     }
@@ -1719,8 +1739,7 @@ class Checker {
 
     // Donne à une fonction x => ... les types déjà connus de ses paramètres ; ce qu'elle renvoie en apprend d'autres.
     method fitLambda(matcher: Matcher, g: Guess, wanted: Type, v: Value) {
-        let l = lambdaOf(v);
-        if (l == null) { return; }
+        let l = lambdaOf(v) ?? return;
         if (wanted.shape is Function(wantedParams, wantedResult)) {
             if (l.target == null && l.params.length != wantedParams.length) { return; }
             for (let i, type in l.paramTypes) { if (type != null) { matcher.fitType(wantedParams[i], type); } }
@@ -1762,8 +1781,7 @@ class Checker {
                     m = program.signAll([list.find(x => x.decl == target.decl)!])[0];
                 }
                 if (target.isTemplate()) {
-                    let version = generics.version(m, args.slice(count), g.name.span);
-                    if (version == null) { return; }
+                    let version = generics.version(m, args.slice(count), g.name.span) ?? return;
                     m = version;
                 }
                 for (let i, x in g.values) { coerceOrError(x, m.params[i], whatOf(g, i)); }
@@ -1929,8 +1947,12 @@ class Checker {
         }
         l.isChecked = true;
         let block = l.block;
+        let around = body;
+        body = null;
         if (block != null) {
-            let statements = Statements(this).check(block, start);
+            let inside = Statements(this);
+            body = inside;
+            let statements = inside.check(block, start);
             if (!statements.ends) { l.mayFall = true; }
             l.statements = statements;
         } else {
@@ -1940,6 +1962,7 @@ class Checker {
             l.value = value;
         }
         let settled = settleReturns(l, result);
+        body = around;
         flow.lambda = outer;
         flow.scope = visible;
         flow.restore(before);
@@ -1996,8 +2019,7 @@ class Checker {
 
     // Pourquoi le type de cette fonction est encore inconnu.
     method(string) whyPending(v: Value) {
-        let l = lambdaOf(v);
-        if (l == null) { return "impossible de deviner le type de cette fonction"; }
+        let l = lambdaOf(v) ?? return "impossible de deviner le type de cette fonction";
         let target = l.target;
         if (target != null && l.candidates[0].isTemplate()) {
             return "impossible de deviner les types de « ${target.text} » ; précisez celui qui est attendu : let f: (type) => "
@@ -2216,6 +2238,7 @@ class Checker {
             Match(choice) => { for (let x in choice.values) { if (!coerceOrError(x, type, what)) { return false; } } }
             If(_, values) => { for (let x in values) { if (!coerceOrError(x, type, what)) { return false; } } }
             Otherwise(_, _, values) => { for (let x in values) { if (!coerceOrError(x, type, what)) { return false; } } }
+            OrLeave(_, _, values, _) => { if (!coerceOrError(values[0], type, what)) { return false; } }
             Lambda(lambda) => {
                 explainLambda(v, lambda, type, what);
                 return false;
@@ -2299,8 +2322,7 @@ class Checker {
     // Renvoie untypedType si le contexte doit décider : [], null, ou un Chien et un Chat qui ont une interface en commun.
     method(Type) unify(values: Value[], span: Span, what: string) {
         if (values.any(v => v.type == types.error)) { return types.error; }
-        let first = values.find(v => !isPending(v.type));
-        if (first == null) { return types.untypedType; }
+        let first = values.find(v => !isPending(v.type)) ?? return types.untypedType;
         let common = commonType(values);
         if (common != null) {
             for (let v in values) { coerce(v, common); }
@@ -2378,8 +2400,7 @@ class Checker {
     method(Type?) sharedInterface(values: Value[]) {
         let hasNull = values.any(v => mayBeNull(v));
         for (let v in values) {
-            let inner = classIn(v.type);
-            if (inner == null) { continue; }
+            let inner = classIn(v.type) ?? continue;
             for (let i in inner.line().slice(1) + inner.allInterfaces()) {
                 let wanted = replaceClass(v.type, i.type);
                 let type = if (hasNull) types.nullable(wanted) else wanted;
@@ -2508,8 +2529,7 @@ class Checker {
     // Complète un message quand une méthode a été nommée sans être appelée.
     method(string) callHint(v: Value) {
         let l = lambdaOf(v);
-        let target = l?.target;
-        if (target == null) { return ""; }
+        let target = l?.target ?? return "";
         return " ; « ${target.text} » est une méthode : pour l'appeler, écrivez ${target.text}()";
     }
 
@@ -2660,8 +2680,7 @@ class Findings {
 private method(bool) hasWord(text: string, word: string) {
     var from = 0;
     while (true) {
-        let found = text.substring(from).indexOf(word);
-        if (found == null) { return false; }
+        let found = text.substring(from).indexOf(word) ?? return false;
         let start = from + found;
         let end = start + word.length;
         if ((start == 0 || !isInName(text[start - 1])) && (end == text.length || !isInName(text[end]))) { return true; }

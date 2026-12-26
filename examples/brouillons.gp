@@ -1,4 +1,5 @@
-// Des fichiers temporaires qui s'effacent tout seuls. Montre les destructeurs : le ménage est écrit une seule fois,
+// Des fichiers temporaires qui s'effacent dès qu'ils ne servent plus, sans attendre la fin du programme, où createTempFolder
+// ferait le ménage lui-même. Montre les destructeurs : le ménage est écrit une seule fois,
 // et se fait quelle que soit la façon dont on quitte la méthode.
 
 class Dossier {

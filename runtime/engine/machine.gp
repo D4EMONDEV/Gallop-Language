@@ -144,6 +144,8 @@ private class Shared {
     static var input: int = 0;
     static var inputStart: int = 0;
     static var inputEnd: int = 0;
+    static var temps: int = 0;              // les dossiers provisoires à effacer à la fin, et ce qui le fait : voir folders.gp
+    static var tidy: int = 0;
     static var running: int = 0;            // les programmes que runProgram a lancés et attend
     static var chunks: int = 0;             // ce qui reste des morceaux de mémoire des fils disparus
     static var tls: int = 0;                // les fonctions d'OpenSSL, si une adresse https a servi : voir network/secure.gp

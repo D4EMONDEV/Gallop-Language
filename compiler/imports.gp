@@ -158,8 +158,7 @@ private class Rewriter {
             let start = i;
             while (names.tokens[i + 1].kind == Kind.Dot && isFile(i + 2)) { i += 2; }
             let words = wordsAt(names.tokens, i);
-            let k = names.importCalled(words, names.thingAt(i + 2));
-            if (k == null) { continue; }
+            let k = names.importCalled(words, names.thingAt(i + 2)) ?? continue;
             let last = after[k].split('.').pop();
             let isAlone = after.filter(other => isCalled(other, last)).length == 1;
             let text = if (words.contains(".") || !isAlone) after[k] else last;
@@ -183,18 +182,15 @@ private class Rewriter {
     // Ce qu'il faut écrire après « import » pour trouver le même fichier à sa nouvelle place ; null si rien ne change, ou si
     // aucun import ne peut l'atteindre.
     private method(string?) newName(module: Module, i: int) {
-        let rank = module.imports[i];
-        if (rank == null) { return null; }
+        let rank = module.imports[i] ?? return null;
         let target = names.program.modules[rank];
-        let to = files[target.source.path];
-        if (to == null) { return null; }
+        let to = files[target.source.path] ?? return null;
         let folder = target.home.folder;
         if (!to.startsWith(folder) || !to.endsWith(".gp")) { return null; }
         let path = to.substring(folder.length, to.length - 3).split('/').join(".");
         if (!isImportName(path)) { return null; }
         if (target.home == module.home) { return path; }
-        let need = module.home.needs.find(n => n.rank != null && n.rank! == target.home.rank);
-        if (need == null) { return null; }
+        let need = module.home.needs.find(n => n.rank != null && n.rank! == target.home.rank) ?? return null;
         return if (to == target.home.folder + target.home.entryFile()) need.word else "${need.word}.${path}";
     }
 }

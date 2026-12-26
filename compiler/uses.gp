@@ -229,8 +229,7 @@ private method(Renaming) refused(problem: string) { return Renaming { edits: [],
 
 // Pourquoi le nom situé là ne peut pas changer ; null s'il le peut.
 method(string?) whyFixed(a: Analysis, offset: int) {
-    let i = a.nameAt(offset);
-    if (i == null) { return "il n'y a aucun nom ici"; }
+    let i = a.nameAt(offset) ?? return "il n'y a aucun nom ici";
     let things = a.names().thingsAt(i);
     let word = "« ${a.tokens[i].text} »";
     if (things.length == 0) {
@@ -407,8 +406,7 @@ private class Change {
             let places = [m];
             for (var j = i + 1; j < after.report.messages.length && after.report.messages[j].severity == Severity.Note; j++) { places.push(after.report.messages[j]); }
             for (let p in places) {
-                let module = after.program.modules.find(x => x.source.path == p.path);
-                if (module == null) { continue; }
+                let module = after.program.modules.find(x => x.source.path == p.path) ?? continue;
                 let names = after.namesIn(module);
                 let at = names.rankAt(p.span.start);
                 let thing = if (at != null && names.tokens[at].text == name) names.thingAt(at) else null;
@@ -424,8 +422,7 @@ private class Change {
 
     // Ce que ce nom désignait déjà dans ce fichier, en dehors des types.
     private method(Thing?) knownAs(a: Analysis, path: string) {
-        let module = a.program.modules.find(x => x.source.path == path);
-        if (module == null) { return null; }
+        let module = a.program.modules.find(x => x.source.path == path) ?? return null;
         let scope = a.program.scopes[module.rank];
         let type = scope.findType(name);
         if (type != null) { return Thing.Type(type); }
@@ -437,8 +434,7 @@ private class Change {
 
     // Est-ce ce que l'on vient de renommer, dans le programme obtenu ?
     private method(bool) isRenamed(thing: Thing, module: Module) {
-        let place = declarationOf(thing, module);
-        if (place == null) { return false; }
+        let place = declarationOf(thing, module) ?? return false;
         let path = place.module.source.path;
         return edits.any(e => e.path == path && movedTo(path, e.span.start) == place.span.start);
     }

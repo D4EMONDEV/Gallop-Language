@@ -142,8 +142,7 @@ private class Links {
         while (waiting.length > 0) {
             let next = waiting.pop();
             if (targets.contains(next)) { continue; }
-            let file = workspace.file(next);
-            if (file == null) { continue; }
+            let file = workspace.file(next) ?? continue;
             let list = targetsOf(file);
             targets[next] = list;
             waiting.pushAll(list);

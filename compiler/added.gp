@@ -94,8 +94,7 @@ class Added {
 
     // Ce type a-t-il lui-même un membre de ce nom, que l'on voit d'ici ?
     method(bool) hasOwn(type: Type, name: string) {
-        let symbol = type.symbol;
-        if (symbol == null) { return hasBuiltin(type, name); }
+        let symbol = type.symbol ?? return hasBuiltin(type, name);
         return seenField(symbol, name) != null || seenMethods(symbol, name).length > 0;
     }
 

@@ -107,6 +107,7 @@ machine: gallop
 	python3 tests/hasard_bibliotheques.py ./gallop 100
 	python3 tests/hasard_taches.py ./gallop 100
 	python3 tests/hasard_programmes.py ./gallop 200
+	python3 tests/hasard_sorties.py ./gallop 60
 	python3 tests/debogage.py ./gallop
 
 compare: gallop
@@ -131,6 +132,7 @@ installer: gallop
 	./gallop run tools/vsix.gp editors/vscode build/installer/gallop.vsix
 	cd applications/budget && ../../gallop packages > /dev/null
 	cd applications/photos && ../../gallop packages > /dev/null
+	cd applications/site && ../../gallop packages > /dev/null
 	./gallop run installer/pack.gp build/installer dist
 
 # L'installe dans des dossiers personnels vides, puis le retire.

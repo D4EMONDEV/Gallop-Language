@@ -1,0 +1,13 @@
+  2 dossiers, true
+normale : code 0, reste []
+  2 dossiers, true
+exit : code 3, reste []
+  2 dossiers, true
+erreur : code 101, reste []
+  2 dossiers, true
+arrêt : code 101, reste []
+  2 dossiers, true
+tâche : code 4, reste []
+  2 dossiers, true
+  true
+déplacé : code 0, reste ["gardé"]

@@ -386,8 +386,7 @@ class Declarations {
         if (found.length == 0) { return false; }
         if (orValue) { found.pushAll(methodsNamed(name)); }
         let first = found[0];
-        let second = found.find(d => d.module != first.module);
-        if (second == null) { return false; }
+        let second = found.find(d => d.module != first.module) ?? return false;
         reportAmbiguous(name, at, first.module, first.span, second.module, second.span, found.map(d => d.module));
         return true;
     }
@@ -556,8 +555,7 @@ class Declarations {
             let name = if (isFar) "${b.owner!}.${b.name!}" else b.name;
             let isParam = name != null && boundType(name) != null;
             if (name == null || b.owner != null && !isFar || !isParam && (ownStatic(name) != null || here.findType(name) == null)) {
-                let size = sizeIn(b);
-                if (size == null) { return types.error; }
+                let size = sizeIn(b) ?? return types.error;
                 sizes.push(size);
                 continue;
             }
@@ -720,8 +718,7 @@ class Declarations {
     // Deux valeurs de ce type se comparent-elles ? false si ce n'est pas le cas et qu'aucun champ n'en est la cause.
     method(bool) checkEqual(w: WrittenType, op: string) {
         if (!isSorted && hasContent(w.type)) { waitingTests.push(WrittenTest { written: w, op: op }); return true; }
-        let obstacle = obstacleIn(w.type, Use.Compare, []);
-        if (obstacle == null) { return true; }
+        let obstacle = obstacleIn(w.type, Use.Compare, []) ?? return true;
         if (obstacle != "") { w.source.error(w.span, "« ${op} » ne compare pas les « ${typeName(w.type)} » : ${obstacle}"); }
         return obstacle != "";
     }
@@ -744,8 +741,7 @@ class Declarations {
         if (w.type == types.error) { return false; }
         let isStruct = w.type.shape is Struct;
         if (!isSorted && isStruct) { waitingKeys.push(w); return true; }
-        let obstacle = obstacleIn(w.type, Use.Key, []);
-        if (obstacle == null) { return true; }
+        let obstacle = obstacleIn(w.type, Use.Key, []) ?? return true;
         w.source.error(w.span, if (obstacle != "") "« ${typeName(w.type)} » ne peut pas servir de clé de dictionnaire : "
             + obstacle else "une clé de dictionnaire est de type string, int, char, bool, enum sans données, classe, ou struct "
             + "faite de ces types, pas « ${typeName(w.type)} »");
@@ -1460,11 +1456,11 @@ method(bool) isPrintName(name: string) {
 method(string[]?) systemParams(name: string) {
     return match (name) {
         "readFile", "readLines", "readBytes", "fileSize", "fileExists", "deleteFile", "listFolder", "folderExists", "createFolder", "deleteFolder",
-        "fullPath", "makeExecutable"
+        "deleteWholeFolder", "listAllFiles", "moveToTrash", "fullPath", "makeExecutable"
             => ["chemin"];
         "writeFile", "appendFile" => ["chemin", "texte"];
         "writeBytes", "appendBytes" => ["chemin", "tableau"];
-        "moveFile", "copyFile", "replaceFile" => ["ancien", "nouveau"];
+        "moveFile", "copyFile", "replaceFile", "moveFolder", "copyFolder" => ["ancien", "nouveau"];
         "createTempFolder" => [];
         "getEnv" => ["nom"];
         "runProgram" => ["programme", "arguments"];

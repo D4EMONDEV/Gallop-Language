@@ -7,7 +7,7 @@ exception Panne3 { destructor() { } } //! une exception n'a pas de destructeur :
 exception Panne4 { static var n: int = 0; }
 method f() {
     throw; //! « throw » attend l'erreur à lancer ; pour relancer celle que l'on vient d'attraper : throw e;
-    let x = throw Panne { }; //! « throw » ne donne pas de valeur : c'est une instruction, qui s'écrit seule
+    let x = throw Panne { }; //! « throw » ne donne pas de valeur : il s'écrit seul, ou après « ?? », pour s'en aller si une valeur est null
     catch (e) { } //! « catch » suit toujours un « try { ... } »
     finally { }
     try { } //! « try » attend une suite : try { ... } catch (e) { ... }, ou try { ... } finally { ... }
@@ -18,7 +18,7 @@ method f() {
     try { } finally { } catch (e) { } //! « finally » s'écrit une seule fois, après tous les « catch »
     try { } finally { } finally { } //! « finally » s'écrit une seule fois, après tous les « catch »
     try println("a"); //! « { » attendu pour ouvrir le bloc
-    let t = x ?? throw Panne { }; //! « throw » ne donne pas de valeur : c'est une instruction, qui s'écrit seule
+    let t = x ?? throw; //! « throw » attend l'erreur à lancer ; pour relancer celle que l'on vient d'attraper : throw e;
     let try = 1; //! « try » est un mot-clé et ne peut pas servir de nom
 }
 method main() { }

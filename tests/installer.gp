@@ -93,7 +93,7 @@ method(int) main(args: string[]) {
         == "alias ll='ls -l'\nexport PATH=\"$HOME/.local/bin:$PATH\" # ajouté par Gallop\n", readFile("${first.home}/.bashrc") ?? "");
     r = first.run(["bash", "-c", ". ~/.bashrc; gallop new jeu && cd jeu && gallop run"]);
     checks.check("un premier projet", r.code == 0, r.out);
-    runProgram("rm", ["-r", "${first.home}/jeu"]);
+    deleteWholeFolder("${first.home}/jeu");
     r = first.run(["${local}/bin/gallop", "run", "${share}/examples/tour.gp"]);
     checks.check("un exemple", r.code == 0, r.out);
 
@@ -109,7 +109,7 @@ method(int) main(args: string[]) {
     checks.check("remplace", r.code == 0, r.out);
     checks.check("ce qui n'est pas à lui reste", fileExists("${share}/examples/à moi.gp"), "");
     checks.check("l'ancien fichier part", !folderExists("${share}/ancien"), "");
-    runProgram("rm", ["${share}/examples/à moi.gp"]);
+    deleteFile("${share}/examples/à moi.gp");
     writeFile("${first.home}/code.txt", "--install-extension ${share}/gallop.vsix --force\n");
     checks.check("le même résultat", first.content() == installed, "${installed}---\n${first.content()}");
 
@@ -197,7 +197,6 @@ method(int) main(args: string[]) {
     checks.check("sans gzip", r.code == 1 && r.out.contains("il manque la commande « gzip »"), r.out);
     checks.check("rien n'a changé", (listFolder(second.home) ?? []).length <= 2, "${listFolder(second.home) ?? []}");
 
-    erase(root);
     println("installateur : ${checks.count - checks.failed}/${checks.count} vérifications");
     return if (checks.failed > 0) 1 else 0;
 }

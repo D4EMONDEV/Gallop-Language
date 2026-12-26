@@ -193,8 +193,7 @@ class Constants {
                 refuseMethod(name, e.span);
             }
             Field(base, name) => {
-                let owner = checker.typeNamed(base);
-                if (owner == null) { return isKnown(base); }
+                let owner = checker.typeNamed(base) ?? return isKnown(base);
                 if (owner.decl.hasStatic(name.text)) { return isKnownMember(owner, name); }
                 let which = owner.decl.cases.find(c => c.name.text == name.text);
                 if (which == null || which.fields.length == 0) { return true; }
@@ -214,6 +213,7 @@ class Constants {
             With => refuse(e.span, "copier un objet ou une struct");
             Let => refuse(e.span, "tester si une valeur est null");
             Is => refuse(e.span, "utiliser « is »");
+            Leave => refuse(e.span, "s'en aller");
             Apply => refuse(e.span, "appeler de fonction");
             Lambda, LambdaBlock => error(e.span, "${subject()} ne contient pas de fonction ; écrivez une méthode");
             Map(keys, values) => {
@@ -280,8 +280,7 @@ class Constants {
             Insert(parts) => {
                 let texts: string[] = [];
                 for (let p in parts) {
-                    let part = compute(p);
-                    if (part == null) { return null; }
+                    let part = compute(p) ?? return null;
                     let symbol = contentOf(part.type).symbol;
                     if (symbol != null && hasText(symbol)) {
                         refuse(p.span, "appeler « toString » de « ${symbol.name()} »");
@@ -298,8 +297,7 @@ class Constants {
             List(elements) => {
                 let values: Value[] = [];
                 for (let e in elements) {
-                    let value = compute(e);
-                    if (value == null) { return null; }
+                    let value = compute(e) ?? return null;
                     values.push(value);
                 }
                 return literal(v, ValueKind.List(values));
@@ -312,8 +310,7 @@ class Constants {
             }
             Unary(op, operand) => return unary(v, op, compute(operand));
             Binary(op, left, right) => {
-                let a = compute(left);
-                if (a == null) { return null; }
+                let a = compute(left) ?? return null;
                 if (op == Op.And || op == Op.Or) { // le second opérande n'est calculé que s'il compte
                     return if (isTrue(a) == (op == Op.And)) compute(right) else a;
                 }
@@ -365,8 +362,7 @@ class Constants {
     method(Value[]?) startAll(list: Value[]) {
         let values: Value[] = [];
         for (let v in list) {
-            let value = start(v);
-            if (value == null) { return null; }
+            let value = start(v) ?? return null;
             values.push(value);
         }
         return values;

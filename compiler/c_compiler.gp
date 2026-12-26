@@ -53,9 +53,7 @@ method(int[]) compileBridge(code: string, links: string[], isDebug: bool) {
     let library = "${folder}/pont.so";
     let reason = if (writeFile(source, code)) compileTo(folder, links, isDebug) else "impossible d'écrire « ${source} » (disque plein ?)";
     let bytes = if (reason == null) readBytes(library) else null;
-    deleteFile(source);
-    deleteFile(library);
-    deleteFolder(folder);
+    deleteWholeFolder(folder);
     if (bytes == null) { throw NoBridge { reason: reason ?? "impossible de relire « ${library} »" }; }
     return bytes;
 }
@@ -87,8 +85,7 @@ private method(string[]) optionsFor(cc: string, folder: string?) {
 // Son nom, puis ceux des systèmes dont il descend : ID=linuxmint, ID_LIKE="ubuntu debian".
 private method(System?) systemOf(release: string) {
     for (let key in ["ID=", "ID_LIKE="]) {
-        let line = release.split('\n').find(l => l.startsWith(key));
-        if (line == null) { continue; }
+        let line = release.split('\n').find(l => l.startsWith(key)) ?? continue;
         for (let name in line.substring(key.length).replace("\"", "").split(' ')) {
             let found = systems().find(s => s.names.contains(name.split('-')[0]));      // opensuse-leap
             if (found != null) { return found; }

@@ -200,8 +200,7 @@ class Generics {
 
     // Donne à cette méthode d'une version les types de ses paramètres et de son résultat.
     method sign(m: MethodSymbol) {
-        let origin = m.origin;
-        if (origin == null) { return; }
+        let origin = m.origin ?? return;
         m.origin = null;
         let owner = m.owner!;
         let from = owner.template!.args;
@@ -503,8 +502,7 @@ class Matcher {
 
 // Ce type, une classe dont il hérite ou l'une de ses interfaces, si c'est une version du même type générique que `wanted`.
 method(TypeSymbol?) sameTemplate(given: Type, wanted: TypeSymbol) {
-    let symbol = given.symbol;
-    if (symbol == null) { return null; }
+    let symbol = given.symbol ?? return null;
     if (symbol.decl == wanted.decl) { return symbol; }
     let found = if (wanted.isInterface()) symbol.interfaces.find(i => i.decl == wanted.decl) else null;
     let parent = symbol.parent;

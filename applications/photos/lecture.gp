@@ -107,7 +107,6 @@ test "parcourt les sous-dossiers, une seule fois chacun" {
     runProgram("sh", ["-c", "cd \"$1\" && mkdir ferme && chmod 0 ferme && echo x > \"$(printf 'lat\\351.jpg')\"", "sh", "${d}/été/plage"]);
     check(lisTout("${d}/été/plage").illisibles == 4);       // plus un dossier interdit, et un nom qui n'est pas du texte
     check(lisTout("${d}/absent").photos.length == 0);
-    runProgram("rm", ["-r", d]);
 }
 
 test "une lecture que l'on arrête n'empêche pas la suivante" {
@@ -122,5 +121,4 @@ test "une lecture que l'on arrête n'empêche pas la suivante" {
         while (!l.estFinie) { l.avance(); sleep(0.001); }
         check(l.photos.length <= 250);
     }
-    runProgram("rm", ["-r", d]);
 }

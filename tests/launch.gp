@@ -23,13 +23,10 @@ struct Launch {
         let code = runProgram("env", ["-C", folder] + settings + ["TMPDIR=${place}/tmp"] + limits + command);
         let late = if (code != null && (code! == 124 || code! == 137)) "ne se termine pas\n" else "";
         let outcome = Outcome { code: code ?? -1, out: readFile("${place}/out") ?? "", err: late + (readFile("${place}/err") ?? "") };
-        erase(place);
+        deleteWholeFolder(place);
         return outcome;
     }
 }
-
-// Efface un dossier provisoire et tout son contenu.
-method erase(folder: string) { runProgram("rm", ["-rf", "--", folder]); }
 
 struct Done<R> {
     rank: int;

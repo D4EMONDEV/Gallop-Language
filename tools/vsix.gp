@@ -134,16 +134,6 @@ method(string) contentTypes() {
         + "${all.join("")}</Types>\n";
 }
 
-// Les fichiers de ce dossier et de ceux qu'il contient, dans l'ordre.
-method(string[]) filesIn(folder: string) {
-    let found: string[] = [];
-    for (let name in listFolder(folder) ?? []) {
-        let path = "${folder}/${name}";
-        if (folderExists(path)) { found.pushAll(filesIn(path)); } else { found.push(path); }
-    }
-    return found;
-}
-
 method(int) fail(message: string) {
     eprintln("vsix.gp : ${message}");
     return 1;
@@ -158,12 +148,11 @@ method(int) main(args: string[]) {
     let zip = Zip { };
     zip.add("extension.vsixmanifest", manifestOf(package));
     zip.add("[Content_Types].xml", contentTypes());
-    let files = filesIn(folder);
+    let files = listAllFiles(folder) ?? return fail("impossible de lire ${folder}");
     let known = kinds();
     for (let path in files) {
         if (!known.contains(path.split('.').pop())) { return fail("type de fichier inconnu : ${path}"); }
-        let text = readFile(path);
-        if (text == null) { return fail("impossible de lire ${path}"); }
+        let text = readFile(path) ?? return fail("impossible de lire ${path}");
         zip.add("extension/${path.substring(folder.length + 1, path.length)}", text);
     }
     createFolder(output.substring(0, output.length - output.split('/').pop().length) + ".");

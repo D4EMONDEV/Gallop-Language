@@ -5,7 +5,7 @@ document décrit comment le compilateur les tranche. Pour apprendre le langage, 
 
 ## Validé
 
-Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
+Choix confirmés par l'auteur du langage du 22 au 26 décembre 2026.
 
 | Sujet | Décision |
 |---|---|
@@ -13,7 +13,8 @@ Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
 | `10.5` sans type indiqué | `double`, sauf là où un `float` est attendu |
 | `printf` | n'ajoute pas de retour à la ligne, comme en C ; `println` en ajoute un |
 | `null` | interdit par défaut ; `T?` autorise `null` et oblige à le tester, pour tous les types |
-| Valeur si `null` | `ages["Max"] ?? 0` ; la partie de droite est toujours une valeur, calculée seulement si besoin |
+| Valeur si `null` | `ages["Max"] ?? 0` ; la partie de droite n'est calculée que si besoin |
+| Sortir si c'est `null` | `let texte = readFile(chemin) ?? return null;`, et de même `?? throw ...`, `?? continue`, `?? break` |
 | Accès si non `null` | `ami?.nom` est un `string?` ; `ami?.salue();` ne fait rien si `ami` est `null` |
 | Suite d'un accès | `?.` s'écrit une seule fois : `ami?.nom.length`, `ami?.photos[0].nom` ; si `ami` est `null`, tout le reste est sauté |
 | Changer à travers `?.` | `ami?.age = 3;`, `ami?.age += 1;` : rien si `ami` est `null` |
@@ -112,6 +113,10 @@ Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
 | Arguments du programme | `method main(args: string[])`, facultatif |
 | Contenu d'un dossier | `listFolder("photos")`, un `string[]?` de noms dans l'ordre ; `folderExists`, `createFolder` |
 | Déplacer, copier un fichier | `moveFile(ancien, nouveau)`, `copyFile(ancien, nouveau)`, sans jamais écraser un autre fichier ; `replaceFile(ancien, nouveau)` prend sa place |
+| Un dossier entier | `copyFolder(ancien, nouveau)`, `moveFolder(ancien, nouveau)`, `deleteWholeFolder(chemin)` ; `deleteFolder` n'efface toujours qu'un dossier vide |
+| Tous les fichiers d'un dossier | `listAllFiles("photos")`, un `string[]?` de chemins, sous-dossiers compris |
+| Jeter sans perdre | `moveToTrash("vieux.txt")` : à la corbeille, d'où l'on peut le reprendre |
+| Dossier provisoire | `createTempFolder()` ; il s'efface tout seul à la fin du programme |
 | Le vrai chemin d'un fichier | `fullPath("../photos")`, un `string?` : depuis la racine, sans `..` ni lien |
 | Rendre un fichier exécutable | `makeExecutable("mon-jeu")`, `false` en cas d'échec |
 | Arrêter le programme | `exit(2)`, de n'importe où ; les destructeurs ne se lancent pas |
@@ -1129,8 +1134,13 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `folderExists(chemin)` | `bool` ; `false` pour un fichier |
 | `createFolder(chemin)` | `bool` ; crée le dossier et ceux qui manquent au-dessus ; vrai aussi s'il existe déjà |
 | `deleteFolder(chemin)` | `bool` ; efface un dossier, seulement s'il est **vide** |
+| `deleteWholeFolder(chemin)` | `bool` ; efface un dossier et **tout ce qu'il contient**, sans retour possible |
+| `copyFolder(ancien, nouveau)` | `bool` ; copie un dossier et tout ce qu'il contient, sans jamais rien écraser |
+| `moveFolder(ancien, nouveau)` | `bool` ; déplace ou renomme un dossier, sans jamais rien écraser |
+| `listAllFiles(chemin)` | `string[]?`, les chemins de tous les fichiers du dossier et de ses sous-dossiers, dans l'ordre de `sort()` |
+| `moveToTrash(chemin)` | `bool` ; met un fichier ou un dossier à la corbeille du bureau |
 | `makeExecutable(chemin)` | `bool` ; permet de lancer ce fichier comme un programme, à tous ceux qui peuvent le lire ; `false` pour un dossier |
-| `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp` |
+| `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp` ; il s'efface à la fin du programme |
 
 - Un chemin relatif part du dossier où le programme est lancé, pas de celui où il se trouve.
 - La raison d'un échec n'est pas donnée. Ignorer le résultat de `writeFile` est permis : l'échec passe
@@ -1154,11 +1164,37 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
   ```
 
   Les deux fichiers doivent être sur le même disque.
-- `moveFile`, `copyFile` et `replaceFile` refusent les dossiers. La destination est le nom complet du nouveau fichier, pas celui d'un dossier.
+- `moveFile`, `copyFile` et `replaceFile` refusent les dossiers ; `moveFolder` et `copyFolder` refusent les fichiers. La destination est le nom complet de ce qui sera créé, pas celui du dossier où le mettre.
 - Un nom de fichier qui n'est pas du texte UTF-8 est abîmé dans la liste : le programme ne peut pas ouvrir ce fichier.
-- Le dossier de `createTempFolder` n'est pas effacé tout seul. Seul l'utilisateur du programme peut le lire.
 - `args` contient ce qui suit le fichier `.gp`, sans le nom du programme. Les options de `gallop run` se
   placent donc avant le fichier : `gallop run --leak-check x.gp notes.txt`.
+
+### Dossiers entiers
+
+```gallop
+method(int) main() {
+    let essai = createTempFolder() ?? return 1;
+    if (!copyFolder("photos", "${essai}/photos")) { return 1; }
+    for (let chemin in listAllFiles("${essai}/photos") ?? []) { println("${chemin} : ${fileSize(chemin) ?? 0} octets"); }
+    return 0;                           // le dossier provisoire s'efface ici, avec la copie
+}
+```
+
+- **Un lien n'est jamais suivi.** `deleteWholeFolder` efface le lien, pas ce qu'il désigne ; `copyFolder` recrée le lien ; `listAllFiles` n'entre pas dans le
+  dossier qu'il désigne, et ne peut donc pas tourner en rond. Un lien vers un fichier, lui, est dans la liste.
+- **`deleteWholeFolder` refuse** la racine, le dossier personnel, ceux qui le contiennent, un chemin vide et ceux qui finissent par `.` ou `..` : un chemin mal
+  construit ne doit pas pouvoir tout emporter. Il refuse aussi un fichier, et un lien. Si quelque chose ne peut pas être effacé, il efface le reste et renvoie `false` : c'est le cas
+  d'un sous-dossier que l'on n'a pas le droit d'ouvrir, sauf s'il est vide.
+- **`copyFolder` garde** les droits et les dates. Si un seul fichier ne peut pas être copié, il renvoie `false`, et il ne reste rien de la copie. Copier un dossier dans
+  lui-même est refusé, de même qu'un tube ou un appareil.
+- **`moveFolder` change de disque** au besoin : il copie, et n'efface l'original qu'une fois la copie complète.
+- **`listAllFiles` donne des chemins**, qui commencent par celui que l'on a donné : `listAllFiles("photos")` contient `photos/été/plage.jpg`. Les fichiers cachés y sont,
+  les dossiers eux-mêmes n'y sont pas, et un sous-dossier interdit est sauté.
+- **`moveToTrash`** suit la règle commune aux bureaux de Linux : le fichier garde le souvenir de l'endroit d'où il vient, et le bureau sait l'y remettre. Sur un autre
+  disque, il va dans la corbeille de ce disque-là (`.Trash-1000` à sa racine), que certains bureaux ne montrent que pour une clé ou un disque externe. Rien n'est jamais recopié.
+- **Le dossier de `createTempFolder`** s'efface avec tout ce qu'il contient, que le programme finisse normalement, par `exit`, par une erreur que rien n'attrape ou par un arrêt
+  avec message. S'il est interrompu de l'extérieur, par Ctrl-C ou par le système, le dossier reste. Pour garder ce dossier, le déplacer. Un programme qui en
+  crée beaucoup peut les effacer lui-même plus tôt. Seul l'utilisateur du programme peut le lire.
 
 ### Lire et écrire des octets
 
@@ -1251,7 +1287,7 @@ method payer(compte: Compte, prix: int) {
 - `finally` s'exécute toujours, que le `try` se termine, lance une erreur, ou en sorte par `return`, `break` ou `continue`. La valeur d'un
   `return` est calculée avant. Une erreur lancée dans un `finally` remplace celle qui était en cours ; `return` y est interdit, et `break`
   et `continue` ne peuvent pas en sortir, car ils la feraient oublier sans que cela se voie.
-- `try` demande au moins un `catch` ou un `finally`, et des accolades. `throw` est une instruction, pas une valeur : `x ?? throw ...` est refusé.
+- `try` demande au moins un `catch` ou un `finally`, et des accolades. `throw` ne donne pas de valeur, mais peut suivre `??` : `readFile(chemin) ?? throw Absent { }`.
 - Gallop suit les chemins : après `if (t == null) { throw Vide { }; }`, `t` n'est plus `null`, et une méthode qui finit par `throw` n'a pas besoin
   de `return`. Dans un `catch`, une variable affectée par le `try` a pu l'être ou non : si elle peut être `null`, il faut la tester de nouveau.
 - Un objet dont le constructeur lance une erreur n'a jamais existé : ses champs sont relâchés, mais son destructeur ne se lance pas.
@@ -2820,6 +2856,7 @@ method card(p: Player?, ages: int[string]) {
 | Écriture | Effet |
 |---|---|
 | `a ?? b` | `a`, ou `b` si `a` est `null` |
+| `a ?? return x` | `a`, ou quitte la méthode si `a` est `null` ; de même `?? throw e`, `?? continue`, `?? break` |
 | `a?.nom`, `a?.f(x)` | le champ ou le résultat de l'appel, ou `null` si `a` est `null` |
 | `a?.b.c[0].d(x)` | de même : `?.` protège tout ce qui le suit |
 | `a?.b = c;` | change `b` si `a` n'est pas `null` ; aussi avec `+=`, `++`, `??=`, etc. |
@@ -2830,6 +2867,11 @@ method card(p: Player?, ages: int[string]) {
   Les deux côtés ont un type commun, comme pour `if (c) a else b`.
 - `??` se calcule après `+` et avant les comparaisons : `a ?? 0 > 3` se lit `(a ?? 0) > 3`, et `a ?? b + 1` se lit
   `a ?? (b + 1)`. Écrire `1 + a ?? 0` est refusé : il faut des parenthèses, `1 + (a ?? 0)`.
+- `?? return` évite d'écrire le test sur une deuxième ligne. Rien d'autre n'en dépend : les destructeurs et les `finally` se lancent comme avec un `return` seul.
+  Ce qui suit va jusqu'au bout de l'expression : `a ?? return b + 1` renvoie `b + 1`. `break` et `continue` ne se calculent pas : `(a ?? break) + 1`.
+- Après `let t = a ?? return;`, ni `t` ni `a` ne peuvent être `null`. `a ?? return;` peut aussi s'écrire seul, juste pour cela.
+- `return` est refusé dans une fonction courte, `x => x.toInt() ?? return 0`, car on ne verrait pas de quoi il fait sortir : il faut des accolades. `throw` y est
+  permis. `break` et `continue` le sont dans une boucle, mais pas dans l'en-tête d'un `while` ou d'un `for (;;)`.
 - `?.` s'écrit là où une valeur peut être `null`, et une seule fois : si `a` est `null`, toute la suite est sautée, avec les valeurs entre ses parenthèses et ses
   crochets, et le résultat est `null`. Si `b` peut l'être lui aussi, il lui faut le sien : `a?.b?.c`. Écrire `?.` à chaque pas reste permis.
 - La suite s'arrête à la fin de l'expression, à `!` et aux parenthèses : `(a?.b).c` est refusé, car `a?.b` peut être `null`, et `a?.b!.c` arrête le programme si `a`
@@ -2997,18 +3039,36 @@ tests compris, sans une ligne de C.
 - **Les doublons** ont la même taille, puis la même empreinte, calculée par `parallelMap`. Avant d'en mettre un à la corbeille, les deux fichiers sont relus et comparés
   octet par octet.
 - **Rien n'est perdu** : ranger copie, sauf si l'on demande de déplacer ; un nom déjà pris devient `photo (2).jpg` ; Ctrl+Z défait un déplacement ; et ce qui est jeté va
-  dans la corbeille du bureau, avec le programme `gio`.
+  dans la corbeille du bureau.
 - **Un dossier peut être piégé** : lien qui revient en arrière, dossier interdit, nom qui n'est pas du texte, fichier vide, ou « tube » que l'on attendrait pour toujours.
   Il est lu quand même, et le nombre de ce qui n'a pas pu l'être est dit.
 
 L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date gardée par `copyFile`, et dans la bibliothèque `elements`, la barre d'avancement et la liste en grille. Trois gênes ont aussi changé le langage : `mot == "PNG"` quand `mot` peut être
 `null`, `?.` écrit une seule fois, et les tableaux constants dont on ne compte plus les valeurs.
 
+### Mon site
+
+« Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 1 500 lignes de
+Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du texte, des dossiers et un serveur web.
+
+![Le guide de Gallop dans Mon site](site.png)
+
+- **Cette documentation est un de ses sites** : `docs/index.md` et `docs/site.txt` suffisent. `tests/applications.gp` la refait à chaque fois, et refuse un lien cassé.
+- **Lire un texte** se fait en deux temps : `blocs.gp` en tire un `enum Bloc` (titre, liste, tableau...) dont certains cas contiennent d'autres blocs, puis `pages.gp` les
+  écrit avec `match`. Un cas oublié serait une erreur de compilation.
+- **L'aperçu** relit tout le dossier à chaque question du navigateur, plus de deux fois par seconde, et compare le contenu : deux dictionnaires avec `!=`. Rien n'est
+  donc manqué, quel que soit l'éditeur.
+- **Un lien cassé est dit** avec son fichier et sa ligne : page, image, ou titre qui n'existe pas.
+- **Rien d'autre n'est remplacé** : le site est préparé dans un dossier provisoire, puis prend la place de l'ancien, seulement si celui-ci porte la marque du programme.
+
+`deleteWholeFolder`, `moveFolder`, `listAllFiles`, `createTempFolder` et `?? return` y servent tous. Une gêne est restée : dans un `match` qui donne une valeur, un cas ne peut
+pas être un bloc `{ ... }` de plusieurs lignes ; il faut en faire une méthode.
+
 ## Pas encore disponible
 
-Installation toute faite pour autre chose que Linux sur x86-64, paquet sans version, texte affiché par un programme lancé, déplacement d'un dossier, date d'un fichier,
+Installation toute faite pour autre chose que Linux sur x86-64, paquet sans version, texte affiché par un programme lancé, date d'un fichier,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, suite gardée dans une variable (`let r = 1..10;`) ou test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
-attente du premier message parmi plusieurs canaux, sortie de la méthode dans un `??` (`?? return`), appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, `throw` dans une valeur (`x ?? throw ...`), classe dont il est interdit d'hériter,
+attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
 
 Tous les mots-clés de la section 9 de la spécification existent désormais.
@@ -3219,6 +3279,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle.
 - Les vérifications écrites en Gallop se lancent avec `bootstrap/gallop`, une version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
 - `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget » et une de « Mes photos ».
+  Il demande aussi des pages à l'aperçu de « Mon site », change un texte, et vérifie tous les liens de cette documentation.
 - `make test` compare aussi le JSON à celui de Python, avec `tests/hasard_json.py` : des types tirés au hasard, et des textes justes ou abîmés. Les valeurs lues,
   ou l'endroit de la première erreur, doivent être les mêmes.
 - `make test` parle enfin à `gallop lsp` comme un éditeur, avec `tests/editeur.py` : il doit montrer les mêmes erreurs que `gallop check`,

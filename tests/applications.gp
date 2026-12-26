@@ -7,6 +7,7 @@
 //      budget.txt et photos.txt (--ecrire les refait)
 //   3. la ligne de commande de « Mon budget », avec un dossier personnel vide, un relevé et des fichiers abîmés
 //   4. celle de « Mes photos », avec quelques fausses photos
+//   5. celle de « Mon site », son aperçu tel que le demanderait un navigateur, et les liens de docs/, dont aucun ne doit être cassé
 import launch;
 
 let SCENE = """
@@ -28,13 +29,6 @@ let ZENITY = """
     [ "$1" = "--version" ] && { echo 4.0; exit 0; }
     R=$(cat "$REPONSE")
     [ -n "$R" ] && echo "$R"
-
-    """;
-
-// La corbeille du bureau : au lieu de la vraie, un dossier.
-let GIO = """
-    #!/bin/sh
-    [ "$1 $2" = "trash --" ] && mv "$3" "$(mktemp -d "$CORBEILLE/XXXXXX")"
 
     """;
 
@@ -89,7 +83,8 @@ method(int) main(args: string[]) {
     let checks = Checks { };
     var settings = [
         "NO_COLOR=1", "LC_ALL=C.UTF-8", "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_FILE_DIALOG_DRIVER=zenity",
-        "DBUS_SESSION_BUS_ADDRESS=unix:path=/absent", "PATH=${folder}/faux:${getEnv("PATH") ?? ""}", "REPONSE=${folder}/reponse.txt", "CORBEILLE=${folder}/corbeille"
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/absent", "PATH=${folder}/faux:${getEnv("PATH") ?? ""}", "REPONSE=${folder}/reponse.txt", "ADRESSE=${folder}/adresse.txt",
+        "HOME=${folder}/foyer"          // et avec lui sa corbeille : celle de l'utilisateur ne doit rien recevoir
     ];
     let options = ["--leak-check"];
     // Les réglages de l'utilisateur ne comptent pas.
@@ -103,11 +98,12 @@ method(int) main(args: string[]) {
 
     createFolder("${folder}/faux");
     writeFile("${folder}/faux/zenity", ZENITY);
-    writeFile("${folder}/faux/gio", GIO);
-    for (let program in ["zenity", "gio"]) { makeExecutable("${folder}/faux/${program}"); }
-    createFolder("${folder}/corbeille");
+    makeExecutable("${folder}/faux/zenity");
+    writeFile("${folder}/faux/xdg-open", "#!/bin/sh\necho \"$1\" > \"$ADRESSE\"\n");        // aucun navigateur ne doit s'ouvrir
+    makeExecutable("${folder}/faux/xdg-open");
+    createFolder("${folder}/foyer");
     let projects = listFolder("applications")!.filter(p => fileExists("applications/${p}/gallop.toml"));
-    for (let p in projects) { runProgram("cp", ["-r", "applications/${p}", folder]); }
+    for (let p in projects) { copyFolder("applications/${p}", "${folder}/${p}"); }
     for (let p in projects) {
         checks.ended("${p} : gallop check", "", run([gallop, "check"], "${folder}/${p}"));
         let r = run([gallop, "test"] + options, "${folder}/${p}");
@@ -120,7 +116,8 @@ method(int) main(args: string[]) {
         createFolder(scene);
         writeFile("${scene}/gallop.toml", SCENE);
         // Les paquets de « Mon budget », déjà là : rien n'est téléchargé.
-        for (let part in ["packages", "gallop.lock"]) { runProgram("cp", ["-r", "${folder}/budget/${part}", scene]); }
+        copyFolder("${folder}/budget/packages", "${scene}/packages");
+        copyFile("${folder}/budget/gallop.lock", "${scene}/gallop.lock");
         copyFile("tests/applications/${name}.gp", "${scene}/main.gp");
         copyFile("tests/fenetre/pousse.gp", "${scene}/pousse.gp");
         writeFile("${folder}/reponse.txt", "");
@@ -136,7 +133,7 @@ method(int) main(args: string[]) {
     };
     play("budget");
     play("photos");
-    checks.check("dans la corbeille", "11", "${(listFolder("${folder}/corbeille") ?? []).length}");
+    checks.check("dans la corbeille", "11", "${(listFolder("${folder}/foyer/.local/share/Trash/files") ?? []).length}");
 
     // La ligne de commande.
     let program = "${folder}/mon-budget";
@@ -201,7 +198,44 @@ method(int) main(args: string[]) {
     checks.check("ouvrir des photos", "code 124\n", shown(run(["timeout", "1", album, "vrac"], home)));
     checks.check("le dossier est retenu", "${home}/vrac", fromJson<Folder>(readFile("${home}/.local/share/photos/reglages.json") ?? "{}").dossier ?? "");
 
-    erase(folder);
+    // « Mon site ».
+    let maker = "${folder}/mon-site";
+    checks.ended("site se construit", "", build(maker, "${folder}/site"));
+    let make = (words: string[]) => run([maker] + words, home);
+    let site = "${home}/voyage";
+    checks.ended("un premier site", "Un premier site est prêt dans voyage. La commande « voir » le montre dans le navigateur.\n", make(["nouveau", "voyage/"]));
+    checks.refused("pas deux fois", "Impossible : voyage n'est pas vide, ou ne peut pas être créé.\n", make(["nouveau", "voyage"]));
+    checks.ended("le site fini", "4 pages et 1 autre fichier dans ${site}/site\n", make(["faire", "~/voyage"]));
+    checks.check("ses fichiers", "ecrire.html images/collines.svg index.html journal/${now().year}", [
+        "ecrire.html", "images/collines.svg", "index.html"].filter(f => fileExists("${site}/site/${f}")).join(" ") + " "
+        + ((listAllFiles("${site}/site/journal") ?? []).map(f => f.substring(site.length + 6, site.length + 18)))[0]);
+    writeFile("${site}/index.md", "# Départ\n[a](rien.md)\n");
+    checks.ended("un lien cassé", "index.md:2 : « rien.md » n'existe pas\n4 pages et 1 autre fichier dans ailleurs, 1 problème à corriger\n",
+        make(["faire", "voyage", "ailleurs"]));
+    checks.refused("pas par-dessus", "vrac contient déjà autre chose qu'un site fait par ce programme ; choisissez un autre dossier.\n", make(["faire", "voyage", "vrac"]));
+    checks.refused("aucun texte", "Album ne contient aucun texte en .md ; « nouveau » crée un premier site.\n", make(["voir", "Album"]));
+    checks.refused("site absent", "absent n'est pas un dossier.\n", make(["faire", "absent"]));
+    checks.check("site : inconnu", "1 1 1", "${make([]).code} ${make(["voir"]).code} ${make(["voir", "a", "b"]).code}");
+    let docs = make(["faire", fullPath("docs")!, "docs"]);
+    checks.check("aucun lien cassé dans docs/", "0 1", "${docs.code} ${docs.out.trim().split('\n').length}${if (docs.out.contains("corriger")) "\n" + docs.out else ""}");
+
+    // L'aperçu : la page change dès que le texte change.
+    let preview = start(() => run(["sh", "-c", "timeout 20 \"$1\" voir voyage & echo $! > \"$2\"; wait", "sh", maker, "${folder}/numero.txt"], home));
+    var address = "";
+    for (let i in 1..100) { address = (readFile("${folder}/adresse.txt") ?? "").trim(); if (address != "") { break; } sleep(0.05); }
+    try {
+        let first = httpGet(address).body;
+        let news = httpGet("${address}.nouvelles").body;
+        checks.check("l'aperçu", "true true true", "${first.contains("Départ</a>") || first.contains("id=\"départ\"")} ${first.contains("À corriger")} ${first.contains(news)}");
+        writeFile("${site}/index.md", "# Retour\n");
+        checks.check("il change", "true true", "${httpGet("${address}.nouvelles").body != news} ${httpGet(address).body.contains("id=\"retour\"")}");
+        let style = httpGet("${address}style.css");
+        checks.check("ses couleurs", "text/css; charset=utf-8 200 404", "${style.headers["content-type"] ?? "?"} ${httpGet("${address}images/collines.svg").status} ${httpGet("${address}rien.html").status}");
+        checks.check("un dossier", "200 true", "${httpGet("${address}journal").status} ${httpGet("${address}journal").body.contains("Le premier jour")}");
+    } catch (e: NetworkError) { checks.check("l'aperçu répond", "", e.message); }
+    runProgram("kill", [(readFile("${folder}/numero.txt") ?? "").trim()]);
+    preview.wait();
+
     println("applications : ${checks.count - checks.failed}/${checks.count} vérifications");
     return if (checks.failed > 0) 1 else 0;
 }

@@ -25,6 +25,7 @@ method(Value[]?) branches(v: Value) {
         Match(choice) => choice.values;
         If(condition, values) => values;
         Otherwise(_, _, values) => values;
+        OrLeave(_, _, values, _) => values;
         else => null;
     };
 }
@@ -98,8 +99,7 @@ method(bool) mustGuessAgain(v: Value, to: Type) {
 }
 
 private method(int) guessCost(guess: Guess, to: Type) {
-    let args = guess.argsFor(to);
-    if (args == null) { return -1; }
+    let args = guess.argsFor(to) ?? return -1;
     var cost = typeCost(guess.replace(guess.result, args), to);
     for (let i, v in guess.values) {
         if (cost >= 0) { cost = worst(cost, conversionCost(v, guess.replace(guess.wanted[i], args))); }
@@ -195,8 +195,7 @@ private method(bool) fitsTarget(program: Declarations, m: MethodSymbol, params: 
     let matcher = Matcher(program, m.args);
     matcher.fitTypes(m.params, params);
     if (!isVoid(result)) { matcher.fitType(m.result, result); }
-    let args = matcher.all();
-    if (args == null) { return false; }
+    let args = matcher.all() ?? return false;
     let generics = Generics { program: program };
     let at = m.decl.name.span;
     for (let i, p in m.params) { if (typeCost(params[i], generics.replace(p, m.args, args, at)) < 0) { return false; } }

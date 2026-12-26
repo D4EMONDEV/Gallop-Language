@@ -1,0 +1,21 @@
+D/a/b/c/trois D/a/b/deux D/a/lien D/a/un.txt
+D/a/b/c/trois D/a/b/deux
+[] illisible illisible
+copier : true
+  pareil : true
+  jamais par-dessus : false, ni dans lui-même : false false
+  ni un fichier : false, ni nulle part : false
+  un tube ne se copie pas : false, et rien ne reste : false
+déplacer : true false trois
+
+  jamais par-dessus : false, ni dans lui-même : false
+  ni un fichier : false ; ni un dossier par moveFile : false
+effacer : prudent false, entier true false
+  un lien : false false, un fichier : false, rien : false
+  sans nom : false false false true
+  avec un « / » à la fin : true, et ce que désignait un lien est là : true
+ailleurs : true false, pareil : true
+  et retour : true false 5
+interdits : true false ["plein"]
+  et permis : true
+profond : 1 true true 1 true

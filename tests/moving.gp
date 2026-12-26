@@ -36,14 +36,11 @@ method(int) main(args: string[]) {
         eprintln("usage : gallop run tests/moving.gp compilateur");
         return 2;
     }
-    let folder = createTempFolder()!;
-    let code = check(gallop, folder);
-    erase(folder);
-    return code;
+    return check(gallop, createTempFolder()!);
 }
 
 method(int) check(gallop: string, folder: string) {
-    for (let part in ["compiler", "runtime", "tests"]) { runProgram("cp", ["-r", part, folder]); }
+    for (let part in ["compiler", "runtime", "tests"]) { copyFolder(part, "${folder}/${part}"); }
     let engine = "${folder}/runtime/engine";
     for (let c in changes()) {
         let text = readFile("${engine}/${c.file}")!;

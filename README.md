@@ -94,6 +94,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 (cd examples/vingt-et-un && ../../gallop run)   # un projet, qui se sert du paquet examples/cartes
 (cd applications/budget && ../../gallop run exemple)    # une vraie application, avec une année inventée
 (cd applications/photos && ../../gallop run exemple)    # une autre, avec des photos inventées
+(cd applications/site && ../../gallop run voir ../../docs)    # la documentation de Gallop, dans le navigateur
 ```
 
 | Commande | Effet |
@@ -126,6 +127,10 @@ Avec `run`, les options se placent avant le fichier. `--debug` permet de débogu
 
 ![L'année 2026 dans Mes photos](docs/photos.png)
 
+[« Mon site »](applications/site) fait un site web à partir de simples textes, et le montre dans le navigateur pendant que l'on écrit. Le voici avec la documentation de Gallop.
+
+![Le guide de Gallop dans Mon site](docs/site.png)
+
 ## Dans VS Code
 
 ```bash
@@ -148,7 +153,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs
 | `runtime/tasks.gp`, `runtime/server.gp` | les tâches, et le serveur web qui s'en sert |
 | `bootstrap/gallop` | une version précédente du compilateur, pour [construire celle-ci](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `examples/`, `tests/` | exemples et tests |
-| `applications/` | de vrais programmes : [Mon budget](applications/budget) et [Mes photos](applications/photos) |
+| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos) et [Mon site](applications/site) |
 | `packages.toml` | la liste des [bibliothèques](docs/decisions.md#les-bibliothèques), que lit `gallop add` |
 | `editors/vscode/` | l'extension VS Code |
 | `installer/` | [l'installateur](docs/decisions.md#installer) |
@@ -169,7 +174,7 @@ make test-installer
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 

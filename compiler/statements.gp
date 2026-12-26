@@ -38,6 +38,7 @@ class Statements {
     let types: Types;
     var loop: Loop? = null;     // la boucle qui entoure l'instruction, dans ce corps
     var isLast: bool = false;   // on est dans un « finally »
+    var isTesting: bool = false; // on est dans la condition d'une boucle, ou dans son pas
 
     constructor(checker: Checker) {
         flow = checker.flow;
@@ -108,11 +109,12 @@ class Statements {
                 }
                 let v = checker.check(value);
                 checker.checkGuessed(v);
-                if (!isCall(v) && v.type != types.error) {
+                if (!isCall(v) && v.type != types.error && !(v.kind is OrLeave)) {
                     let hint = if (joinedParts(v) != null) " ; pour ajouter à la fin d'un tableau : a.pushAll(b)" else checker.callHint(v);
                     error(v.span, "cette expression n'a aucun effet${hint}");
                 }
                 checkUnused(v);
+                flow.assumeStayed(v);
                 var ends = false;
                 if (v.kind is Builtin(receiver, name, args)) {
                     ends = receiver == null && name == "exit"; // rien ne s'exécute après
@@ -140,11 +142,11 @@ class Statements {
             }
             Break => {
                 let current = loop;
-                if (current != null) { current.hasBreak = true; } else { reportJump(span, "break"); }
+                if (current != null && !isTesting) { current.hasBreak = true; } else { reportJump(span, "break"); }
                 return TypedStmt { span: span, kind: TypedStmtKind.Break, ends: true };
             }
             Continue => {
-                if (loop == null) { reportJump(span, "continue"); }
+                if (loop == null || isTesting) { reportJump(span, "continue"); }
                 return TypedStmt { span: span, kind: TypedStmtKind.Continue, ends: true };
             }
             Throw(value) => return TypedStmt { span: span, kind: TypedStmtKind.Throw(checkThrown(value)), ends: true };
@@ -206,6 +208,7 @@ class Statements {
         checker.letName = outer;
         let known = type ?? types.error;
         checker.program.checkWeak(name.span, binding, known);
+        if (value != null) { flow.assumeStayed(value); }
         let variable = flow.add(name, known, start);
         variable.isVar = binding == Binding.Var || binding == Binding.WeakVar;
         variable.isWeak = isWeak;
@@ -871,7 +874,9 @@ class Statements {
         flow.forgetAssigned(body);
         let entry = flow.save();
         let named = flow.scope.length;
+        isTesting = true;
         let test = if (condition != null) checker.checkCondition(condition) else null;
+        isTesting = false;
         if (test != null) { flow.assume(test, true); }
         let inside = flow.save();
         let outer = loop;
@@ -886,7 +891,11 @@ class Statements {
             flow.close(named);      // ce que nomme la condition ne sert que dans le corps
             let isLet = step.kind is Let;
             if (isLet) { error(step.span, "le pas d'un « for » ne peut pas déclarer de variable"); }
-            else { next = check(step); }
+            else {
+                isTesting = true;
+                next = check(step);
+                isTesting = false;
+            }
         }
         flow.restore(entry);
         flow.checkNarrowedInLoop(firstRead, start);
@@ -988,7 +997,8 @@ class Statements {
     }
 
     method reportJump(span: Span, word: string) {
-        error(span, if (isLast) "« ${word} » ne peut pas sortir de « finally » : il ferait oublier l'erreur en cours"
+        error(span, if (isTesting) "« ${word} » ne s'écrit pas dans l'en-tête d'une boucle ; écrivez ce test dans son corps"
+            else if (isLast) "« ${word} » ne peut pas sortir de « finally » : il ferait oublier l'erreur en cours"
             else "« ${word} » hors d'une boucle");
     }
 

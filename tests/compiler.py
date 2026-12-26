@@ -1008,6 +1008,8 @@ Boite int[] int[] string[] double[] Noeud[] int?[] int[string] string[int] doubl
             shown = t if not self.bad() else self.pick(*self.TYPES)
             if t in ("Noeud?", "Etre?") and self.r.random() < 0.6 or self.bad():
                 return f"weak {'var' if not self.bad() else 'let'} {self.new(t, True)}: {shown} = {value};"
+            if not t.endswith("?") and t + "?" in self.TYPES and self.r.random() < 0.3:
+                value, typed = f"{e(t + '?')} ?? {self.exit()}", typed or self.bad()  # null fait sortir d'ici
             return f"{'var' if is_var else 'let'} {self.new(t, is_var)}{f': {shown}' if typed else ''} = {value};"
         if x < 0.5:
             vars = [v for v in self.scope if v[2] or self.bad()] + [(n, t, True) for n, t, v in self.own if v or self.bad()]
@@ -1072,7 +1074,10 @@ Boite int[] int[] string[] double[] Noeud[] int?[] int[string] string[int] doubl
             if result == "aucun" and not self.bad():
                 return "rien();"
             return "return;" if result in ("void", "aucun") or self.bad() else f"return {e(result)};"
-        if x < 0.977:
+        if x < 0.973:
+            known = [v[0] for v in self.scope if v[1].endswith("?")]
+            return f"{self.r.choice(known) if known and self.r.random() < 0.6 else o(self.pick('int?', 'string?', 'Noeud?', 'Etre?'))} ?? {self.exit()};"
+        if x < 0.98:
             return f"throw {self.pick('Vide { }', f'Panne {{ code: {e(chr(105) + chr(110) + chr(116))} }}', f'Refus {{ valeur: {e(chr(105) + chr(110) + chr(116))} }}', *['1', 'Point { x: 1 }'] * self.bad())};"
         if x < 0.99:
             return self.attempt(d)
@@ -1095,6 +1100,11 @@ Boite int[] int[] string[] double[] Noeud[] int?[] int[string] string[int] doubl
             text += f" finally {{ {self.block(d + 1)} }}"
             self.result, self.loops = result, loops
         return text
+
+    def exit(self):
+        """Ce qui suit « ?? » pour s'en aller."""
+        ways = [self.leave().rstrip(";"), f"throw Panne {{ code: {self.expr('int', 2)} }}"] + ["break", "continue"] * (self.loops > 0 or self.bad())
+        return self.pick(*ways)
 
     def leave(self):
         return "return;" if self.result == "void" else "throw Vide { };" if self.result == "aucun" else f"return {self.expr(self.result, 2)};"

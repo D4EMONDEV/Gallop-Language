@@ -1212,9 +1212,9 @@ risques(p: Panne?) => int 121:13+7
             variable p 121:21+1 : Panne? 124:13+1
             null : null 124:18+4
           bloc 124:35+1
-            throw 124:26+5
+            throw 124:26+7
               variable p 121:21+1 : Panne 124:32+1
-        throw 125:9+5
+        throw 125:9+27
           objet Refus<string> : Refus<string> 125:15+21
             champ valeur 125:23+6
               texte "x" : string 125:31+3
@@ -1235,7 +1235,7 @@ risques(p: Panne?) => int 121:13+7
             appel intégré println : void 127:32+17
               champ valeur : string 127:40+8
                 variable e 127:12+1 : Refus<string> 127:40+1
-          throw 127:51+5
+          throw 127:51+7
             variable e 127:12+1 : Refus<string> 127:57+1
       catch e: exception 128:12+1
         bloc 128:44+1

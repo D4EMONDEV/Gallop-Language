@@ -32,8 +32,7 @@ struct Description {
 }
 
 method(Description?) describeAt(a: Analysis, offset: int) {
-    let i = a.nameAt(offset);
-    if (i == null) { return null; }
+    let i = a.nameAt(offset) ?? return null;
     let thing = a.names().thingAt(i);
     return if (thing != null) describeThing(a, thing) else describeWhole(a, a.module().source.text.substring(a.tokens[i].start, a.tokens[i].span().end()));
 }
@@ -248,8 +247,7 @@ private let SAMPLE = """
 private method(string) shownAt(text: string, mark: string) {
     let a = analyseFile("jeu.gp", text, [], null);
     let at = text.indexOf(mark)! + mark.length;
-    let description = describeAt(a, at);
-    if (description == null) { return "rien"; }
+    let description = describeAt(a, at) ?? return "rien";
     let thing = findThing(a, at);
     let place = if (thing != null) placeOf(a, thing) else null;
     return "${description.code} | ${description.text.replace("\n", " ")} | ${place?.span?.start ?? -1}";

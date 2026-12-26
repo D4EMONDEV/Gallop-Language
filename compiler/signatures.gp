@@ -232,8 +232,7 @@ private class Caller {
 
     // Une valeur que l'on appelle : une fonction x => ...
     method addFunction(last: int, name: string) {
-        let type = observe(tokens[last].span().end()).type;
-        if (type == null) { return; }
+        let type = observe(tokens[last].span().end()).type ?? return;
         if (type.shape is Function) { add(if (name != "") "${name}: ${typeName(type)}" else typeName(type), ""); }
     }
 
@@ -294,8 +293,7 @@ test "sépare les paramètres" {
 // Ce qui s'affiche quand le curseur est en « | » : la meilleure méthode, avec le paramètre à écrire entre crochets.
 private method(string) shown(text: string) {
     let at = text.indexOf("|")!;
-    let help = helpAt(Workspace { }, "jeu.gp", text.replaceFirst("|", ""), at);
-    if (help == null) { return ""; }
+    let help = helpAt(Workspace { }, "jeu.gp", text.replaceFirst("|", ""), at) ?? return "";
     let best = help.usages[help.best];
     if (help.param >= best.params.length) { return best.text; }
     let p = best.params[help.param];

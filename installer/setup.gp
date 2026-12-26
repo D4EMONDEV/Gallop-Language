@@ -43,7 +43,7 @@ struct Setup {
         let version = (readFile("${from}/version") ?? "").trim();
         let before = notes();
         println("Installation de ${version} dans ${shown(prefix)}");
-        let files = filesIn("${from}/files", "");
+        let files = (listAllFiles("${from}/files") ?? []).map(f => f.substring(from.length + 7));
         let now = Notes { version: version, files: files, hasExtension: before?.hasExtension ?? false,
             profile: before?.profile, isNewProfile: before?.isNewProfile ?? false,
             folders: newFolders(before?.folders ?? []) };
@@ -140,13 +140,11 @@ struct Setup {
 
     // Un vrai programme : s'il ne se lance pas, autant le savoir tout de suite.
     method tryIt() {
-        let folder = createTempFolder();
-        if (folder == null) { return; }
+        let folder = createTempFolder() ?? return;
         writeFile("${folder}/essai.gp", "method main() { println(\"tout va bien\"); }\n");
         let gallop = "${prefix}/bin/gallop";
         let said = outputOf("\"$1\" run \"$2\" 2>&1", [gallop, "${folder}/essai.gp"]).trim();
-        deleteFile("${folder}/essai.gp");
-        deleteFolder(folder);
+        deleteWholeFolder(folder);
         if (said == "tout va bien") {
             println("  ✓ un premier programme, compilé et lancé pour essayer\n");
         } else {
@@ -194,8 +192,7 @@ struct Setup {
     // --- Ce qui a déjà été installé ici ---
 
     method(Notes?) notes() {
-        let text = readFile("${prefix}/${NOTES}");
-        if (text == null) { return null; }
+        let text = readFile("${prefix}/${NOTES}") ?? return null;
         try { return fromJson<Notes>(text); } catch (e: JsonError) { return null; }
     }
 
@@ -205,16 +202,6 @@ struct Setup {
             throw SetupError { message: "impossible d'écrire ${path} ; choisissez un autre dossier avec --prefix, ou vérifiez vos droits" };
         }
     }
-}
-
-// Les fichiers de ce dossier et de ceux qu'il contient, par rapport à lui.
-method(string[]) filesIn(root: string, folder: string) {
-    let found: string[] = [];
-    for (let name in listFolder("${root}/${folder}") ?? []) {
-        let path = if (folder == "") name else "${folder}/${name}";
-        if (folderExists("${root}/${path}")) { found.pushAll(filesIn(root, path)); } else { found.push(path); }
-    }
-    return found;
 }
 
 method(string) parentOf(path: string) {
@@ -231,15 +218,13 @@ method(int) inShell(command: string, args: string[]) {
 
 // Ce qu'elle affiche.
 method(string) outputOf(command: string, args: string[]) {
-    let folder = createTempFolder();
-    if (folder == null) { return ""; }
+    let folder = createTempFolder() ?? return "";
     let path = "${folder}/sortie";
     let words = args.slice(0, args.length);
     words.push(path);
     inShell("{ ${command}; } > \"$${args.length + 1}\"", words);
     let text = readFile(path) ?? "";
-    deleteFile(path);
-    deleteFolder(folder);
+    deleteWholeFolder(folder);
     return text;
 }
 

@@ -15,8 +15,7 @@ class Banque {
     method ouvrir(nom: string, solde: int) { soldes[nom] = solde; }
 
     method(int) solde(nom: string) {
-        let solde = soldes[nom];
-        if (solde == null) { throw CompteInconnu { nom: nom }; }
+        let solde = soldes[nom] ?? throw CompteInconnu { nom: nom };
         return solde;       // ici, il n'est plus null
     }
 

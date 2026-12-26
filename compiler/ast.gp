@@ -65,6 +65,7 @@ enum ExprKind {
     If(condition: Expr, first: Expr, second: Expr),         // if (condition) a else b
     Lambda(params: Param[], body: Expr),                    // x => valeur
     LambdaBlock(params: Param[], body: Block),              // x => { ... }
+    Leave(exit: Stmt),                                      // return, throw, break ou continue, toujours à droite de « ?? »
     Unary(op: Op, operand: Expr),
     Binary(op: Op, left: Expr, right: Expr),
     Unwrap(operand: Expr),                                  // x!

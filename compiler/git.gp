@@ -92,9 +92,7 @@ method(Output) capture(program: string, args: string[]) {
     let code = runProgram("sh", list + args) ?? 127;
     let text = readFile("${folder}/out") ?? "";
     let errors = (readFile("${folder}/err") ?? "").split('\n').map(l => l.trim()).filter(l => l != "");
-    deleteFile("${folder}/out");
-    deleteFile("${folder}/err");
-    deleteFolder(folder);
+    deleteWholeFolder(folder);
     // git en écrit souvent plusieurs, dans la langue de l'ordinateur : « fatal: », « erreur : ». La première dit l'essentiel.
     let marked = errors.find(l => ["fatal", "error", "erreur"].any(word => l.startsWith(word)) && l.contains(": "));
     var problem = if (marked != null) marked.substring(marked.indexOf(": ")! + 2) else if (errors.length > 0) errors.pop() else "code ${code}";

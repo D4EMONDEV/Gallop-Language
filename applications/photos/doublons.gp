@@ -44,11 +44,9 @@ method(Groupe[]) doublons(photos: Photo[]) {
 // Un nombre qui résume tout le fichier ; null s'il est illisible.
 private method(int?) empreinte(chemin: string) {
     var h = 0;
-    let taille = fileSize(chemin);
-    if (taille == null) { return null; }
+    let taille = fileSize(chemin) ?? return null;
     for (let place in 0..<taille by MORCEAU) {
-        let octets = readBytes(chemin, place, MORCEAU);
-        if (octets == null) { return null; }
+        let octets = readBytes(chemin, place, MORCEAU) ?? return null;
         for (let o in octets) { h = (h ^ o) * 0x100000001B3; }
         h ^= h >>> 29;
     }
@@ -100,5 +98,4 @@ test "trouve les mêmes photos, et seulement elles" {
     check(g[0].enTrop().length == 0);
     check(identiques("${d}/a (1).jpg", "${d}/vrac/b.jpg") && !identiques("${d}/c.jpg", "${d}/vrac/b.jpg"));
     check(!identiques("${d}/d.jpg", "${d}/e.jpg") && !identiques("${d}/d.jpg", "${d}/absent.jpg") && !identiques("${d}/absent", "${d}/absent"));
-    runProgram("rm", ["-r", d]);
 }

@@ -415,8 +415,27 @@ class StatementWriter {
         w.r.jump(if (isBreak) scope.stop else scope.next);
     }
 
+    // return, throw, break ou continue au milieu d'une instruction, à droite de « ?? » : ce qui était déjà calculé est relâché.
+    method writeExit(s: TypedStmt) {
+        let mark = w.temps.length;
+        let slots = w.markSlots();
+        match (s.kind) {
+            Return(value) => writeReturn(value, mark);
+            Throw(value) => writeThrow(s, value, mark);
+            Break => { w.releaseLeaving(); writeJump(true); }
+            Continue => { w.releaseLeaving(); writeJump(false); }
+            else => {}
+        }
+        w.freeSlots(slots);
+    }
+
+    // `mark` : les temporaires qui existaient avant ; ils sont relâchés aussi, mais serviront encore si l'on n'est pas parti.
     method writeReturn(value: Value?, mark: int) {
-        if (value == null) { writeLeave(null, 0); return; }
+        if (value == null) {
+            w.releaseLeaving();
+            writeLeave(null, 0);
+            return;
+        }
         // Renvoyer une variable locale transmet sa référence sans toucher au compteur. Un paramètre, une donnée de motif ou une variable
         // d'une fonction englobante est emprunté.
         let first = closest()?.first ?? 0;
@@ -427,7 +446,8 @@ class StatementWriter {
             if (kept != null) { moved = kept.key; }
         }
         let got = if (moved != 0) Got { r: w.homes[variableOf(value)!]!.got.r, at: w.homes[variableOf(value)!]!.got.at } else w.writeOwned(value);
-        w.releaseTemps(mark);
+        w.releaseLeaving();
+        while (w.temps.length > mark) { w.temps.pop(); }
         writeLeave(got, moved);
     }
 

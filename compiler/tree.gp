@@ -409,6 +409,7 @@ class TreePrinter {
                     show(body);
                 });
             }
+            Leave(exit) => show(exit);
             Unary(op, operand) => {
                 node("unaire ${opText(op)}", span);
                 inside(() => show(operand));

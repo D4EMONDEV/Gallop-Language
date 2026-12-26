@@ -34,4 +34,3 @@ Ctrl+Z : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À
 encore : …/Appareil 15, …/Téléphone 10, …/Téléphone/Vacances 9, …/À trier 5
 un autre : 0 rubrique
 vide : écran 0, rien 0, aucune choisie, 0 groupes
-tout est effacé : true

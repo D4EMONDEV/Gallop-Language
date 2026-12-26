@@ -20,6 +20,7 @@ private method(int) lengthOfC(at: int) {
 }
 
 private method exitWith(code: int) {
+    if (Shared.tidy != 0) { callWith(Shared.tidy, 0); }
     // Avec des tâches, le C attendrait peut-être un fil en train de travailler ou de lire au clavier.
     if (!hasTasks() && Shared.libc != 0) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }
     system(231, code & 0xFF, 0, 0);
@@ -35,6 +36,7 @@ private method leaveProgram(code: int) {
 // La fin normale du programme : il n'a plus de tâche, et le C a peut-être des choses à terminer.
 private method endProgram(code: int) {
     flushOutput();
+    if (Shared.tidy != 0) { callWith(Shared.tidy, 0); }
     if (Shared.libc != 0) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }
     exitWith(code);
 }

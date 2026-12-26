@@ -73,8 +73,7 @@ private class Outline {
             Interface => Entry.Interface;
             Foreign => Entry.Class;
         };
-        let item = add(items, t.name, entry, "", t.isPrivate);
-        if (item == null) { return; }
+        let item = add(items, t.name, entry, "", t.isPrivate) ?? return;
         let children = item.children;
         for (let c in t.cases) { add(children, c.name, Entry.Case, paramsOf(c.name), false); }
         for (let c in t.statics) { add(children, c.name, Entry.Constant, "", c.isPrivate); }

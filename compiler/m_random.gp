@@ -815,7 +815,6 @@ method(int) main(args: string[]) {
         }
         }
     }
-    deleteFile(exe); deleteFile(out); deleteFolder(folder);
     println("${count - skipped} programmes, ${steps} instructions simples, ${bytes} octets ; ${skipped} trop longs ; ${failures} faux");
     return if (failures > 0) 1 else 0;
 }

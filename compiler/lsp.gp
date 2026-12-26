@@ -21,8 +21,7 @@ import workspace;
 method(int) runServer(version: string) {
     let server = Server { version: version };
     while (!server.isDone) {
-        let text = readMessage();
-        if (text == null) { break; }    // l'éditeur s'est arrêté
+        let text = readMessage() ?? break;       // l'éditeur s'est arrêté
         let message = parseJson(text);
         if (message != null) { server.receive(message); }
         else { server.refuse(Json.Null, BAD_JSON, "message mal formé"); }
@@ -34,8 +33,7 @@ method(int) runServer(version: string) {
 private method(string?) readMessage() {
     var size = -1;
     while (true) {
-        let line = readLine();
-        if (line == null) { return null; }
+        let line = readLine() ?? return null;
         let parts = line.trim().split(':');
         if (parts.length > 1 && (parts[0] == "Content-Length" || parts[0] == "content-length")) {
             size = parts[1].trim().toInt() ?? -1;
@@ -81,8 +79,7 @@ private class Server {
     // --- Messages ---
 
     method receive(message: Json) {
-        let name = message.get("method").text();
-        if (name == null) { return; }   // la réponse à une question, et le serveur n'en pose pas
+        let name = message.get("method").text() ?? return;       // la réponse à une question, et le serveur n'en pose pas
         let id = message.get("id");
         let params = message.get("params");
         if (id.isNull()) { notice(name, params); return; }
@@ -206,8 +203,7 @@ private class Server {
     }
 
     method change(uri: string, text: string) {
-        let d = documents[uri];
-        if (d == null) { return; }
+        let d = documents[uri] ?? return;
         d.text = text;
         d.positions = Positions(text);
         workspace.openFiles[d.path] = text;
@@ -216,8 +212,7 @@ private class Server {
     }
 
     method close(uri: string) {
-        let d = documents[uri];
-        if (d == null) { return; }
+        let d = documents[uri] ?? return;
         documents.remove(uri);
         workspace.openFiles.remove(d.path);
         forget();
@@ -323,8 +318,7 @@ private class Server {
 
     method(Json) hover(d: Document, offset: int) {
         let a = ready(d);
-        let description = describeAt(a, offset);
-        if (description == null) { return Json.Null; }
+        let description = describeAt(a, offset) ?? return Json.Null;
         let fields: Json[string] = ["contents": markdown(description.code, description.text)];
         let i = a.nameAt(offset);
         if (i != null) { fields["range"] = d.positions.range(a.tokens[i].span()); }
@@ -387,8 +381,7 @@ private class Server {
 
     // Les paramètres de la méthode que l'on appelle.
     method(Json) usages(d: Document, offset: int) {
-        let help = helpAt(workspace, d.path, d.text, offset);
-        if (help == null) { return Json.Null; }
+        let help = helpAt(workspace, d.path, d.text, offset) ?? return Json.Null;
         let list = help.usages.map(u => {
             let columns = Positions(u.text);
             let ends = (p: Span) => Json.List([p.start, p.end()].map(at => columns.of(at).get("character")));

@@ -95,10 +95,7 @@ class App {
         }
     }
 
-    method commenceCorbeille() {
-        if (aUneCorbeille()) { travail = jette(groupes); }
-        else { dis("Pas de corbeille ici : il manque le programme « gio » (sudo apt install libglib2.0-bin)", 12); }
-    }
+    method commenceCorbeille() { travail = jette(groupes); }
 
     private method finit(t: Travail) {
         travail = null;

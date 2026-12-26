@@ -26,5 +26,4 @@ test "les réglages se relisent, même abîmés" {
     check(relisReglages(chemin) == Reglages { dossier: "/été" });
     writeFile(chemin, "{");
     check(relisReglages(chemin) == Reglages { });
-    runProgram("rm", ["-r", d]);
 }

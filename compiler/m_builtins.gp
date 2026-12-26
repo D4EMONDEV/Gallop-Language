@@ -140,7 +140,7 @@ class Builtins {
             }
             "writeBytes", "appendBytes" => { given.push(flag(name == "appendBytes")); given.push(w.where(v.span)); }
             "writeFile", "appendFile" => given.push(flag(name == "appendFile"));
-            "readLines", "listFolder" => given.push(w.typeBlock(underlying(v.type)));
+            "readLines", "listFolder", "listAllFiles" => given.push(w.typeBlock(underlying(v.type)));
             else => {}
         }
         let helper = match (name) {
@@ -149,6 +149,8 @@ class Builtins {
             "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => "fileBytes"; "writeBytes", "appendBytes" => "saveBytes";
             "folderExists" => "isFolder"; "createFolder" => "makeFolder"; "makeExecutable" => "allowRunning"; "moveFile" => "move";
             "copyFile" => "copy"; "replaceFile" => "replace"; "deleteFile" => "removeFile"; "deleteFolder" => "removeFolder";
+            "deleteWholeFolder" => "removeWhole"; "copyFolder" => "copyWhole"; "moveFolder" => "moveWhole"; "listAllFiles" => "allFiles";
+            "moveToTrash" => "toTrash";
             "createTempFolder" => "makeTempFolder"; "fullPath" => "wholePath"; "getEnv" => "environmentText"; "runProgram" => "launch";
             else => "saveText";
         };
@@ -675,8 +677,7 @@ class Builtins {
     }
 
     private method(Got) writeEach(v: Value, from: Type, list: int, name: string, function: Value) {
-        let lambda = lambdaOf(function);
-        if (lambda == null) { return nothing(); }
+        let lambda = lambdaOf(function) ?? return nothing();
         if (name == "sortBy") { writeSortBy(v, from, list, lambda); return nothing(); }
         let r = w.r;
         let element = elementOf(from);
@@ -775,8 +776,7 @@ class Builtins {
 
     // La fonction ou l'objet à utiliser pour chaque élément.
     private method writeBound(lambda: Lambda) {
-        let bound = lambda.bound;
-        if (bound == null) { return; }
+        let bound = lambda.bound ?? return;
         w.house(bound, Home { got: w.own(bound.type, w.writeOwned(lambda.boundValue!)) });
     }
 

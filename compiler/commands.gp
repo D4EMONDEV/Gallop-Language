@@ -113,8 +113,7 @@ private class Change {
     }
 
     method setVersion(entry: TomlEntry, version: Version) {
-        let old = entryNamed(entry.value.entries()!, "version");
-        if (old == null) { return; }
+        let old = entryNamed(entry.value.entries()!, "version") ?? return;
         text = replaceIn(text, old.value.span, "\"${version}\"");
         tables = readToml(Source { path: PROJECT_FILE, text: text });
     }
@@ -138,8 +137,7 @@ private method(Change?) changeHere() {
 }
 
 method(int) addPackage(place: string, versionText: string?) {
-    let change = changeHere();
-    if (change == null) { return 1; }
+    let change = changeHere() ?? return 1;
     let wanted = if (versionText != null) parseVersion(versionText) else null;
     if (versionText != null && wanted == null) { return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}"); }
     if (isPackageFolder(place)) {
@@ -185,8 +183,7 @@ private method(Listed?) find(name: string) {
 // Montre les paquets de la liste qui parlent de ce mot, ou tous.
 method(int) searchPackages(word: string?) {
     let problems: string[] = [];
-    let list = readCatalog(problems);
-    if (list == null) { return fail("impossible de lire la liste des paquets : ${problems[0]}"); }
+    let list = readCatalog(problems) ?? return fail("impossible de lire la liste des paquets : ${problems[0]}");
     let found = list.filter(p => p.isAbout(word ?? ""));
     if (found.length == 0) { println("aucun paquet ne parle de « ${word ?? ""} » ; « gallop search » les montre tous"); return 0; }
     let width = found.map(p => p.name.length).max()!;
@@ -272,10 +269,8 @@ private method showOthers(project: Project) {
 }
 
 method(int) removePackage(name: string) {
-    let change = changeHere();
-    if (change == null) { return 1; }
-    let entry = entryNamed(change.entries(), wordOf(name));
-    if (entry == null) { return failUnknown(change, name); }
+    let change = changeHere() ?? return 1;
+    let entry = entryNamed(change.entries(), wordOf(name)) ?? return failUnknown(change, name);
     change.text = removeEntry(change.text, entry);
     if (!change.close()) { return 1; }
     println("${entry.name} retiré");
@@ -289,8 +284,7 @@ private method(int) failUnknown(change: Change, name: string) {
 
 // Passe aux versions les plus récentes qui conviennent. `name` : ce paquet seulement.
 method(int) updatePackages(name: string?) {
-    let change = changeHere();
-    if (change == null) { return 1; }
+    let change = changeHere() ?? return 1;
     let project = change.project;
     let word = if (name != null) wordOf(name) else "";
     if (name != null && entryNamed(change.entries(), word) == null) { return failUnknown(change, name); }
@@ -306,8 +300,7 @@ method(int) updatePackages(name: string?) {
             continue;
         }
         let problems: string[] = [];
-        let versions = versionsOf(address, problems);
-        if (versions == null) { return fail("impossible de lire le dépôt de « ${one} » : ${problems[0]}"); }
+        let versions = versionsOf(address, problems) ?? return fail("impossible de lire le dépôt de « ${one} » : ${problems[0]}");
         project.forgotten.push(address);
         let best = latest(versions, current) ?? current;
         change.setVersion(entry, best);
@@ -327,8 +320,7 @@ method(int) updatePackages(name: string?) {
 
 // Télécharge ce qui manque, et montre la liste.
 method(int) listPackages() {
-    let project = openHere();
-    if (project == null) { return 1; }
+    let project = openHere() ?? return 1;
     let list = project.used().filter(p => p.rank > 0);
     if (list.length == 0) { println("aucun paquet ; « gallop search » en montre, et « gallop add » les ajoute"); return 0; }
     let words = list.map(p => project.root().needs.find(n => n.rank! == p.rank)?.word);     // null : demandé par un autre paquet
@@ -345,10 +337,8 @@ method(int) listPackages() {
 
 // `runTests` : renvoie 0 si tout va bien.
 method(int) publish(versionText: string, runTests: () => int) {
-    let version = parseVersion(versionText);
-    if (version == null) { return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}"); }
-    let project = openHere();
-    if (project == null) { return 1; }
+    let version = parseVersion(versionText) ?? return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}");
+    let project = openHere() ?? return 1;
     let folder = project.folder;
     let local = project.root().needs.find(n => n.address == "");
     if (local != null) {

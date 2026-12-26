@@ -32,8 +32,7 @@ class Fichier {
 
     // Ce qu'il contenait avant la dernière séance ; null si cela ne se lit pas non plus.
     method(Budget?) relisAncien() {
-        let texte = readFile(ancien());
-        if (texte == null) { return null; }
+        let texte = readFile(ancien()) ?? return null;
         try { return comprends(ancien(), texte); } catch (e: FichierIllisible) { return null; }
     }
 
@@ -46,8 +45,7 @@ class Fichier {
 
     // Écrit tout, sans qu'il manque jamais un fichier entier, même si l'ordinateur s'éteint. Faux si c'est impossible.
     method(bool) garde(b: Budget) {
-        let chemin = this.chemin;
-        if (chemin == null) { return true; }
+        let chemin = this.chemin ?? return true;
         createFolder(folderOf(chemin));
         if (!estCopie && fileExists(chemin)) {
             deleteFile(ancien());
@@ -167,9 +165,6 @@ test "garde un budget et le relit" {
     check(listFolder("${dossier}/sous")! == ["budget.json", "budget.json.ancien", "budget.json.illisible-1"]);
     writeFile(f.ancien(), "?");
     check(f.relisAncien() == null);
-    for (let nom in listFolder("${dossier}/sous")!) { deleteFile("${dossier}/sous/${nom}"); }
-    deleteFolder("${dossier}/sous");
-    deleteFolder(dossier);
 }
 
 test "refuse un fichier abîmé sans y toucher" {
@@ -185,8 +180,6 @@ test "refuse un fichier abîmé sans y toucher" {
     writeFile(chemin, "{\"categories\": [], \"operations\": [{\"date\": \"2026-12-24T10:00:00\", \"libelle\": \"x\", \"categorie\": \"Neuve\", \"centimes\": -1}]}");
     let b = Fichier { chemin: chemin }.relis();
     check(b.categories.map(c => c.nom) == ["Neuve"] && b.operations[0].jour == date(2026, 12, 24));
-    deleteFile(chemin);
-    deleteFolder(dossier);
 }
 
 test "importe un relevé une seule fois" {

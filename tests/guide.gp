@@ -137,7 +137,7 @@ struct Guide {
             problem("il affiche maintenant\n${output}");
             if (b.typed().length == 0) { changes.push(Change { block: shown, text: output }); }
         }
-        erase(folder);
+        deleteWholeFolder(folder);
 
         var result = "";
         var next = 0;

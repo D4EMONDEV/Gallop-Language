@@ -1,0 +1,21 @@
+fichier true false
+du même nom true
+dossier true false
+lien true true
+refus : false false false false false
+false false false true true
+long true true
+ailleurs : false true chère Zoé
+moi/.local/share/Trash/files/café à 100%/dedans/a.txt
+moi/.local/share/Trash/files/une photo.png
+moi/.local/share/Trash/files/une photo.png.2
+moi/.local/share/Trash/files/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé
+moi/.local/share/Trash/info/café à 100%.trashinfo
+moi/.local/share/Trash/info/lien.trashinfo
+moi/.local/share/Trash/info/une photo.png.2.trashinfo
+moi/.local/share/Trash/info/une photo.png.trashinfo
+moi/.local/share/Trash/info/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.trashinfo
+[Trash Info] Path=D/ici/une%20photo.png true
+[Trash Info] Path=D/ici/caf%C3%A9%20%C3%A0%20100%25 true
+[Trash Info] Path=D/ici/une%20photo.png true
+seconde

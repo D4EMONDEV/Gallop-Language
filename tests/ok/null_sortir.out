@@ -1,0 +1,43 @@
+5 -1 2.5 -1.0
+  fin deux
+  fin un
+un+deux
+sans a
+  fin un
+sans b, un
+  fin z
+z!
+  fin z!
+  fin autre
+autre
+  fin autre
+Paire { a: "12", b: 12 }
+Paire { a: "7", b: 7 }
+Rate { nom: "rien" }
+long : 3
+un+deux
+  fin deux
+  fin un
+annoncé
+  fin trois
+  fin 1
+  finally 1
+  finally 
+  fin 2
+  finally 2
+  fin x
+  finally x
+3
+  toujours
+oui
+  toujours
+attrapé vide
+  avant de partir
+  fin a
+t
+  avant de partir
+  fin a
+rien, a
+8 ?
+[1, 2]
+Rate { nom: "z" }

@@ -42,7 +42,6 @@ private method ouvrir(commande: string) {
         page.window.waitForInput(if (app.travaille()) 0.02 else 0.4);
     }
     app.ferme();
-    if (estExemple) { effaceExemple(dossier!); }
 }
 
 // --- Sans fenêtre ---

@@ -1,0 +1,54 @@
+---
+résumé : Gallop, un langage de programmation compilé dont le compilateur est écrit en Gallop.
+---
+
+# Gallop
+
+Un langage de programmation compilé, où les types sont vérifiés et où la mémoire s'occupe d'elle-même. Son compilateur est écrit en Gallop, et fabrique
+directement des programmes pour Linux.
+
+```gallop
+struct Livre {
+    titre: string;
+    pages: int;
+}
+
+method main() {
+    let livres = [
+        Livre { titre: "Candide", pages: 176 },
+        Livre { titre: "Germinal", pages: 591 }
+    ];
+    for (let l in livres.filter(l => l.pages < 300)) {
+        println("À lire ce soir : ${l.titre}");
+    }
+
+    let notes = readFile("notes.txt") ?? return;   // sans ce fichier, on s'arrête là
+    println("${notes.split('\n').length} lignes de notes");
+}
+```
+
+- **[Apprendre](guide.md)** : le guide, du premier programme à la première fenêtre
+- **[Référence](decisions.md)** : ce que fait chaque partie du langage, et pourquoi
+- **[Des exemples](../examples)** : une cinquantaine de petits programmes, à lire et à changer
+
+## Ce qu'il sait faire
+
+Un programme Gallop lit et écrit des fichiers, parle à Internet, répond à un navigateur, dessine dans une fenêtre, joue des sons et fait plusieurs choses à la
+fois, sans rien installer d'autre. Il devient un seul fichier, que l'on peut copier sur un autre ordinateur.
+
+![Mon budget, un programme écrit en Gallop](budget.png)
+
+« Mon budget », « Mes photos » et ce site lui-même sont faits [en Gallop](../applications).
+
+## L'essayer
+
+Il faut Linux, un processeur x86-64, `git` et `make` :
+
+```bash
+git clone https://github.com/D4EMONDEV/Gallop-Language.git
+cd Gallop-Language
+make
+./gallop run examples/tour.gp
+```
+
+Gallop est libre, sous [licence MIT](../LICENSE).

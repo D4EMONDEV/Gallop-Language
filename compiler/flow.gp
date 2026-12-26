@@ -196,6 +196,9 @@ class Flow {
         }
     }
 
+    // Après « let x = nom ?? return; », ou « nom ?? return; » seul, `nom` n'est pas null.
+    method assumeStayed(v: Value) { if (bareOf(v).kind is OrLeave(_, value, _, _)) { assumeNonnull(value); } }
+
     // --- Lectures d'une variable T? comme un T ---
 
     // Cette variable est lue pour elle-même, sans supposer qu'elle n'est pas null.
@@ -316,8 +319,7 @@ class Flow {
 
     // Pendant le constructeur d'une classe « abstract », l'objet n'a pas encore les méthodes qu'elle demande.
     method checkAbstract(span: Span) {
-        let wanted = owner!.callable().find(m => m.decl.isAbstract);
-        if (wanted == null) { return; }
+        let wanted = owner!.callable().find(m => m.decl.isAbstract) ?? return;
         program.error(span, "« ${owner!.name()} » est « abstract » : dans son constructeur, l'objet ne sait pas encore faire "
             + "« ${signature(wanted)} » ; seuls ses champs sont utilisables");
     }

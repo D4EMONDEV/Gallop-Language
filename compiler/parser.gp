@@ -537,7 +537,11 @@ class Parser {
             panic = false; // l'intention est claire
             return parseNamed();
         }
-        if (at(Kind.Throw)) { error(span, "« throw » ne donne pas de valeur : c'est une instruction, qui s'écrit seule"); }
+        match (current().kind) {
+            Return, Throw, Break, Continue =>
+                error(span, "« ${current().text} » ne donne pas de valeur : il s'écrit seul, ou après « ?? », pour s'en aller si une valeur est null");
+            else => {}
+        }
         error(span, "expression attendue");
         return Expr { span: span, kind: ExprKind.Null };
     }
@@ -680,9 +684,42 @@ class Parser {
 
     // a ?? b ?? c se lit a ?? (b ?? c) : on essaie chaque valeur, de gauche à droite.
     method(Expr) parseOtherwise() {
+        match (current().kind) { Return, Throw, Break, Continue => return parseLeave(); else => {} }
         let right = if (enter()) parseBinary(priority(Op.Otherwise)) else Expr { span: here(), kind: ExprKind.Null };
         leave();
         return right;
+    }
+
+    // valeur ?? return null : si la valeur est null, on s'en va au lieu de lui en donner une autre.
+    method(Expr) parseLeave() {
+        let word = current();
+        let exit = parseExit();
+        match (word.kind) {
+            Break, Continue => {
+                if (let op = operator() && priority(op) >= priority(Op.Otherwise)) {
+                    error(here(), "« ${word.text} » ne se calcule pas ; ajoutez des parenthèses : (a ?? ${word.text}) ${opText(op)} b");
+                }
+            }
+            else => {}
+        }
+        return Expr { span: exit.span, kind: ExprKind.Leave(exit) };
+    }
+
+    // return valeur, throw erreur, break ou continue, sans ce qui les termine.
+    method(Stmt) parseExit() {
+        let start = here();
+        let word = advance().kind;
+        let isAlone = match (current().kind) { Semicolon, RightParen, RightBracket, RightBrace, Comma => true; else => false; };
+        if (word == Kind.Return) {
+            let value = if (isAlone) null else parseExpr();
+            return Stmt { span: since(start), kind: StmtKind.Return(value) };
+        }
+        if (word == Kind.Throw) {
+            if (isAlone) { error(here(), "« throw » attend l'erreur à lancer ; pour relancer celle que l'on vient d'attraper : throw e;"); }
+            let value = parseExpr();
+            return Stmt { span: since(start), kind: StmtKind.Throw(value) };
+        }
+        return Stmt { span: start, kind: if (word == Kind.Break) StmtKind.Break else StmtKind.Continue };
     }
 
     // nom: type ; le type est facultatif si `isTyped` est faux.
@@ -1013,25 +1050,9 @@ class Parser {
                 return Stmt { span: start, kind: StmtKind.While(condition, parseBlock()) };
             }
             LeftBrace => return Stmt { span: start, kind: StmtKind.Nested(parseBlock()) };
-            Return => {
-                advance();
-                let value = if (at(Kind.Semicolon)) null else parseExpr();
-                statement = Stmt { span: since(start), kind: StmtKind.Return(value) };
-            }
-            Throw => {
-                advance();
-                if (at(Kind.Semicolon)) {
-                    error(here(), "« throw » attend l'erreur à lancer ; pour relancer celle que l'on vient d'attraper : throw e;");
-                }
-                statement = Stmt { span: since(start), kind: StmtKind.Throw(parseExpr()) };
-            }
+            Return, Throw, Break, Continue => statement = parseExit();
             Try => return parseTry();
             Catch, Finally => error(start, "« ${current().text} » suit toujours un « try { ... } »");
-            Break => advance();
-            Continue => {
-                advance();
-                statement = Stmt { span: start, kind: StmtKind.Continue };
-            }
             else => statement = parseSimple();
         }
         expect(Kind.Semicolon, "à la fin de l'instruction");
@@ -1709,8 +1730,7 @@ class Parser {
     }
 
     method(Name) parseFileName() {
-        let name = parsePlainText("nom de fichier attendu : ${EXTERN_USAGE}");
-        if (name == null) { return Name { text: MISSING_NAME, span: here() }; }
+        let name = parsePlainText("nom de fichier attendu : ${EXTERN_USAGE}") ?? return Name { text: MISSING_NAME, span: here() };
         let text = name.text;
         if (text == MISSING_NAME || isLibrary) { return name; }
         if (text.startsWith("<")) {
@@ -1730,8 +1750,7 @@ class Parser {
     }
 
     method(Name) parseLibrary() {
-        let name = parsePlainText("nom de bibliothèque attendu : ${EXTERN_USAGE}");
-        if (name == null) { return Name { text: MISSING_NAME, span: here() }; }
+        let name = parsePlainText("nom de bibliothèque attendu : ${EXTERN_USAGE}") ?? return Name { text: MISSING_NAME, span: here() };
         let text = name.text;
         if (text == MISSING_NAME) { return name; }
         if (text.startsWith("-l") && text.length > 2) {

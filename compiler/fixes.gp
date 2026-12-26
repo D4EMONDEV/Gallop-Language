@@ -119,8 +119,7 @@ private class Fixer {
 
     // Écrit ces lignes juste avant l'accolade qui ferme celle-ci. `isSpaced` : une ligne vide sépare chaque groupe.
     method(Edit?) insertion(open: int, groups: string[][], isSpaced: bool) {
-        let close = closingOf(tokens(), open);
-        if (close == null) { return null; }
+        let close = closingOf(tokens(), open) ?? return null;
         let text = analysis.text;
         let newline = if (text.contains("\r\n")) "\r\n" else "\n";
         let before = tokens()[close - 1].span().end();

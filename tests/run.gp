@@ -70,7 +70,7 @@ struct Runner {
         let words = running("run", path);
         for (let a in readLines("${path}.args") ?? []) { words.push(a.replace("$TMP", folder)); }
         let r = gallopRun(words, if (fileExists("${path}.in")) "${path}.in" else null);
-        erase(folder);
+        deleteWholeFolder(folder);
         if (r.code != companion(path, "code", "0").trim().toInt()! || r.err != companion(path, "err", "")) {
             return "code ${r.code}\n${r.err}";
         }

@@ -309,8 +309,7 @@ class Calls {
         let hint = if (symbol.module.isLibrary) memberHint(symbol.name(), name) else "";
         if (hint != "") { return hint; }
         if (!symbol.hasKinds()) { return ""; }
-        let owner = checker.program.symbols.find(s => s != symbol && s.isKindOf(symbol) && s.hasMethod(name));
-        if (owner == null) { return ""; }
+        let owner = checker.program.symbols.find(s => s != symbol && s.isKindOf(symbol) && s.hasMethod(name)) ?? return "";
         return " ; pour appeler celle de « ${owner.name()} », retrouvez d'abord cette classe : ${checker.isExample(owner.name())}";
     }
 
@@ -501,7 +500,7 @@ class Calls {
                 "readBytes" => types.nullable(types.list(types.intType));
                 "fileSize" => types.nullable(types.intType);
                 "readFile", "readInput", "getEnv", "createTempFolder", "fullPath" => types.nullable(types.stringType);
-                "readLines", "listFolder" => types.nullable(types.list(types.stringType));
+                "readLines", "listFolder", "listAllFiles" => types.nullable(types.list(types.stringType));
                 "runProgram" => types.nullable(types.intType);
                 "seedRandom", "sleep", "exit" => types.voidType;
                 "clock" => types.doubleType;
@@ -1037,8 +1036,7 @@ class Calls {
     // map garde la taille d'un tableau de taille fixe.
     method(Type) mapped(type: Type, result: Type, at: Span) {
         let types = checker.types;
-        let size = sizeOf(type);
-        if (size == null) { return types.list(result); }
+        let size = sizeOf(type) ?? return types.list(result);
         let fixed = types.fixed(result, size);
         let written = WrittenType { type: fixed, span: at, source: checker.program.here.module.source };
         return if (checker.program.checkSize(written)) fixed else types.error;
@@ -1073,7 +1071,12 @@ class Calls {
                 let x = flow.add(param.name, element, start);
                 x.isParam = true;
                 l.variables.push(x);
+                let around = checker.body;
+                checker.body = null;
+                checker.isShort = true;
                 let value = checker.checkValue(body);
+                checker.isShort = false;
+                checker.body = around;
                 l.value = value;
                 flow.close(start);
                 flow.checkNarrowedInLoop(firstRead, start); // l'expression est évaluée dans une boucle

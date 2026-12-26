@@ -503,8 +503,7 @@ method(string?) obstacleIn(type: Type, use: Use, seen: TypeSymbol[]) {
             }
             for (let c in symbol.cases) {
                 for (let f in c.fields) {
-                    let found = obstacleIn(f.type, use, seen);
-                    if (found == null) { continue; }
+                    let found = obstacleIn(f.type, use, seen) ?? continue;
                     return "la donnée « ${f.decl.name.text} » de « ${c.name.text} » est de type ${partText(f.type, found)}";
                 }
             }

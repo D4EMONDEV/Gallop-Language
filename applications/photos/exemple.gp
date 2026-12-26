@@ -3,7 +3,7 @@ import exif;
 
 private struct Invente { nom: string; jour: DateTime; }
 
-// Crée ces photos dans un dossier provisoire, et donne son chemin.
+// Crée ces photos dans un dossier provisoire, et donne son chemin. Il s'efface à la fin, avec ce que l'on y a rangé.
 method(string) dossierDExemple(fin: DateTime) {
     seedRandom(2026);
     let dossier = createTempFolder()!;
@@ -24,15 +24,6 @@ method(string) dossierDExemple(fin: DateTime) {
     dessine("${dossier}/À trier/carte postale.png", null);
     dessine("${dossier}/À trier/fond d'écran.png", null);
     return dossier;
-}
-
-// Efface ce que dossierDExemple a créé, et ce que l'on y a rangé.
-method effaceExemple(dossier: string) {
-    for (let nom in listFolder(dossier) ?? []) {
-        let chemin = "${dossier}/${nom}";
-        if (folderExists(chemin)) { effaceExemple(chemin); } else { deleteFile(chemin); }
-    }
-    deleteFolder(dossier);
 }
 
 // Un ciel, un soleil et des collines, différents chaque fois.
@@ -94,6 +85,4 @@ test "une photo inventée porte sa date, et reste lisible" {
     let lue = dateDePrise((place, nombre) => readBytes("${d}/a.png", place, nombre) ?? []);
     check(lue != null && "${lue}" == "2026-12-25 18:30:05");
     check(loadImage("${d}/a.png").width == 640);
-    effaceExemple(d);
-    check(!folderExists(d));
 }

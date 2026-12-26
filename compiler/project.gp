@@ -327,20 +327,17 @@ class Project {
             error(from, n, "${title} n'est plus le même : gallop.lock retient le commit ${expected.substring(0, 10)}, et le dépôt donne "
                 + "${p.commit.substring(0, 10)} ; si vous faites confiance à ce changement, lancez « gallop update"
                 + (if (from == root()) " ${n.word} »" else " »"));
-            deleteAll(folder);
+            deleteWholeFolder(folder);
             return false;
         }
-        if (p.commit == (commitIn(p.folder) ?? "")) { deleteAll(folder); return true; }
+        if (p.commit == (commitIn(p.folder) ?? "")) { deleteWholeFolder(folder); return true; }
         let why = if (folderExists(place)) whyKeep(place) else null;
-        if (why != null) { error(from, n, why); deleteAll(folder); return false; }
-        if (folderExists(place)) { deleteAll(place); }
-        // Un autre gallop a pu faire de même en même temps : « mv » range alors ce dossier dans le sien.
-        runProgram("mv", ["--", folder, place]);
-        let extra = "${p.folder}${folder.split('/').pop()}";
-        if (folderExists(extra)) { deleteAll(extra); }
+        if (why != null) { error(from, n, why); deleteWholeFolder(folder); return false; }
+        if (folderExists(place)) { deleteWholeFolder(place); }
+        // Un autre gallop a pu faire de même en même temps : le sien reste alors, et celui-ci ne sert plus.
+        if (!moveFolder(folder, place)) { deleteWholeFolder(folder); }
         if (p.commit != (commitIn(p.folder) ?? "")) {
             error(from, n, "impossible d'écrire dans « ${place} »");
-            deleteAll(folder);
             return false;
         }
         eprintln("gallop: ${title} téléchargé");
@@ -363,7 +360,7 @@ class Project {
         ]) {
             let result = git(args);
             if (result.isOk) { continue; }
-            deleteAll(folder);
+            deleteWholeFolder(folder);
             let all = versionsOf(address, []) ?? [];
             problems.push(if (all.length == 0 || all.contains(version)) result.problem
                 else "ce dépôt n'a pas de version ${version} ; la plus récente est la ${latest(all, null)!}");
@@ -380,7 +377,7 @@ class Project {
         return folder;
     }
 
-    method dropFetched() { for (let f in fetched) { if (folderExists(f.folder)) { deleteAll(f.folder); } } }
+    method dropFetched() { for (let f in fetched) { deleteWholeFolder(f.folder); } }
 
     // --- gallop.lock ---
 
@@ -390,8 +387,7 @@ class Project {
 
     method readLocks() {
         let path = home() + LOCK_FILE;
-        let text = readFile(path);
-        if (text == null) { return; }
+        let text = readFile(path) ?? return;
         let source = Source { path: path, text: text };
         for (let t in readToml(source)) {
             let texts = ["git", "version", "commit"].map(key => entryNamed(t.entries, key)?.value?.text() ?? "");
@@ -438,7 +434,7 @@ class Project {
         else if ((readFile(path) ?? "") != text && !writeFile(path, text)) { eprintln("gallop: impossible d'écrire « ${path} »"); }
         for (let name in listFolder(storage()) ?? []) {
             let old = storage() + name;
-            if (!name.startsWith(".") && !names.contains(name) && folderExists(old) && whyKeep(old) == null) { deleteAll(old); }
+            if (!name.startsWith(".") && !names.contains(name) && folderExists(old) && whyKeep(old) == null) { deleteWholeFolder(old); }
         }
     }
 
@@ -469,9 +465,6 @@ private method(string?) whyKeep(place: string) {
     if (changes.isOk && changes.text == "" && commit == (commitIn("${place}/") ?? "")) { return null; }
     return "« ${place} » contient des modifications, qui seraient perdues ; déplacez ce dossier";
 }
-
-// Un dossier de packages/, avec tout ce qu'il contient. « rm » ne suit pas les liens.
-private method deleteAll(place: string) { runProgram("rm", ["-rf", "--", place]); }
 
 test "trouve le dossier parent" {
     check(parentOf("") == "../");

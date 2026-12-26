@@ -219,8 +219,7 @@ class Generator {
         let order: Routine[] = [];
         let read: int[] = [];
         while (waiting.length > 0) {
-            let r = routines[waiting.pop()];
-            if (r == null) { continue; }        // écrite octet par octet : voir spawner
+            let r = routines[waiting.pop()] ?? continue;       // écrite octet par octet : voir spawner
             if (!isDebug) { better.finish(r); }
             order.push(r);
             for (let x in r.code) {
@@ -333,8 +332,7 @@ class Generator {
     }
 
     method(int) engine(name: string) {
-        let m = engines[name];
-        if (m == null) { throw EngineFault { what: "« ${name} » manque dans runtime/engine" }; }
+        let m = engines[name] ?? throw EngineFault { what: "« ${name} » manque dans runtime/engine" };
         return body(m);
     }
 

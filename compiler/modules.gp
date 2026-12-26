@@ -119,8 +119,7 @@ class Loader {
 
     // Le rang du fichier importé, chargé si c'est la première fois.
     method(int?) find(from: Module, name: Name) {
-        let place = placeOf(from, name);
-        if (place == null) { return null; }
+        let place = placeOf(from, name) ?? return null;
         let path = place.path;
         if (path == from.source.path) {
             from.source.error(name.span, "un fichier ne s'importe pas lui-même");
@@ -149,14 +148,12 @@ class Loader {
     method(ImportPlace?) placeOf(from: Module, name: Name) {
         let own = from.home.folder + fileOf(name.text);
         let words = name.text.split('.');
-        let need = from.home.need(words[0]);
-        if (need == null) { return ImportPlace { home: from.home, path: own }; }
+        let need = from.home.need(words[0]) ?? return ImportPlace { home: from.home, path: own };
         if (exists(own)) {
             from.source.error(name.span, "« ${own} » porte le même nom qu'un paquet de ${PROJECT_FILE} ; renommez ce fichier");
             return null;
         }
-        let rank = need.rank;
-        if (rank == null) { return null; }      // déjà signalé dans gallop.toml
+        let rank = need.rank ?? return null;       // déjà signalé dans gallop.toml
         let home = project.packages[rank];
         if (home.isMissing) {
             from.source.error(name.span, "le paquet « ${need.word} » n'est pas encore téléchargé ; lancez « gallop packages »");
@@ -203,8 +200,7 @@ struct ImportPlace {
 // Ce qui s'écrit après « import » dans ce fichier pour obtenir l'autre ; null s'il est dans un paquet que rien ici ne demande.
 method(string?) importName(here: Module, other: Module) {
     if (here.home == other.home) { return other.name; }
-    let need = here.home.needs.find(n => n.rank != null && n.rank! == other.home.rank);
-    if (need == null) { return null; }
+    let need = here.home.needs.find(n => n.rank != null && n.rank! == other.home.rank) ?? return null;
     return if (other.name + ".gp" == other.home.entryFile()) need.word else "${need.word}.${other.name}";
 }
 

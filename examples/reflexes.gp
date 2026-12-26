@@ -32,8 +32,7 @@ method main() {
         println("  ${round(duree * 1000)} millièmes de seconde : ${avis(duree)}");
     }
 
-    let meilleur = temps.min();
-    if (meilleur == null) { return; }           // aucune manche jouée
+    let meilleur = temps.min() ?? return;       // aucune manche jouée
     println("En moyenne : ${round(temps.sum() / temps.length * 1000)} millièmes.");
     println("Ton meilleur temps : ${round(meilleur * 1000)} millièmes, le ${debut.day}/${debut.month}/${debut.year}.");
 }

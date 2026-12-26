@@ -153,6 +153,4 @@ method main(args: string[]) {
     e.dis("vide");
 
     app.ferme();
-    effaceExemple(d);
-    println("tout est effacé : ${!folderExists(d)}");
 }

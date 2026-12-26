@@ -105,8 +105,6 @@ method(Travail) remets(trajets: Trajet[]) {
 
 // --- Corbeille ---
 
-method(bool) aUneCorbeille() { return runProgram("sh", ["-c", "command -v gio > /dev/null"]) == 0; }
-
 private struct Copie { photo: Photo; gardee: Photo; }
 
 // Met à la corbeille du bureau les copies de ces groupes, après avoir vérifié que celle que l'on garde est là, et identique.
@@ -115,19 +113,13 @@ method(Travail) jette(groupes: Groupe[]) {
     return Travail("Mise à la corbeille", copies.length, i => {
         let c = copies[i];
         let estSure = c.photo.chemin != c.gardee.chemin && identiques(c.photo.chemin, c.gardee.chemin);
-        let code = if (estSure) runProgram("gio", ["trash", "--", c.photo.chemin]) else null;
-        let estFait = code == 0 && !fileExists(c.photo.chemin);
+        let estFait = estSure && moveToTrash(c.photo.chemin);
         return Pas { sort: if (estFait) Sort.Fait else Sort.Rate, trajet: if (estFait) Trajet { de: c.photo.chemin, vers: "" } else null };
     });
 }
 
 private method(string[]) contenu(dossier: string) {
-    let tout: string[] = [];
-    for (let nom in listFolder(dossier) ?? []) {
-        let chemin = "${dossier}/${nom}";
-        if (folderExists(chemin)) { tout.pushAll(contenu(chemin).map(c => "${nom}/${c}")); } else { tout.push(nom); }
-    }
-    return tout;
+    return (listAllFiles(dossier) ?? []).map(c => c.substring(dossier.length + 1));
 }
 
 test "range sans jamais écraser, et sait revenir en arrière" {
@@ -152,7 +144,6 @@ test "range sans jamais écraser, et sait revenir en arrière" {
     let retour = remets(move.trajets).termine();
     check(retour.faits == 3 && retour.rates == 0 && contenu("${d}/vrac") == avant);
     check(contenu("${d}/neuf").length == 0 && listFolder("${d}/neuf") == []);
-    runProgram("rm", ["-r", d]);
 }
 
 test "un rangement arrêté dit ce qu'il a fait, et se défait" {
@@ -167,7 +158,6 @@ test "un rangement arrêté dit ce qu'il a fait, et se défait" {
     check(t.regardes() >= 3 && t.rates == 0 && t.trajets.length == t.faits && t.estArrete() == (t.faits < 400));
     check(listFolder("${d}/vrac")!.length == 400 - t.faits && listFolder("${d}/album/Sans date")!.length == t.faits);
     check(remets(t.trajets).termine().faits == t.faits && listFolder("${d}/vrac")!.length == 400);
-    runProgram("rm", ["-r", d]);
 
     let lent = Travail("Lent", 1000, i => {
         let fin = clock() + 0.002;              // et non sleep, qui s'arrêterait de lui-même
@@ -186,5 +176,4 @@ test "une photo déjà à sa place n'est pas un problème" {
     writeFile(chemin, "a");
     let t = range([photoDe(chemin)!], d, true).termine();
     check(t.dejaLa == 1 && fileExists(chemin));
-    runProgram("rm", ["-r", d]);
 }

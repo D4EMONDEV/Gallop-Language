@@ -136,54 +136,37 @@ private method(bool) allowRunning(path: int) {
 // Crée ce dossier et ceux qui manquent au-dessus ; vrai aussi s'il existe déjà.
 private method(bool) makeFolder(path: int) {
     let name = textOf(path + 40, peek(path + 16));
-    let at = pathOf(name);
-    if (at != 0) {
-        for (let i in 1..<peek(path + 16)) {
-            if (peek1(at + i) != 47) { continue; }
-            poke1(at + i, 0);
-            system(83, at, 511, 0);         // un échec se verra au dossier suivant
-            poke1(at + i, 47);
-        }
-    }
-    let isDone = at != 0 && (system(83, at, 511, 0) == 0 || isFolderState(stateOf(at)));
+    let isDone = makePath(pathOf(name), 511);
     release(name);
     return isDone;
 }
-
-// Les noms de ce que contient un dossier, dans l'ordre de sort().
-private method(int) folderNames(path: int, type: int) {
-    let file = system(2, pathOf(path), 0x90000, 0);
-    if (file < 0) { return 0; }
-    let list = newList(type, 0, 8);
-    let part = take(32768);
-    var count = system(217, file, part, 32768);
-    while (count > 0) {
-        var at = part;
-        while (at < part + count) {
-            let name = at + 19;
-            let isSelf = peek1(name) == 46 && (peek1(name + 1) == 0 || peek1(name + 1) == 46 && peek1(name + 2) == 0);
-            if (!isSelf) { pushWord(list, textFromBytes(name, lengthOfC(name))); }
-            at += peek2(at + 16);
+private method(bool) makePath(at: int, rights: int) {
+    if (at == 0 || peek1(at) == 0) { return false; }
+    var i = 1;
+    while (peek1(at + i) != 0) {
+        if (peek1(at + i) == 47) {
+            poke1(at + i, 0);
+            system(83, at, rights, 0);      // un échec se verra au dossier suivant
+            poke1(at + i, 47);
         }
-        count = system(217, file, part, 32768);
+        i++;
     }
-    system(3, file, 0, 0);
-    give(part, 32768);
-    if (count < 0) { release(list); return 0; }
-    sortTexts(list, 8);
-    return list;
+    return system(83, at, rights, 0) == 0 || isFolderState(stateOf(at));
 }
 
 // Copie octet par octet, avec les mêmes droits et la même date : c'est parfois tout ce qui dit de quand est un fichier. Jamais par-dessus un
 // autre fichier, même créé entre-temps.
-private method(bool) copyPath(from: int, to: int) {
-    let state = stateOf(from);
+private method(bool) copyPath(from: int, to: int) { return copyFileIn(HERE, from, HERE, to); }
+
+// De même, entre deux dossiers ouverts.
+private method(bool) copyFileIn(folder: int, from: int, other: int, to: int) {
+    let state = stateIn(folder, from, true);
     if (state < 0 || isFolderState(state)) { return false; }
     let times = room() + SCRATCH;
     copyBytes(times, room() + STATE + 72, 32);
-    let input = system(2, from, 0x80000, 0);
+    let input = system(257, folder, from, 0x80000);
     if (input < 0) { return false; }
-    let output = system(2, to, 0x800C1, state & 511);
+    let output = systemLong(257, other, to, 0x800C1, state & 511, 0, 0);
     if (output < 0) { system(3, input, 0, 0); return false; }
     let part = take(65536);
     var isCopied = true;
@@ -197,7 +180,7 @@ private method(bool) copyPath(from: int, to: int) {
     if (isCopied) { systemLong(280, output, 0, times, 0, 0, 0); }
     system(3, input, 0, 0);
     isCopied = system(3, output, 0, 0) == 0 && isCopied;
-    if (!isCopied) { system(87, to, 0, 0); }                // il est à nous, et incomplet
+    if (!isCopied) { system(263, other, to, 0); }           // il est à nous, et incomplet
     return isCopied;
 }
 private method(bool) copy(from: int, to: int) { return pathOf(from) != 0 && pathOf(to) != 0 && copyPath(pathOf(from), pathOf(to)); }
@@ -234,16 +217,24 @@ private method(bool) replace(source: int, target: int) {
 
 // Le chemin depuis la racine, sans « .. » ni lien : deux chemins d'un même fichier n'en font plus qu'un.
 private method(int) wholePath(path: int) {
-    let file = system(2, pathOf(path), 0x280000, 0);        // sans l'ouvrir vraiment
-    if (file < 0) { return 0; }
+    let start = Engine.textTop;
+    let text = if (addRealPath(pathOf(path))) textFromBytes(Engine.text + start, Engine.textTop - start) else 0;
+    Engine.textTop = start;
+    return text;
+}
+
+// L'ajoute au texte en construction. Faux s'il n'existe pas.
+private method(bool) addRealPath(path: int) {
+    let file = system(2, path, 0x280000, 0);                // sans l'ouvrir vraiment
+    if (file < 0) { return false; }
     let start = Engine.textTop;
     addWords("/proc/self/fd/${file}\0");
     let to = openText(4096);                // peut déplacer le texte en construction : son adresse se demande après
     let count = system(89, Engine.text + start, to, 4096);
-    let text = if (count > 0) textFromBytes(Engine.text + Engine.textTop, count) else 0;
-    Engine.textTop = start;
+    if (count > 0) { copyBytes(Engine.text + start, to, count); }
+    Engine.textTop = start + max(count, 0);
     system(3, file, 0, 0);
-    return text;
+    return count > 0;
 }
 
 // L'adresse de ce que vaut cette variable du système, ou 0.
@@ -267,7 +258,7 @@ private method(int) environmentText(name: int) {
     return if (value == 0) 0 else textFromBytes(value, lengthOfC(value));
 }
 
-// Un dossier neuf, vide, que seul l'utilisateur du programme peut lire.
+// Un dossier neuf, vide, que seul l'utilisateur du programme peut lire. Il s'effacera à la fin.
 private method(int) makeTempFolder() {
     let root = findEnvironment("TMPDIR");
     let start = Engine.textTop;
@@ -294,6 +285,7 @@ private method(int) makeTempFolder() {
         release(text);
         return 0;
     }
+    if (text != 0) { keepTemp(start); }
     Engine.textTop = start;
     return text;
 }

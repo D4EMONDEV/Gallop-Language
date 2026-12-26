@@ -14,6 +14,7 @@ import m_debug;
 import m_ir;
 import m_layout;
 import m_program;
+import m_statements;
 import m_x64;
 import ownership;
 import source;
@@ -417,6 +418,9 @@ class Writer {
 
     method releaseTemps(mark: int) { while (temps.length > mark) { release(temps.pop()); } }
 
+    // Relâche tous les temporaires sur un chemin qui s'en va ; l'autre s'en sert encore.
+    method releaseLeaving() { for (let i in temps.length - 1..0 by -1) { release(temps[i]); } }
+
     method release(k: Kept) {
         if (let action = k.action) { action(); return; }
         if (k.isWalked) { r.addNumber(Spot { base: k.got.r, offset: MAP_WALKERS, about: About.Head }, -1, 4); }
@@ -626,6 +630,7 @@ class Writer {
             This => !inConstructor && !isChanging;
             Field(base, field) => (!isClass(base.type) || !field.isVar()) && isLasting(base);
             Unwrap(value) => isLasting(value);
+            OrLeave(_, value, _, _) => isLasting(value);
             Convert(value) => isLasting(value);
             Adapt(value) => isLasting(value);
             else => false;
@@ -671,6 +676,7 @@ class Writer {
             Match(choice) => return writeMatch(v.type, choice);
             If(condition, values) => return writeIf(v.type, condition, values);
             Otherwise(known, value, values) => return writeOtherwise(v.type, known, value, values);
+            OrLeave(known, value, values, exit) => return writeOrLeave(known, value, values[0], exit, isTransient);
             Lambda(lambda) => return writeLambda(v, lambda);
             Unary(op, operand) => {
                 if (op == Op.Not) { return writeTestValue(v, isTransient); }
@@ -1541,6 +1547,17 @@ class Writer {
         writeResult(to, values[1]);
         r.place(end);
         return own(type, to);
+    }
+
+    // valeur ?? return null : la valeur elle-même si elle n'est pas null ; sinon, on s'en va, à l'écart du chemin habituel.
+    method(Got) writeOrLeave(known: Variable, value: Value, stays: Value, exit: TypedStmt, isTransient: bool) {
+        let type = value.type;
+        let got = write(value, isTransient);
+        let no = r.label();
+        r.branchNumber(Test.Equal, presence(type, got), 0, no);
+        r.away(no, () => StatementWriter { w: this }.writeExit(exit));
+        house(known, Home { got: if (isOptional(type)) moveTo(known.type, got, content(type, got)) else got });
+        return write(stays, isTransient);
     }
 
     method writeResult(to: Got, v: Value) {

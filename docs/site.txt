@@ -1,0 +1,7 @@
+# La documentation de Gallop en site web, avec « Mon site » (applications/site) :
+#     cd applications/site && gallop run voir ../../docs
+titre : Gallop
+menu : index.md Accueil, guide.md Apprendre, decisions.md Référence, specification-0.1.md Spécification
+couleur : #9a3b26
+# Ce que les liens cherchent hors de ce dossier : les exemples, le compilateur...
+dehors : https://github.com/D4EMONDEV/Gallop-Language/blob/main/docs/

@@ -84,5 +84,4 @@ test "lit les images demandées, et dit lesquelles sont illisibles" {
     images.avance();
     check(images.de("${d}/1.png") != null && images.de("${d}/2.png") == null);     // la première, montrée deux fois, passe après la deuxième
     images.ferme();
-    runProgram("rm", ["-r", d]);
 }

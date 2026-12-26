@@ -85,8 +85,7 @@ private method(Analysis) analyse(source: Source, openFiles: string[string], watc
 
 // Un éditeur ne télécharge pas de paquets : il se contente de ceux qui sont déjà là.
 private method(Project) projectOf(path: string, tokens: Token[], openFiles: string[string], report: Report) {
-    let folder = projectAround(path);
-    if (folder == null) { return plainProject(rootOf(path, importsOf(tokens), openFiles), report); }
+    let folder = projectAround(path) ?? return plainProject(rootOf(path, importsOf(tokens), openFiles), report);
     let project = Project { folder: folder, report: report, canDownload: false };
     project.load();
     return project;

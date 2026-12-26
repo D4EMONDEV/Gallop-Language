@@ -136,6 +136,12 @@ private method(string) groupedExpr(e: Expr) {
         Binary(op, left, right) => "(${groupedExpr(left)} ${opText(op)} ${groupedExpr(right)})";
         Unwrap(operand) => "(${groupedExpr(operand)}!)";
         With(base, fields) => "(${groupedExpr(base)} with ${fields.map(f => "${f.name.text}: ${groupedExpr(f.value)}").join(", ")})";
+        Leave(exit) => match (exit.kind) {
+            Return(value) => if (value == null) "return" else "return ${groupedExpr(value)}";
+            Throw(value) => "throw ${groupedExpr(value)}";
+            Break => "break";
+            else => "continue";
+        };
         Let(name, value) => "(let ${name.text} = ${groupedExpr(value)})";
         Is(value, pattern) => "(${groupedExpr(value)} is ${groupedPattern(pattern)})";
         else => "?";
@@ -234,8 +240,6 @@ test "charge chaque fichier une seule fois" {
     let source = Source { path: "${folder}/a.gp", text: readFile("${folder}/a.gp")! };
     source.report.colored = false;
     let modules = loaded(source);
-    for (let name in ["a", "b", "c"]) { deleteFile("${folder}/${name}.gp"); }
-    deleteFolder(folder);
 
     check(modules.map(m => m.name) == ["a", "b", "c"]);
     check(modules[0].imports == [1, 2]);
@@ -331,6 +335,22 @@ test "compare une valeur qui peut être null, et en apprend quelque chose" {
     check(f("if (n < 3) { return 1; }") == 1);
     check(f("if (n == \"a\") { return 1; }") == 1);
     check(f("if (c?.m == m) { return c.n; }") == 1);
+}
+
+test "s'en va quand une valeur est null" {
+    check(grouped("a ?? return") == "(a ?? return)");
+    check(grouped("a ?? b ?? return c ?? d") == "(a ?? (b ?? return (c ?? d)))");
+    check(grouped("f(a ?? throw e, b ?? break)") == "f((a ?? throw e), (b ?? break))");
+    let f = (body: string) => errorsOf("exception E { } method(int) f(s: string?, n: int?) { ${body} }").length;
+    check(f("let t = s ?? return 0; return t.length + s.length;") == 0);
+    check(f("s ?? throw E { }; return s.length;") == 0);
+    check(f("return n ?? return 3;") == 0);
+    check(f("while (true) { let t = s ?? break; if (t == \"\") { n ?? continue; } } return n ?? 0;") == 0);
+    check(f("while (true) { s ?? break; } return s.length;") == 1);     // la boucle s'arrête justement quand s est null
+    check(f("if (n == 3) { s ?? return 0; } return s.length;") == 1);
+    check(f("let t = s ?? return; return 1;") == 1);
+    check(f("let t = s ?? break; return 1;") == 1);
+    check(f("let t: int = s ?? return 0; return t;") == 1);
 }
 
 test "ne calcule la suite de « ?. » que si l'objet n'est pas null" {

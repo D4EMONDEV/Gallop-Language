@@ -658,12 +658,12 @@ méthode risques 82:8+7
   bloc 86:1+1
     try 83:5+3
       bloc 83:28+1
-        throw 83:11+5
+        throw 83:11+15
           objet Panne 83:17+9 83:17+5
       catch e 83:30+5 83:37+1
         type Panne 83:40+5
         bloc 83:58+1
-          throw 83:49+5
+          throw 83:49+7
             nom e 83:55+1
       catch e 83:60+5 83:67+1
         type Refus 83:70+12

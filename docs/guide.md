@@ -479,6 +479,27 @@ On joue ? oui
 C'est parti !
 ```
 
+Dans une méthode, il n'y a souvent plus rien à faire sans cette valeur. `?? return` s'en va aussitôt, et la suite n'a plus à y penser :
+
+```gallop
+method(string) dansUnAn(texte: string) {
+    let age = texte.toInt() ?? return "Ce n'est pas un nombre.";
+    return "Dans un an : ${age + 1}";
+}
+
+method main() {
+    println(dansUnAn("12"));
+    println(dansUnAn("douze"));
+}
+```
+
+```text
+Dans un an : 13
+Ce n'est pas un nombre.
+```
+
+Dans une boucle, `?? continue` passe au suivant et `?? break` s'arrête là. `?? throw` lance une erreur, comme on le verra au [chapitre 14](#14-quand-quelque-chose-se-passe-mal).
+
 De quoi écrire un premier jeu :
 
 <!-- à lire -->
@@ -883,6 +904,29 @@ method main() {
 À lire : Candide, 176 pages
 ```
 
+Un dossier entier se copie, se parcourt et s'efface aussi simplement qu'un fichier :
+
+```gallop
+createFolder("photos/été");
+writeFile("photos/moi.txt", "un portrait");
+writeFile("photos/été/plage.txt", "du soleil");
+
+copyFolder("photos", "sauvegarde");
+for (let chemin in listAllFiles("sauvegarde") ?? []) { println(chemin); }
+
+deleteWholeFolder("sauvegarde");        // le dossier et tout ce qu'il contient, pour toujours
+println(folderExists("sauvegarde"));
+```
+
+```text
+sauvegarde/moi.txt
+sauvegarde/été/plage.txt
+false
+```
+
+`moveToTrash("photos")` est plus prudent : on peut encore reprendre le dossier dans la corbeille. Et pour un brouillon, `createTempFolder()` crée un dossier
+qui s'efface tout seul à la fin du programme.
+
 Une image ou un son ne sont pas du texte. `readBytes` en donne les **octets**, des nombres de 0 à 255 dans un tableau, et `writeBytes` les écrit :
 
 ```gallop
@@ -1112,7 +1156,7 @@ method main() {
 | calculer sur les bits d'un nombre | [Calcul sur les bits](decisions.md#calcul-sur-les-bits) | [pixels.gp](../examples/pixels.gp) |
 | se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
-| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos) |
+| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site) |
 
 Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [Les décisions](decisions.md) décrivent chaque
 partie du langage dans le détail.
@@ -1148,12 +1192,13 @@ partie du langage dans le détail.
 | une fonction | `x => x * 2`, `(a: int, b: int) => a + b`, de type `(int, int) => int` |
 | un tableau | `[1, 2, 3]`, `let t: int[] = [];`, `t.push(4)`, `t.pushAll(u)`, `t + u`, `t.pop()`, `t.last()`, `t.length`, `[0; 100]` |
 | un dictionnaire | `["Zoé": 12]`, `let d: int[string] = [];`, `d["Zoé"] ?? 0`, `d.remove("Zoé")`, `d.setAll(autre)` |
-| peut-être rien | `int?`, `if (let x = y) { }`, `y ?? 0`, `y == 3`, `y?.nom.length`, `y?.nom = "a";`, `y!` |
+| peut-être rien | `int?`, `if (let x = y) { }`, `y ?? 0`, `y ?? return`, `y == 3`, `y?.nom.length`, `y?.nom = "a";`, `y!` |
 | un type | `struct P { x: int; }`, `class C { let nom: string; var n: int = 0; }` |
 | en créer un | `P { x: 1 }`, `C { nom: "Zoé" }`, ou `C("Zoé")` s'il a un `constructor` |
 | une copie changée | `p with { x: 5 }` |
 | convertir | `int(2.7)`, `double(3)`, `string(x)`, `"12".toInt()`, `"ff".toInt(16)` |
 | calculer | `abs`, `min`, `max`, `round`, `floor`, `ceil`, `sqrt`, `pow`, `PI` |
+| ranger des dossiers | `listFolder("d")`, `listAllFiles("d")`, `createFolder("d")`, `copyFolder("d", "e")`, `moveFolder("d", "e")`, `deleteWholeFolder("d")`, `moveToTrash("d")` |
 | lire et écrire des octets | `readBytes("a.png")`, `writeBytes("a.bin", t)`, `t.intAt(0, 4)`, `t.pushInt(n, 4)`, `"é".toBytes()`, `t.toText()` |
 | calculer sur les bits | `a & b`, `a \| b`, `a ^ b`, `~a`, `a << 2`, `a >> 2`, `n.toHex()`, `n.toBinary(8)` |
 | au hasard | `random(1..6)`, `random()`, `t.pick()`, `t.shuffle()` |

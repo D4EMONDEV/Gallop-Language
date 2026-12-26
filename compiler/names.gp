@@ -292,8 +292,7 @@ class Names {
     }
 
     private method visit(d: TypeDecl) {
-        let symbol = program.symbols.find(s => s.decl == d && s.template == null);
-        if (symbol == null) { return; }
+        let symbol = program.symbols.find(s => s.decl == d && s.template == null) ?? return;
         own = symbol;
         open = d.params.map(p => OpenName { name: p, module: module, owner: typeName(symbol.type) });
         for (let o in open) { declared(o.name, Thing.Open(o)); }
@@ -361,8 +360,7 @@ class Names {
     }
 
     private method visitNamed(start: int, name: string) {
-        let last = lastOf(start, name);
-        if (last == null) { return; }
+        let last = lastOf(start, name) ?? return;
         let chosen = open.find(o => o.name.text == name);
         if (chosen != null) { put(last, Thing.Open(chosen)); return; }
         let type = scope().findType(name);
@@ -372,19 +370,16 @@ class Names {
 
     // Le jeton du dernier mot de cartes.Point, qui commence là.
     private method(int?) lastOf(start: int, name: string) {
-        let first = rankAt(start);
-        if (first == null) { return null; }
+        let first = rankAt(start) ?? return null;
         let last = first + 2 * (name.split('.').length - 1);
         return if (last < tokens.length && tokens[last].kind == Kind.Name && tokens[last].text == shortName(name)) last else null;
     }
 
     // int[N], int[Grille.COTE] ou int[Point] : voir Declarations.resolveBrackets.
     private method visit(b: Bracket) {
-        let name = b.name;
-        if (name == null) { return; }
+        let name = b.name ?? return;
         let owner = b.owner;
-        let last = lastOf(b.span.start, if (owner != null) "${owner}.${name}" else name);
-        if (last == null) { return; }
+        let last = lastOf(b.span.start, if (owner != null) "${owner}.${name}" else name) ?? return;
         if (owner != null && !scope().isImport(owner)) {
             let type = scope().findType(owner);
             let member = if (type != null) memberOf(type, name) else null;
@@ -490,6 +485,7 @@ class Names {
             If(condition, first, second) => { visit(condition); visit(first); visit(second); }
             Lambda(params, body) => { for (let p in params) { visit(p); } visit(body); }
             LambdaBlock(params, body) => { for (let p in params) { visit(p); } visit(body); }
+            Leave(exit) => visit(exit);
             Unary(_, operand) => visit(operand);
             Binary(_, left, right) => { visit(left); visit(right); }
             Unwrap(operand) => visit(operand);
@@ -652,6 +648,7 @@ class Names {
             Match(choice) => visit(choice);
             If(condition, values) => { visit(condition); visitAll(values); }
             Otherwise(_, value, values) => { visit(value); visitAll(values); }
+            OrLeave(_, value, _, exit) => { visit(value); visit(exit); }
             Lambda(l) => {
                 visit(l.boundValue);    // avant la suite, qui en parle au même endroit
                 if (l.target != null || l.boundValue != null) { visitTarget(l); return; }
@@ -702,8 +699,7 @@ class Names {
 
     // Une méthode désignée par son nom : la valeur de la fonction est l'appel qu'en fait le compilateur.
     private method visitTarget(l: Lambda) {
-        let value = l.value;
-        if (value == null) { return; }
+        let value = l.value ?? return;
         if (bareOf(value).kind is Call(_, target, _)) {
             var i = firstFrom(l.span.end()) - 1;    // c'est la fin de l'expression
             while (i > 0 && tokens[i].start > l.span.start && tokens[i].text != target.name()) { i--; }
@@ -713,8 +709,7 @@ class Names {
     }
 
     private method putBuiltin(v: Value, receiver: Value?, name: string) {
-        let known = builtinNamed(receiver?.type, name);
-        if (known == null) { return; }
+        let known = builtinNamed(receiver?.type, name) ?? return;
         put(if (receiver != null) nameAfter(receiver, v.span, name) else headOf(v.span, name), Thing.Builtin(known, receiver?.type));
     }
 
@@ -956,6 +951,7 @@ test "dit ce que désigne chaque nom, même s'il en cache un autre" {
         method compte(t: int[MAX], n: int) {
             if (!(n is 1..MAX)) { }
         }
+        method(int) choisit(n: int?, autre: int) { return n ?? return autre + MAX; }
         let ZEROS = [0; MAX];
         """;
     let files: string[string] = [];
@@ -968,6 +964,8 @@ test "dit ce que désigne chaque nom, même s'il en cache un autre" {
         };
     };
     check(known("return MA") == "variable");
+    check(known("?? return autr") == "variable");
+    check(known("autre + MA") == "constante");
     check(known("Tour(MA") == "constante");
     check(known("int[MA") == "constante");
     check(known("1..MA") == "constante");

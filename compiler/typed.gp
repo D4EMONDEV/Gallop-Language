@@ -45,6 +45,8 @@ enum ValueKind {
     Match(choice: TypedChoice),
     If(condition: Value, values: Value[]),                  // toujours deux valeurs
     Otherwise(known: Variable, value: Value, values: Value[]), // value ?? autre : `known`, value sans null, puis autre
+    // value ?? return null : `known`, seul dans `values`, est value sans null ; sinon, `exit` s'en va.
+    OrLeave(known: Variable, value: Value, values: Value[], exit: TypedStmt),
     Lambda(lambda: Lambda),
     Unary(op: Op, operand: Value),
     Binary(op: Op, left: Value, right: Value),
