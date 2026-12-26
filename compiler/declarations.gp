@@ -10,6 +10,7 @@ import json_types;
 import modules;
 import name_index;
 import project;
+import shared;
 import source;
 import type;
 import typed;
@@ -159,6 +160,7 @@ class Declarations {
     var here: Scope;                    // fichier en cours d'analyse
     // Type dont on analyse un membre : il voit ce qu'il a de « private », et ses membres « static » par leur seul nom.
     var home: TypeSymbol? = null;
+    var block: Extern? = null;          // le bloc « extern » dont on analyse un type
     var guest: TypeSymbol? = null;      // de même pour une méthode ajoutée à ce type, qui ne voit rien de « private »
     var isSorted: bool = false;         // sortTypes est passé : la taille des struct est connue
     var waiting: WrittenType[] = [];    // types int[3] rencontrés avant cela
@@ -696,12 +698,23 @@ class Declarations {
         let builtin = types.builtins[name];
         if (builtin != null) { return builtin; }
         let symbol = here.findType(name);
+        if (symbol == null && args.length == 0 && (sizeOfWhole(name) != null || name == "uint64")) { return sizedWhole(name, at); }
         if (symbol == null) {
             error(at, if (here.findConstant(name) != null) "« ${name} » est une constante, pas un type"
                 else "type inconnu « ${name} »${suggestImport(name)}${typeHint(name)}");
             return types.error;
         }
         return if (isAmbiguous(name, at, false)) types.error else Generics { program: this }.resolve(symbol, args, at);
+    }
+
+    // int32, uint8... : voir externs.gp.
+    private method(Type) sizedWhole(name: string, at: Span) {
+        let message = if (block == null) "« ${name} » dit la taille d'un nombre dans le bloc d'une bibliothèque, comme extern \"libz.so.1\" ; ailleurs, écrivez « int »"
+            else if (!block!.isShared()) "le compilateur C connaît déjà la taille de ce nombre : écrivez « int »"
+            else if (name == "uint64") "un nombre de Gallop a 64 bits, signe compris : écrivez « int64 »" else null;
+        if (message == null) { return types.intType; }
+        error(at, message);
+        return types.error;
     }
 
     // Deux valeurs de ce type se comparent-elles ? false si ce n'est pas le cas et qu'aucun champ n'en est la cause.
@@ -847,9 +860,11 @@ class Declarations {
 
     // `duplicate` : début du message si le nom est déjà pris.
     method declareField(fields: FieldSymbol[], decl: Field, duplicate: string) {
+        block = home?.decl?.header;
         let type = resolve(decl.type, false);
         checkWeak(decl.name.span, decl.binding, type);
-        if (home?.decl?.header != null) { checkPassed(decl.type.span, type, Way.Field); }
+        if (block != null) { checkPassed(block!, decl.type, type, Way.Field); }
+        block = null;
         for (let other in fields) {
             if (other.decl.name.text == decl.name.text) {
                 let owner = other.owner;
@@ -985,6 +1000,7 @@ class Declarations {
         let name = decl.name.text;
         let isGeneric = decl.typeParams.length > 0;
         if (isGeneric) { lastMethod++; }
+        block = decl.header;
         typeNames = decl.typeParams;
         typeArgs = paramTypes(typeNames);
         if (isGeneric) { checkGeneric(decl, owner); }
@@ -1009,6 +1025,7 @@ class Declarations {
         typeNames = [];
         typeArgs = [];
         if (decl.header != null) { checkForeign(symbol); }
+        block = null;
         return symbol;
     }
 
@@ -1019,15 +1036,30 @@ class Declarations {
             return;
         }
         if (m.decl.name.text == "main") { error(m.decl.name.span, "« main » est écrite en Gallop : c'est elle qui lance le programme"); }
-        checkPassed(m.decl.result.span, m.result, Way.Result);
-        for (let i, type in m.params) { checkPassed(m.decl.params[i].type?.span ?? m.decl.name.span, type, Way.Param); }
+        checkPassed(m.decl.header!, m.decl.result, m.result, Way.Result);
+        for (let i, type in m.params) { if (let ref = m.decl.params[i].type) { checkPassed(m.decl.header!, ref, type, Way.Param); } }
+        checkExported(m.decl.header!, m.decl.name, Exported.Function);
     }
 
     // Un type écrit dans un bloc « extern ».
-    method(bool) checkPassed(at: Span, type: Type, way: Way) {
-        let obstacle = obstacleForC(type, way);
-        if (obstacle != null) { error(at, "« ${typeName(type)} » ne passe pas en C : ${obstacle}"); }
-        return obstacle == null;
+    method(bool) checkPassed(block: Extern, ref: TypeRef, type: Type, way: Way) {
+        if (type == types.error) { return false; }
+        let obstacle = obstacleForC(type, way) ?? obstacleBetween(type, block);
+        if (obstacle != null) { error(ref.span, "« ${typeName(type)} » ne passe pas en C : ${obstacle}"); return false; }
+        let lacking = if (block.isShared()) findUnsized(ref, way) else null;
+        if (lacking != null) { error(lacking.span, lacking.message); }
+        return lacking == null;
+    }
+
+    // Ce nom est-il dans la bibliothèque ? Sans elle, on ne peut pas le savoir : modules.gp l'a déjà dit.
+    method checkExported(block: Extern, name: Name, wanted: Exported) {
+        let names = block.names;
+        if (names == null || name.text == MISSING_NAME || names[name.text] == wanted) { return; }
+        let isFunction = wanted == Exported.Function;
+        let more = if (names[name.text] == null) "n'existe pas dans « ${block.file.text} »" + (if (isFunction) "" else " ; ${whyNoConstants(name.text)}")
+            else if (isFunction) "est une variable de « ${block.file.text} », pas une fonction : let ${name.text}: type;"
+            else "est une fonction de « ${block.file.text} », pas une variable : method ${name.text}();";
+        error(name.span, "« ${name.text} » ${more}");
     }
 
     // Ce qu'une méthode générique ne peut pas être.

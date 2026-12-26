@@ -1920,6 +1920,7 @@ gallop emit-c sous/pont2.gp
 
     static void gp_method_main_1(void);
     typedef void (*gp_c_function)(void);
+    static void gp_load_libraries(void);
     static int64_t gp_method_double_c_2(int64_t gp_p0);
 
 
@@ -1973,6 +1974,8 @@ gallop emit-c sous/pont2.gp
     __attribute__((noreturn, cold)) static void gp_stop_in_c(void) {
         gp_report_uncaught("une fonction appelée par le C", NULL);
         exit(101);
+    }
+    static void gp_load_libraries(void) {
     }
     #line 1 "sous/pont2.gp"
     #include"sous/pont.c"

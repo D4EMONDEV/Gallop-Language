@@ -12,6 +12,7 @@ extern "c_pont.c" {
     let ORIGINE: Point;
     let TITRE: string;
     method(Pile?) pile_new(n: int);
+    method(int) pile_ouvre(cases: Pile?[]);
     method pile_push(p: Pile, v: int);
     method(int) pile_pop(p: Pile);
     method pile_free(p: Pile);
@@ -122,6 +123,13 @@ method main() {
     decrire(etat(Etat { nom: "Zoé" }), [Case { x: 2, y: 1 }: 7]);
     let r = retour(Trajet { nom: ["aller", "é"], points: [Case { x: 1, y: 2 }, Case { x: 3, y: 4 }], piles: [pile_new(-1), null] });
     println("${r.nom} ${r.points} ${r.piles[0] == null}");
+    let cases: Pile?[] = [null, null];
+    println(pile_ouvre(cases));
+    let ouverte = cases[0]!;
+    pile_push(ouverte, 8);
+    println("${pile_pop(ouverte)} ${cases[1] == null} ${pile_ouvre(cases)} ${cases[0] == ouverte}");
+    pile_free(ouverte);
+    pile_free(cases[0]!);
     let choix = if (ROUGE > 5) pile_new(0) else null;
     if (choix != null) { pile_push(choix, 3); println("${pile_pop(choix)}"); pile_free(choix); }
 }

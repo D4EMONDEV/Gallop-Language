@@ -247,7 +247,7 @@ method(string?) whyFixed(a: Analysis, offset: int) {
     if (module.isLibrary) { return "${word} fait partie du langage"; }
     if (module.home.address != "") { return "${word} vient du paquet « ${module.home.name} » : on ne peut pas le renommer d'ici"; }
     let header = headerFor(things[0]);
-    return if (header != null) "${word} est le nom que lui donne « ${header.file.text} », un fichier C" else null;
+    return if (header != null) "${word} est le nom que lui donne « ${header.file.text} », ${if (header.isShared()) "une bibliothèque" else "un fichier C"}" else null;
 }
 
 private method(string?) whyFixed(m: MethodSymbol) {

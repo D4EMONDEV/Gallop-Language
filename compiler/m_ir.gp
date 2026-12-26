@@ -32,6 +32,8 @@ enum Step {
     Function,               // to = l'adresse de la fonction n
     Call,                   // to = la fonction n, avec les arguments c
     CallAt,                 // to = la fonction dont a est l'adresse, avec les arguments c
+    CallC,                  // de même pour une fonction du C ; les `scale` derniers arguments vont sur la pile ; n : l'emplacement où
+                            // ranger rax, rdx, xmm0 et xmm1, plus 1, ou 0
     System,                 // to = un appel du système, avec les arguments c
     MoveBytes, FillBytes,   // copie, ou remplit avec l'octet b, les c octets à partir de a
     Label,                  // l'étiquette n
@@ -39,7 +41,7 @@ enum Step {
     Branch,                 // va à l'étiquette c si a, test, b (ou n)
     BranchReal,             // de même entre nombres à virgule ; n vaut 1 : si la comparaison est fausse, comme avec nan
     SetIf, SetIfReal,       // to = 1 si a, test, b ; sinon 0
-    Return,                 // renvoie a, ou rien
+    Return,                 // renvoie a, ou rien ; ou, si n n'est pas nul, ce que contient l'emplacement n - 1, rangé comme pour CallC
     Stop,                   // n'arrive jamais ici
 }
 
@@ -104,6 +106,7 @@ class Routine {
     let name: string;
     let id: int;
     let params: int[] = [];         // les registres imaginaires qui les reçoivent
+    var stacked: int = 0;           // les derniers, que le C donne sur la pile même s'il reste des registres
     var code: Ins[] = [];
     private let aways: Ins[][] = []; // ce qui ne sert presque jamais, écrit après tout le reste
     let lists: int[][] = [];        // les arguments des appels
@@ -245,6 +248,11 @@ class Routine {
     method call(to: int, function: int, args: int[]) { emit(Ins { step: Step.Call, to: to, n: function, c: list(args) }); }
     method callAt(to: int, code: int, args: int[]) { emit(Ins { step: Step.CallAt, to: to, a: code, c: list(args) }); }
 
+    // Une fonction du C. `stacked` : ce qu'elle attend sur la pile. `results` : un emplacement de 32 octets, ou NONE.
+    method callC(to: int, code: int, args: int[], stacked: int[], results: int) {
+        emit(Ins { step: Step.CallC, to: to, a: code, c: list(args + stacked), scale: stacked.length, n: results + 1 });
+    }
+
     // --- Sauts ---
 
     method place(label: int) {
@@ -283,6 +291,7 @@ class Routine {
     }
 
     method leave(value: int) { emit(Ins { step: Step.Return, a: value }); }
+    method leaveBlock(slot: int) { emit(Ins { step: Step.Return, n: slot + 1 }); }
     method stop() { emit(Ins { step: Step.Stop }); }
 
     method countDown(at: Spot, size: int, label: int) {
@@ -324,7 +333,7 @@ class Routine {
             if (x.b != NONE) { t += " r${x.b} × ${x.scale}"; }
             t += " n ${x.n} ${x.size}";
             if (x.step is Branch || x.step is SetIf || x.step is BranchReal || x.step is SetIfReal) { t += " ${x.test}"; }
-            if (x.step is Call || x.step is CallAt || x.step is System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
+            if (x.step is Call || x.step is CallAt || x.step is CallC || x.step is System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
             else if (x.c != NONE) { t += " c ${x.c}"; }
             lines.push(t);
         }
@@ -344,6 +353,7 @@ class DataBlock {
 
 struct Link {
     at: int;
-    base: int = NONE;                   // un autre bloc
+    base: int = NONE;                   // un autre bloc, à partir de son octet `offset`
+    offset: int = 0;
     function: int = NONE;               // ou une fonction
 }

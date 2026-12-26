@@ -1054,7 +1054,7 @@ def extension():
     colored = set()
     for text in (p.get("match", p.get("begin")) for p in patterns):
         colored |= {w for w in re.findall(r"[a-z]{2,}", re.sub(r"\\p\{\w+\}|\\[bspSwd]", " ", text))}
-    equal(colored - {"as", "by", "is", "with", "test", "extern", "link"}, keywords)
+    equal(colored - {"as", "by", "is", "with", "test", "extern", "link", "uint"}, keywords)
 
     snippets = json.loads((folder / "snippets.json").read_text())
     for name, snippet in snippets.items():

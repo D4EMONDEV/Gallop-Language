@@ -4,9 +4,13 @@
 // Tout ce qui dépend d'un fichier C est écrit à la fin du programme, après lui avoir donné ces fichiers : leurs macros ne
 // changent ainsi rien au reste. Le compilateur C vérifie alors chaque annonce, même celle d'une fonction jamais appelée. Il
 // montre ses erreurs dans le fichier .gp, grâce à #line et à des espaces qui placent chaque nom sous le sien.
+//
+// Une bibliothèque déjà compilée, comme libz.so.1, n'a pas de tel fichier : le programme la charge en démarrant, et l'annonce dit elle-même
+// la taille de chaque nombre. `ref` est alors le type tel qu'il est écrit, et null pour un fichier .h.
 import ast;
 import c_output;
 import c_writer;
+import externs;
 import source;
 import type;
 import typed;
@@ -15,7 +19,17 @@ import typed;
 struct Callback {
     code: string;       // la fonction C qui l'exécute
     type: Type;
+    ref: TypeRef?;
     where: string;
+}
+
+private method(TypeRef?) refOf(m: MethodSymbol, i: int) { return if (m.decl.header!.isShared()) m.decl.params[i].type else null; }
+private method(TypeRef?) refOf(f: FieldSymbol) { return if (f.owner!.decl.header!.isShared()) f.decl.type else null; }
+
+// Le type C d'un nombre dont la taille est écrite.
+private method(string?) wholeInC(ref: TypeRef?) {
+    let size = writtenSize(ref);
+    return if (size == null) null else "${if (size < 0 || size == 8) "int" else "uint"}${abs(size) * 8}_t ";
 }
 
 class ExternWriter {
@@ -39,6 +53,7 @@ class ExternWriter {
     // Les fonctions annoncées, que le programme peut appeler avant qu'elles soient écrites.
     method declare() {
         emit("typedef void (*gp_c_function)(void);");
+        emit("static void gp_load_libraries(void);");
         for (let m in typed.foreign) { emit("${header(m)};"); }
     }
 
@@ -53,24 +68,79 @@ class ExternWriter {
         let result = Output { };
         writer.out = result;
         emit(HELPERS);
+        writeLibraries();       // avant les fichiers du C, dont les macros pourraient changer un nom
         writeIncludes();
-        let types = typed.types.map(t => t.symbol).filter(s => s.decl.header != null);
+        writeGroup(false);
+        for (let i, c in writer.callbacks) { if (c.ref == null) { writeCallback(i + 1, c); } }
+        return result.text();
+    }
+
+    // Les types et les fonctions des bibliothèques déjà compilées, ou ceux des fichiers du C.
+    private method writeGroup(isShared: bool) {
+        let types = typed.types.map(t => t.symbol).filter(s => s.decl.header != null && s.decl.header!.isShared() == isShared);
         for (let s in types) {
             enter(s);
-            place(s.decl.name.span, "typedef ", "${s.name()} ${if (s.isForeign()) "*" else ""}${typeInC(s)};");
+            if (!isShared) { place(s.decl.name.span, "typedef ", "${s.name()} ${if (s.isForeign()) "*" else ""}${typeInC(s)};"); }
+            else if (s.isForeign()) { emit("typedef void *${typeInC(s)};"); }
         }
         let structs = types.filter(s => !s.isForeign());
+        if (isShared) { for (let s in structs) { writeShape(s); } }
         for (let s in structs) {
             emit("static ${typeInC(s)} ${writer.names.symbol(s)}_to_c(${typeOf(s.type)}gp_v);");
             emit("static ${typeOf(s.type)}${writer.names.symbol(s)}_from_c(${typeInC(s)} gp_v);");
         }
         for (let s in structs) { enter(s); writeStruct(s); }
         for (let m in typed.foreign) {
+            if (m.decl.header!.isShared() != isShared) { continue; }
             writer.here = files[m.module.rank];
             writeFunction(m);
         }
-        for (let i, c in writer.callbacks) { writeCallback(i + 1, c); }
-        return result.text();
+    }
+
+    // --- Bibliothèques déjà compilées ---
+
+    private method(string) pointerName(m: MethodSymbol) { return writer.names.function(m) + "_so"; }
+
+    private method writeLibraries() {
+        let shared = typed.foreign.filter(m => m.decl.header!.isShared());
+        let blocks: int[] = [];
+        for (let i, e in externs) { if (e.isShared()) { blocks.push(i); } }
+        if (blocks.length > 0) { emit(LOADER); }
+        for (let m in shared) { if (m.decl.isValue) { emit("static void *${pointerName(m)};"); } else { emit("static gp_c_function ${pointerName(m)};"); } }
+        writeGroup(true);
+        for (let i, c in writer.callbacks) { if (c.ref != null) { writeCallback(i + 1, c); } }
+        emit("static void gp_load_libraries(void) {");
+        for (let i in blocks) {
+            let e = externs[i];
+            writer.here = files[ranks[i]];
+            emit("{");
+            emit("void *gp_so = gp_library(${quotedC(e.file.text)}, ${writer.where(e.file.span)});");
+            for (let m in shared) {
+                if (m.decl.header! != e) { continue; }
+                let kind = if (m.decl.isValue) "void *" else "gp_c_function";
+                emit("${pointerName(m)} = (${kind})gp_symbol(gp_so, ${quotedC(e.file.text)}, ${quotedC(m.name())}, ${writer.where(m.decl.name.span)});");
+            }
+            emit("}");
+        }
+        emit("}");
+    }
+
+    // Une struct, telle que la bibliothèque la range. Celles qu'elle contient la précèdent déjà.
+    private method writeShape(s: TypeSymbol) {
+        emit("typedef struct {");
+        for (let f in s.fields) {
+            let size = sizeOf(f.type);
+            let ref = refOf(f);
+            emit(if (size != null) "${valueInC(elementOf(f.type), elementRef(ref))}${f.decl.name.text}_[${size}];" else "${valueInC(f.type, ref)}${f.decl.name.text}_;");
+        }
+        emit("} ${typeInC(s)};");
+    }
+
+    // Un nombre que l'on range dans moins de 64 bits.
+    private method(string) fitted(value: string, ref: TypeRef?, what: string, span: Span) {
+        let size = writtenSize(ref);
+        if (size == null || size == 8) { return value; }
+        return "gp_fitted(${value}, ${size}, ${quotedC("« ${what} »")}, ${writer.where(span)})";
     }
 
     method enter(s: TypeSymbol) { writer.here = files[s.module.rank]; }
@@ -95,6 +165,7 @@ class ExternWriter {
     method writeIncludes() {
         let seen: string[] = [];
         for (let i, e in externs) {
+            if (e.isShared()) { continue; }
             let path = e.path;
             let text = e.text;
             if (text != null) {
@@ -116,10 +187,18 @@ class ExternWriter {
         let name = m.decl.name;
         let args: string[] = [];
         emit("${header(m)} {");
-        for (let i, type in m.params) { args.push(writeArgument(type, i)); }
+        for (let i, type in m.params) { args.push(writeArgument(m, i)); }
         let isConstant = m.decl.isValue;
         let call = if (isConstant) name.text else "${name.text}(${args.join(", ")})";
-        if (isVoid(m.result)) {
+        if (m.decl.header!.isShared()) {
+            let result = valueInC(m.result, m.decl.result);
+            let kinds: string[] = [];
+            for (let i, type in m.params) { kinds.push(givenInC(type, refOf(m, i))); }
+            // « ... » : certaines fonctions, comme printf, comptent sur ce que le C fait alors en plus.
+            let shape = if (kinds.length == 0) "void" else kinds.join(", ") + ", ...";
+            let run = if (isConstant) "*(${result}*)${pointerName(m)}" else "((${result}(*)(${shape}))${pointerName(m)})(${args.join(", ")})";
+            emit("${if (isVoid(m.result)) "" else "${result}gp_r = "}${run};");
+        } else if (isVoid(m.result)) {
             place(name.span, "", call + ";");
         } else if (isStruct(m.result)) {
             place(name.span, "${typeInC(m.result.symbol!)} gp_r = ", call + ";");
@@ -134,19 +213,21 @@ class ExternWriter {
             emit("${typeOf(m.result)}gp_result = ${fromC(m.result, "gp_r", writer.where(name.span), what)};");
         }
         // Le résultat peut désigner un élément d'un tableau : il est converti avant que le reste ne disparaisse.
-        for (let i, type in m.params) { writeReturned(type, i); }
-        for (let i, type in m.params) { writeForgotten(type, i); }
+        for (let i, type in m.params) { writeReturned(type, i, refOf(m, i)); }
+        for (let i, type in m.params) { writeForgotten(type, i, refOf(m, i)); }
         if (!isVoid(m.result)) { emit("return gp_result;"); }
         emit("}");
     }
 
     // Prépare un argument, et renvoie ce que l'on écrit dans l'appel.
-    method(string) writeArgument(type: Type, i: int) {
+    method(string) writeArgument(m: MethodSymbol, i: int) {
+        let type = m.params[i];
+        let ref = refOf(m, i);
         let p = "gp_p${i}";
         let c = "gp_c${i}";
         let base = underlying(type);
         match (base.shape) {
-            Function => return "(${functionInC(base, "")})${p}";
+            Function => return "(${functionInC(base, "", ref)})${p}";
             Foreign => {
                 let isLost = writer.hasTasks && !base.symbol!.module.isLibrary && !isNullable(type);
                 let why = "cette tâche n'a pas reçu ce « ${typeName(base)} » : ce qui vient du C reste à la tâche qui l'a créé";
@@ -165,6 +246,13 @@ class ExternWriter {
             }
             List(element) => {
                 let items = "((${typeOf(element)}*)gp_items(${p}))";
+                if (isResized(ref)) {
+                    emit("int64_t gp_n${i} = gp_count(${p});");
+                    emit("${wholeInC(elementRef(ref))!}*${c} = gp_c_items(gp_n${i}, sizeof *${c});");
+                    emit("for (int64_t i = 0; i < gp_n${i}; i++) ${c}[i] = ${fitted("${items}[i]", elementRef(ref), m.name(), m.decl.name.span)};");
+                    return c;
+                }
+                if (underlying(element).shape is Foreign) { return "((${typeInC(underlying(element).symbol!)} *)gp_items(${p}))"; }
                 if (!isStruct(element)) { return items; }
                 let s = element.symbol!; // le C reçoit une copie du tableau, faite de ses propres struct
                 emit("int64_t gp_n${i} = gp_count(${p});");
@@ -177,15 +265,23 @@ class ExternWriter {
                 emit("}");
                 return c;
             }
-            else => return toC(type, p);
+            else => return if (writtenSize(ref) != null) fitted(p, ref, m.name(), m.decl.name.span) else toC(type, p);
         }
     }
 
-    // Après l'appel : ce que le C a changé dans un tableau de struct revient dans celui du programme.
-    method writeReturned(type: Type, i: int) {
-        if (!isList(type) || !isStruct(elementOf(type))) { return; }
+    // Un tableau dont la bibliothèque attend des nombres plus petits que ceux de Gallop : elle en reçoit une copie.
+    private method(bool) isResized(ref: TypeRef?) {
+        let size = writtenSize(elementRef(ref));
+        return size != null && size != 8;
+    }
+
+    // Après l'appel : ce que le C a changé dans la copie d'un tableau revient dans celui du programme.
+    method writeReturned(type: Type, i: int, ref: TypeRef?) {
+        if (!isList(type)) { return; }
         let element = elementOf(type);
         let items = "((${typeOf(element)}*)gp_items(gp_p${i}))";
+        if (isResized(ref)) { emit("for (int64_t i = 0; i < gp_n${i} && i < gp_count(gp_p${i}); i++) ${items}[i] = gp_c${i}[i];"); }
+        if (!isStruct(element)) { return; }
         emit("for (int64_t i = 0; i < gp_n${i} && i < gp_count(gp_p${i}); i++) {");
         emit("${typeOf(element)}gp_new = ${writer.names.symbol(element.symbol!)}_from_c(gp_c${i}[i]), gp_old = ${items}[i];");
         emit("${items}[i] = gp_new;");
@@ -194,7 +290,8 @@ class ExternWriter {
     }
 
     // Quand plus rien ne peut désigner l'ancien contenu d'un tableau de struct.
-    method writeForgotten(type: Type, i: int) {
+    method writeForgotten(type: Type, i: int, ref: TypeRef?) {
+        if (isList(type) && isResized(ref)) { emit("free(gp_c${i});"); }
         if (!isList(type) || !isStruct(elementOf(type))) { return; }
         if (hasRefs(elementOf(type))) {
             emit("for (int64_t i = 0; i < gp_n${i}; i++) {");
@@ -208,9 +305,9 @@ class ExternWriter {
     // --- Valeurs ---
 
     // Le type C d'une valeur, à faire suivre d'un nom ou de rien.
-    method(string) valueInC(type: Type) {
+    method(string) valueInC(type: Type, ref: TypeRef?) {
         let base = underlying(type);
-        return match (base.shape) {
+        return wholeInC(ref) ?? match (base.shape) {
             String => "const char *";
             Foreign => typeInC(base.symbol!) + " ";
             Struct => typeInC(base.symbol!) + (if (isNullable(type)) " *" else " ");
@@ -218,11 +315,27 @@ class ExternWriter {
         };
     }
 
+    // Le type C d'un argument, quand aucun fichier .h ne le dit.
+    private method(string) givenInC(type: Type, ref: TypeRef?) {
+        let base = underlying(type);
+        return match (base.shape) {
+            Function => functionInC(base, "", ref);
+            List => "void *";
+            else => valueInC(type, ref);
+        };
+    }
+
     // int64_t (*nom)(const char *, bool)
-    method(string) functionInC(type: Type, name: string) {
+    method(string) functionInC(type: Type, name: string, ref: TypeRef?) {
         let params = if (type.shape is Function(params, _)) params else [];
-        let texts = params.map(p => valueInC(p));
-        return "${valueInC(elementOf(type))}(*${name})(${if (texts.length > 0) texts.join(", ") else "void"})";
+        let texts: string[] = [];
+        for (let i, p in params) { texts.push(valueInC(p, partRef(ref, i))); }
+        return "${valueInC(elementOf(type), partRef(ref, params.length))}(*${name})(${if (texts.length > 0) texts.join(", ") else "void"})";
+    }
+
+    // Le type écrit pour ce paramètre d'un type de fonction, ou pour son résultat, qui vient après eux.
+    private method(TypeRef?) partRef(ref: TypeRef?, i: int) {
+        return if (ref != null && ref.shape is Function(params, result)) (if (i < params.length) params[i] else result) else null;
     }
 
     // Cette valeur, pour le C. Un texte lui est seulement prêté.
@@ -285,6 +398,7 @@ class ExternWriter {
 
     method writeStruct(s: TypeSymbol) {
         let name = writer.names.symbol(s);
+        let isShared = s.decl.header!.isShared();
         emit("static ${typeInC(s)} ${name}_to_c(${typeOf(s.type)}gp_v) {");
         emit("${typeInC(s)} gp_r;");
         emit("memset(&gp_r, 0, sizeof gp_r);");
@@ -293,7 +407,12 @@ class ExternWriter {
             let span = f.decl.name.span;
             let value = "gp_v.${writer.names.field(f)}";
             let size = sizeOf(f.type);
-            if (size != null) {
+            if (isShared) {
+                let what = "${s.name()}.${own}";
+                emit(if (size != null) "for (int64_t i = 0; i < ${size}; i++) gp_r.${own}_[i] = "
+                        + "${fitted(toC(elementOf(f.type), value + ".v[i]"), elementRef(refOf(f)), what, span)};"
+                    else "gp_r.${own}_ = ${fitted(toC(f.type, value), refOf(f), what, span)};");
+            } else if (size != null) {
                 place(span, "for (int64_t i = 0; i < ${size}; i++) gp_r.", "${own}[i] = ${toC(elementOf(f.type), value + ".v[i]")};");
                 if (!isStruct(elementOf(f.type))) { verify(span, "gp_r.${own}[0]", elementOf(f.type), "un element de ${own} n'est pas "); }
                 place(span, "", "_Static_assert(sizeof gp_r.${own} / sizeof gp_r.${own}[0] == ${size}, "
@@ -312,11 +431,11 @@ class ExternWriter {
         emit("static ${typeOf(s.type)}${name}_from_c(${typeInC(s)} gp_v) {");
         emit("${typeOf(s.type)}gp_r;");
         for (let f in s.fields) {
-            let own = f.decl.name.text;
+            let what = "le C a donné null au champ « ${f.decl.name.text} » de « ${s.name()} » ; écrivez « ${typeName(f.type)}? »";
+            let own = f.decl.name.text + (if (isShared) "_" else "");
             let target = "gp_r.${writer.names.field(f)}";
             let size = sizeOf(f.type);
             let where = writer.where(f.decl.name.span);
-            let what = "le C a donné null au champ « ${own} » de « ${s.name()} » ; écrivez « ${typeName(f.type)}? »";
             emit("#line ${writer.lineOf(f.decl.name.span)} ${quotedC(writer.here.path)}");
             if (size != null) {
                 emit("for (int64_t i = 0; i < ${size}; i++) ${target}.v[i] = "
@@ -338,8 +457,8 @@ class ExternWriter {
         let params = if (c.type.shape is Function(params, _)) params else [];
         let result = elementOf(c.type);
         let written: string[] = [];
-        for (let i, p in params) { written.push("${valueInC(p)}gp_a${i}"); }
-        emit("static ${valueInC(result)}gp_callback_${number}_c(${if (params.length > 0) written.join(", ") else "void"}) {");
+        for (let i, p in params) { written.push("${valueInC(p, partRef(c.ref, i))}gp_a${i}"); }
+        emit("static ${valueInC(result, partRef(c.ref, params.length))}gp_callback_${number}_c(${if (params.length > 0) written.join(", ") else "void"}) {");
         let args = ["NULL"];    // elle ne garde aucune variable
         for (let i, p in params) {
             let what = "le C a donné null à une fonction qui attend « ${typeName(p)} » ; écrivez « ${typeName(p)}? »";
@@ -349,11 +468,48 @@ class ExternWriter {
         emit("${if (isVoid(result)) "" else typeOf(result) + "gp_r = "}${c.code}(${args.join(", ")});");
         for (let i, p in params) { if (hasRefs(p)) { writer.release(p, "gp_b${i}"); } }
         emit("if (gp_is_thrown) gp_stop_in_c();");
+        let size = writtenSize(partRef(c.ref, params.length)) ?? 8;
+        if (size != 8) { emit("gp_r = gp_fitted(gp_r, ${size}, \"la fonction donnée au C\", ${c.where});"); }
         if (!isVoid(result)) { emit("return ${toC(result, "gp_r")};"); }
         emit("}");
         emit("static gp_c_function gp_callback_${number}(void) { return (gp_c_function)gp_callback_${number}_c; }");
     }
 }
+
+// Pour les bibliothèques déjà compilées.
+private let LOADER = """
+
+    #include <dlfcn.h>
+    static void *gp_library(const char *name, const char *where) {
+        void *library = dlopen(name, RTLD_NOW);
+        if (library) return library;
+        const char *why = dlerror();
+        size_t n = strlen(name);
+        static char text[1024];
+        if (!why || (!strncmp(why, name, n) && strstr(why, "No such file"))) {
+            snprintf(text, sizeof text, "la bibliothèque « %s » n'est pas installée sur cet ordinateur", name);
+        } else {
+            snprintf(text, sizeof text, "la bibliothèque « %s » ne peut pas être chargée : %s", name, why);
+        }
+        gp_panic(where, text);
+    }
+    static void *gp_symbol(void *library, const char *file, const char *name, const char *where) {
+        void *symbol = dlsym(library, name);
+        if (symbol) return symbol;
+        static char text[1024];
+        snprintf(text, sizeof text, "la bibliothèque « %s » de cet ordinateur n'a pas « %s »", file, name);
+        gp_panic(where, text);
+    }
+    // `size` : le nombre d'octets, négatif s'il a un signe.
+    static int64_t gp_fitted(int64_t v, int size, const char *what, const char *where) {
+        int bits = (size < 0 ? -size : size) * 8;
+        int64_t top = (int64_t)1 << (size < 0 ? bits - 1 : bits), low = size < 0 ? -top : 0;
+        if (__builtin_expect(v >= low && v < top, 1)) return v;
+        static char text[512];
+        snprintf(text, sizeof text, "%s : %lld n'entre pas dans un « %s%d »", what, (long long)v, size < 0 ? "int" : "uint", bits);
+        gp_panic(where, text);
+    }
+    """;
 
 // Écrit avant les fichiers C, dont les macros pourraient changer ces noms.
 private let HELPERS = """

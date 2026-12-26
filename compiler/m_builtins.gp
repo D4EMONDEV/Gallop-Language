@@ -860,6 +860,11 @@ class Builtins {
                 r.callAt(to, a[0], a.slice(1));
                 return Got { r: to };
             }
+            "callC" => {
+                let to = r.register();
+                r.callC(to, a[0], a.slice(1), [], NONE);
+                return Got { r: to };
+            }
             "textType" => return Got { r: w.block(w.gen.textType()) };
             "isCounting" => return Got { r: flag(w.gen.isLeakCheck) };
             "isTesting" => return Got { r: flag(w.gen.isTest) };

@@ -9,6 +9,7 @@ import declarations;
 import externs;
 import lexer;
 import lsp;
+import m_elf;
 import m_program;
 import modules;
 import parser;
@@ -258,13 +259,15 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour en recevoir, déclarez « method main(args: string[]) »"));
         return null;
     }
+    let blocks = program.modules.filter(m => !m.isLibrary).map(m => m.tree.externs).flatten();
+    build.usesShared = blocks.any(e => e.isShared());
+    build.usesC = blocks.any(e => !e.isShared());
     if (request.isNative) {
         try { build.bytes = Generator(program, typed, request.isLeakCheck, isTest).run(); }
         catch (e: NotYet) { fail("${e}"); return null; }
         return "";
     }
     build.links = linkOptions(program.modules);
-    build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.length > 0);
     return ProgramWriter(program, typed, build.isDebug, request.isLeakCheck, isTest).run(runtimeText());
 }
 
@@ -294,7 +297,8 @@ class Build {
     var code: string = "";
     var bytes: int[] = [];          // ou l'exécutable lui-même, sans passer par le C
     var links: string[] = [];       // voir linkOptions
-    var usesC: bool = false;        // il a des blocs « extern »
+    var usesC: bool = false;        // il a des blocs « extern » qui nomment un fichier du C
+    var usesShared: bool = false;   // ou une bibliothèque déjà installée
 
     // `args` : les arguments à donner au programme, ou null pour seulement l'écrire dans `output`.
     method(int) run(output: string, args: string[]?) {
@@ -360,6 +364,10 @@ class Build {
 
     method(int) launch(exe: string, args: string[]) {
         let exitCode = runProgram(exe, args);
+        if (exitCode == null && usesShared && !fileExists(LOADER)) {
+            fail("ce programme se sert d'une bibliothèque écrite en C : il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas");
+            return 127;
+        }
         if (exitCode == null) { fail("impossible de lancer « ${exe} » ; si ce dossier n'accepte pas les programmes, choisissez-en un autre avec TMPDIR"); return 127; }
         let reason = stopReason(exitCode);
         if (reason != null) { eprintln("gallop: programme interrompu : ${reason}"); }

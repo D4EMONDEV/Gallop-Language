@@ -332,7 +332,7 @@ private method(int?) launch(program: int, args: int) {
         }
         runInstead(program, list);
         writeBytesTo(writing, list, 1);     // seulement s'il n'a pas pu être lancé
-        exitWith(127);
+        system(231, 127, 0, 0);         // sans rien terminer de ce qui appartient au programme
     }
     system(3, writing, 0, 0);
     var isStarted = child > 0;

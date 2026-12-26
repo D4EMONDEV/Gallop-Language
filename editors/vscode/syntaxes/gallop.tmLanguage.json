@@ -148,7 +148,7 @@
         },
         "types": {
             "name": "support.type.primitive.gallop",
-            "match": "\\b(int|float|double|bool|char|string|void)\\b"
+            "match": "\\b(int|float|double|bool|char|string|void|int8|int16|int32|int64|uint8|uint16|uint32)\\b"
         },
         "names": {
             "patterns": [

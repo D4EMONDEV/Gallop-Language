@@ -252,7 +252,7 @@ private method(bool) runDestructor(o: int) {
         Engine.thrown = 0;
         callWith(peek(type + 32), o);
         if (Engine.thrown != 0) {       // rien ne pourrait l'attraper
-            reportUncaught(peek(type));
+            reportUncaught("le destructeur de « ${sharedText(peek(type))} »");
             exitWith(101);
         }
         Engine.thrown = thrown;

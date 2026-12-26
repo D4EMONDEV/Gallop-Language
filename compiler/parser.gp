@@ -1,5 +1,6 @@
 // Le parser : jetons -> arbre syntaxique (descente récursive).
 import ast;
+import shared;
 import source;
 import token;
 
@@ -1669,6 +1670,10 @@ class Parser {
         advance();
         let found = Extern { file: parseFileName() };
         while (atWord("link") || found.libraries.length > 0 && at(Kind.Comma)) {
+            if (found.isShared() && !panic) {
+                error(here(), "« link » est de trop : ce bloc nomme déjà la bibliothèque");
+                panic = false;
+            }
             advance();
             found.libraries.push(parseLibrary());
         }
@@ -1711,8 +1716,11 @@ class Parser {
             error(name.span, "le nom du fichier s'écrit seul : extern \"${text.replace("<", "").replace(">", "")}\"");
         } else if (text.endsWith(".gp")) {
             error(name.span, "« extern » annonce un fichier C ; un fichier Gallop s'utilise avec « import »");
+        } else if (isSharedName(text)) {
+            if (!text.contains("/")) { return name; }
+            error(name.span, "une bibliothèque se nomme sans son dossier : c'est le système qui la cherche");
         } else if (!text.endsWith(".h") && !text.endsWith(".c")) {
-            error(name.span, "le nom d'un fichier C se termine par « .h » ou « .c »");
+            error(name.span, "une bibliothèque se nomme comme « libz.so.1 », et un fichier C se termine par « .h » ou « .c »");
         } else if (text.contains("\"") || text.contains("\\") || text.contains("\n")) {
             error(name.span, "ce nom contient un caractère que le C ne permet pas ici");
         } else { return name; }
@@ -1744,8 +1752,11 @@ class Parser {
             Let => parseForeignConstant(isPrivate);
             Class => parseForeignClass(isPrivate);
             Struct => parseForeignStruct(isPrivate);
-            Var, Weak => refuseForeign("une variable du C se lit avec « let » ; pour la changer, écrivez une fonction dans un fichier .c");
-            Enum => refuseForeign("un enum du C est une suite de nombres : écrivez « let NOM: int; » pour chacun, et « int » pour son type");
+            Var, Weak => refuseForeign(if (header!.isShared()) "une variable d'une bibliothèque se lit avec « let » ; Gallop ne la change pas"
+                else "une variable du C se lit avec « let » ; pour la changer, écrivez une fonction dans un fichier .c");
+            Enum => refuseForeign("un enum du C est une suite de nombres : écrivez " + (if (header!.isShared())
+                "« let NOM = 0; » pour chacun, en dehors de ce bloc, et « int32 » pour son type"
+                else "« let NOM: int; » pour chacun, et « int » pour son type"));
             else => refuseForeign("« method », « let », « class » ou « struct » attendu dans un bloc « extern »");
         }
     }
@@ -1772,10 +1783,16 @@ class Parser {
     method parseForeignConstant(isPrivate: bool) {
         advance();
         let name = expectName("nom de constante attendu");
-        expect(Kind.Colon, "après le nom de la constante, dont le type s'écrit toujours : let ${name.text}: int;");
+        let isShared = header!.isShared();
+        if (isShared && at(Kind.Assign)) {
+            error(name.span, whyNoConstants(name.text));
+            skipForeign(0);
+            return;
+        }
+        expect(Kind.Colon, "après le nom de la constante, dont le type s'écrit toujours : let ${name.text}: ${if (isShared) "int32" else "int"};");
         let type = parseType();
         if (!panic && at(Kind.Assign)) {
-            error(here(), "la valeur de « ${name.text} » vient du C : let ${name.text}: type;");
+            error(here(), if (isShared) whyNoConstants(name.text) else "la valeur de « ${name.text} » vient du C : let ${name.text}: type;");
             panic = false;
             advance();
             parseExpr();

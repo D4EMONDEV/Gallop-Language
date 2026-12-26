@@ -6,6 +6,7 @@ import checker;
 import conversions;
 import declarations;
 import externs;
+import shared;
 import source;
 import type;
 import typed;
@@ -37,8 +38,12 @@ class Constants {
         let written = c.decl.type!;
         let here = program.here;
         program.here = program.scopes[c.module.rank];
+        let block = c.decl.header!;
+        program.block = block;
         let type = program.resolve(written, false);
-        if (type != checker.types.error && program.checkPassed(written.span, type, Way.Result)) {
+        program.block = null;
+        program.checkExported(block, c.decl.name, Exported.Variable);
+        if (type != checker.types.error && program.checkPassed(block, written, type, Way.Result)) {
             c.type = type;
             c.reader = MethodSymbol {
                 decl: Method {

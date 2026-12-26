@@ -1,12 +1,83 @@
 // Ce qu'un programme échange avec une bibliothèque C, annoncé par un bloc « extern ». La traduction est dans c_externs.gp.
 import ast;
 import modules;
+import source;
 import type;
 
 // Où ce type est écrit.
 enum Way {
     Param, Result, Field,
     GivenParam, GivenResult,    // d'une fonction de Gallop donnée au C
+}
+
+// Un nombre entier dont on dit la taille, dans le bloc d'une bibliothèque : le nombre d'octets, négatif s'il a un signe. Partout ailleurs,
+// c'est un « int » ordinaire.
+method(int?) sizeOfWhole(name: string) {
+    return match (name) {
+        "int8" => -1; "int16" => -2; "int32" => -4; "int64" => 8; "uint8" => 1; "uint16" => 2; "uint32" => 4;
+        else => null;
+    };
+}
+
+// La taille écrite par ce type, s'il en dit une.
+method(int?) writtenSize(ref: TypeRef?) { return if (ref != null && ref.shape is Named(name, _)) sizeOfWhole(name) else null; }
+
+// Le type des éléments, dans int32[] ou int32[3].
+method(TypeRef?) elementRef(ref: TypeRef?) {
+    return if (ref == null) null else match (ref.shape) { List(element) => element; Fixed(element, _) => element; Brackets(element, _) => element; else => null; };
+}
+
+// Ce qui manque à un type écrit dans le bloc d'une bibliothèque.
+struct Unsized {
+    span: Span;
+    message: string;
+}
+
+// Une bibliothèque compilée ne dit pas la taille de ses nombres. Ceux qu'on lui donne passent toujours ; ceux qui viennent d'elle, et ceux
+// d'un tableau ou d'une struct, seraient mal lus.
+method(Unsized?) findUnsized(ref: TypeRef, way: Way) {
+    match (ref.shape) {
+        Named(name, _) => {
+            if (way == Way.Param || way == Way.GivenResult) { return null; }
+            if (name == "int") {
+                return Unsized { span: ref.span, message: "dites la taille de ce nombre, que la bibliothèque n'indique pas : int32, le plus courant, uint32 "
+                    + "s'il n'est jamais négatif, int64..." };
+            }
+            if (name == "char") {
+                return Unsized { span: ref.span, message: "une bibliothèque range un caractère dans un nombre : dites sa taille, comme uint8 ou uint32 ; "
+                    + "char(n) en fait ensuite un caractère" };
+            }
+            return null;
+        }
+        List(element) => return findUnsized(element, Way.Field);
+        Fixed(element, _) => return findUnsized(element, Way.Field);
+        Brackets(element, _) => return findUnsized(element, Way.Field);
+        Function(params, result) => {
+            for (let p in params) { if (let found = findUnsized(p, Way.GivenParam)) { return found; } }
+            return findUnsized(result, Way.GivenResult);
+        }
+        else => return null;
+    }
+}
+
+// La struct que contient ce type, s'il y en a une.
+private method(TypeSymbol?) structIn(type: Type) {
+    return match (type.shape) {
+        Struct => type.symbol;
+        Nullable(base) => structIn(base);
+        List(element) => structIn(element);
+        Fixed(element, _) => structIn(element);
+        Function(params, result) => (params + [result]).map(structIn).find(s => s != null);
+        else => null;
+    };
+}
+
+// Une struct d'un fichier .h n'a pas de forme connue de Gallop, et celle d'une bibliothèque n'est pas connue du compilateur C.
+method(string?) obstacleBetween(type: Type, block: Extern) {
+    let header = structIn(type)?.decl?.header;
+    if (header == null || header.isShared() == block.isShared()) { return null; }
+    return if (block.isShared()) "seul le compilateur C sait comment elle est rangée, d'après « ${header.file.text} » ; décrivez-la aussi dans ce bloc"
+        else "elle est décrite pour la bibliothèque « ${header.file.text} » ; annoncez-la aussi dans ce bloc";
 }
 
 // Pourquoi une valeur de ce type ne peut pas passer par là ; null si rien ne l'empêche.
@@ -36,9 +107,11 @@ method(string?) obstacleForC(type: Type, way: Way) {
         }
         List(element) => {
             if (!isParam) { return "le C ne dit pas combien un tableau a d'éléments ; donnez-lui plutôt un tableau à remplir"; }
+            if (element.shape is Foreign) { return "écrivez « ${typeName(element)}?[] » : le C peut y mettre une adresse nulle"; }
+            let isObject = isNullable(element) && underlying(element).shape is Foreign;
             let isKnown = isStruct(element) && obstacleForC(element, way) == null;
-            return if (isPlain(element) || isKnown) null
-                else "seul un tableau de nombres, de « bool », de « char » ou de struct du C a la même forme en C";
+            return if (isPlain(element) || isObject || isKnown) null
+                else "seul un tableau de nombres, de « bool », de « char », d'objets du C ou de struct du C a la même forme en C";
         }
         Fixed(element, _) => {
             if (way != Way.Field) { return "écrivez « ${typeName(element)}[] » : le C reçoit l'adresse des éléments"; }
@@ -69,6 +142,12 @@ method(string) shortPath(path: string) {
     return parts.join("/");
 }
 
+test "connaît la taille des nombres" {
+    check(sizeOfWhole("int32") == -4);
+    check(sizeOfWhole("uint8") == 1);
+    check(sizeOfWhole("int") == null);
+}
+
 test "raccourcit le chemin d'un fichier C" {
     check(shortPath("pont.c") == "pont.c");
     check(shortPath("./outils/../pont.c") == "pont.c");
@@ -81,6 +160,10 @@ method(string[]) linkOptions(modules: Module[]) {
     let options = ["-lm"];
     for (let m in modules) {
         for (let e in m.tree.externs) {
+            if (e.isShared()) {         // chargée quand le programme démarre
+                if (!options.contains("-ldl")) { options.push("-ldl"); }
+                continue;
+            }
             let added = e.libraries.map(l => "-l" + l.text);
             if (e.path != null) { added.push("-iquote."); }
             for (let option in added) { if (!options.contains(option)) { options.push(option); } }

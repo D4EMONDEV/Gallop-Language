@@ -134,13 +134,19 @@ class Writer {
         throw NotYet { what: what, where: gen.asked };
     }
 
+    private method(string) whyHeader(target: MethodSymbol) {
+        let file = target.decl.header!.file.text;
+        return if (file.endsWith(".c")) "« ${target.name()} », écrite en C dans « ${file} »"
+            else "« ${target.name()} », d'après le fichier « ${file} » ; nommez plutôt sa bibliothèque, comme extern \"libz.so.1\"";
+    }
+
     // Une méthode écrite en C : dans le programme, ou dans la bibliothèque de Gallop.
     private method(Got) refuseExtern(span: Span, target: MethodSymbol) {
         return refuse(span, match (target.decl.header!.file.text) {
             "gallop_task.h" => "les tâches";
             "gallop_net.h" => "le réseau";
             "gallop_draw.h", "gallop_win.h" => "les dessins et les fenêtres";
-            else => "l'appel d'une bibliothèque C, comme « ${target.name()} »";
+            else => whyHeader(target);
         });
     }
 
@@ -925,7 +931,7 @@ class Writer {
     // --- Constantes ---
 
     method(Got) writeConstant(c: ConstantSymbol) {
-        if (let reader = c.reader) { return refuse(c.decl.name.span, "les constantes d'un bloc « extern »"); }
+        if (let reader = c.reader) { return if (reader.decl.header!.isShared()) callForeign(reader, []) else refuse(c.decl.name.span, whyHeader(reader)); }
         if (sizeOfRow(c.type) != null) { return Got { at: Spot { base: blockBase(gen.constant(c)) } }; }
         return write(c.value!, true);
     }
@@ -1096,8 +1102,8 @@ class Writer {
 
     method(Got) writeCall(v: Value, receiver: Value?, target: MethodSymbol, args: Value[]) {
         if (gen.isMachine(target)) { return Builtins { w: this }.writeMachine(v, target, args); }
-        if (target.decl.header != null) { return refuseExtern(v.span, target); }
         follow(v.span);
+        if (let header = target.decl.header) { return if (header.isShared()) callForeign(target, args) else refuseExtern(v.span, target); }
         if (receiver != null && target.changedAt != null) { return writeChange(v, receiver, target, args); }
         let given: int[] = [];
         var function = NONE;
@@ -1113,6 +1119,20 @@ class Writer {
         // Une erreur lancée par ce que le langage fournit montre la ligne du programme qui s'en sert.
         if (target.module.isLibrary && target.risk.isReal && !file.isLibrary) { r.store(gen.site(), where(v.span)); }
         return finishCall(v.type, target.risk, given, (to, all) => r.call(to, function, all));
+    }
+
+    // Une fonction ou une variable d'une bibliothèque déjà compilée : voir m_foreign.gp.
+    private method(Got) callForeign(target: MethodSymbol, args: Value[]) {
+        let given: int[] = [];
+        for (let i, a in args) {
+            if (!isFunction(target.params[i])) { given.push(this.given(write(a, false), a.type)); continue; }
+            let bare = bareOf(a);
+            let l = lambdaOf(bare);
+            if (l == null) { given.push(r.number(0)); continue; }
+            gen.lambda(l, bare, this);
+            given.push(r.function(gen.callback(gen.lambdaCode(l), target, i, "${file.path}:${file.places.row(bare.span) + 1}")));
+        }
+        return finishCall(target.result, target.risk, given, (to, all) => r.call(to, gen.foreign(target), all));
     }
 
     // Écrit l'appel, et range son résultat s'il en a un. Une grande valeur est rangée là où l'appelant le demande.
@@ -1294,7 +1314,6 @@ class Writer {
                 r.place(end);
             });
             Value(value) => present(() => {
-                if (readerOf(value) != null) { refuse(p.span, "les constantes d'un bloc « extern »"); }
                 let x = content(type, got);
                 branchProof(Proof { a: writeEqual(base, x, write(value, true)) }, label, true);
             });

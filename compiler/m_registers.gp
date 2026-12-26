@@ -28,13 +28,13 @@ private class Zone {
     var after: int[] = [];      // et à la fin
 }
 
-method(bool) hasList(s: Step) { return s is Call || s is CallAt || s is System; }
+method(bool) hasList(s: Step) { return s is Call || s is CallAt || s is CallC || s is System; }
 private method(bool) readsThird(s: Step) { return s is Store || s is MoveBytes || s is FillBytes; }
 
 // Ce que l'on peut retirer si le résultat ne sert pas.
 private method(bool) isPure(s: Step) {
     return match (s) {
-        Call, CallAt, System, Store, StoreNumber, AddNumber, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop => false;
+        Call, CallAt, CallC, System, Store, StoreNumber, AddNumber, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop => false;
         else => true;
     };
 }
@@ -194,10 +194,11 @@ class Allocator {
                 // Un nombre donné à une fonction s'écrit directement à sa place : il ne lui faut pas de registre.
                 if (hasList(x.step)) { for (let v in r.lists[x.c]) { if (r.numbers[v] == null) { read(v, at, z.weight); } } }
                 if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
-                if (x.step is Call || x.step is CallAt) {
+                if (x.step is Call || x.step is CallAt || x.step is CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
                     var wholes = 0; var reals = 0;
-                    for (let v in r.lists[x.c]) {
+                    let all = r.lists[x.c];
+                    for (let v in if (x.step is CallC) all.slice(0, all.length - x.scale) else all) {
                         if (r.reals[v]) { if (reals < 8) { wishes[v] = reals; } reals++; }
                         else { if (wholes < 6) { wishes[v] = GIVEN[wholes]; } wholes++; }
                     }
@@ -207,11 +208,12 @@ class Allocator {
             forEach(z.before, v => { if (until[v] >= 0) { occupy(v, z.first * 3); } });
         }
         var wholes = 0; var reals = 0;
-        for (let p in r.params) {
+        for (let k, p in r.params) {
             let rank = ranks[p];
             let isShared = rank >= 0 && zones[0].before.length > 0 && (zones[0].before[rank >> 6] >> (rank & 63) & 1) == 1;
             arrives.push(isShared || until[p] >= 0);
             if (until[p] >= 0) { occupy(p, 0); }        // lu dans la première zone seulement
+            if (k >= r.params.length - r.stacked) { continue; }
             if (r.reals[p]) { if (reals < 8 && wishes[p] < 0) { wishes[p] = reals; } reals++; }
             else { if (wholes < 6 && wishes[p] < 0) { wishes[p] = GIVEN[wholes]; } wholes++; }
         }
@@ -259,7 +261,7 @@ class Allocator {
             if (dead[i]) { continue; }
             let x = r.code[i];
             match (x.step) {
-                Call, CallAt => {
+                Call, CallAt, CallC => {
                     for (let q in WHOLES) { if (!KEPT.contains(q)) { mark(q, i * 3 + 1); } }
                     for (let q in REALS) { mark(16 + q, i * 3 + 1); }
                 }

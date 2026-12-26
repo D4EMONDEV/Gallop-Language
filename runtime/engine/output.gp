@@ -14,6 +14,7 @@ private method(bool) writeBytesTo(file: int, from: int, count: int) {
 }
 
 private method flushOutput() {
+    if (Engine.libc != 0) { flushC(); return; }
     let count = Engine.outputLength;
     Engine.outputLength = 0;
     if (count > 0) { writeBytesTo(1, Engine.output, count); }
@@ -21,6 +22,7 @@ private method flushOutput() {
 
 private method printBytes(from: int, count: int) {
     if (isTesting() && count > 0) { Engine.isLineOpen = peek1(from + count - 1) != 10; }
+    if (Engine.libc != 0) { printWithC(from, count); return; }
     if (Engine.output == 0) {
         Engine.output = mapPages(OUTPUT_ROOM);
         Engine.isTerminal = system(16, 1, 0x5401, room() + SCRATCH) == 0;

@@ -1,4 +1,5 @@
 // L'arbre syntaxique d'un fichier, construit par parser.gp.
+import shared;
 import source;
 
 // Un nom écrit dans le programme, et l'endroit où il l'est.
@@ -284,11 +285,19 @@ class TypeDecl {
 
 // extern "zlib.h" link "z" { ... } : ce que le programme utilise d'un fichier C. Les déclarations du bloc se rangent avec les
 // autres, et le désignent par leur `header`.
+// extern "libz.so.1" { ... } : d'une bibliothèque déjà compilée, sans passer par son fichier .h.
 class Extern {
-    let file: Name;             // zlib.h
+    let file: Name;             // zlib.h, ou libz.so.1
     let libraries: Name[] = [];
     var path: string? = null;   // si ce fichier est à côté du programme ; null si le système le fournit. Voir modules.gp
     var text: string? = null;   // ce qu'il contient, si c'est le langage qui le fournit
+    var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
+
+    method(bool) isShared() { return isSharedName(file.text); }
+}
+
+method(bool) isSharedName(name: string) {
+    return (name.endsWith(".so") || name.contains(".so.")) && !name.endsWith(".h") && !name.endsWith(".c");
 }
 
 class Program {

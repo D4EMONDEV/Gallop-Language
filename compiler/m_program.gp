@@ -6,6 +6,7 @@
 import declarations;
 import display;
 import m_elf;
+import m_foreign;
 import m_ir;
 import m_json;
 import m_layout;
@@ -17,6 +18,7 @@ import m_writer;
 import m_x64;
 import c_program;
 import c_risks;
+import externs;
 import ownership;
 import source;
 import type;
@@ -81,6 +83,8 @@ class Generator {
     private let statics: int[ConstantSymbol] = [];
     private let engineStatics: ConstantSymbol[string] = [];
     private let described: int[] = [];          // les descriptions des types dont on compte les objets
+    private let shared: MethodSymbol[];         // les fonctions et les variables des bibliothèques déjà compilées
+    private let hasLibraries: bool;
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
     constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool) {
@@ -99,6 +103,8 @@ class Generator {
         applied = risks.applied;
         texts = risks.texts;
         for (let i, c in classes) { classNumbers[c] = i + 1; }
+        shared = typed.foreign.filter(m => m.decl.header!.isShared());
+        hasLibraries = program.modules.any(m => m.tree.externs.any(e => e.isShared()));
         for (let t in typed.types) {
             types[t.symbol] = t;
             for (let m in t.constructors + t.methods) { bodies[m.symbol] = m; }
@@ -130,9 +136,13 @@ class Generator {
             while (tasks.length > 0) { translate(tasks.pop()); }
         }
         starts[ENTRY] = machine.code.length;
+        if (hasLibraries) {
+            writeEntry();
+            return executable(machine, starts, blocks, ENTRY, linked(NEEDED.copy(), ["libc.so.6", "libdl.so.2"], neededBlock(), b => add(b)));
+        }
         machine.raw([0x48, 0x89, 0xE7, 0x48, 0x83, 0xE4, 0xF0]);        // rdi = rsp, puis rsp devient un multiple de 16
         machine.call(START);
-        return executable(machine, starts, blocks, ENTRY);
+        return executable(machine, starts, blocks, ENTRY, null);
     }
 
     private method translate(task: Task) {
@@ -353,6 +363,74 @@ class Generator {
 
     private method(int) startOf(c: ConstantSymbol) {
         return function("départ ${staticBlock(c)}", "départ de ${c.label()}", r => writeValue(r, c.module.rank, c.type, c.value!));
+    }
+
+    // --- Bibliothèques déjà compilées : voir m_foreign.gp ---
+
+    private method(ForeignCode) foreignCode(r: Routine, rank: int) { return ForeignCode { w: writer(r, rank) }; }
+
+    // La fonction de Gallop qui appelle celle-ci, ou qui lit cette variable.
+    method(int) foreign(m: MethodSymbol) { return function("C ${numberOf(m)}", "${m.name()} en C", r => foreignCode(r, m.module.rank).writeForeign(m)); }
+
+    // Où est rangée l'adresse que lui donne la bibliothèque.
+    method(Spot) linkOf(m: MethodSymbol) {
+        return Spot { base: blockBase(blockOf("liens", () => add(DataBlock { empty: shared.length * 8 }))), offset: shared.indexOf(m)! * 8 };
+    }
+
+    method(int) structToC(s: TypeSymbol) {
+        return function("vers le C ${s.type.id}", "${s.name()} vers le C", r => foreignCode(r, s.module.rank).writeStructToC(s));
+    }
+    method(int) structFromC(s: TypeSymbol) {
+        return function("depuis le C ${s.type.id}", "${s.name()} depuis le C", r => foreignCode(r, s.module.rank).writeStructFromC(s));
+    }
+
+    // La fonction donnée au C pour ce paramètre, à la place de `code`.
+    method(int) callback(code: int, target: MethodSymbol, i: int, where: string) {
+        let type = underlying(target.params[i]);
+        let ref = target.decl.params[i].type!;
+        return function("rappel ${code} ${numberOf(target)} ${i}", "fonction donnée à ${target.name()}", r => foreignCode(r, 0).writeCallback(code, type, ref, where));
+    }
+
+    private method(int) neededBlock() {
+        return blockOf("bibliothèque du C", () => {
+            let block = DataBlock { };
+            fill(block, NEEDED.length * 8, 0);
+            return add(block);
+        });
+    }
+
+    // Charge les bibliothèques, avant quoi que ce soit d'autre.
+    private method writeLibraries(r: Routine) {
+        if (!hasLibraries) { return; }
+        writer(r, 0).run("openLibraries", [writer(r, 0).block(neededBlock())]);
+        for (let m in program.modules) {
+            let w = writer(r, m.rank);
+            for (let e in m.tree.externs) {
+                if (!e.isShared()) { continue; }
+                let name = w.literal(e.file.text);
+                let library = w.engine("loadLibrary", [name, w.where(e.file.span)]);
+                for (let f in shared) {
+                    if (f.decl.header! != e) { continue; }
+                    r.store(linkOf(f), w.engine("findSymbol", [library, name, w.literal(f.name()), w.where(f.decl.name.span)]));
+                }
+            }
+        }
+    }
+
+    // Le début d'un programme lancé par ld.so. Comme le font ceux du compilateur C, il laisse la bibliothèque du C se préparer ; c'est elle qui
+    // appelle ensuite la suite, avec le nombre d'arguments dans rdi et leur liste dans rsi, à 8 octets de ce que Linux a donné.
+    private method writeEntry() {
+        let m = machine;
+        m.raw([0x31, 0xED, 0x49, 0x89, 0xD1, 0x5E, 0x48, 0x89, 0xE2]);  // rbp = 0, r9 = rdx, rsi = le nombre d'arguments, rdx = leur liste
+        m.raw([0x48, 0x83, 0xE4, 0xF0, 0x50, 0x54]);                    // la pile devient un multiple de 16, et son adresse est le septième argument
+        m.raw([0x45, 0x31, 0xC0, 0x31, 0xC9]);                          // r8 = 0, rcx = 0 : rien à lancer avant ni après
+        m.raw([0x48, 0x8D, 0x3D, 8, 0, 0, 0]);                          // rdi = la suite, 8 octets après cette instruction
+        m.raw([0xFF, 0x14, 0x25]);                                      // appelle __libc_start_main
+        m.holes.push(Hole { at: m.code.length, block: neededBlock(), offset: (NEEDED.length - 1) * 8 });
+        m.four(0);
+        m.byte(0xF4);
+        m.raw([0x48, 0x8D, 0x7E, 0xF8, 0x48, 0x83, 0xEC, 8]);           // rdi = rsi - 8, et rsp redevient un multiple de 16
+        m.call(START);
     }
 
     // --- Champs « static » ---
@@ -718,6 +796,7 @@ class Generator {
         let main = program.main!;
         let w = writer(r, main.module.rank);
         w.run("begin", [receive(w, program.types.intType, false).r]);
+        writeLibraries(r);
         let used = writeStarts(w);
         let args: int[] = [];
         if (main.params.length > 0) { args.push(w.engine("programArgs", [w.typeBlock(main.params[0])])); }
@@ -748,6 +827,7 @@ class Generator {
     private method writeTests(r: Routine) {
         let w = writer(r, 0);
         w.run("begin", [receive(w, program.types.intType, false).r]);
+        writeLibraries(r);
         let isSingle = typed.tests.all(t => t.symbol.module.rank == 0);
         let table = blockOf("tests", () => add(DataBlock { }));
         let block = blocks[table];

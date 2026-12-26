@@ -157,9 +157,11 @@ Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
 | Erreur que rien n'attrape | arrêt du programme, avec son contenu et la ligne du `throw` |
 | Fautes du programme (division par zéro, indice hors limites, `!` sur `null`) | elles ne s'attrapent pas : arrêt, comme avant |
 | Appeler du C | `extern "zlib.h" { method(string) zlibVersion(); }` : le nom du fichier, puis ce que l'on en utilise |
+| Bibliothèque déjà installée, sans compilateur C | `extern "libz.so.1" { method(uint32) crc32(...); }` : son nom à elle, et la taille des nombres qu'elle renvoie |
+| Si elle manque sur l'ordinateur | arrêt dès le départ, avec son nom |
 | Bibliothèque à ajouter | dans le fichier aussi : `extern "zlib.h" link "z" { ... }` |
 | Objet que le C donne par son adresse | un type par objet : `class SDL_Window;`, que le programme rend lui-même au C |
-| Constante du C | `let Z_BEST_SPEED: int;` |
+| Constante du C | `let Z_BEST_SPEED: int;` ; pour une bibliothèque nommée, `let Z_BEST_SPEED = 1;` à côté du bloc |
 | Son propre code C | `extern "pont.c" { ... }`, un fichier à côté du `.gp` |
 | Struct du C | `struct SDL_FRect { x: float; y: float; }`, qui se crée, se lit et se passe comme les autres |
 | Donner une fonction au C | permis ; une erreur lancée dedans ne peut pas traverser le C |
@@ -1272,6 +1274,17 @@ SoldeInsuffisant { manque: 5 }
 
 ## Appeler du C
 
+Il y a deux façons de se servir d'une bibliothèque écrite en C :
+
+| | `extern "libz.so.1" { ... }` | `extern "zlib.h" link "z" { ... }` |
+|---|---|---|
+| ce que l'on nomme | la [bibliothèque elle-même](#nommer-la-bibliothèque), déjà installée | son fichier `.h` |
+| pour construire le programme | rien de plus ; avec `--native`, pas même un compilateur C | un compilateur C, et les fichiers de développement |
+| la taille des nombres | à écrire : `uint32` | connue du compilateur C |
+| les constantes | à recopier, à côté du bloc | annoncées dans le bloc |
+
+La première convient à une bibliothèque que l'on trouve partout. Ce qui suit vaut pour les deux, sauf là où c'est dit.
+
 ```
 extern "zlib.h" link "z" {
     let Z_BEST_SPEED: int;
@@ -1285,8 +1298,7 @@ method main() {
 ```
 
 Un bloc `extern` nomme un fichier `.h`, puis annonce ce que le programme en utilise. Le reste du programme s'en sert comme de n'importe quelle
-méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois plusieurs : `link "a", "b"`. Exemple complet :
-[compresse.gp](../examples/compresse.gp).
+méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois plusieurs : `link "a", "b"`.
 
 - Le fichier est cherché à côté du `.gp`, puis parmi ceux du système.
 - `extern "pont.c" { ... }` ajoute au programme un fichier C que l'on écrit soi-même. Il s'inclut dans le programme : ses fonctions peuvent
@@ -1295,6 +1307,54 @@ méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois p
 - Une macro s'annonce comme une fonction. Le même nom peut s'annoncer plusieurs fois avec des types différents.
 - Le compilateur C vérifie les annonces : un nom qui n'existe pas, un mauvais nombre d'arguments ou un type qui ne va pas donnent une erreur à la
   ligne de l'annonce. Cela se voit avec `gallop build` ou `gallop run` ; `gallop check` et l'éditeur ne lisent pas le C.
+
+### Nommer la bibliothèque
+
+```
+let Z_BEST_SPEED = 1;                  // la bibliothèque ne contient pas ses constantes
+
+extern "libz.so.1" {
+    method(string) zlibVersion();
+    method(uint32) crc32(debut: int, texte: string, taille: int);
+    method(int32) compress2(vers: uint8[], place: int64[], octets: uint8[], taille: int, niveau: int);
+}
+```
+
+Le nom est celui du fichier, sans dossier : `ls /usr/lib/x86_64-linux-gnu` les montre sur Ubuntu et Debian. Il faut écrire son numéro, comme `.so.1` : sans lui, le fichier
+n'existe souvent que sur les ordinateurs où l'on programme. Exemple complet : [compresse.gp](../examples/compresse.gp).
+
+**La taille des nombres.** Une bibliothèque installée ne dit pas si `crc32` renvoie un nombre de 32 ou de 64 bits, et se tromper donnerait un résultat faux sans prévenir. Elle s'écrit
+donc, d'après la documentation de la bibliothèque :
+
+| En C | Dans le bloc |
+|---|---|
+| `int`, `int32_t`, un `enum` | `int32` |
+| `unsigned int`, `uint32_t` | `uint32` |
+| `long`, `size_t`, `int64_t` | `int64` |
+| `short`, `unsigned short` | `int16`, `uint16` |
+| `signed char`, `unsigned char` | `int8`, `uint8` |
+
+- Ces mots n'existent que dans le bloc d'une bibliothèque. Pour le reste du programme, ce sont des `int` comme les autres.
+- Un caractère du C n'est qu'un nombre : il s'annonce `uint8`, ou `uint32` pour un `wchar_t`, et `char(n)` en fait un caractère de Gallop.
+- La taille est exigée pour ce que la bibliothèque renvoie ou range en mémoire : résultats, champs, tableaux, variables. `int` y est refusé, avec une explication. Pour un simple
+  paramètre, `int` suffit. Un `unsigned long` s'écrit `int64` : au-delà de 9 223 372 036 854 775 807, il paraît négatif.
+- Un nombre qui n'entre pas dans la taille annoncée arrête le programme, au lieu d'être coupé : `« crc32 » : 300 n'entre pas dans un « uint8 »`.
+- `uint8[]` est un tableau d'octets : la bibliothèque en reçoit une copie à la bonne taille, et ce qu'elle y change revient dans le tableau après l'appel.
+
+**Les vérifications.** `gallop check` et l'éditeur lisent la liste des noms de la bibliothèque : un nom qui n'y est pas est une erreur. Les types, eux, ne sont vérifiés par personne : une
+bibliothèque ne contient que des noms. Si elle n'est pas installée sur l'ordinateur où l'on construit, un avertissement le dit, et le programme se construit quand même.
+
+**Au départ du programme.** Toutes les bibliothèques annoncées sont chargées avant la première ligne de `main`. S'il en manque une, le programme s'arrête aussitôt :
+`la bibliothèque « libz.so.1 » n'est pas installée sur cet ordinateur`.
+
+**Les struct** contiennent tous les champs de la bibliothèque, dans son ordre, avec leur taille : personne d'autre ne sait comment elle est rangée. Un `char nom[32]` y est un
+`uint8[32]`. Une struct annoncée pour une bibliothèque ne peut pas être donnée à une fonction annoncée avec un `.h`, ni l'inverse.
+
+**Limites.**
+
+- Une bibliothèque ne contient ni les constantes, ni les macros de son `.h`. Une variable se lit (`let optind: int32;`), mais ne se change pas.
+- Les noms déjà pris par Gallop, comme `printf` ou `round`, ne peuvent pas être annoncés.
+- Le programme dépend alors de la bibliothèque C du système, `libc.so.6`. Il ne se lance donc pas sur Alpine Linux, qui en a une autre.
 
 ### Ce qui passe entre Gallop et le C
 
@@ -1309,6 +1369,7 @@ méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois p
 | une struct du C | la struct elle-même |
 | `X?`, pour une struct du C | son adresse, ou `NULL` |
 | `X[]`, pour une struct du C | l'adresse du premier élément |
+| `X?[]`, pour une `class X;` | `X **` : le C y range des objets |
 | une fonction | l'adresse d'une fonction |
 
 - **Textes.** Le C reçoit le texte pendant l'appel seulement : il ne doit ni le garder, ni le modifier. Un texte que le C renvoie est copié, puis laissé
@@ -1336,6 +1397,22 @@ class Journal {
 
 Gallop ne libère jamais un objet du C : c'est au programme d'appeler la bonne fonction, une seule fois. Le plus sûr est de le ranger dans une classe, et
 de le rendre dans son `destructor`. Un tel objet se compare avec `==` (même adresse), mais ne s'affiche pas et ne se crée pas avec des accolades.
+
+Beaucoup de bibliothèques ne renvoient pas l'objet : elles le rangent dans une case qu'on leur donne. C'est un tableau d'un élément, vide au départ :
+
+```
+extern "libsqlite3.so.0" {
+    class sqlite3;
+    method(int32) sqlite3_open(chemin: string, vers: sqlite3?[]);
+    method(int32) sqlite3_close(base: sqlite3);
+}
+
+method main() {
+    let vers: sqlite3?[] = [null];
+    if (sqlite3_open("scores.db", vers) == 0) { println("ouverte"); }
+    sqlite3_close(vers[0]!);
+}
+```
 
 Le nom doit être celui d'un type C utilisable seul. Pour `struct tm`, un `typedef struct tm Tm;` dans un `.c` suffit.
 
@@ -1372,7 +1449,7 @@ method main() {
 - Le C ne garde que l'adresse de la fonction. Elle ne peut donc utiliser ni les variables qui l'entourent, ni `this` : on écrit sur place une fonction qui
   n'en utilise pas, ou le nom d'une méthode. Pour garder une valeur entre deux appels, il y a les `static var`.
 - Côté C, un `int` est un `int64_t`, un `char` un `uint32_t`, et un texte un `const char *`. Si la bibliothèque attend une autre forme, comme `qsort`, quelques lignes
-  dans un `.c` font le lien.
+  dans un `.c` font le lien. Avec le nom d'une bibliothèque, aucun `.c` : les tailles s'écrivent aussi dans le type de la fonction, `(int32, Point?) => int32`.
 - Une exception qui sortirait de la fonction arrête le programme. Il faut l'attraper à l'intérieur.
 - Le C ne doit pas appeler la fonction depuis un autre thread.
 
@@ -3146,8 +3223,8 @@ Les étapes, dans l'ordre :
 4. Rendre ce code rapide.
 5. Retirer le C, une fois que les mêmes tests passent des deux façons.
 
-Les blocs `extern` nommeront alors la bibliothèque elle-même : `extern "libz.so.1" { method(string) zlibVersion(); }` marchera sans compilateur C. Un `.h` ou un
-`.c` restera possible, et seuls les programmes qui en contiennent auront besoin d'un compilateur C. **Ce n'est pas encore fait.**
+Un bloc `extern` peut déjà [nommer la bibliothèque elle-même](#nommer-la-bibliothèque) : `extern "libz.so.1" { method(string) zlibVersion(); }` marche sans compilateur C. Un `.h` ou
+un `.c` reste possible, et seuls les programmes qui en contiennent auront besoin d'un compilateur C.
 
 ### Essayer le code machine
 
@@ -3161,9 +3238,12 @@ $ gallop test --native jeu.gp
 
 - Le programme fait exactement la même chose que d'habitude, messages d'erreur, numéros de ligne et code de fin compris. L'exécutable n'a besoin de rien d'autre
   que Linux, sur un processeur x86-64 : 2 ko pour « Bonjour ». `gallop run --native` marche donc sur un ordinateur où aucun compilateur C n'est installé.
+- S'il se sert d'une bibliothèque, il en a besoin sur l'ordinateur où il se lance. Le même exécutable a marché sur Ubuntu 16.04 comme sur 26.04, et un appel ne coûte pas
+  plus cher que par le C : deux milliardièmes de seconde.
 - Il se construit en deux centièmes de seconde, au lieu de deux ou trois dixièmes.
 - Ce qui n'est pas encore possible est refusé, avec la ligne du programme qui s'en sert :
-  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du réseau, des dessins, des fenêtres et des blocs `extern`.
+  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du réseau, des dessins et des fenêtres. Un bloc `extern` doit nommer une
+  bibliothèque, comme `extern "libz.so.1"` : un `.h` ou un `.c` demande un compilateur C.
   `--debug` ne va pas non plus avec cette option.
 - C'est avec `gallop test` que la différence se voit le plus : les 130 tests du compilateur prennent 1,2 seconde, au lieu de 24. Presque tout ce temps se passait
   dans le compilateur C.
@@ -3191,6 +3271,7 @@ $ gallop test --native jeu.gp
 | Étape | Fichiers | Rôle |
 |---|---|---|
 | instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent du même arbre vérifié que le C, et des mêmes règles de propriété des objets, [ownership.gp](../compiler/ownership.gp) |
+| bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp) | donne et reprend les valeurs comme le font les fonctions du C sur ce processeur |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
 | code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
 | exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
@@ -3203,6 +3284,8 @@ vont dans son exécutable.
   [tests/pas-encore.txt](../tests/pas-encore.txt) donne ceux qui doivent être refusés, et pourquoi. Le compilateur, construit en code machine par lui-même, doit se
   reproduire à l'octet près, et écrire le même C que l'autre. Ses propres tests se lancent aussi ainsi, et des textes JSON tirés au hasard sont comparés à ce qu'en
   dit Python.
+- [tests/hasard_bibliotheques.py](../tests/hasard_bibliotheques.py) fabrique de petites bibliothèques en C, avec des fonctions et des struct tirées au hasard, et les appelle depuis
+  Gallop : chaque côté doit voir exactement ce que l'autre lui a donné.
 - [m_random.gp](../compiler/m_random.gp) éprouve les trois dernières étapes seules : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres.
 - [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place

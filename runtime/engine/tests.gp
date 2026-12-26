@@ -46,7 +46,7 @@ private method(int) runTests(tests: int, count: int, run: int) {
             println(sharedText(file));
         }
         flushOutput();                  // sinon, le test l'afficherait aussi
-        let child = system(57, 0, 0, 0);
+        let child = if (Engine.libc != 0) callLibc(C_FORK, 0, 0, 0, 0) << 32 >> 32 else system(57, 0, 0, 0);
         if (child < 0) { panic("impossible de lancer un test : trop de programmes en cours ?", null); }
         if (child == 0) {
             Engine.test = test;

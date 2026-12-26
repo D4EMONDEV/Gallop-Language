@@ -793,7 +793,8 @@ class Writer {
         }
         for (let i, a in args) {
             let isGiven = target.decl.header != null && isFunction(target.params[i]);
-            texts.push(if (isGiven) giveFunction(bareOf(a), target.params[i]) else write(a, false).text);
+            texts.push(if (isGiven) giveFunction(bareOf(a), target.params[i], if (target.decl.header!.isShared()) target.decl.params[i].type else null)
+                else write(a, false).text);
         }
         // Une erreur lancée par ce que le langage fournit montre la ligne du programme qui s'en sert.
         let isRisky = target.module.isLibrary && (target.risk.isReal || hasTasks) || hasTasks && target.params.any(p => holdsAddress(p));
@@ -802,11 +803,11 @@ class Writer {
     }
 
     // Une fonction donnée au C, qui en reçoit l'adresse : voir c_externs.gp.
-    method(string) giveFunction(v: Value, type: Type) {
+    method(string) giveFunction(v: Value, type: Type, ref: TypeRef?) {
         let l = lambdaOf(v);
         if (l == null) { return "NULL"; }
         write(v, false);
-        callbacks.push(Callback { code: names.lambda(l) + "_code", type: underlying(type), where: where(v.span) });
+        callbacks.push(Callback { code: names.lambda(l) + "_code", type: underlying(type), ref: ref, where: where(v.span) });
         lambdaTypes.write("static gp_c_function gp_callback_${callbacks.length}(void);");
         return "gp_callback_${callbacks.length}()";
     }

@@ -323,9 +323,8 @@ private class Server {
 
     method(Json) hover(d: Document, offset: int) {
         let a = ready(d);
-        let thing = findThing(a, offset);
-        if (thing == null) { return Json.Null; }
-        let description = describeThing(a, thing);
+        let description = describeAt(a, offset);
+        if (description == null) { return Json.Null; }
         let fields: Json[string] = ["contents": markdown(description.code, description.text)];
         let i = a.nameAt(offset);
         if (i != null) { fields["range"] = d.positions.range(a.tokens[i].span()); }

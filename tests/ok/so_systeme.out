@@ -1,0 +1,34 @@
+0
+true
+0
+Gallop ! Gallop ! Gallop ! Gallop !
+-3
+891568578 true
+Division { quotient: -3, reste: -2 }
+Quotient { quotient: -1285714285, reste: -5 }
+5.0 5.0
+Complexe { re: 0.0, im: 2.0 }
+Petit { re: 0.0, im: 2.0 }
+0.75 [6]
+10.0
+true A
+[-8, 0, 2, 3, 5, 100] true
+Mot { texte: "chat!", n: 4 }
+Mot { texte: "chien!", n: 5 }
+Mot { texte: "ours!", n: 4 }
+Mot { texte: "zèbre!", n: 5 }
+Mot { texte: "âne!", n: 3 }
+[]
+3.14 ok 5000000000
+1798286581
+6 359 GMT
+Sat Dec 26 12:03:01 2026
+1 rien true un
+0
+true
+0 true
+avant, pendant
+après
+un autre programme
+encore après
+tout est fini : 0

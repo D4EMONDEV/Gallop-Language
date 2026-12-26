@@ -1,7 +1,7 @@
 // Le nom des fichiers et des bibliothèques d'un bloc « extern ».
 extern "<stdio.h>" { } //! le nom du fichier s'écrit seul : extern "stdio.h"
 extern "outils.gp" { } //! « extern » annonce un fichier C ; un fichier Gallop s'utilise avec « import »
-extern "stdio" { } //! le nom d'un fichier C se termine par « .h » ou « .c »
+extern "stdio" { } //! une bibliothèque se nomme comme « libz.so.1 », et un fichier C se termine par « .h » ou « .c »
 extern "a\"b.h" { } //! ce nom contient un caractère que le C ne permet pas ici
 extern "a${1}.h" { } //! un simple texte est attendu ici, sans ${...}
 extern stdio.h { } //! un bloc « extern » s'écrit extern "zlib.h" link "z" { ... }

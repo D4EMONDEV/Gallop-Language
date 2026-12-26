@@ -33,6 +33,7 @@ extern "machine.h" {
     private method(double) shortRealOf(bits: int);
     private method(int) callWith(code: int, a: int);                // appelle la fonction qui est à cette adresse
     private method(int) callWithTwo(code: int, a: int, b: int);
+    private method(int) callC(code: int, a: int, b: int, c: int, d: int);   // de même pour une fonction du C
     private method(int) textType();                                 // la description du type « string »
     private method(int) room();                                     // de la place qui ne sert qu'au moteur
     private method(bool) isCounting();                              // faut-il compter les objets, pour trouver les fuites ?
@@ -90,5 +91,6 @@ private class Engine {
     static var rest: double = 0.0;      // ce qu'un arrondi a laissé de côté
     static var angle: double = 0.0;
     static var rule: int = 0;           // ce que l'on lit de TZ
+    static var libc: int = 0;           // les adresses de quelques fonctions du C, si le programme se sert de bibliothèques : voir libraries.gp
     static var trouble: int = 0;        // pourquoi la dernière lecture de JSON a échoué : un texte, ou 0
 }

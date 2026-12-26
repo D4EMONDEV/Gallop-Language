@@ -13,6 +13,7 @@ import network_c;
 import parser;
 import project;
 import server;
+import shared;
 import source;
 import task_c;
 import tasks;
@@ -95,6 +96,15 @@ class Loader {
     // Un fichier C est d'abord cherché à côté de celui qui l'annonce. Sinon, un « .h » est fourni par le système ; un « .c »,
     // lui, fait partie du programme.
     method locate(m: Module, header: Extern) {
+        if (header.isShared()) {
+            if (header.file.text.contains("/")) { return; }      // déjà signalé
+            let place = findShared(header.file.text);
+            header.names = if (place != null) exportedBy(place) else null;
+            if (place == null) {
+                m.source.warning(header.file.span, "« ${header.file.text} » n'est pas installée sur cet ordinateur : ses noms ne sont pas vérifiés");
+            }
+            return;
+        }
         let path = folderOf(m.source.path) + header.file.text;
         if (fileExists(path)) { header.path = shortPath(path); }
         else if (path.endsWith(".c")) { m.source.error(header.file.span, readProblem(path)); }

@@ -453,7 +453,7 @@ method(int[]) translate(t: Trial) {
         al.run();
         Selector { m: m, r: r, al: al }.run();
     }
-    return executable(m, starts, blocks, FUNCTIONS);
+    return executable(m, starts, blocks, FUNCTIONS, null);
 }
 
 method(int) main(args: string[]) {

@@ -30,6 +30,7 @@ class Selector {
     method run() {
         var size = 0;
         for (let x in r.code) {     // les arguments qui n'ont pas trouvé de registre
+            if (x.step is CallC) { size = max(size, x.scale * 8); }
             if (!(x.step is Call || x.step is CallAt)) { continue; }
             var wholes = 0; var reals = 0;
             for (let v in r.lists[x.c]) { if (r.reals[v]) { reals++; } else { wholes++; } }
@@ -138,7 +139,7 @@ class Selector {
         for (let k, p in r.params) {    // d'abord ceux qui vont en mémoire
             let home = homeOf(p);
             let isReal = r.reals[p];
-            let from = if (isReal) (if (f < 8) f else -1) else if (w < 6) GIVEN[w] else -1;
+            let from = if (k >= r.params.length - r.stacked) -1 else if (isReal) (if (f < 8) f else -1) else if (w < 6) GIVEN[w] else -1;
             if (isReal) { f++; } else { w++; }
             if (from < 0) { stack += 8; }
             if (home == NOWHERE || !al.arrives[k]) { continue; }
@@ -157,13 +158,15 @@ class Selector {
     }
 
     // Met chaque argument là où l'attend la fonction appelée. `code` : le registre qui en contient l'adresse, ou NONE.
-    private method give(args: int[]) {
+    // `stacked` : combien des derniers vont sur la pile dans tous les cas.
+    private method give(args: int[], stacked: int) {
         let wholes: Transfer[] = []; let reals: Transfer[] = [];
         var stack = 0;
-        for (let v in args) {
+        for (let k, v in args) {
             let isReal = r.reals[v];
-            if (isReal && reals.length < 8) { reals.push(transfer(reals.length, v)); }
-            else if (!isReal && wholes.length < 6) { wholes.push(transfer(GIVEN[wholes.length], v)); }
+            let isStacked = k >= args.length - stacked;
+            if (isReal && !isStacked && reals.length < 8) { reals.push(transfer(reals.length, v)); }
+            else if (!isReal && !isStacked && wholes.length < 6) { wholes.push(transfer(GIVEN[wholes.length], v)); }
             else {
                 let place = Memory { base: RSP, offset: stack };
                 stack += 8;
@@ -271,12 +274,27 @@ class Selector {
             CountDown => { m.applyNumberTo(0x29, placeOf(x), 1, x.size); m.jumpIf(4, x.c); }
             Address => { let to = target(x.to, R11); m.address(to, placeOf(x)); keep(x.to, to); }
             Function => { let to = target(x.to, R11); m.function(to, x.n); keep(x.to, to); }
-            Call => { give(r.lists[x.c]); m.call(x.n); receiveResult(x); }
+            Call => { give(r.lists[x.c], 0); m.call(x.n); receiveResult(x); }
             CallAt => {
                 // r10 garde l'adresse pendant que les arguments prennent leur place.
                 m.move(R10, whole(x.a, R10));
-                give(r.lists[x.c]);
+                give(r.lists[x.c], 0);
                 m.callAt(R10);
+                receiveResult(x);
+            }
+            CallC => {
+                m.move(R10, whole(x.a, R10));
+                let all = r.lists[x.c];
+                give(all, x.scale);
+                m.set(RAX, all.slice(0, all.length - x.scale).filter(v => r.reals[v]).length);      // ce que demandent printf et ses pareilles
+                m.callAt(R10);
+                if (x.n > 0) {
+                    let place = Memory { base: RSP, offset: slotPlaces[x.n - 1] };
+                    m.store(place, RAX, 8);
+                    m.store(place with { offset: place.offset + 8 }, RDX, 8);
+                    m.storeReal(place with { offset: place.offset + 16 }, 0, 8);
+                    m.storeReal(place with { offset: place.offset + 24 }, 1, 8);
+                }
                 receiveResult(x);
             }
             System => {
@@ -307,6 +325,13 @@ class Selector {
             }
             SetIfReal => writeRealTest(x);
             Return => {
+                if (x.n > 0) {
+                    let place = Memory { base: RSP, offset: slotPlaces[x.n - 1] };
+                    m.load(RAX, place, 8);
+                    m.load(RDX, place with { offset: place.offset + 8 }, 8);
+                    m.loadReal(0, place with { offset: place.offset + 16 }, 8);
+                    m.loadReal(1, place with { offset: place.offset + 24 }, 8);
+                }
                 if (x.a >= 0) { if (r.reals[x.a]) { m.moveReal(0, real(x.a, 0)); } else { m.move(RAX, whole(x.a, RAX)); } }
                 leave();
             }

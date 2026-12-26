@@ -5,6 +5,7 @@ import builtins;
 import checker;
 import declarations;
 import display;
+import externs;
 import modules;
 import names;
 import source;
@@ -28,6 +29,24 @@ method(Place?) placeOf(a: Analysis, thing: Thing) {
 struct Description {
     code: string;
     text: string;
+}
+
+method(Description?) describeAt(a: Analysis, offset: int) {
+    let i = a.nameAt(offset);
+    if (i == null) { return null; }
+    let thing = a.names().thingAt(i);
+    return if (thing != null) describeThing(a, thing) else describeWhole(a, a.module().source.text.substring(a.tokens[i].start, a.tokens[i].span().end()));
+}
+
+// int32, uint8... dans le bloc d'une bibliothèque, et non le nom d'un type du programme.
+private method(Description?) describeWhole(a: Analysis, name: string) {
+    let size = sizeOfWhole(name);
+    if (size == null || !a.module().tree.externs.any(e => e.isShared())) { return null; }
+    let bits = abs(size) * 8;
+    let top = 1 << bits - (if (size < 0) 1 else 0);
+    let range = if (bits == 64) "tous les `int` de Gallop" else "de ${if (size < 0) -top else 0} à ${top - 1}";
+    let inC = match (name) { "int32" => ", le `int` du C"; "uint32" => ", le `unsigned int` du C"; "uint8" => ", un octet"; "int64" => ", le `long` du C"; else => ""; };
+    return Description { code: name, text: "Un nombre de ${bits} bits${inC} : ${range}.\n\nPour le reste du programme, c'est un `int` ordinaire." };
 }
 
 method(Description) describeThing(a: Analysis, thing: Thing) {
@@ -82,7 +101,8 @@ method(Description) describeThing(a: Analysis, thing: Thing) {
 }
 
 private method addHeader(notes: string[], what: string, header: Extern?) {
-    if (header != null) { notes.push("${what} du C, annoncée par `${header.file.text}`.".replace("Type du C, annoncée", "Type du C, annoncé")); }
+    if (header != null && header.isShared()) { notes.push("${what} de la bibliothèque `${header.file.text}`."); }
+    else if (header != null) { notes.push("${what} du C, annoncée par `${header.file.text}`.".replace("Type du C, annoncée", "Type du C, annoncé")); }
 }
 
 method(string) variableText(variable: Variable) {
@@ -227,10 +247,11 @@ private let SAMPLE = """
 // Ce que l'éditeur montre sur le nom qui suit ce repère.
 private method(string) shownAt(text: string, mark: string) {
     let a = analyseFile("jeu.gp", text, [], null);
-    let thing = findThing(a, text.indexOf(mark)! + mark.length);
-    if (thing == null) { return "rien"; }
-    let description = describeThing(a, thing);
-    let place = placeOf(a, thing);
+    let at = text.indexOf(mark)! + mark.length;
+    let description = describeAt(a, at);
+    if (description == null) { return "rien"; }
+    let thing = findThing(a, at);
+    let place = if (thing != null) placeOf(a, thing) else null;
     return "${description.code} | ${description.text.replace("\n", " ")} | ${place?.span?.start ?? -1}";
 }
 
@@ -273,6 +294,19 @@ test "dit ce qui vient du C" {
     check(at("cbrt(M").contains("Le rapport d'un cercle."));
     check(at("let t: ").startsWith("class Trou"));
     check(at("method(double) ") == at("println("));
+}
+
+test "dit ce qui vient d'une bibliothèque" {
+    let text = """
+        extern "libm.so.6" { method(double) ldexp(x: double, n: int32); method(uint8) f(); method(int64) lround(x: double); }
+        method main() { println(ldexp(8.0, 2)); }
+
+        """;
+    check(shownAt(text, "println(").contains("Fonction de la bibliothèque `libm.so.6`."));
+    check(shownAt(text, "n: ").startsWith("int32 | Un nombre de 32 bits, le `int` du C : de -2147483648 à 2147483647."));
+    check(shownAt(text, "; method(").startsWith("uint8 | Un nombre de 8 bits, un octet : de 0 à 255."));
+    check(shownAt(text, "f(); method(").startsWith("int64 | Un nombre de 64 bits, le `long` du C : tous les `int` de Gallop."));
+    check(shownAt("method f(n: int32) { }", "n: ") == "rien");
 }
 
 test "dit ce que désigne chaque nom" {

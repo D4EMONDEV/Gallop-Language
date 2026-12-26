@@ -20,6 +20,7 @@ private method(int) lengthOfC(at: int) {
 }
 
 private method exitWith(code: int) {
+    if (Engine.libc != 0) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }       // le C a peut-être des choses à terminer
     system(231, code & 0xFF, 0, 0);
     stop();
 }
@@ -50,8 +51,8 @@ private method panicIndex(i: int, length: int, where: string) { panic("indice ${
 private method panicSize(size: int, where: string) { panic("taille de tableau négative (${size})", where); }
 private method panicShift(n: int, where: string) { panic("décalage d'un nombre négatif de bits (${n})", where); }
 
-// Une erreur que rien n'a attrapée : montre ce qu'elle contient. `owner` : le nom de la classe dont le destructeur l'a lancée, ou 0.
-private method reportUncaught(owner: int) {
+// Une erreur que rien n'a attrapée : montre ce qu'elle contient. `place` : ce qui l'a lancée, si ce n'est pas le programme lui-même.
+private method reportUncaught(place: string?) {
     var error = Engine.thrown;
     let name = nameOfType(peek(error + 8));
     Engine.thrown = 0;
@@ -68,10 +69,9 @@ private method reportUncaught(owner: int) {
     if (isTesting() && Engine.test != 0) {
         failTest("erreur non attrapée : ${if (isNamed) "" else name}${if (isNamed || text == "") "" else " : "}${text}", sharedText(peek(error + 16)));
     }
-    let place = if (owner != 0) ", dans le destructeur de « ${sharedText(owner)} »" else "";
     let title = if (isNamed) "" else name + (if (text == "") "" else " : ");
     flushOutput();
-    showError("erreur non attrapée à ${sharedText(peek(error + 16))}${place} :\n${title}${text}\n");
+    showError("erreur non attrapée à ${sharedText(peek(error + 16))}${if (place != null) ", dans ${place}" else ""} :\n${title}${text}\n");
     release(error);
 }
 

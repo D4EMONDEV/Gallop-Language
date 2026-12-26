@@ -95,6 +95,7 @@ test: self unit machine
 	build/seed run tests/applications.gp ./gallop
 	python3 tests/paquets.py ./gallop
 	python3 tests/hasard_json.py ./gallop
+	python3 tests/hasard_bibliotheques.py ./gallop 20
 
 # Les blocs test "..." { } du compilateur. Sans --debug, le compilateur C mettrait longtemps à tout optimiser.
 unit: gallop
@@ -115,6 +116,7 @@ machine: self
 	./gallop run compiler/m_random.gp 300
 	./gallop test --native compiler/tests.gp
 	python3 tests/hasard_json.py ./gallop --native 200
+	python3 tests/hasard_bibliotheques.py ./gallop --native 100
 	./gallop build --native compiler/gallop.gp -o build/self/native
 	build/self/native build --native compiler/gallop.gp -o build/self/again
 	cmp build/self/native build/self/again
@@ -142,6 +144,7 @@ sanitize: gallop
 	build/seed run tests/applications.gp ./gallop --sanitize
 	python3 tests/paquets.py build/san/gallop --sanitize
 	python3 tests/hasard_json.py build/san/gallop --sanitize
+	GALLOP_CFLAGS="$(SAN)" python3 tests/hasard_bibliotheques.py build/san/gallop --leak-check 10
 
 # Deux tâches ne doivent jamais toucher à la même mémoire en même temps.
 threads: gallop

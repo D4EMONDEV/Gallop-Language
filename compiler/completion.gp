@@ -36,6 +36,7 @@ private let MARKER = "nom";
 
 private let STATEMENT_WORDS = ["let", "var", "if", "else", "for", "while", "match", "return", "break",
     "continue", "try", "catch", "finally", "throw", "true", "false", "null", "this", "super", "in", "by", "with", "is", "int", "double", "string"];
+private let SIZED_WORDS = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32"];     // dans le bloc d'une bibliothèque
 private let OTHER_WORDS: string[25] = ["bool", "char", "float", "void", "method", "class", "struct", "enum", "interface",
     "exception", "extends", "implements", "constructor", "destructor", "private", "protected", "public", "static", "abstract", "override",
     "weak", "import", "test", "extern", "as"];
@@ -389,7 +390,10 @@ private class Completer {
         addDeclared(m => true, 2);
         for (let b in builtins()) { if (b.home == Home.Global) { addBuiltin(b, null, 3); } }
         for (let word in STATEMENT_WORDS) { add(word, Sort.Keyword, "", "", 4); }
-        if (watch.start < 0) { for (let word in OTHER_WORDS) { add(word, Sort.Keyword, "", "", 4); } }
+        if (watch.start < 0) {
+            for (let word in OTHER_WORDS) { add(word, Sort.Keyword, "", "", 4); }
+            if (analysis!.module().tree.externs.any(e => e.isShared())) { for (let word in SIZED_WORDS) { add(word, Sort.Keyword, "", "", 4); } }
+        }
         addOffers(false);
     }
 
@@ -555,6 +559,8 @@ test "propose les noms visibles" {
     check(proposed(mainWith("let a = \"\${|}\";")).contains("Point"));
     check(proposed("|").contains("method"));
     check(proposed("method f(x: |) { }").contains("string"));
+    check(!proposed("method f(x: |) { }").contains("int32"));
+    check(proposed("extern \"libz.so.1\" { method(|) crc32(); }").contains("uint32"));
 }
 
 test "propose avec des types génériques" {

@@ -641,6 +641,7 @@ class ProgramWriter {
         let takesArgs = main.params.length > 0;
         let args = if (takesArgs) "args" else "";
         openFunction("int main(${if (takesArgs) "int argc, char **argv" else "void"})");
+        writeLoad();
         writeStarts();
         if (takesArgs) { emit("gp_array *args = gp_program_args(argc, argv, &${writer.names.list(main.params[0])}_type);"); }
         let call = "${writer.names.function(main)}(${args});";
@@ -671,10 +672,14 @@ class ProgramWriter {
         writeClosing();
         closeFunction("}\n");
         openFunction("int main(void)");
+        writeLoad();
         TestWriter { writer: writer }.writeTable(typed.tests, files);
         emit("return gp_run_tests(tests, ${typed.tests.length});");
         closeFunction("}");
     }
+
+    // Les bibliothèques dont il a besoin, avant quoi que ce soit d'autre.
+    method writeLoad() { if (program.modules.any(m => m.tree.externs.any(e => e.isShared()))) { emit("gp_load_libraries();"); } }
 
     method writeStarts() {
         for (let c in typed.statics) { emit("${writer.nameOf(c)} = ${writer.nameOf(c)}_start();"); }

@@ -1,7 +1,7 @@
-ok/c_fichiers l'appel d'une bibliothèque C, comme « suivant »
-ok/c_pont l'appel d'une bibliothèque C, comme « ROUGE »
-ok/c_rappels l'appel d'une bibliothèque C, comme « garde »
-ok/c_systeme l'appel d'une bibliothèque C, comme « cbrt »
+ok/c_fichiers « suivant », écrite en C dans « c_fichiers/compteur.c »
+ok/c_pont « ROUGE », écrite en C dans « c_pont.c »
+ok/c_rappels « garde », écrite en C dans « c_rappels.c »
+ok/c_systeme « cbrt », d'après le fichier « math.h » ; nommez plutôt sa bibliothèque, comme extern "libz.so.1"
 ok/canaux les tâches
 ok/cles_objets_taches les tâches
 ok/dessin les dessins et les fenêtres
@@ -10,23 +10,24 @@ ok/joindre les tâches
 ok/methodes_ajoutees les tâches
 ok/noms_precis_types les tâches
 ok/parallele les tâches
-ok/public l'appel d'une bibliothèque C, comme « abs »
+ok/public « abs », d'après le fichier « stdlib.h » ; nommez plutôt sa bibliothèque, comme extern "libz.so.1"
 ok/reseau le réseau
 ok/reseau_noms le réseau
+ok/so_taches les tâches
 ok/taches les tâches
 ok/taches_affichage les tâches
-ok/taches_c l'appel d'une bibliothèque C, comme « reste »
+ok/taches_c « reste », écrite en C dans « taches_c.c »
 ok/taches_copies les tâches
 ok/taches_dessin les tâches
 ok/taches_json les tâches
 ok/taches_reseau les tâches
 ok/taches_statiques les tâches
-panique/c_erreur l'appel d'une bibliothèque C, comme « appelle »
-panique/c_null_champ l'appel d'une bibliothèque C, comme « casse »
-panique/c_null_constante l'appel d'une bibliothèque C, comme « RIEN »
-panique/c_null_objet l'appel d'une bibliothèque C, comme « fopen »
-panique/c_null_rappel l'appel d'une bibliothèque C, comme « appelle »
-panique/c_null_texte l'appel d'une bibliothèque C, comme « getenv »
+panique/c_erreur « appelle », écrite en C dans « pont.c »
+panique/c_null_champ « casse », écrite en C dans « pont.c »
+panique/c_null_constante « RIEN », écrite en C dans « pont.c »
+panique/c_null_objet « fopen », d'après le fichier « stdio.h » ; nommez plutôt sa bibliothèque, comme extern "libz.so.1"
+panique/c_null_rappel « appelle », écrite en C dans « pont.c »
+panique/c_null_texte « getenv », d'après le fichier « stdlib.h » ; nommez plutôt sa bibliothèque, comme extern "libz.so.1"
 panique/dessin les dessins et les fenêtres
 panique/reseau le réseau
 panique/taches_c les tâches
@@ -37,4 +38,4 @@ panique/taches_message les tâches
 panique/taches_plein les tâches
 panique/taches_principal les tâches
 panique/taches_soi les tâches
-essais/externs l'appel d'une bibliothèque C, comme « atoi »
+essais/externs « atoi », d'après le fichier « stdlib.h » ; nommez plutôt sa bibliothèque, comme extern "libz.so.1"

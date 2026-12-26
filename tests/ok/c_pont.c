@@ -16,6 +16,8 @@ enum { ROUGE = 7, VERT };
 static const Point ORIGINE = {1, 2};
 #define TITRE "Pont é"
 static Pile *pile_new(int n) { if (n < 0) return NULL; Pile *p = calloc(1, sizeof *p); return p; }
+// Range deux piles dans les cases données, et retire celle qui y était.
+static int pile_ouvre(Pile **t) { int avant = t[0] != NULL; t[0] = pile_new(0); t[1] = NULL; return avant; }
 static void pile_push(Pile *p, int64_t v) { p->t[p->n++] = v; }
 static int64_t pile_pop(Pile *p) { return p->t[--p->n]; }
 static void pile_free(const Pile *p) { printf("[libre]\n"); fflush(stdout); free((void *)p); }
