@@ -30,9 +30,13 @@ private method leaveProgram(code: int) {
 }
 
 // exit(code) : tout s'arrête là, sans lancer les destructeurs. Ce qui est déjà affiché n'est pas perdu.
-private method exitNow(code: int, where: string) { leaveProgram(code); }
+private method exitNow(code: int, where: string) {
+    if (isTesting() && Engine.test != 0) { panic("exit(${code}) arrête le programme", where); }     // exit(0) ferait croire que ce test a réussi
+    leaveProgram(code);
+}
 
 private method panic(message: string, where: string?) {
+    if (isTesting() && Engine.test != 0) { failTest(message, where); }
     flushOutput();
     showError("erreur d'exécution");
     if (where != null) { showError(" à "); showError(where); }
@@ -61,6 +65,9 @@ private method reportUncaught(owner: int) {
     let text = textAt(endText(start));
     // Un « toString » ne dit pas toujours de quelle erreur il s'agit.
     let isNamed = text.startsWith(name);
+    if (isTesting() && Engine.test != 0) {
+        failTest("erreur non attrapée : ${if (isNamed) "" else name}${if (isNamed || text == "") "" else " : "}${text}", sharedText(peek(error + 16)));
+    }
     let place = if (owner != 0) ", dans le destructeur de « ${sharedText(owner)} »" else "";
     let title = if (isNamed) "" else name + (if (text == "") "" else " : ");
     flushOutput();

@@ -111,7 +111,10 @@ self: gallop
 # reproduire à l'octet près, puis écrire le même C que l'autre.
 machine: self
 	build/seed run tests/run.gp ./gallop --native
+	./gallop run tests/moving.gp ./gallop
 	./gallop run compiler/m_random.gp 300
+	./gallop test --native compiler/tests.gp
+	python3 tests/hasard_json.py ./gallop --native 200
 	./gallop build --native compiler/gallop.gp -o build/self/native
 	build/self/native build --native compiler/gallop.gp -o build/self/again
 	cmp build/self/native build/self/again

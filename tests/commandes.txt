@@ -2221,11 +2221,53 @@ gallop run --native reseau.gp
     = 1
 
 gallop check --native bon.gp
-    ! gallop: « --native » ne s'utilise qu'avec « run » et « build »
+    ! gallop: « --native » ne s'utilise qu'avec « run », « build » et « test »
     = 1
 
-gallop test --native teste.gp
-    ! gallop: « --native » ne s'utilise qu'avec « run » et « build »
+GALLOP_CC=absent gallop test --native teste.gp
+    teste.gp
+    affiché
+      ✓ rien
+    a_tester.gp
+      ✓ double un nombre
+      ✗ se trompe
+          a_tester.gp:3 : check(n < 8)
+          à gauche : 8
+          à droite : 8
+    2 tests réussis, 1 échec
+    = 1
+
+gallop test --native a_tester.gp
+    ✓ double un nombre
+    ✗ se trompe
+        a_tester.gp:3 : check(n < 8)
+        à gauche : 8
+        à droite : 8
+    1 test réussi, 1 échec
+    = 1
+
+gallop test --native essais.gp
+    ! erreur: le nom d'un test est un simple texte, sans ${...}
+    !   --> essais.gp:2:6
+    !  2 | test "a ${1} b" { }
+    !    |      ^~~~~~~~~~
+    ! erreur: « private » est inutile devant un test : rien ne peut l'appeler
+    !   --> essais.gp:5:1
+    !  5 | private test "caché" { check; }
+    !    | ^~~~~~~
+    ! erreur: un test s'écrit en dehors des types ; il manque peut-être « } » avant
+    !   --> essais.gp:7:5
+    !  7 |     test "dedans" { }
+    !    |     ^~~~
+    ! erreur: « test » dans le corps d'une méthode ; il manque sans doute « } » avant
+    !    --> essais.gp:11:5
+    !  11 |     test "dans f" { }
+    !     |     ^~~~
+    ! erreur: « let », « method », « class », « struct », « enum », « interface », « exception » ou « test » attendu ici
+    !    --> essais.gp:12:1
+    !  12 | }
+    !     | ^
+    ! 5 erreurs
     = 1
 
 gallop run --native --debug bon.gp

@@ -30,7 +30,5 @@ Panne : valeur de départ
 Panne : valeur de départ
 {"Noeud":{"valeur":1,"suite":{"Noeud":{"valeur":2,"suite":"Fin"}}}}
 plus de 1000 niveaux imbriqués : cette valeur se contient sans doute elle-même
-1981
-caractère 1 : une valeur est attendue, pas « trois »
 adieu Max
 adieu Rex

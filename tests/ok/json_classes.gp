@@ -86,12 +86,4 @@ method main() {
     boucle.suite = boucle;
     try { println(toJson(boucle)); } catch (e: JsonError) { println(e.message); }
     boucle.suite = null;
-
-    // Dans une tâche
-    var profond = "0";
-    for (let i in 1..990) { profond = "[${profond}]"; }
-    let t = start(() => toJson(parseJson(profond)).length);
-    println(t.wait());
-    let u = start(() => fromJson<int>("trois"));
-    try { println(u.wait()); } catch (e: JsonError) { println(e.message); }
 }

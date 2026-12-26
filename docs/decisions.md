@@ -3142,7 +3142,7 @@ Les étapes, dans l'ordre :
    à virgule en [octets](#lire-et-écrire-des-octets) et `makeExecutable`. Le compilateur s'en sert lui-même.
 2. Écrire le générateur de code machine à côté de celui du C, qui reste celui de `gallop` pendant tout ce temps. **Fait**, pour tout ce que le moteur sait faire.
 3. Réécrire en Gallop les fichiers `runtime/*.h`. **Fait** pour la mémoire, les textes, les tableaux, les dictionnaires, l'affichage et la lecture des nombres, les
-   calculs, le hasard, l'heure et les fichiers. Il reste les tâches, le JSON, le réseau, les dessins et les fenêtres.
+   calculs, le hasard, l'heure, les fichiers, le JSON et `gallop test`. Il reste les tâches, le réseau, les dessins et les fenêtres.
 4. Rendre ce code rapide.
 5. Retirer le C, une fois que les mêmes tests passent des deux façons.
 
@@ -3156,14 +3156,17 @@ L'option `--native`, dont le nom est provisoire, construit un programme sans auc
 ```text
 $ gallop build --native jeu.gp
 $ gallop run --native jeu.gp
+$ gallop test --native jeu.gp
 ```
 
 - Le programme fait exactement la même chose que d'habitude, messages d'erreur, numéros de ligne et code de fin compris. L'exécutable n'a besoin de rien d'autre
   que Linux, sur un processeur x86-64 : 2 ko pour « Bonjour ». `gallop run --native` marche donc sur un ordinateur où aucun compilateur C n'est installé.
 - Il se construit en deux centièmes de seconde, au lieu de deux ou trois dixièmes.
 - Ce qui n'est pas encore possible est refusé, avec la ligne du programme qui s'en sert :
-  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du JSON, du réseau, des dessins, des fenêtres et des blocs `extern`.
-  `gallop test` et `--debug` ne connaissent pas non plus cette option.
+  `gallop: pas encore en code machine : les tâches (jeu.gp:12)`. C'est le cas des tâches, du réseau, des dessins, des fenêtres et des blocs `extern`.
+  `--debug` ne va pas non plus avec cette option.
+- C'est avec `gallop test` que la différence se voit le plus : les 130 tests du compilateur prennent 1,2 seconde, au lieu de 24. Presque tout ce temps se passait
+  dans le compilateur C.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux du C sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
 - Le code n'est pas encore optimisé : un programme prend de 1 à 3 fois le temps de celui de GCC, avec autant de mémoire.
@@ -3178,6 +3181,8 @@ $ gallop run --native jeu.gp
 | créer et libérer des objets | 0,16 s | 0,25 s |
 | lire un gros fichier | 0,18 s | 0,31 s |
 | assembler des textes | 0,32 s | 0,54 s |
+| écrire 20 Mo de JSON | 0,07 s | 0,08 s |
+| lire 20 Mo de JSON | 0,07 s | 0,11 s |
 | fonctions rangées dans des variables | 0,07 s | 0,19 s |
 | une méthode qui s'appelle elle-même | 0,15 s | 0,44 s |
 
@@ -3194,11 +3199,14 @@ Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à
 une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
 vont dans son exécutable.
 
-- `make machine` vérifie tout cela. Les programmes de `tests/ok/` et de `tests/panique/` doivent donner le même résultat des deux façons, sans objet oublié ;
+- `make machine` vérifie tout cela. Les programmes de `tests/ok/`, `tests/panique/` et `tests/essais/` doivent donner le même résultat des deux façons, sans objet oublié ;
   [tests/pas-encore.txt](../tests/pas-encore.txt) donne ceux qui doivent être refusés, et pourquoi. Le compilateur, construit en code machine par lui-même, doit se
-  reproduire à l'octet près, et écrire le même C que l'autre.
+  reproduire à l'octet près, et écrire le même C que l'autre. Ses propres tests se lancent aussi ainsi, et des textes JSON tirés au hasard sont comparés à ce qu'en
+  dit Python.
 - [m_random.gp](../compiler/m_random.gp) éprouve les trois dernières étapes seules : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres.
+- [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
+  rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
 - La variable `GALLOP_TRACE`, si elle existe, montre les instructions simples de chaque méthode et l'adresse où elle commence, pour chercher une faute du générateur.
 
 ## Pourquoi générer du C

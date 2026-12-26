@@ -174,7 +174,7 @@ make test-installer
 le compilateur à l'épreuve avec des programmes tirés au hasard. `make sanitize` relance les mêmes tests avec
 AddressSanitizer et UBSan, sur le compilateur et sur les programmes générés. `make threads` cherche avec ThreadSanitizer deux
 [tâches](docs/decisions.md#tâches) qui toucheraient à la même mémoire. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
-Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
+Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
 [tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.

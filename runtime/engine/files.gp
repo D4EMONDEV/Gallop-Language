@@ -238,7 +238,8 @@ private method(int) wholePath(path: int) {
     if (file < 0) { return 0; }
     let start = Engine.textTop;
     addWords("/proc/self/fd/${file}\0");
-    let count = system(89, Engine.text + start, openText(4096), 4096);
+    let to = openText(4096);                // peut déplacer le texte en construction : son adresse se demande après
+    let count = system(89, Engine.text + start, to, 4096);
     let text = if (count > 0) textFromBytes(Engine.text + Engine.textTop, count) else 0;
     Engine.textTop = start;
     system(3, file, 0, 0);

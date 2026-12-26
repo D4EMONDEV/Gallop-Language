@@ -5,7 +5,8 @@ Chaque programme a des types tirés au hasard : struct, classes, enums, tableaux
 abîmés, et écrit ce qu'il y a trouvé. Python dit de son côté ce qu'il fallait y trouver ou, si le texte ne convient pas, où est
 la première erreur. Chaque valeur lue passe aussi par toJson(valeur, 3) et par un Json, et doit rester la même.
 
-Usage : hasard_json.py COMPILATEUR [--sanitize] [nombre de programmes] [graine]
+Usage : hasard_json.py COMPILATEUR [--sanitize | --native] [nombre de programmes] [graine]
+--native : en code machine, sans compilateur C.
 """
 import json
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 SANITIZE = "--sanitize" in sys.argv
+NATIVE = ["--native"] if "--native" in sys.argv else []
 WORKERS = 4 if SANITIZE else 8
 ZONE = "Europe/Paris"
 TEXTS = 60          # par type
@@ -214,7 +216,7 @@ class Map:
         found = {}
         for k, v in value:
             key = self.read_key(k, path)
-            found[key] = self.value.read(v, inside(path, key))
+            found[key] = self.value.read(v, inside(path, re.sub("[\ud800-\udfff]", "\ufffd", k)))      # telle qu'elle est écrite : "036"
         return found
 
     def read_key(self, text, path):
@@ -460,7 +462,9 @@ method(string) essai<T>(texte: string) {
         let v = fromJson<T>(texte);
         let court = toJson(v);
         if (toJson(fromJson<T>(toJson(v, 3))) != court) { return "autre valeur après toJson(v, 3)"; }
-        if (toJson(fromJson<T>(parseJson(court))) != court) { return "autre valeur après parseJson"; }
+        // « -0 » dont on ne connaît pas le type est l'entier 0, comme en Python : son signe se perd.
+        let relu = toJson(fromJson<T>(parseJson(court)));
+        if (relu.replace("-0", "0") != court.replace("-0", "0")) { return "autre valeur après parseJson"; }
         if (!estStable(texte)) { return "autre Json"; }
         return court;
     } catch (e: JsonError) { return "JsonError : ${e.message}"; }
@@ -507,7 +511,7 @@ def check(gallop, seed):
         for i, (_, text) in enumerate(texts):
             (folder / f"{i}.json").write_bytes(text.encode("utf-8", "replace"))
         (folder / "types").write_text("".join(f"{n}\n" for n, _ in texts))
-        p = subprocess.run([gallop, "run", "--leak-check", str(folder / "essai.gp"), str(folder)], env=env, capture_output=True, text=True, timeout=300)
+        p = subprocess.run([gallop, "run", "--leak-check", *NATIVE, str(folder / "essai.gp"), str(folder)], env=env, capture_output=True, text=True, timeout=300)
         if p.returncode or p.stderr or p.stdout:
             return [f"graine {seed} : code {p.returncode}\n{p.stdout[:500]}{p.stderr[:1500]}\n{program[:3000]}"], 0, 0
         good = 0
@@ -538,7 +542,7 @@ def check(gallop, seed):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--sanitize"]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     gallop = str(Path(args[0]).resolve())
     count = int(args[1]) if len(args) > 1 else 60 if SANITIZE else 150
     seed = int(args[2]) if len(args) > 2 else 1

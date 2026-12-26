@@ -676,18 +676,27 @@ class Writer {
         return match (op) { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual, And, Or => true; else => false; };
     }
 
+    // Ce que vaut cette condition, si elle ne dépend que de l'option donnée à la commande « gallop » : le moteur s'en sert. Ce qu'il fait
+    // alors pour rien n'est pas dans l'exécutable.
+    method(bool?) knownCondition(v: Value) {
+        if (v.kind is Call(_, target, _) && gen.isMachine(target)) {
+            if (target.name() == "isCounting") { return gen.isLeakCheck; }
+            if (target.name() == "isTesting") { return gen.isTest; }
+        }
+        if (v.kind is Binary(op, left, _) && op == Op.And && knownCondition(left) == false) { return false; }
+        return null;
+    }
+
     // Va à cette étiquette si la condition vaut `when`. Les temporaires de la condition sont relâchés avant.
     method branchOn(v: Value, label: int, when: bool) {
+        if (let known = knownCondition(v)) {
+            if (known == when) { r.jump(label); }
+            return;
+        }
         match (v.kind) {
             Boolean(value) => {
                 if (value == when) { r.jump(label); }
                 return;
-            }
-            Call(_, target, _) => {
-                if (gen.isMachine(target) && target.name() == "isCounting") {
-                    if (gen.isLeakCheck == when) { r.jump(label); }
-                    return;
-                }
             }
             Unary(op, operand) => { if (op == Op.Not) { branchOn(operand, label, !when); return; } }
             Binary(op, left, right) => {
@@ -1009,13 +1018,15 @@ class Writer {
     }
 
     method(Got) writeMap(type: Type, keys: Value[], values: Value[]) {
-        let map = own(type, Got { r: engine("newMap", [typeBlock(type), r.number(keySize(type)), r.number(sizeOf(elementOf(type)))]) });
+        let map = own(type, Got { r: newMap(type) });
         for (let i, item in keys) {
             let key = write(item, false);
             storeInMap(type, map.r, key, writeOwned(values[i]));
         }
         return map;
     }
+
+    method(int) newMap(type: Type) { return engine("newMap", [typeBlock(type), r.number(keySize(type)), r.number(sizeOf(elementOf(type)))]); }
 
     method(int) findInMap(type: Type, map: int, key: Got) {
         let to = r.register();

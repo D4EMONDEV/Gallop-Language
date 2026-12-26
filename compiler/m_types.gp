@@ -370,6 +370,12 @@ class TypeWriter {
         w.r.leave(NONE);
     }
 
+    // Ajoute cette valeur au texte en construction, comme on l'écrirait dans un programme.
+    method addValue(type: Type, got: Got) {
+        showValue(type, got);
+        flush();
+    }
+
     // Contrairement à println, un texte y garde ses guillemets.
     private method showValue(type: Type, got: Got) {
         let r = w.r;

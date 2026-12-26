@@ -36,6 +36,7 @@ extern "machine.h" {
     private method(int) textType();                                 // la description du type « string »
     private method(int) room();                                     // de la place qui ne sert qu'au moteur
     private method(bool) isCounting();                              // faut-il compter les objets, pour trouver les fuites ?
+    private method(bool) isTesting();                               // est-ce « gallop test » ?
     private method stop();
 }
 
@@ -69,6 +70,8 @@ private class Engine {
     static var output: int = 0;
     static var outputLength: int = 0;
     static var isTerminal: bool = false;
+    static var isLineOpen: bool = false;    // le dernier texte affiché ne finit pas sa ligne ; seulement avec « gallop test »
+    static var test: int = 0;               // le test en cours, dans ce processus
     static var input: int = 0;
     static var inputStart: int = 0;
     static var inputEnd: int = 0;
@@ -87,4 +90,5 @@ private class Engine {
     static var rest: double = 0.0;      // ce qu'un arrondi a laissé de côté
     static var angle: double = 0.0;
     static var rule: int = 0;           // ce que l'on lit de TZ
+    static var trouble: int = 0;        // pourquoi la dernière lecture de JSON a échoué : un texte, ou 0
 }

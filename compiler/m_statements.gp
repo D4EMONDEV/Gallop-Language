@@ -214,6 +214,10 @@ class StatementWriter {
             w.writeNamed(tests, () => writeBlock(body), if (otherwise != null) () => write(otherwise!) else null);
             return;
         }
+        if (w.knownCondition(condition) == false) {
+            if (otherwise != null) { write(otherwise); }
+            return;
+        }
         let no = r.label();
         w.branchOn(condition, no, false);
         writeBlock(body);

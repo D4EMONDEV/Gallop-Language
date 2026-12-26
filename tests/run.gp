@@ -15,7 +15,7 @@
 //
 // usage : gallop run tests/run.gp COMPILATEUR [--sanitize | --threads | --native] [filtre]
 //
-// --native lance tests/ok et tests/panique en code machine, sans compilateur C. Les programmes dont parle tests/pas-encore.txt
+// --native lance tests/ok, tests/panique et tests/essais en code machine, sans compilateur C. Les programmes dont parle tests/pas-encore.txt
 // doivent être refusés, avec un message qui dit pourquoi ; tous les autres doivent donner le même résultat que d'habitude.
 //
 // --threads ne lance que les programmes de tests/ok qui ont des tâches, avec ThreadSanitizer : il signale deux tâches qui
@@ -66,18 +66,21 @@ struct Runner {
     }
 
     method(string?) checkMachine(job: Job, missing: string?) {
-        if (missing == null) { return if (job.kind is Panic) checkPanic(job.path) else checkOk(job.path); }
-        let r = gallopRun(["run", "--native", "${job.path}.gp"], [], "/dev/null");
+        let isTest = job.kind is Tests;
+        if (missing == null) { return if (isTest) checkTests(job.path) else if (job.kind is Panic) checkPanic(job.path) else checkOk(job.path); }
+        let r = gallopRun([if (isTest) "test" else "run", "--native", "${job.path}.gp"], [], "/dev/null");
         return if (r.code == 1 && r.out == "" && r.err.startsWith("gallop: pas encore en code machine : ${missing} (")) null
             else "code ${r.code}, attendu « pas encore en code machine : ${missing} », d'après tests/pas-encore.txt\n${r.err}";
     }
 
-    // Les options de « gallop run », puis ce programme.
-    method(string[]) running(path: string) { return ["run", "--leak-check"] + (if (later == null) [] else ["--native"]) + ["${path}.gp"]; }
+    // « gallop run » ou « gallop test », ses options, puis ce programme.
+    method(string[]) running(command: string, path: string) {
+        return [command, "--leak-check"] + (if (later == null) [] else ["--native"]) + ["${path}.gp"];
+    }
 
     method(string?) checkOk(path: string) {
         let folder = createTempFolder()!;
-        let words = running(path);
+        let words = running("run", path);
         for (let a in readLines("${path}.args") ?? []) { words.push(a.replace("$TMP", folder)); }
         // « exit » arrête le programme sans libérer les objets : ce n'est pas une fuite.
         let settings = if (fileExists("${path}.code")) ["ASAN_OPTIONS=detect_leaks=0"] else [];
@@ -93,7 +96,7 @@ struct Runner {
         // Une vérification fausse ne libère pas les objets non plus : seuls comptent ceux que signale --leak-check. Et c'est à
         // gallop, pas à ASan, d'annoncer une récursion sans fin.
         let local = path.substring(root.length + 1, path.length);
-        let r = gallopRun(["test", "--leak-check", "${local}.gp"], ["ASAN_OPTIONS=detect_leaks=0:handle_segv=0"], null);
+        let r = gallopRun(running("test", local), ["ASAN_OPTIONS=detect_leaks=0:handle_segv=0"], null);
         let expected = companion(path, "out", "");
         if (r.code != (if (expected.contains("✗")) 1 else 0) || r.err != companion(path, "err", "")) {
             return "code ${r.code}\n${r.err}${r.out}";
@@ -105,7 +108,7 @@ struct Runner {
         let marked = readLines("${path}.gp")!.find(l => l.contains("//! "))!;
         let expected = marked.split("//! ")[1].trim();
         // Un arrêt sur erreur ne libère pas les objets : ce n'est pas une fuite.
-        let r = gallopRun(running(path), ["ASAN_OPTIONS=detect_leaks=0"], null);
+        let r = gallopRun(running("run", path), ["ASAN_OPTIONS=detect_leaks=0"], null);
         return if (r.code == 101 && r.err.contains(expected)) null else "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}";
     }
 
@@ -230,7 +233,7 @@ method(int) main(args: string[]) {
             let path = "${runner.root}/${folder}/${name}";
             if (!name.endsWith(".gp") || !path.contains(pattern)) { continue; }
             let job = Job { kind: kind, path: path.substring(0, path.length - 3) };
-            if (isThreaded && !(kind == Kind.Ok && hasTasks(job.path)) || isMachine && kind != Kind.Ok && kind != Kind.Panic) { continue; }
+            if (isThreaded && !(kind == Kind.Ok && hasTasks(job.path)) || isMachine && (kind == Kind.Errors || kind == Kind.Native)) { continue; }
             jobs.push(job);
         }
     }

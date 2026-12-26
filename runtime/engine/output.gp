@@ -20,6 +20,7 @@ private method flushOutput() {
 }
 
 private method printBytes(from: int, count: int) {
+    if (isTesting() && count > 0) { Engine.isLineOpen = peek1(from + count - 1) != 10; }
     if (Engine.output == 0) {
         Engine.output = mapPages(OUTPUT_ROOM);
         Engine.isTerminal = system(16, 1, 0x5401, room() + SCRATCH) == 0;

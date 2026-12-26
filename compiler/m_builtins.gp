@@ -5,8 +5,10 @@ import calls;
 import conversions;
 import declarations;
 import m_ir;
+import m_json;
 import m_layout;
 import m_program;
+import m_tests;
 import m_writer;
 import ownership;
 import type;
@@ -104,7 +106,10 @@ class Builtins {
         if (mathParams(name) != null) { return writeMath(v, name, args); }
         if (isPrintName(name)) { return writePrint(name, args); }
         match (name) {
-            "check" => return w.refuse(v.span, "« check »");
+            "check" => {
+                TestCode { w: w }.writeCheck(v.span, args[0]);
+                return nothing();
+            }
             "readLine" => {
                 if (args.length > 0) { writePrint("printf", args); }
                 return call(v.type, "takeLine", []);
@@ -118,7 +123,9 @@ class Builtins {
                 return call(v.type, if (name == "now") "currentDate" else "checkedDate", given);
             }
             "gp_give", "gp_take" => return w.refuse(v.span, "les tâches");
-            "gp_read_json", "gp_write_json", "gp_json_message" => return w.refuse(v.span, "le JSON");
+            "gp_read_json" => return JsonCode { w: w }.readAll(v, args[0]);
+            "gp_write_json" => return JsonCode { w: w }.writeAll(v, args);
+            "gp_json_message" => return call(v.type, "jsonMessage", []);
             else => {}
         }
         let given: int[] = [];
@@ -855,6 +862,7 @@ class Builtins {
             }
             "textType" => return Got { r: w.block(w.gen.textType()) };
             "isCounting" => return Got { r: flag(w.gen.isLeakCheck) };
+            "isTesting" => return Got { r: flag(w.gen.isTest) };
             "stop" => { r.stop(); return nothing(); }
             else => return w.refuse(v.span, "« ${name} »");
         }

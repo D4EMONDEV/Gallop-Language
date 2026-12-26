@@ -5,6 +5,7 @@
 private let TENS = [1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
 private let BIG_ROOM = 2048;                // de la place pour 255 parts
 private let MAX_REAL = 1.7976931348623157e308;
+private let MAX_FLOAT = 3.4028234663852886e38;
 
 private method(int) firstBig() {
     if (Engine.numbers == 0) { Engine.numbers = take(3 * BIG_ROOM); }
@@ -253,9 +254,11 @@ private method addReal(x: double, size: int) {
     addWords(".0");
 }
 
-private method(double?) parseReal(s: int) {
-    let end = s + 40 + peek(s + 16);
-    var at = s + 40;
+private method(double?) parseReal(s: int) { return realBetween(s + 40, s + 40 + peek(s + 16), 8); }
+
+// Le nombre écrit entre ces deux endroits. null si ce n'en est pas un, ou s'il est trop grand. `size` : 8, ou 4 pour un « float ».
+private method(double?) realBetween(from: int, end: int, size: int) {
+    var at = from;
     let isNegative = peek1(at) == 45;
     if (isNegative || peek1(at) == 43) { at++; }
     let a = firstBig();
@@ -302,12 +305,12 @@ private method(double?) parseReal(s: int) {
     var v = 0.0;
     if (kept == 0 || kept + exponent < -330) { v = 0.0; }
     else if (kept + exponent > 310) { return null; }
-    else if (kept <= 18) { v = readBack(small, exponent, 8); }
+    else if (kept <= 18) { v = readBack(small, exponent, size); }
     else {
         if (hasMore) { timesBig(a, 10, 1); exponent--; }
-        v = nearestReal(a, exponent, 8);
+        v = nearestReal(a, exponent, size);
     }
-    if (v > MAX_REAL) { return null; }
+    if (v > (if (size == 8) MAX_REAL else MAX_FLOAT)) { return null; }
     return if (isNegative) -v else v;
 }
 

@@ -120,7 +120,7 @@ method(int) main(args: string[]) {
     if (most == null) { return fail("commande inconnue « ${command} » ; voir gallop --help"); }
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
-    if (request.isNative && command != "run" && command != "build") { return fail("« --native » ne s'utilise qu'avec « run » et « build »"); }
+    if (request.isNative && !["run", "build", "test"].contains(command)) { return fail("« --native » ne s'utilise qu'avec « run », « build » et « test »"); }
     if (request.isNative && request.isDebug) { return fail("« --debug » n'existe pas encore avec « --native »"); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
     if (["new", "add", "remove", "update", "packages", "publish"].contains(command)) { return manage(command, words); }
@@ -259,7 +259,7 @@ method(string?) translate(loader: Loader, request: CommandLine, build: Build) {
         return null;
     }
     if (request.isNative) {
-        try { build.bytes = Generator(program, typed, request.isLeakCheck).run(); }
+        try { build.bytes = Generator(program, typed, request.isLeakCheck, isTest).run(); }
         catch (e: NotYet) { fail("${e}"); return null; }
         return "";
     }

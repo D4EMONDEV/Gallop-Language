@@ -1899,7 +1899,7 @@ LINES = [
     # En code machine, sans compilateur C.
     (["run", "--native", "bon.gp"], {"GALLOP_CC": "absent"}), (["build", "--native", "bon.gp"], {"GALLOP_CC": "absent"}), ["build", "bon.gp", "--native", "-o", "sous/y z"], ["build", "--native", "bon.gp", "-o", "absent/y"],
     ["run", "--native", "mon jeu.gp", "deux mots", "", "--help", "é"], ["run", "--native", "panique.gp"], ["run", "--native", "--leak-check", "fuite.gp"], ["run", "--native", "lance.gp"], ["run", "--native", "faux.gp"], ["run", "--native", "reseau.gp"],
-    ["check", "--native", "bon.gp"], ["test", "--native", "teste.gp"], ["run", "--native", "--debug", "bon.gp"], (["run", "--native", "bon.gp"], {"TMPDIR": "/absent"}),
+    ["check", "--native", "bon.gp"], (["test", "--native", "teste.gp"], {"GALLOP_CC": "absent"}), ["test", "--native", "a_tester.gp"], ["test", "--native", "essais.gp"], ["run", "--native", "--debug", "bon.gp"], (["run", "--native", "bon.gp"], {"TMPDIR": "/absent"}),
 ]
 
 

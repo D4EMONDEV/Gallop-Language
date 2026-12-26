@@ -103,8 +103,8 @@ private method(int) bigEndian(at: int) {
 private method(int) shiftFromOpen(file: int, now: int, start: int) {
     let isRead = addFile(file);
     let size = Engine.textTop - start;
-    let data = Engine.text + start;
     addChar(0);
+    let data = Engine.text + start;
     Engine.textTop = start;
     if (!isRead || size < 88 || bigEndian(data) != 0x545A6966 || peek1(data + 4) < 50) { return 0; }
     // Le fichier commence par la même chose en 32 bits, que l'on saute.

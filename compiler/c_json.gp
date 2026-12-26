@@ -11,6 +11,16 @@ import type;
 
 let MAX_CHOICES = 8;    // cas d'un enum cités dans un message
 
+// Les cas de cet enum, tels qu'ils s'écrivent en JSON : "Vide" ou {"Rond": { }}.
+method(string) choicesOf(type: Type) {
+    let cases = type.symbol!.cases;
+    let all = cases.slice(0, min(cases.length, MAX_CHOICES))
+        .map(c => if (c.fields.length > 0) "{\"${c.name.text}\": { }}" else "\"${c.name.text}\"");
+    if (cases.length > MAX_CHOICES) { return "${all.join(", ")}..."; }
+    let last = all.pop();
+    return if (all.length > 0) "${all.join(", ")} ou ${last}" else last;
+}
+
 class JsonWriter {
     let writer: Writer;
     let headers: Output = Output { };   // un type peut se contenir : toutes les fonctions sont annoncées d'abord
@@ -214,7 +224,7 @@ class JsonWriter {
                 let table = if (isBool) "gp_json_bools" else names.symbol(key.symbol!) + "_names";
                 let count = if (isBool) 2 else key.symbol!.cases.length;
                 if (!isBool) { names.reader(key); }
-                emit("int k = gp_json_key_choice(r, ${table}, ${count}, ${quotedC(if (isBool) "true ou false" else choices(key))});");
+                emit("int k = gp_json_key_choice(r, ${table}, ${count}, ${quotedC(if (isBool) "true ou false" else choicesOf(key))});");
                 emit("if (k < 0) return;");
             }
         }
@@ -233,7 +243,7 @@ class JsonWriter {
     method readCase(type: Type) {
         let s = type.symbol!;
         let name = writer.names.symbol(s);
-        let expected = quotedC(choices(type));
+        let expected = quotedC(choicesOf(type));
         let count = s.cases.length;
         if (!s.hasData) {
             emit("int i = gp_json_choice(r, ${name}_names, ${count}, ${expected});");
@@ -279,16 +289,6 @@ class JsonWriter {
         openFunction("static void ${name}_case_${c.index}_from_json(gp_json *r, ${name} *self)");
         readFields(c.fields, f => "self->u.c${c.index}.${writer.names.field(f)}");
         closeFunction();
-    }
-
-    // Les cas de cet enum, tels qu'ils s'écrivent en JSON : "Vide" ou {"Rond": { }}.
-    method(string) choices(type: Type) {
-        let cases = type.symbol!.cases;
-        let all = cases.slice(0, min(cases.length, MAX_CHOICES))
-            .map(c => if (c.fields.length > 0) "{\"${c.name.text}\": { }}" else "\"${c.name.text}\"");
-        if (cases.length > MAX_CHOICES) { return "${all.join(", ")}..."; }
-        let last = all.pop();
-        return if (all.length > 0) "${all.join(", ")} ou ${last}" else last;
     }
 
     // N'importe quelle valeur, dans un Json : ses cas sont ceux que donne gp_json_kind, dans le même ordre.

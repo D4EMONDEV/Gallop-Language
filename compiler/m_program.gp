@@ -7,6 +7,7 @@ import declarations;
 import display;
 import m_elf;
 import m_ir;
+import m_json;
 import m_layout;
 import m_registers;
 import m_select;
@@ -56,6 +57,7 @@ class Generator {
     let program: Declarations;
     let typed: TypedProgram;
     let isLeakCheck: bool;
+    let isTest: bool;                   // lance les tests au lieu de « main »
     let files: SourceFile[];
     let layouts: Layouts = Layouts { };
     let classes: TypeSymbol[];
@@ -67,6 +69,7 @@ class Generator {
     private var starts: int[] = [-1, -1];       // où commence chaque fonction
     private var tasks: Task[] = [];
     var asked: string = "";                     // la ligne du programme que l'on traduit
+    private var testRunner: int = NONE;         // la fonction qui lance un test
     private let functions: int[string] = [];
     private let methodNumbers: int[MethodSymbol] = [];
     private let bodies: TypedMethod[MethodSymbol] = [];
@@ -80,10 +83,11 @@ class Generator {
     private let described: int[] = [];          // les descriptions des types dont on compte les objets
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
-    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool) {
+    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool) {
         this.program = program;
         this.typed = typed;
         this.isLeakCheck = isLeakCheck;
+        this.isTest = isTest;
         files = program.modules.map(m => SourceFile {
             path: m.source.path, text: m.source.text, places: Places(m.source.text), isLibrary: m.isLibrary
         });
@@ -99,6 +103,7 @@ class Generator {
             types[t.symbol] = t;
             for (let m in t.constructors + t.methods) { bodies[m.symbol] = m; }
         }
+        for (let t in typed.tests) { bodies[t.symbol] = t; }
         for (let m in typed.methods) {
             bodies[m.symbol] = m;
             if (m.symbol.module.isLibrary) { engines[m.symbol.name()] = m.symbol; }
@@ -121,7 +126,7 @@ class Generator {
         var count = -1;
         while (count != statics.length) {       // finir le programme peut demander d'autres champs « static »
             count = statics.length;
-            translate(Task { id: START, name: "début", write: r => writeStart(r) });
+            translate(Task { id: START, name: "début", write: r => { if (isTest) { writeTests(r); } else { writeStart(r); } } });
             while (tasks.length > 0) { translate(tasks.pop()); }
         }
         starts[ENTRY] = machine.code.length;
@@ -595,6 +600,23 @@ class Generator {
         return engine(if (isText(key)) "placeText" else if (isObject(key)) "placeObject" else "placeInt");
     }
 
+    // Lire ou écrire en JSON une valeur de ce type : voir m_json.gp.
+    method(int) jsonReader(type: Type) {
+        return function("lit ${type.id}", "lecture de ${typeName(type)}", r => JsonCode { w: writer(r, 0) }.writeReader(type));
+    }
+    method(int) jsonWriter(type: Type) {
+        return function("écrit ${type.id}", "écriture de ${typeName(type)}", r => JsonCode { w: writer(r, 0) }.writeWriter(type));
+    }
+    // Ces noms, l'un après l'autre.
+    method(int) nameTable(names: string[]) {
+        return blockOf("noms ${names.join("\n")}", () => {
+            let block = DataBlock { };
+            fill(block, names.length * 8, 0);
+            for (let i, name in names) { block.links.push(Link { at: i * 8, base: literal(name) }); }
+            return add(block);
+        });
+    }
+
     // --- Fonctions x => ... ---
 
     // Où cette fonction range ce qu'elle garde ; la traduit si c'est la première fois.
@@ -696,8 +718,7 @@ class Generator {
         let main = program.main!;
         let w = writer(r, main.module.rank);
         w.run("begin", [receive(w, program.types.intType, false).r]);
-        let used = typed.statics.filter(c => statics.contains(c));
-        for (let c in used) { if (!isFixedValue(c.value!)) { w.storeTo(spotOf(c), writeStartValue(w, c), c.type); } }
+        let used = writeStarts(w);
         let args: int[] = [];
         if (main.params.length > 0) { args.push(w.engine("programArgs", [w.typeBlock(main.params[0])])); }
         var code = r.copyOf(r.number(0));
@@ -714,6 +735,54 @@ class Generator {
         if (isLeakCheck) { writeLeakReport(w); }
         w.run("leaveProgram", [code]);
         r.stop();
+    }
+
+    // Donne leur valeur de départ aux champs « static » dont le programme se sert.
+    private method(ConstantSymbol[]) writeStarts(w: Writer) {
+        let used = typed.statics.filter(c => statics.contains(c));
+        for (let c in used) { if (!isFixedValue(c.value!)) { w.storeTo(spotOf(c), writeStartValue(w, c), c.type); } }
+        return used;
+    }
+
+    // Avec « gallop test » : voir runtime/engine/tests.gp.
+    private method writeTests(r: Routine) {
+        let w = writer(r, 0);
+        w.run("begin", [receive(w, program.types.intType, false).r]);
+        let isSingle = typed.tests.all(t => t.symbol.module.rank == 0);
+        let table = blockOf("tests", () => add(DataBlock { }));
+        let block = blocks[table];
+        block.links.clear();
+        fill(block, typed.tests.length * 24, 0);
+        for (let i, t in typed.tests) {
+            block.links.push(Link { at: i * 24, base: literal(t.symbol.decl.name.text) });
+            if (!isSingle) { block.links.push(Link { at: i * 24 + 8, base: literal(files[t.symbol.module.rank].path) }); }
+            block.links.push(Link { at: i * 24 + 16, function: body(t.symbol) });
+        }
+        // Les champs « static » qui servent ne sont connus qu'à la fin : cette fonction est écrite de nouveau à chaque tour, voir build.
+        if (testRunner == NONE) {
+            testRunner = starts.length;
+            starts.push(-1);
+        }
+        tasks.insert(0, Task { id: testRunner, name: "lance un test", write: r => writeTest(r) });
+        w.run("leaveProgram", [w.engine("runTests", [w.block(table), r.number(typed.tests.length), r.function(testRunner)])]);
+        r.stop();
+    }
+
+    // Un test a son propre processus : il part de champs « static » tout neufs.
+    private method writeTest(r: Routine) {
+        let w = writer(r, 0);
+        let test = receive(w, program.types.intType, false).r;
+        let used = writeStarts(w);
+        r.callAt(NONE, r.load(Spot { base: test, offset: 16 }), []);
+        if (hasThrow) {
+            let fine = r.label();
+            r.branchNumber(Test.Equal, r.load(thrown()), 0, fine);
+            w.run("reportUncaught", [r.number(0)]);
+            r.place(fine);
+        }
+        writeEnd(w, used);
+        if (isLeakCheck) { writeLeakReport(w); }
+        r.leave(NONE);
     }
     private method(Spot) spotOf(c: ConstantSymbol) { return Spot { base: blockBase(staticBlock(c)) }; }
 
