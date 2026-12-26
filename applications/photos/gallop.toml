@@ -3,4 +3,6 @@ version = "1.0.0"
 description = "Mes photos : un dossier rangé par année et par mois, sans doublon."
 
 [packages]
-elements = { path = "../elements" }
+elements = { git = "https://github.com/D4EMONDEV/gallop-elements", version = "1.0.0" }
+french = { git = "https://github.com/D4EMONDEV/gallop-french", version = "1.0.0" }
+paths = { git = "https://github.com/D4EMONDEV/gallop-paths", version = "1.0.0" }

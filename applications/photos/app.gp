@@ -3,8 +3,10 @@ import boites;
 import doublons;
 import ecrans;
 import elements;
+import french;
 import images;
 import lecture;
+import paths;
 import photo;
 import reglages;
 import travail;
@@ -84,7 +86,7 @@ class App {
     // --- Ce que l'on fait des photos ---
 
     method commenceRangement(destination: string, deplace: bool) {
-        if (!createFolder(destination)) { dis("Impossible de créer le dossier ${enCourt(destination)}", 10); return; }
+        if (!createFolder(destination)) { dis("Impossible de créer le dossier ${shortPath(destination)}", 10); return; }
         if (let l = lecture) {
             reglages.destination = destination;
             garde();
@@ -119,8 +121,8 @@ class App {
     method dessine() {
         avance();
         let ouverte = boite;
-        page.commence();
-        page.estActive = ouverte == null;
+        page.begin();
+        page.isActive = ouverte == null;
         if (ouverte == null) { raccourcis(); }
         if (ecran == 0 && photos.estGrande()) { photos.dessineGrande(this); }
         else {
@@ -129,14 +131,14 @@ class App {
             barreDuBas();
         }
         if (ouverte != null) {
-            page.estActive = true;
+            page.isActive = true;
             if (!ouverte.dessine(this)) { boite = null; }
         }
         if (message != "" && clock() < finMessage && travail == null && !(ecran == 0 && photos.estGrande())) { page.note(message); }
     }
 
     private method raccourcis() {
-        let w = page.w;
+        let w = page.window;
         if (w.isDown(Key.Control)) {
             if (w.wasPressed(Key.O)) { choisis(); }
             if (w.wasPressed(Key.Z) && travail == null) { defais(); }
@@ -146,49 +148,49 @@ class App {
 
     private method choisis() {
         if (travail != null) { return; }
-        try { if (let chemin = page.w.chooseFolder()) { ouvre(chemin); } } catch (e: MediaError) { dis(e.message, 10); }
+        try { if (let chemin = page.window.chooseFolder()) { ouvre(chemin); } } catch (e: MediaError) { dis(e.message, 10); }
     }
 
     private method accueil() {
-        let w = page.w;
-        w.ecrisAuCentre(zone(0, 220, w.width, 40), "Mes photos", 30, encre());
-        w.ecrisAuCentre(zone(0, 270, w.width, 30), "Choisissez le dossier où elles sont. Rien n'y sera changé sans que vous le demandiez.", 16, encrePale());
-        if (page.bouton(zone((w.width - 220) / 2, 330, 220, 42), "Ouvrir un dossier", Style.Plein)) { choisis(); }
+        let w = page.window;
+        w.textCenter(area(0, 220, w.width, 40), "Mes photos", 30, ink());
+        w.textCenter(area(0, 270, w.width, 30), "Choisissez le dossier où elles sont. Rien n'y sera changé sans que vous le demandiez.", 16, paleInk());
+        if (page.button(area((w.width - 220) / 2, 330, 220, 42), "Ouvrir un dossier", Style.Strong)) { choisis(); }
     }
 
     private method barreDuHaut() {
-        let w = page.w;
+        let w = page.window;
         w.rect(0, 0, w.width, HAUT, Color.White);
-        w.line(0, HAUT, w.width, HAUT, 1, trait());
+        w.line(0, HAUT, w.width, HAUT, 1, outline());
         if (dossier == null) { return; }
         let trop = groupes.map(g => g.photos.length - 1).sum();
-        ecran = page.onglets(20, 14, 36, ["Photos", if (trop > 0) "Doublons (${enNombre(trop)})" else "Doublons"], ecran);
-        let total = compte(rubriques.filter(r => !r.estMois).map(r => r.photos.length).sum(), "photo");
-        let texte = "${total}   ·   ${enCourt(dossier!)}";
-        w.ecrisDans(zone(260, 14, w.width - 260 - 270, 36), 260, texte, 15, encrePale());
-        if (page.bouton(zone(w.width - 236, 14, 98, 36), "Ouvrir", Style.Simple)) { choisis(); }
+        ecran = page.tabs(20, 14, 36, ["Photos", if (trop > 0) "Doublons (${number(trop)})" else "Doublons"], ecran);
+        let total = count(rubriques.filter(r => !r.estMois).map(r => r.photos.length).sum(), "photo");
+        let texte = "${total}   ·   ${shortPath(dossier!)}";
+        w.textIn(area(260, 14, w.width - 260 - 270, 36), 260, texte, 15, paleInk());
+        if (page.button(area(w.width - 236, 14, 98, 36), "Ouvrir", Style.Plain)) { choisis(); }
         let peutRanger = travail == null && !estEnLecture() && rubriques.length > 0;
-        if (page.bouton(zone(w.width - 126, 14, 106, 36), "Ranger", if (peutRanger) Style.Plein else Style.Simple) && peutRanger) { boite = BoiteRanger(this); }
+        if (page.button(area(w.width - 126, 14, 106, 36), "Ranger", if (peutRanger) Style.Strong else Style.Plain) && peutRanger) { boite = BoiteRanger(this); }
     }
 
     // Où en est ce qui se fait en ce moment.
     private method barreDuBas() {
-        let w = page.w;
+        let w = page.window;
         var part = 0.0;
         var texte = "";
         if (let t = travail) {
             part = t.regardes() / max(1.0, t.total);
-            texte = "${t.titre} : ${enNombre(t.regardes())} sur ${enNombre(t.total)}";
+            texte = "${t.titre} : ${number(t.regardes())} sur ${number(t.total)}";
         } else if (let l = lecture && !l.estFinie) {
             part = l.regardees / max(1.0, l.trouvees);
-            texte = "Lecture des photos : ${enNombre(l.regardees)} sur ${enNombre(l.trouvees)}";
+            texte = "Lecture des photos : ${number(l.regardees)} sur ${number(l.trouvees)}";
         } else { return; }
-        let z = zone(0, w.height - 44, w.width, 44);
-        w.rect(z.x, z.y, z.largeur, z.hauteur, Color.White);
-        w.line(0, z.y, w.width, z.y, 1, trait());
-        w.ecrisDans(z, 24, texte, 15, encre());
-        page.jauge(zone(400, z.y + 17, w.width - 400 - 150, 10), part);
-        if (let t = travail && page.bouton(zone(w.width - 122, z.y + 6, 102, 32), "Arrêter", Style.Simple)) { t.arrete(); }
+        let z = area(0, w.height - 44, w.width, 44);
+        w.rect(z.x, z.y, z.width, z.height, Color.White);
+        w.line(0, z.y, w.width, z.y, 1, outline());
+        w.textIn(z, 24, texte, 15, ink());
+        page.gauge(area(400, z.y + 17, w.width - 400 - 150, 10), part);
+        if (let t = travail && page.button(area(w.width - 122, z.y + 6, 102, 32), "Arrêter", Style.Plain)) { t.arrete(); }
     }
 
     // Avant de quitter : les tâches qui restent finissent ce qu'elles ont commencé.
@@ -200,18 +202,18 @@ class App {
     }
 }
 
-method(string) avisIllisibles(n: int) { return if (n > 1) "${enNombre(n)} photos ou dossiers n'ont pas pu être lus" else "Une photo ou un dossier n'a pas pu être lu"; }
+method(string) avisIllisibles(n: int) { return if (n > 1) "${number(n)} photos ou dossiers n'ont pas pu être lus" else "Une photo ou un dossier n'a pas pu être lu"; }
 
 // Ce qu'un travail a donné, en une ligne.
 method(string) bilan(t: Travail) {
-    if (t.dejaLa > 0 && t.dejaLa == t.total) { return "${compte(t.total, "photo")} ${if (t.total > 1) "étaient déjà à leur place" else "était déjà à sa place"}"; }
+    if (t.dejaLa > 0 && t.dejaLa == t.total) { return "${count(t.total, "photo")} ${if (t.total > 1) "étaient déjà à leur place" else "était déjà à sa place"}"; }
     let morceaux: string[] = [];
-    let accord = (n: int, mot: string) => "${compte(n, "photo")} ${mot}${if (n > 1) "s" else ""}";
+    let accord = (n: int, mot: string) => "${count(n, "photo")} ${mot}${if (n > 1) "s" else ""}";
     let verbe = match (t.titre) { "Rangement" => "rangée"; "Mise à la corbeille" => "mise"; else => "remise"; };
     let suite = match (t.titre) { "Rangement" => ""; "Mise à la corbeille" => " à la corbeille"; else => " à sa place"; };
     if (t.faits > 0 || t.dejaLa + t.rates == 0) { morceaux.push(accord(t.faits, verbe) + (if (t.faits > 1 && suite == " à sa place") " à leur place" else suite)); }
-    if (t.dejaLa > 0) { morceaux.push("${enNombre(t.dejaLa)} déjà là"); }
-    if (t.rates > 0) { morceaux.push("${enNombre(t.rates)} en échec, ${if (t.rates > 1) "toujours à leur place" else "toujours à sa place"}"); }
+    if (t.dejaLa > 0) { morceaux.push("${number(t.dejaLa)} déjà là"); }
+    if (t.rates > 0) { morceaux.push("${number(t.rates)} en échec, ${if (t.rates > 1) "toujours à leur place" else "toujours à sa place"}"); }
     if (t.estArrete()) { morceaux.push("arrêté avant la fin"); }
     return morceaux.join(", ");
 }

@@ -1,0 +1,22 @@
+# Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
+# Gardez-le dans git, pour que tout le monde ait les mêmes.
+
+[csv]
+git = "https://github.com/D4EMONDEV/gallop-csv"
+version = "1.0.0"
+commit = "055bfaf4db7acd7eb3cb126be6434786164f6131"
+
+[elements]
+git = "https://github.com/D4EMONDEV/gallop-elements"
+version = "1.0.0"
+commit = "0718df733bf9fa33949c5aa0b1bac834a2b4dadc"
+
+[french]
+git = "https://github.com/D4EMONDEV/gallop-french"
+version = "1.0.0"
+commit = "c6530cee0755b58d066dbf53bf8fc721ec2070ec"
+
+[paths]
+git = "https://github.com/D4EMONDEV/gallop-paths"
+version = "1.0.0"
+commit = "851c93ae67e0040d7b650caa4d94cd5dfa89d1a2"

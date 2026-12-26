@@ -1,6 +1,6 @@
 // Une année inventée, pour découvrir l'application sans rien écrire.
+import dates;
 import modele;
-import montants;
 
 private struct Habitude { libelle: string; categorie: string; moyenne: int; parMois: int; }
 

@@ -1,10 +1,10 @@
 // L'application : ce qui est à l'écran, et ce que l'on peut annuler.
+import dates;
 import ecrans;
 import elements;
 import fichier;
 import formulaire;
 import modele;
-import montants;
 
 private let ANNULATIONS = 100;      // gardées en mémoire
 
@@ -52,7 +52,7 @@ class App {
         try { budget = fichier.relis(); } catch (e: FichierIllisible) { dis(e.message, 10); return; }
         avant.clear();
         apres.clear();
-        categories.liste.choisi = -1;
+        categories.liste.selected = -1;
         dis(texte, 5);
     }
 
@@ -61,7 +61,7 @@ class App {
         if (de.length == 0) { dis("Rien à ${texte}", 2); return; }
         vers.push(toJson(budget));
         budget = fromJson<Budget>(de.pop());
-        categories.liste.choisi = -1;
+        categories.liste.selected = -1;
         garde(if (texte == "annuler") "Annulé · Ctrl+Y pour refaire" else "Refait");
     }
 
@@ -76,7 +76,7 @@ class App {
 
     // Ajoute les opérations d'un relevé de banque, que l'on choisit.
     private method importeUnReleve() {
-        if (let chemin = page.w.chooseFile(["csv"])) {
+        if (let chemin = page.window.chooseFile(["csv"])) {
             if (let texte = readFile(chemin)) {
                 let ancien = toJson(budget);
                 let bilan = importe(budget, texte);
@@ -86,16 +86,16 @@ class App {
     }
 
     private method exporteTout() {
-        if (let chemin = page.w.chooseNewFile("budget.csv")) {
+        if (let chemin = page.window.chooseNewFile("budget.csv")) {
             dis(if (writeFile(chemin, releve(budget))) "Écrit dans ${chemin}" else "Impossible d'écrire ${chemin}", 6);
         }
     }
 
     // Dessine une image, et fait ce que demande l'utilisateur.
     method dessine() {
-        page.commence();
+        page.begin();
         let ouvert = formulaire;
-        page.estActive = ouvert == null;
+        page.isActive = ouvert == null;
         if (ouvert == null) {
             raccourcis();
             if (clock() - verifie > 1) {
@@ -106,34 +106,34 @@ class App {
         match (ecran) { 0 => mensuel.dessine(this); 1 => annuel.dessine(this); else => categories.dessine(this); }
         barreDuHaut();
         if (ouvert != null) {
-            page.estActive = true;
+            page.isActive = true;
             decide(ouvert, ouvert.dessine(page, budget));
         }
         if (message != "" && clock() < finMessage) { page.note(message); }
     }
 
     private method barreDuHaut() {
-        let w = page.w;
+        let w = page.window;
         w.rect(0, 0, w.width, 64, Color.White);
-        w.line(0, 64, w.width, 64, 1, trait());
-        ecran = page.onglets(20, 14, 36, ["Mois", "Année", "Catégories"], ecran);
+        w.line(0, 64, w.width, 64, 1, outline());
+        ecran = page.tabs(20, 14, 36, ["Mois", "Année", "Catégories"], ecran);
         if (ecran < 2) {
             let pas = if (ecran == 0) 1 else 12;
-            if (page.bouton(zone(400, 14, 36, 36), "‹", Style.Simple)) { mois = mois.addMonths(-pas); }
-            if (page.bouton(zone(604, 14, 36, 36), "›", Style.Simple)) { mois = mois.addMonths(pas); }
-            let titre = zone(436, 14, 168, 36);
-            w.ecrisAuCentre(titre, if (ecran == 0) mois.nomDuMois() else "${mois.year}", 18, if (page.survole(titre)) accent() else encre());
-            if (page.clique(titre)) { mois = calendrier().debutDuMois(); }
+            if (page.button(area(400, 14, 36, 36), "‹", Style.Plain)) { mois = mois.addMonths(-pas); }
+            if (page.button(area(604, 14, 36, 36), "›", Style.Plain)) { mois = mois.addMonths(pas); }
+            let titre = area(436, 14, 168, 36);
+            w.textCenter(titre, if (ecran == 0) mois.nomDuMois() else "${mois.year}", 18, if (page.isOver(titre)) accent() else ink());
+            if (page.wasClicked(titre)) { mois = calendrier().debutDuMois(); }
         }
         try {
-            if (page.bouton(zone(w.width - 336, 14, 86, 36), "Importer", Style.Simple)) { importeUnReleve(); }
-            if (page.bouton(zone(w.width - 242, 14, 86, 36), "Exporter", Style.Simple)) { exporteTout(); }
+            if (page.button(area(w.width - 336, 14, 86, 36), "Importer", Style.Plain)) { importeUnReleve(); }
+            if (page.button(area(w.width - 242, 14, 86, 36), "Exporter", Style.Plain)) { exporteTout(); }
         } catch (e: MediaError) { dis(e.message, 10); }
-        if (page.bouton(zone(w.width - 144, 14, 120, 36), "+ Ajouter", Style.Plein)) { formulaire = nouvelle(mois, calendrier()); }
+        if (page.button(area(w.width - 144, 14, 120, 36), "+ Ajouter", Style.Strong)) { formulaire = nouvelle(mois, calendrier()); }
     }
 
     private method raccourcis() {
-        let w = page.w;
+        let w = page.window;
         if (w.isDown(Key.Control)) {
             if (w.wasPressed(Key.N)) { formulaire = nouvelle(mois, calendrier()); }
             if (!w.isTyping() && w.wasTyped(Key.Z)) { reprends(avant, apres, "annuler"); }
@@ -141,8 +141,8 @@ class App {
             return;
         }
         let pas = if (ecran == 1) 12 else 1;
-        if (page.touche(Key.Left)) { mois = mois.addMonths(-pas); }
-        if (page.touche(Key.Right)) { mois = mois.addMonths(pas); }
+        if (page.wasTyped(Key.Left)) { mois = mois.addMonths(-pas); }
+        if (page.wasTyped(Key.Right)) { mois = mois.addMonths(pas); }
     }
 
     private method decide(f: Formulaire, decision: Decision) {
@@ -167,16 +167,16 @@ class App {
 
 // Sur un fichier que l'on ne peut pas lire : dire pourquoi, et laisser choisir. Vrai pour reprendre la version précédente.
 method(bool) demandeLaCopie(page: Page, message: string, aUneCopie: bool) {
-    let w = page.w;
+    let w = page.window;
     while (w.isOpen()) {
-        page.commence();
-        let z = zone(120, 220, w.width - 240, 220);
-        page.carte(z);
-        w.text(z.x + 28, z.y + 24, "Le budget ne se lit pas", 22, encre());
-        w.text(z.x + 28, z.y + 68, w.coupe(message, 15, z.largeur - 56), 15, alerte());
-        w.text(z.x + 28, z.y + 98, "Rien n'a été modifié.${if (aUneCopie) " La version d'avant la dernière séance est encore là." else ""}", 15, encrePale());
-        if (page.bouton(zone(z.x + 28, z.bas() - 62, 120, 38), "Quitter", Style.Simple)) { w.close(); }
-        if (aUneCopie && page.bouton(zone(z.x + 160, z.bas() - 62, 250, 38), "Ouvrir la version d'avant", Style.Plein)) { return true; }
+        page.begin();
+        let z = area(120, 220, w.width - 240, 220);
+        page.card(z);
+        w.text(z.x + 28, z.y + 24, "Le budget ne se lit pas", 22, ink());
+        w.text(z.x + 28, z.y + 68, w.fitText(message, 15, z.width - 56), 15, danger());
+        w.text(z.x + 28, z.y + 98, "Rien n'a été modifié.${if (aUneCopie) " La version d'avant la dernière séance est encore là." else ""}", 15, paleInk());
+        if (page.button(area(z.x + 28, z.bottom() - 62, 120, 38), "Quitter", Style.Plain)) { w.close(); }
+        if (aUneCopie && page.button(area(z.x + 160, z.bottom() - 62, 250, 38), "Ouvrir la version d'avant", Style.Strong)) { return true; }
         w.show();
         w.waitForInput(1);
     }

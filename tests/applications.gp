@@ -2,7 +2,7 @@
 //
 // usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
-//   1. chaque projet : gallop check, puis gallop test
+//   1. chaque projet : gallop check, puis gallop test ; la première fois, gallop télécharge leurs paquets
 //   2. tests/applications/budget.gp et photos.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
 //      budget.txt et photos.txt (--ecrire les refait)
 //   3. la ligne de commande de « Mon budget », avec un dossier personnel vide, un relevé et des fichiers abîmés
@@ -16,7 +16,9 @@ let SCENE = """
     [packages]
     budget = { path = "../budget" }
     photos = { path = "../photos" }
-    elements = { path = "../elements" }
+    elements = { git = "https://github.com/D4EMONDEV/gallop-elements", version = "1.0.0" }
+    french = { git = "https://github.com/D4EMONDEV/gallop-french", version = "1.0.0" }
+    paths = { git = "https://github.com/D4EMONDEV/gallop-paths", version = "1.0.0" }
 
     """;
 
@@ -117,6 +119,8 @@ method(int) main(args: string[]) {
         let scene = "${folder}/seance-${name}";
         createFolder(scene);
         writeFile("${scene}/gallop.toml", SCENE);
+        // Les paquets de « Mon budget », déjà là : rien n'est téléchargé.
+        for (let part in ["packages", "gallop.lock"]) { runProgram("cp", ["-r", "${folder}/budget/${part}", scene]); }
         copyFile("tests/applications/${name}.gp", "${scene}/main.gp");
         copyFile("tests/fenetre/pousse.gp", "${scene}/pousse.gp");
         writeFile("${folder}/reponse.txt", "");

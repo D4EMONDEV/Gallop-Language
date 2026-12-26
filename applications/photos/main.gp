@@ -9,16 +9,18 @@ import app;
 import doublons;
 import elements;
 import exemple;
+import french;
 import lecture;
+import paths;
 import photo;
 import reglages;
 import travail;
 
 method(int) main(args: string[]) {
     let commande = if (args.length > 0) args[0] else "";
-    if (commande == "doublons" && args.length == 2) { return ecrisDoublons(enEntier(args[1])); }
-    if (commande == "ranger" && args.length == 3 && args[2] != "") { return copieRangee(enEntier(args[1]), enEntier(args[2])); }
-    if (args.length > 1 || commande != "" && commande != "exemple" && !folderExists(enEntier(commande))) {
+    if (commande == "doublons" && args.length == 2) { return ecrisDoublons(longPath(args[1])); }
+    if (commande == "ranger" && args.length == 3 && args[2] != "") { return copieRangee(longPath(args[1]), longPath(args[2])); }
+    if (args.length > 1 || commande != "" && commande != "exemple" && !folderExists(longPath(commande))) {
         eprintln(if (args.length == 1 && commande != "doublons" && commande != "ranger") "${commande} n'est pas un dossier." else "Essayez : exemple, un dossier, doublons DOSSIER ou ranger DOSSIER DESTINATION");
         return 1;
     }
@@ -32,12 +34,12 @@ private method ouvrir(commande: string) {
     let estExemple = commande == "exemple";
     let fichier = if (estExemple) null else fichierDesReglages();
     let app = App { page: page, fichier: fichier, reglages: if (fichier != null) relisReglages(fichier) else Reglages { } };
-    let dossier = if (estExemple) dossierDExemple(now()) else if (commande != "") fullPath(enEntier(commande)) else app.reglages.dossier;
+    let dossier = if (estExemple) dossierDExemple(now()) else if (commande != "") fullPath(longPath(commande)) else app.reglages.dossier;
     if (dossier != null && folderExists(dossier)) { app.ouvre(dossier); }
-    while (page.w.isOpen()) {
+    while (page.window.isOpen()) {
         app.dessine();
-        page.w.show();
-        page.w.waitForInput(if (app.travaille()) 0.02 else 0.4);
+        page.window.show();
+        page.window.waitForInput(if (app.travaille()) 0.02 else 0.4);
     }
     app.ferme();
     if (estExemple) { effaceExemple(dossier!); }
@@ -62,8 +64,8 @@ private method(int) ecrisDoublons(dossier: string) {
             for (let p in g.enTrop()) { println("    = ${p.chemin}"); }
         }
         let enTrop = groupes.map(g => g.enTrop()).flatten();
-        let suite = if (enTrop.length == 0) "aucune en double" else "${enNombre(enTrop.length)} en trop : ${enOctets(enTrop.map(p => p.taille).sum())}";
-        println("${compte(photos.length, "photo")}, ${suite}");
+        let suite = if (enTrop.length == 0) "aucune en double" else "${number(enTrop.length)} en trop : ${bytes(enTrop.map(p => p.taille).sum())}";
+        println("${count(photos.length, "photo")}, ${suite}");
         return 0;
     }
     return 1;

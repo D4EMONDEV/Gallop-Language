@@ -3,4 +3,7 @@ version = "1.0.0"
 description = "Mon budget : ce que l'on gagne, ce que l'on dépense, et où part l'argent."
 
 [packages]
-elements = { path = "../elements" }
+elements = { git = "https://github.com/D4EMONDEV/gallop-elements", version = "1.0.0" }
+french = { git = "https://github.com/D4EMONDEV/gallop-french", version = "1.0.0" }
+paths = { git = "https://github.com/D4EMONDEV/gallop-paths", version = "1.0.0" }
+csv = { git = "https://github.com/D4EMONDEV/gallop-csv", version = "1.0.0" }

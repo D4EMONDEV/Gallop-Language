@@ -6,11 +6,11 @@
 //     gallop run exporter tout.csv        écrit toutes les opérations, pour un tableur
 //     gallop run autre.json               ouvre un autre fichier
 import app;
+import dates;
 import elements;
 import exemple;
 import fichier;
 import modele;
-import montants;
 
 method(int) main(args: string[]) {
     let commande = if (args.length > 0) args[0] else "";
@@ -40,10 +40,10 @@ method ouvrir(fichier: Fichier) {
     let app = App { page: page, fichier: fichier, calendrier: aujourdhui, budget: budget, mois: aujourdhui().debutDuMois() };
     let revenues = budget.rattrape(aujourdhui());
     if (revenues > 0 && fichier.garde(budget)) { app.dis("${revenues} opération${if (revenues > 1) "s" else ""} de chaque mois ajoutée${if (revenues > 1) "s" else ""}", 5); }
-    while (page.w.isOpen()) {
+    while (page.window.isOpen()) {
         app.dessine();
-        page.w.show();
-        page.w.waitForInput(0.4);       // rien ne bouge tout seul, sauf le curseur d'un champ qui clignote
+        page.window.show();
+        page.window.waitForInput(0.4);       // rien ne bouge tout seul, sauf le curseur d'un champ qui clignote
     }
 }
 

@@ -1,6 +1,9 @@
 // Le fichier où le budget est gardé, et les relevés en .csv que l'on échange avec une banque ou un tableur.
+import csv;
+import dates;
+import french;
 import modele;
-import montants;
+import paths;
 
 // Un fichier que l'on ne peut pas lire, sans perdre ce qu'il contient.
 exception FichierIllisible { message: string; }
@@ -45,7 +48,7 @@ class Fichier {
     method(bool) garde(b: Budget) {
         let chemin = this.chemin;
         if (chemin == null) { return true; }
-        createFolder(dossierDe(chemin));
+        createFolder(folderOf(chemin));
         if (!estCopie && fileExists(chemin)) {
             deleteFile(ancien());
             estCopie = copyFile(chemin, ancien());
@@ -77,17 +80,7 @@ private method(Budget) comprends(chemin: string, texte: string) {
 }
 
 // Là où les applications rangent ce qui appartient à l'utilisateur.
-method(string) fichierHabituel() {
-    let donnees = getEnv("XDG_DATA_HOME") ?? "";
-    let dossier = if (donnees != "") donnees else "${getEnv("HOME") ?? "."}/.local/share";
-    return "${dossier}/budget/budget.json";
-}
-
-private method(string) dossierDe(chemin: string) {
-    let morceaux = chemin.split("/");
-    morceaux.pop();
-    return if (morceaux.length == 0) "." else if (morceaux.join("") == "") "/" else morceaux.join("/");
-}
+method(string) fichierHabituel() { return "${dataFolder("budget")}/budget.json"; }
 
 // --- Relevés ---
 
@@ -107,12 +100,10 @@ method(Import) importe(b: Budget, texte: string) {
     var bilan = Import { };
     let connues: int[string] = [];
     for (let o in b.operations) { let cle = cleDe(o); connues[cle] = (connues[cle] ?? 0) + 1; }
-    let separateur = if (texte.split(";").length >= texte.split(",").length) ';' else ',';
-    for (let i, ligne in texte.replace("\r", "").split("\n")) {
-        if (ligne.trim() == "") { continue; }
-        let cases = casesDe(ligne, separateur);
-        let jour = lisJour(cases[0], aujourdhui());
-        let centimes = if (cases.length > 2) lisMontant(cases[2]) else null;
+    for (let i, cases in parseCsv(texte)) {
+        if (cases.all(c => c.trim() == "")) { continue; }
+        let jour = parseDate(cases[0], aujourdhui());
+        let centimes = if (cases.length > 2) parseEuros(cases[2]) else null;
         if (jour == null || centimes == null) {
             if (i > 0) { bilan.ignorees.push(i + 1); }  // la première donne souvent les titres
             continue;
@@ -132,39 +123,19 @@ method(Import) importe(b: Budget, texte: string) {
     return bilan;
 }
 
-private method(string) cleDe(o: Operation) { return "${o.jour.jourComplet()};${o.centimes};${o.libelle.toLower()}"; }
+private method(string) cleDe(o: Operation) { return "${o.jour.shortDate()};${o.centimes};${o.libelle.toLower()}"; }
 
 private method(string) habituelle(b: Budget, estRevenu: bool) {
     let duGenre = b.categories.filter(c => c.estRevenu == estRevenu);
     return if (duGenre.length > 0) duGenre.last().nom else if (estRevenu) "Autres revenus" else "Autres dépenses";
 }
 
-// Les cases d'une ligne. Entre guillemets, un séparateur est un signe comme un autre, et "" un seul guillemet.
-private method(string[]) casesDe(ligne: string, separateur: char) {
-    let cases: string[] = [""];
-    var estEntre = false;
-    for (let i, c in ligne) {
-        if (c == '"') {
-            if (!estEntre && i > 0 && ligne[i - 1] == '"') { cases[cases.length - 1] += '"'; }
-            estEntre = !estEntre;
-        } else if (c == separateur && !estEntre) { cases.push(""); }
-        else { cases[cases.length - 1] += c; }
-    }
-    return cases;
-}
-
 method(string) releve(b: Budget) {
     let operations = b.operations.copy();
     operations.sortBy(o => o.jour);
-    let lignes = ["date;libellé;montant;catégorie"];
-    for (let o in operations) {
-        lignes.push([o.jour.jourComplet(), protege(o.libelle), nombre(o.centimes).replace("\u{a0}", ""), protege(o.categorie)].join(";"));
-    }
-    return lignes.join("\n") + "\n";
-}
-
-private method(string) protege(texte: string) {
-    return if (texte.contains(";") || texte.contains("\"")) "\"${texte.replace("\"", "\"\"")}\"" else texte;
+    let titres = ["date", "libellé", "montant", "catégorie"];
+    let lignes = operations.map(o => [o.jour.shortDate(), o.libelle, amount(o.centimes).replace("\u{a0}", ""), o.categorie]);
+    return toCsv([titres] + lignes, ';');
 }
 
 test "garde un budget et le relit" {

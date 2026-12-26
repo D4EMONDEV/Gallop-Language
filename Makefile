@@ -129,6 +129,8 @@ installer: gallop
 	cp gallop build/installer/gallop
 	./gallop build installer/setup.gp -o build/installer/setup
 	./gallop run tools/vsix.gp editors/vscode build/installer/gallop.vsix
+	cd applications/budget && ../../gallop packages > /dev/null
+	cd applications/photos && ../../gallop packages > /dev/null
 	./gallop run installer/pack.gp build/installer dist
 
 # L'installe dans des dossiers personnels vides, puis le retire.

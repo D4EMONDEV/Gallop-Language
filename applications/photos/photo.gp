@@ -1,12 +1,14 @@
 // Une photo, la date que l'on en connaît, et le classement par mois.
 import exif;
+import french;
+import paths;
 
 struct Photo {
     chemin: string;
     taille: int;                // en octets
     date: DateTime?;
 
-    method(string) nom() { return nomDe(chemin); }
+    method(string) nom() { return fileName(chemin); }
 }
 
 let GENRES = ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "tif", "tiff", "dng", "cr2", "nef", "arw"];
@@ -19,25 +21,7 @@ method(Photo?) photoDe(chemin: string) {
     let taille = fileSize(chemin);
     if (taille == null || taille == 0) { return null; }
     let prise = dateDePrise((place, nombre) => readBytes(chemin, place, nombre) ?? []);
-    return Photo { chemin: chemin, taille: taille, date: prise ?? dateDuNom(nomDe(chemin)) };
-}
-
-// --- Chemins ---
-
-method(string) nomDe(chemin: string) { return chemin.split('/').pop(); }
-
-method(string) dossierDe(chemin: string) { return chemin.substring(0, max(0, chemin.length - nomDe(chemin).length - 1)); }
-
-// Ce qui suit le dernier point, sans lui ; vide s'il n'y en a pas.
-method(string) extension(nom: string) {
-    let morceaux = nom.split('.');
-    return if (morceaux.length < 2) "" else morceaux.pop();
-}
-
-// Le chemin tel qu'on le montre : « ~/Images ».
-method(string) enCourt(chemin: string) {
-    let maison = getEnv("HOME") ?? "";
-    return if (maison != "" && (chemin == maison || chemin.startsWith("${maison}/"))) "~${chemin.substring(maison.length)}" else chemin;
+    return Photo { chemin: chemin, taille: taille, date: prise ?? dateDuNom(fileName(chemin)) };
 }
 
 // --- La date que dit un nom ---
@@ -76,8 +60,6 @@ private method(DateTime?) dateLue(nom: string, annee: int, mois: int, jour: int,
 
 // --- Classer ---
 
-let MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-
 // Une ligne de la liste de gauche : un mois, une année entière, ou les photos sans date.
 struct Rubrique {
     titre: string;
@@ -109,7 +91,7 @@ method(Rubrique[]) parMois(photos: Photo[]) {
             let annee = connus.filter(autre => autre.annee == m.annee);
             rubriques.push(Rubrique { titre: "${m.annee}", estMois: false, photos: annee.map(a => parDate(groupes[a]!)).flatten() });
         }
-        rubriques.push(Rubrique { titre: MOIS[m.mois - 1], estMois: true, photos: parDate(groupes[m]!) });
+        rubriques.push(Rubrique { titre: capitalized(monthName(m.mois)), estMois: true, photos: parDate(groupes[m]!) });
     }
     sansDate.reverse();
     if (sansDate.length > 0) { rubriques.push(Rubrique { titre: "Sans date", estMois: false, photos: sansDate }); }
@@ -125,34 +107,8 @@ private method(Photo[]) parDate(photos: Photo[]) {
 
 // --- Écrire en français ---
 
-// « 1 photo », « 12 photos », « 1 248 photos ».
-method(string) compte(n: int, mot: string) { return "${enNombre(n)} ${mot.split(' ').map(m => if (n > 1) m + "s" else m).join(" ")}"; }
-
-method(string) enNombre(n: int) {
-    let chiffres = "${n}";
-    var texte = "";
-    for (let i, c in chiffres) {
-        if (i > 0 && (chiffres.length - i) % 3 == 0) { texte += "\u{A0}"; }
-        texte += "${c}";
-    }
-    return texte;
-}
-
-method(string) enOctets(n: int) {
-    if (n < 1000) { return compte(n, "octet"); }
-    for (let unite, nom in ["ko", "Mo", "Go"]) {
-        let valeur = n / pow(1000.0, unite + 1);
-        if (valeur < 999.5 || unite == 2) {
-            return "${if (valeur < 9.95) "${round(valeur * 10) / 10.0}".replace(".", ",") else enNombre(round(valeur))}\u{A0}${nom}";
-        }
-    }
-    return "";
-}
-
-method(string) enJour(d: DateTime) {
-    let heure = if (d.hour + d.minute + d.second == 0) "" else " à ${d.hour}\u{A0}h\u{A0}${d.minute.alignRight(2, '0')}";
-    return "${if (d.day == 1) "1er" else "${d.day}"} ${MOIS[d.month - 1].toLower()} ${d.year}${heure}";
-}
+// « 25 décembre 2026 à 18 h 30 », ou le jour seul quand l'heure n'est pas connue.
+method(string) enJour(d: DateTime) { return d.longDate() + (if (d.hour + d.minute + d.second == 0) "" else " à ${d.clockTime()}"); }
 
 private method(string) enTexte(d: DateTime?) { return if (d == null) "rien" else "${d}"; }
 
@@ -174,7 +130,7 @@ test "un numéro n'est pas une date" {
 }
 
 test "classe par mois" {
-    let photo = (nom: string) => Photo { chemin: "/p/${nom}", taille: 1, date: dateDuNom(nomDe(nom)) };
+    let photo = (nom: string) => Photo { chemin: "/p/${nom}", taille: 1, date: dateDuNom(fileName(nom)) };
     let r = parMois(["20261203.jpg", "b.jpg", "20250704.jpg", "20261101.jpg", "20261201.jpg", "a.jpg"].map(photo));
     check(r.map(x => "${x.titre} ${x.photos.map(p => p.nom()).join("+")}") == [
         "2026 20261203.jpg+20261201.jpg+20261101.jpg", "Décembre 20261203.jpg+20261201.jpg", "Novembre 20261101.jpg",
@@ -184,10 +140,7 @@ test "classe par mois" {
     check(parMois([]).length == 0);
 }
 
-test "chemins et nombres" {
-    check(nomDe("/a/b.c.jpg") == "b.c.jpg" && dossierDe("/a/b.c.jpg") == "/a" && dossierDe("/b.jpg") == "" && dossierDe("b.jpg") == "");
-    check(extension("b.c.JPG") == "JPG" && extension("rien") == "" && estUnePhoto("A.JPG") && !estUnePhoto(".a.jpg") && !estUnePhoto("jpg"));
-    check(compte(1, "photo") == "1 photo" && compte(1248, "photo identique") == "1\u{A0}248 photos identiques" && compte(0, "photo") == "0 photo");
-    check(enNombre(1234567) == "1\u{A0}234\u{A0}567");
-    check(enOctets(999) == "999 octets" && enOctets(2048) == "2,0\u{A0}ko" && enOctets(14_000_000) == "14\u{A0}Mo" && enOctets(999_600) == "1,0\u{A0}Mo");
+test "reconnaît une photo, et écrit son jour" {
+    check(estUnePhoto("A.JPG") && !estUnePhoto(".a.jpg") && !estUnePhoto("jpg"));
+    check(enJour(date(2026, 3, 1)) == "1er mars 2026" && enJour(date(2026, 12, 25, 18, 5, 0)) == "25 décembre 2026 à 18\u{A0}h\u{A0}05");
 }

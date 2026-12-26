@@ -106,7 +106,8 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop tree x.gp` | affiche l'arbre syntaxique du fichier |
 | `gallop types x.gp` | affiche le programme avec le type de chaque expression |
 | `gallop new mon-jeu` | crée un [projet](docs/decisions.md#projets-et-paquets), où `gallop run`, `test`, `build` et `check` se passent de fichier |
-| `gallop add adresse` | ajoute un paquet au projet : un dépôt git, ou un dossier de l'ordinateur |
+| `gallop search [mot]` | montre les [bibliothèques](docs/decisions.md#les-bibliothèques) que l'on peut ajouter |
+| `gallop add elements` | ajoute un paquet au projet, par son nom, son adresse git ou son dossier |
 | `gallop remove nom`, `gallop update`, `gallop packages` | retire un paquet, les met à jour, ou en donne la liste |
 | `gallop publish 1.2.0` | prépare une version de son propre paquet |
 | `gallop lsp` | répond à un [éditeur de texte](#dans-vs-code), qui le lance lui-même |
@@ -147,7 +148,8 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs
 | `runtime/tasks.gp`, `runtime/server.gp` | les tâches, et le serveur web qui s'en sert |
 | `bootstrap/gallop` | une version précédente du compilateur, pour [construire celle-ci](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `examples/`, `tests/` | exemples et tests |
-| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), et le paquet `elements` dont ils se servent (listes, onglets, graphiques) |
+| `applications/` | de vrais programmes : [Mon budget](applications/budget) et [Mes photos](applications/photos) |
+| `packages.toml` | la liste des [bibliothèques](docs/decisions.md#les-bibliothèques), que lit `gallop add` |
 | `editors/vscode/` | l'extension VS Code |
 | `installer/` | [l'installateur](docs/decisions.md#installer) |
 | `tools/` | outils de construction |

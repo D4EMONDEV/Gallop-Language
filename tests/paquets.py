@@ -43,7 +43,10 @@ class Lab:
         self.gallop_path, self.folder = gallop, Path(folder)
         self.folder.mkdir()
         config = self.folder / "gitconfig"
-        config.write_text("[user]\n name = Test\n email = test@exemple.fr\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n")
+        # Le dépôt de Gallop, où est la liste des paquets, et ceux de https://exemple.fr sont eux aussi des dossiers d'ici.
+        config.write_text("[user]\n name = Test\n email = test@exemple.fr\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n"
+                          f'[url "file://{self.folder}/en-ligne/gallop"]\n insteadOf = https://github.com/D4EMONDEV/Gallop-Language\n'
+                          f'[url "file://{self.folder}/en-ligne/"]\n insteadOf = https://exemple.fr/\n')
         self.env = env | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(self.folder),
                           "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
 
@@ -143,7 +146,7 @@ def new_tests(lab):
         check(f"hors d'un projet : {args[0]}", (1, "", "gallop: aucun gallop.toml ici, ni dans les dossiers qui contiennent celui-ci ; « gallop new mon-jeu » crée un projet\n"),
               lab.gallop("ailleurs", *args))
     check("hors d'un projet : run", (1, "", "gallop: fichier manquant : gallop run fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »\n"), lab.gallop("ailleurs", "run"))
-    for args, wanted in ((["new"], "il manque le nom du projet : gallop new mon-jeu"), (["add"], "il manque l'adresse du paquet : gallop add https://exemple.fr/zoe/couleurs"),
+    for args, wanted in ((["new"], "il manque le nom du projet : gallop new mon-jeu"), (["add"], "il manque le nom du paquet, ou l'adresse de son dépôt git : gallop add couleurs"),
                          (["remove"], "il manque le nom du paquet : gallop remove couleurs"), (["publish"], "il manque la version : gallop publish 1.0.0"),
                          (["packages", "x"], "argument en trop « x »"), (["add", "a", "b", "c"], "argument en trop « c »"), (["build", "a.gp", "b"], "argument en trop « b »")):
         check(f"mots : {args}", (1, "", f"gallop: {wanted}\n"), lab.gallop("ailleurs", *args))
@@ -168,7 +171,7 @@ def add_tests(lab):
     toml = '# à moi\nname = "jeu"\n\n[packages]   # ici\n# rien\n'
     lab.write("jeu", {"gallop.toml": toml, "main.gp": program})
     url = lab.url("formes")
-    check("import avant add", has("fichier introuvable : « formes.gp » ; si c'est un paquet, ajoutez-le avec « gallop add adresse »"), lab.gallop("jeu", "run")[2])
+    check("import avant add", has("fichier introuvable : « formes.gp » ; si c'est un paquet, ajoutez-le avec « gallop add formes »"), lab.gallop("jeu", "run")[2])
     check("add : version", (0, "formes 1.0.0 ajouté\n", "gallop: formes 1.0.0 téléchargé\n"), lab.gallop("jeu", "add", url, "1.0.0"))
     check("add : gallop.toml", toml.replace("ici\n", f'ici\nformes = {{ git = "{url}", version = "1.0.0" }}\n'), lab.read("jeu/gallop.toml"))
     commit = lab.git("formes", "rev-parse", "v1.0.0").strip()
@@ -212,7 +215,7 @@ def add_tests(lab):
 
     for args, wanted in (([url, "1.5.0"], "impossible de télécharger formes 1.5.0 : ce dépôt n'a pas de version 1.5.0 ; la plus récente est la 1.11.0"),
                          ([url, "v1.2.0"], "« v1.2.0 » ne convient pas : une version s'écrit avec trois nombres, comme 1.2.0"),
-                         (["absent"], "« absent » n'est ni un dossier, ni l'adresse d'un dépôt git"), (["../absent"], "« ../absent » n'est ni un dossier, ni l'adresse d'un dépôt git"),
+                         (["../absent"], "« ../absent » n'est ni un dossier, ni l'adresse d'un dépôt git"),
                          (["http://exemple.fr/a"], "« http://exemple.fr/a » : cette adresse n'est pas protégée ; écrivez https://"),
                          (["https://a:b@exemple.fr/a"], "« https://a:b@exemple.fr/a » : un mot de passe ne s'écrit pas dans gallop.toml, que d'autres liront ; retirez ce qui précède « @ »"),
                          (["ext::sh -c id/x"], "« ext::sh -c id/x » : l'adresse d'un dépôt git s'écrit https://exemple.fr/zoe/couleurs")):
@@ -240,7 +243,66 @@ def add_tests(lab):
     check("remove : le tiret", (0, "sans_toml retiré\n", ""), lab.gallop("jeu", "remove", "sans-toml"))
     check("remove : tout", (toml, None, []), (lab.read("jeu/gallop.toml"), lab.read("jeu/gallop.lock"), lab.packages("jeu")))
     check("remove : vide", (1, "", "gallop: « formes » n'est pas dans [packages], qui est vide\n"), lab.gallop("jeu", "remove", "formes"))
-    check("packages : vide", (0, "aucun paquet ; pour en ajouter un : gallop add adresse\n", ""), lab.gallop("jeu", "packages"))
+    check("packages : vide", (0, "aucun paquet ; « gallop search » en montre, et « gallop add » les ajoute\n", ""), lab.gallop("jeu", "packages"))
+
+
+def catalog_tests(lab):
+    """La liste des paquets, et ce que l'on y prend par son nom."""
+    lab.project("jeu")
+    lost = "impossible de lire la liste des paquets"
+    for args in (["add", "couleurs"], ["search"]):
+        code, out, err = lab.gallop("jeu", *args)
+        check(f"sans liste : {args[0]}", (1, "", True), (code, out, err.startswith(f"gallop: {lost} : ")))
+    check("sans liste : gallop.toml ne change pas", 'name = "jeu"\nversion = "0.1.0"\n', lab.read("jeu/gallop.toml"))
+
+    entry = lambda name, place, about: f'[{name}]\ngit = "https://exemple.fr/{place}"\ndescription = "{about}"\n\n'
+    lab.release("en-ligne/gallop", "", {"packages.toml": "# ici\n\n" + entry("mon-outil", "outil", "Un marteau") + entry("couleurs", "couleurs", "Des Dégradés")
+                                        + entry("vide", "vide", "Rien encore") + entry("perdu", "perdu", "Parti") + '[mauvais]\ngit = "file:///etc"\n'})
+    lab.release("en-ligne/couleurs", "1.0.0", {"gallop.toml": 'name = "couleurs"\nversion = "1.0.0"\n', "couleurs.gp": "method(int) teinte() { return 1; }\n"})
+    lab.release("en-ligne/couleurs", "1.2.0", {"couleurs.gp": "method(int) teinte() { return 2; }\n"})
+    lab.release("en-ligne/outil", "2.0.0", {"gallop.toml": 'name = "autre-nom"\nversion = "2.0.0"\n', "autre_nom.gp": "method(int) frappe() { return 3; }\n"})
+    lab.release("en-ligne/vide", "", {"vide.gp": ""})
+
+    check("search", (0, "couleurs   Des Dégradés\nmon-outil  Un marteau\nperdu      Parti\nvide       Rien encore\n\npour en ajouter un : gallop add couleurs\n", ""), lab.gallop("jeu", "search"))
+    check("search : un mot", (0, "mon-outil  Un marteau\n\npour en ajouter un : gallop add mon-outil\n", ""), lab.gallop(".", "search", "MARTEAU"))
+    check("search : un accent", (0, "couleurs  Des Dégradés\n\npour en ajouter un : gallop add couleurs\n", ""), lab.gallop(".", "search", "dégradés"))
+    check("search : rien", (0, "aucun paquet ne parle de « avion » ; « gallop search » les montre tous\n", ""), lab.gallop(".", "search", "avion"))
+    check("search : un mot de trop", (1, "", "gallop: argument en trop « b »\n"), lab.gallop(".", "search", "a", "b"))
+
+    check("add : par son nom", (0, "couleurs 1.2.0 ajouté\n", "gallop: couleurs 1.2.0 téléchargé\n"), lab.gallop("jeu", "add", "couleurs"))
+    check("add : garde l'adresse", has('\n[packages]\ncouleurs = { git = "https://exemple.fr/couleurs", version = "1.2.0" }\n'), lab.read("jeu/gallop.toml"))
+    check("add : encore", (0, "couleurs 1.2.0 : déjà là\n", ""), lab.gallop("jeu", "add", "couleurs"))
+    check("add : par son nom, une version", (0, "couleurs 1.2.0 → 1.0.0\n", "gallop: couleurs 1.0.0 téléchargé\n"), lab.gallop("jeu", "add", "couleurs", "1.0.0"))
+    check("add : le nom de la liste", (0, "mon_outil 2.0.0 ajouté\n", "gallop: mon_outil 2.0.0 téléchargé\n"), lab.gallop("jeu", "add", "mon-outil"))
+    check("add : avec un _", (0, "mon_outil 2.0.0 : déjà là\n", ""), lab.gallop("jeu", "add", "mon_outil"))
+    lab.write("jeu", {"main.gp": "import couleurs;\nimport mon_outil;\nmethod main() { println(teinte() + frappe()); }\n"})
+    check("add : on s'en sert", (0, "4\n", ""), lab.gallop("jeu", "run"))
+    check("add : inconnu", (1, "", "gallop: « avion » n'est ni un dossier, ni un paquet de la liste, que montre « gallop search » ; les autres s'ajoutent par "
+                            "leur adresse : gallop add https://exemple.fr/zoe/avion\n"), lab.gallop("jeu", "add", "avion"))
+    check("add : pas dans la liste s'il est mal écrit", (1, True), (lambda r: (r[0], "« mauvais » n'est ni" in r[2]))(lab.gallop("jeu", "add", "mauvais")))
+    check("add : sans version", has("ce dépôt n'a pas encore de version"), lab.gallop("jeu", "add", "vide")[2])
+    check("add : dépôt parti", has("impossible de lire ce dépôt : "), lab.gallop("jeu", "add", "perdu")[2])
+
+    # Un dossier de données peut s'appeler comme un paquet ; un dossier de Gallop passe devant.
+    lab.project("notes", files={"main.gp": "method main() { }\n", "couleurs/a.txt": "rouge"})
+    check("add : un dossier de données", (0, "couleurs 1.2.0 ajouté\n", "gallop: couleurs 1.2.0 téléchargé\n"), lab.gallop("notes", "add", "couleurs"))
+    lab.project("local", files={"main.gp": "method main() { }\n", "couleurs/couleurs.gp": "method(int) teinte() { return 9; }\n"})
+    check("add : un dossier de Gallop", (0, "couleurs (couleurs) ajouté\n", ""), lab.gallop("local", "add", "couleurs"))
+
+    # Une liste abîmée ne sert pas, mais n'empêche rien d'autre.
+    lab.release("en-ligne/gallop", "", {"packages.toml": "[couleurs"})
+    check("liste abîmée", (1, "", f"gallop: {lost} : packages.toml est mal écrit\n"), lab.gallop(".", "search"))
+    check("liste abîmée : par l'adresse", (0, "couleurs 1.0.0 → 1.2.0\n", "gallop: couleurs 1.2.0 téléchargé\n"), lab.gallop("jeu", "add", "https://exemple.fr/couleurs"))
+    check("rien ne traîne", [], [p.name for p in Path(lab.env.get("TMPDIR", "/tmp")).iterdir() if (p / "gallop/packages.toml").exists() or (p / "gallop/HEAD").exists()])
+
+
+def list_tests(lab):
+    """packages.toml, tel qu'il est dans ce dépôt."""
+    text = (EXAMPLES.parent / "packages.toml").read_text()
+    entries = re.findall(r'^\[([\w-]+)\]\ngit = "(https://[^"@]+)"\ndescription = "([^"]{10,70}[^".])"$', text, re.M)
+    names = [e[0] for e in entries]
+    check("la liste : bien écrite", len(re.findall(r"^\[", text, re.M)), len(entries))
+    check("la liste : par ordre alphabétique, sans double", sorted(set(names)), names)
 
 
 def graph_tests(lab):
@@ -588,7 +650,7 @@ def main():
     env = dict(os.environ, NO_COLOR="1")
     with tempfile.TemporaryDirectory(prefix="gallop-paquets-") as name:
         folder = Path(name).resolve()
-        parts = [new_tests, add_tests, graph_tests, trust_tests, update_tests, folder_tests, publish_tests, editor_tests, example_tests]
+        parts = [new_tests, add_tests, catalog_tests, list_tests, graph_tests, trust_tests, update_tests, folder_tests, publish_tests, editor_tests, example_tests]
         with ThreadPoolExecutor(4) as pool:
             for job in [pool.submit(part, Lab(gallop, env, folder / part.__name__)) for part in parts]:
                 job.result()

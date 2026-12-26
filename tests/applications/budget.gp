@@ -1,11 +1,12 @@
 // Mon budget, joué au clavier et à la souris par pousse.gp. tests/applications.gp compare la sortie à budget.txt.
 import budget.app;
+import budget.dates;
 import budget.exemple;
 import budget.fichier;
 import budget.formulaire;
 import budget.modele;
-import budget.montants;
 import elements;
+import french;
 import pousse;
 
 let ENTREE = 13;
@@ -23,7 +24,7 @@ class Essai {
     let app: App;
 
     // Montre ce que l'utilisateur vient de faire : une image pour le lire, deux pour le dessiner.
-    method avance() { for (let i in 1..3) { app.page.w.show(); app.dessine(); } }
+    method avance() { for (let i in 1..3) { app.page.window.show(); app.dessine(); } }
     method touche(code: int) { frappe(code); avance(); }
     method avecCtrl(code: int) {
         pousse_touche(0, CTRL, true, false);
@@ -47,7 +48,7 @@ class Essai {
 
 method dernieres(b: Budget, n: int) {
     for (let o in b.operations.slice(max(0, b.operations.length - n), b.operations.length)) {
-        println("    ${o.jour.jourComplet()} ${o.libelle} | ${o.categorie} | ${nombre(o.centimes)}${if (o.chaqueMois != null) " | chaque ${o.chaqueMois!}" else ""}");
+        println("    ${o.jour.shortDate()} ${o.libelle} | ${o.categorie} | ${amount(o.centimes)}${if (o.chaqueMois != null) " | chaque ${o.chaqueMois!}" else ""}");
     }
 }
 
@@ -211,14 +212,14 @@ method main(args: string[]) {
     let duMois = app.budget.duMois(app.mois, "");
     e.touche(FIN);
     e.touche(ENTREE);
-    println("${app.formulaire!.libelle == duMois.last().libelle} ${app.formulaire!.montant == nombre(abs(duMois.last().centimes))}");
+    println("${app.formulaire!.libelle == duMois.last().libelle} ${app.formulaire!.montant == amount(abs(duMois.last().centimes))}");
     e.clic(545, 550);
     pousse_molette(0, 100);
     e.avance();
     pousse_molette(0, -1);
     e.avance();
     e.doubleClic(200, 156);
-    println("${app.formulaire!.libelle == duMois[2].libelle} ${app.formulaire!.montant == nombre(abs(duMois[2].centimes))}");
+    println("${app.formulaire!.libelle == duMois[2].libelle} ${app.formulaire!.montant == amount(abs(duMois[2].centimes))}");
     e.touche(ECHAP);
     e.clic(200, 200);       // une autre ligne : si vite, la même serait un double clic
     pousse_touche(0, BAS, true, false);
@@ -226,7 +227,7 @@ method main(args: string[]) {
     pousse_touche(0, BAS, true, true);
     w.show();
     app.dessine();
-    println("la ligne ${app.mensuel.operations.choisi}, et dans l'autre liste ${app.mensuel.categories.choisi}");
+    println("la ligne ${app.mensuel.operations.selected}, et dans l'autre liste ${app.mensuel.categories.selected}");
     for (let x in 0..9) { for (let y in 0..6) { e.clic(x * 100 + 50, y * 100 + 50); } }     // partout, au hasard
     println("toujours là");
 

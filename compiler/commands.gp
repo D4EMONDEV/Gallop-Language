@@ -1,4 +1,5 @@
-// Les commandes qui s'occupent d'un projet : new, add, remove, update, packages et publish.
+// Les commandes qui s'occupent d'un projet : new, add, remove, update, packages, search et publish.
+import catalog;
 import externs;
 import git;
 import project;
@@ -141,11 +142,13 @@ method(int) addPackage(place: string, versionText: string?) {
     if (change == null) { return 1; }
     let wanted = if (versionText != null) parseVersion(versionText) else null;
     if (versionText != null && wanted == null) { return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}"); }
-    if (folderExists(place)) {
+    if (isPackageFolder(place)) {
         return if (versionText == null) addFolder(change, place)
             else fail("un dossier n'a pas de version : on se sert de ce qu'il contient");
     }
-    let address = addressOf(place);
+    let listed = if (isProjectName(place)) find(place) else null;
+    if (isProjectName(place) && listed == null) { return 1; }
+    let address = listed?.address ?? addressOf(place);
     let why = whyNotAddress(address ?? place);
     if (address == null || why != null) {
         let isPath = place.startsWith(".") || place.startsWith("/") || !place.contains("/");
@@ -157,10 +160,43 @@ method(int) addPackage(place: string, versionText: string?) {
         return fail(if (problems.length > 0) "impossible de lire ce dépôt : ${problems[0]}"
             else "ce dépôt n'a pas encore de version ; son auteur en publie une avec « gallop publish 1.0.0 »");
     }
-    return addRepository(change, address, version);
+    return addRepository(change, address, version, if (listed != null) wordOf(listed.name) else "");
 }
 
-private method(int) addRepository(change: Change, address: string, version: Version) {
+// Un seul mot peut être le nom d'un paquet de la liste : le dossier « csv », plein de tableaux, n'en est pas un.
+private method(bool) isPackageFolder(place: string) {
+    let files = listFolder(place);
+    return files != null && (!isProjectName(place) || files.any(f => f == PROJECT_FILE || f.endsWith(".gp")));
+}
+
+// Ce paquet de la liste ; null après un message.
+private method(Listed?) find(name: string) {
+    let problems: string[] = [];
+    let list = readCatalog(problems);
+    if (list == null) { fail("impossible de lire la liste des paquets : ${problems[0]}"); return null; }
+    let found = list.find(p => wordOf(p.name) == wordOf(name));
+    if (found == null) {
+        fail("« ${name} » n'est ni un dossier, ni un paquet de la liste, que montre « gallop search » ; les autres s'ajoutent par leur "
+            + "adresse : gallop add https://exemple.fr/zoe/${name}");
+    }
+    return found;
+}
+
+// Montre les paquets de la liste qui parlent de ce mot, ou tous.
+method(int) searchPackages(word: string?) {
+    let problems: string[] = [];
+    let list = readCatalog(problems);
+    if (list == null) { return fail("impossible de lire la liste des paquets : ${problems[0]}"); }
+    let found = list.filter(p => p.isAbout(word ?? ""));
+    if (found.length == 0) { println("aucun paquet ne parle de « ${word ?? ""} » ; « gallop search » les montre tous"); return 0; }
+    let width = found.map(p => p.name.length).max()!;
+    for (let p in found) { println("${p.name.alignLeft(width)}  ${p.description}"); }
+    println("\npour en ajouter un : gallop add ${found[0].name}");
+    return 0;
+}
+
+// `listedAs` : son nom dans la liste des paquets, ou vide.
+private method(int) addRepository(change: Change, address: string, version: Version, listedAs: string) {
     let project = change.project;
     project.forgotten.push(address);
     let known = change.from(address);
@@ -174,7 +210,7 @@ private method(int) addRepository(change: Change, address: string, version: Vers
         let folder = project.fetchEarly(address, version, problems);
         if (folder == null) { return fail("impossible de télécharger ce dépôt : ${problems.join(" ; ")}"); }
         let name = nameIn("${folder}/");
-        word = wordOf(if (name != "") name else lastWord(address));
+        word = if (listedAs != "") listedAs else wordOf(if (name != "") name else lastWord(address));
         let code = addLineFor(change, word, "git = ${quoteToml(address)}, version = \"${version}\"");
         if (code != 0) { project.dropFetched(); return code; }
     }
@@ -294,7 +330,7 @@ method(int) listPackages() {
     let project = openHere();
     if (project == null) { return 1; }
     let list = project.used().filter(p => p.rank > 0);
-    if (list.length == 0) { println("aucun paquet ; pour en ajouter un : gallop add adresse"); return 0; }
+    if (list.length == 0) { println("aucun paquet ; « gallop search » en montre, et « gallop add » les ajoute"); return 0; }
     let words = list.map(p => project.root().needs.find(n => n.rank! == p.rank)?.word);     // null : demandé par un autre paquet
     let titles: string[] = [];
     for (let i, p in list) { titles.push((words[i] ?? p.name) + (if (p.address != "") " ${p.version!}" else "")); }

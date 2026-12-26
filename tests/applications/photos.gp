@@ -1,5 +1,6 @@
 // Mes photos, joué au clavier et à la souris par pousse.gp. tests/applications.gp compare la sortie à photos.txt.
 import elements;
+import paths;
 import photos.app;
 import photos.boites;
 import photos.doublons;
@@ -25,10 +26,10 @@ class Essai {
 
     // Montre ce que l'utilisateur vient de faire, et attend que les tâches aient fini.
     method avance() {
-        for (let i in 1..3) { app.page.w.show(); app.dessine(); }
+        for (let i in 1..3) { app.page.window.show(); app.dessine(); }
         let debut = clock();
-        while (app.travaille() && clock() - debut < 60) { app.page.w.show(); app.dessine(); }
-        for (let i in 1..2) { app.page.w.show(); app.dessine(); }
+        while (app.travaille() && clock() - debut < 60) { app.page.window.show(); app.dessine(); }
+        for (let i in 1..2) { app.page.window.show(); app.dessine(); }
     }
     method touche(code: int) { frappe(code); avance(); }
     method avecCtrl(code: int) { pousse_touche(0, CTRL, true, false); frappe(code); avance(); pousse_touche(0, CTRL, false, false); avance(); }
@@ -46,7 +47,7 @@ class Essai {
     // Ce que contient ce dossier, avec le nombre de photos.
     method montre(titre: string) {
         let compte: int[string] = [];
-        for (let p in lisTout(dossier).photos) { let d = court(dossierDe(p.chemin)); compte[d] = compte.get(d, 0) + 1; }
+        for (let p in lisTout(dossier).photos) { let d = court(folderOf(p.chemin)); compte[d] = compte.get(d, 0) + 1; }
         let noms = compte.keys();
         noms.sort();
         println("${titre} : ${noms.map(n => "${n} ${compte[n]!}").join(", ")}");

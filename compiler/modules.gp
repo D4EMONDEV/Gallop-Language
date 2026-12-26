@@ -190,7 +190,7 @@ class Loader {
         if (exists(home.folder + fileOf(near))) {
             return " ; les imports partent du dossier de ${if (isProject) PROJECT_FILE else rootName} : écrivez « import ${near}; »";
         }
-        return if (isProject && home == project.root() && !name.contains(".")) " ; si c'est un paquet, ajoutez-le avec « gallop add adresse »"
+        return if (isProject && home == project.root() && !name.contains(".")) " ; si c'est un paquet, ajoutez-le avec « gallop add ${name} »"
             else "";
     }
 }

@@ -1,5 +1,6 @@
 // Ce que contient un budget, et ce que l'on peut en calculer.
-import montants;
+import dates;
+import french;
 
 class Categorie {
     var nom: string;
@@ -148,7 +149,7 @@ test "répète une opération chaque mois, même le 31" {
     b.operations.push(Operation { jour: date(2026, 1, 31), libelle: "Loyer", categorie: "Logement", centimes: -100, chaqueMois: 31 });
     check(b.rattrape(date(2026, 2, 27)) == 0);
     check(b.rattrape(date(2026, 4, 30)) == 3);
-    check(b.operations.map(o => o.jour.jourCourt()) == ["31/01", "28/02", "31/03", "30/04"]);
+    check(b.operations.map(o => o.jour.dayAndMonth()) == ["31/01", "28/02", "31/03", "30/04"]);
     check(b.operations.filter(o => o.chaqueMois != null).map(o => o.jour.month) == [4]);
     check(b.rattrape(date(2026, 4, 30)) == 0);
 }

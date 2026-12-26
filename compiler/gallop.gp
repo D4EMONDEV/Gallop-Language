@@ -39,7 +39,8 @@ method(string) usage() {
         "  gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore",
         "  gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :",
         "  gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »",
-        "  gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier",
+        "  gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot",
+        "  gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier",
         "  gallop remove nom                  retire un paquet",
         "  gallop update [nom]                passe aux versions les plus récentes qui conviennent",
         "  gallop packages                    télécharge les paquets qui manquent, et en donne la liste",
@@ -100,7 +101,7 @@ class CommandLine {
 // Le nombre de mots qui suivent cette commande, au plus ; null si elle n'existe pas.
 private method(int?) mostWords(command: string) {
     return match (command) {
-        "run", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish" => 1;
+        "run", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish", "search" => 1;
         "add" => 2;
         "packages", "lsp" => 0;
         else => null;
@@ -119,7 +120,7 @@ method(int) main(args: string[]) {
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
-    if (["new", "add", "remove", "update", "packages", "publish"].contains(command)) { return manage(command, words); }
+    if (["new", "add", "remove", "update", "packages", "search", "publish"].contains(command)) { return manage(command, words); }
     if (words.length == 0) { return runProject(request); }
 
     let path = words[0];
@@ -139,10 +140,11 @@ method(int) manage(command: string, words: string[]) {
     let first = if (words.length > 0) words[0] else null;
     if (command == "packages") { return listPackages(); }
     if (command == "update") { return updatePackages(first); }
+    if (command == "search") { return searchPackages(first); }
     if (first == null) {
         return fail("il manque ${match (command) {
             "new" => "le nom du projet : gallop new mon-jeu";
-            "add" => "l'adresse du paquet : gallop add https://exemple.fr/zoe/couleurs";
+            "add" => "le nom du paquet, ou l'adresse de son dépôt git : gallop add couleurs";
             "remove" => "le nom du paquet : gallop remove couleurs";
             else => "la version : gallop publish 1.0.0";
         }}");

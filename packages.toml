@@ -1,0 +1,19 @@
+# Les paquets que « gallop add » trouve par leur nom, et que montre « gallop search ». Par ordre alphabétique.
+#
+# Pour y ajouter le vôtre : publiez-le avec « gallop publish 1.0.0 », puis proposez ici ces trois lignes sur GitHub.
+
+[csv]
+git = "https://github.com/D4EMONDEV/gallop-csv"
+description = "Lire et écrire les tableaux CSV des tableurs et des banques"
+
+[elements]
+git = "https://github.com/D4EMONDEV/gallop-elements"
+description = "Boutons, onglets, champs, listes et graphiques pour les fenêtres"
+
+[french]
+git = "https://github.com/D4EMONDEV/gallop-french"
+description = "Écrire et lire les nombres, les montants et les dates en français"
+
+[paths]
+git = "https://github.com/D4EMONDEV/gallop-paths"
+description = "Nom, dossier et extension d'un fichier, et dossiers de l'utilisateur"

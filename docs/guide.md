@@ -984,8 +984,9 @@ gallop run
 gallop test
 ```
 
-Un projet peut se servir du code de quelqu'un d'autre, un **paquet**. `gallop add https://github.com/zoe/couleurs` le télécharge et le note dans `gallop.toml` ;
-`import couleurs;` l'utilise. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
+Un projet peut se servir du code de quelqu'un d'autre, un **paquet**. `gallop search` montre ceux que l'on connaît, `gallop add french` télécharge celui-là et le note dans
+`gallop.toml`, et `import french;` l'utilise : `println(euros(123450));` affiche alors « 1 234,50 € ». Un paquet qui n'est pas dans la liste s'ajoute par son adresse,
+`gallop add https://github.com/zoe/couleurs`. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
 
 ## 18. Un programme complet
 

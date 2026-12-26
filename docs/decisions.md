@@ -118,8 +118,8 @@ Choix confirmés par l'auteur du langage du 22 au 25 décembre 2026.
 | Utiliser un autre fichier | `import lexer;`, ou `import outils.texte;` pour `outils/texte.gp` |
 | Deux imports déclarent le même nom | le nom court est refusé ; `cartes.Point` ou `dessin.Point` précise lequel |
 | Projet | un dossier avec un `gallop.toml`, que crée `gallop new mon-jeu` ; `gallop run`, `test` et `build` s'y passent de fichier |
-| Utiliser le code de quelqu'un d'autre | `gallop add https://github.com/zoe/couleurs`, puis `import couleurs;` |
-| D'où viennent les paquets | d'un dépôt git, dont une version est l'étiquette `v1.2.0`, ou d'un dossier : `gallop add ../outils` |
+| Utiliser le code de quelqu'un d'autre | `gallop add elements`, puis `import elements;` ; `gallop search bouton` cherche dans la [liste](#les-bibliothèques) |
+| D'où viennent les paquets | d'un dépôt git, dont une version est l'étiquette `v1.2.0`, ou d'un dossier : `gallop add https://github.com/zoe/couleurs`, `gallop add ../outils` |
 | Publier un paquet | `gallop publish 1.2.0` lance les tests et pose l'étiquette ; l'envoi en ligne reste à vous |
 | Ce qu'un fichier rend utilisable | tout, sauf ce que `private` précède |
 | Membre `private` d'un type | utilisable dans ce type seulement, même par le reste du même fichier |
@@ -1766,8 +1766,8 @@ if (w.button(120, 20, "Enregistrer") && let chemin = w.chooseNewFile("dessin.png
 - C'est la boîte de dialogue du système, avec ses dossiers habituels. Le programme attend la réponse, et la fenêtre reste dessinée.
 - Le résultat est le chemin choisi, ou `null` si l'utilisateur renonce. Si la boîte ne peut pas s'ouvrir, une `MediaError` dit pourquoi.
 
-Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles, graphiques), voir le paquet
-[`applications/elements`](../applications/elements/elements.gp).
+Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles, graphiques), voir la bibliothèque
+[elements](https://github.com/D4EMONDEV/gallop-elements) : `gallop add elements`.
 
 ### Images
 
@@ -2239,7 +2239,9 @@ method main() { println(degrade(10)); }
 | `gallop new mon-jeu` | crée le dossier d'un projet |
 | `gallop run [arguments]`, `gallop build` | sans fichier : `main.gp`, ou à défaut le fichier qui porte le nom du projet ; même depuis un sous-dossier |
 | `gallop test`, `gallop check` | sans fichier : tous les fichiers `.gp` du projet |
-| `gallop add adresse [1.1.0]` | ajoute la version la plus récente d'un dépôt git, ou celle-ci ; change aussi celle d'un paquet déjà là |
+| `gallop search [mot]` | montre les paquets de la [liste](#les-bibliothèques), ou ceux dont le nom ou la description contient ce mot |
+| `gallop add elements [1.1.0]` | ajoute la version la plus récente d'un paquet de la liste, ou celle-ci ; change aussi celle d'un paquet déjà là |
+| `gallop add adresse [1.1.0]` | de même, pour n'importe quel dépôt git |
 | `gallop add ../outils` | ajoute un dossier de cet ordinateur : on se sert toujours de ce qu'il contient |
 | `gallop remove couleurs` | retire un paquet |
 | `gallop update [couleurs]` | passe aux versions les plus récentes qui conviennent |
@@ -2296,6 +2298,25 @@ method main() {
 - Les paquets sont dans `packages/`, que git ignore. Ce dossier peut être effacé : `gallop run` le refait. Une fois qu'il est là, gallop n'a plus besoin du réseau.
 - Un dossier de `packages/` que l'on a modifié n'est jamais effacé : gallop s'arrête et le dit.
 
+### Les bibliothèques
+
+Ce qui est utile à presque tous les programmes est dans le langage, sans `import` : textes, fichiers, dates, JSON, réseau, fenêtres. Le reste est dans des paquets, que
+`gallop add` trouve par leur nom :
+
+| Paquet | Ce qu'il apporte |
+|---|---|
+| [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
+| [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
+| [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
+| [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
+
+- Leurs noms sont en anglais, comme ceux du langage. Toutes viennent de code que les [vrais programmes](#de-vrais-programmes) avaient dû écrire eux-mêmes.
+- La liste est le fichier [packages.toml](../packages.toml) du dépôt de Gallop : un nom, une adresse et une description. Chacun peut y proposer son paquet, sur GitHub.
+  `gallop add` et `gallop search` lisent toujours celle qui est en ligne, sans télécharger le reste du dépôt.
+- Elle ne sert qu'à trouver l'adresse, que `gallop.toml` retient : un projet n'a plus besoin d'elle ensuite, et un nom qui en change ne lui fait rien.
+- Être dans la liste ne garantit rien : c'est le code de quelqu'un d'autre, à lire si l'on a un doute.
+- Un mot seul est d'abord un dossier du projet, s'il contient du Gallop, puis un nom de la liste.
+
 ### Publier un paquet
 
 Un paquet est un projet comme un autre, sans `main` si l'on veut, et avec un fichier à son nom. Dans son dépôt git, une fois tout enregistré :
@@ -2310,6 +2331,7 @@ git push origin main v1.0.0
 - Une adresse est `https://...`, `ssh://...`, `git@exemple.fr:zoe/couleurs` ou `file://...` ; `github.com/zoe/couleurs` suffit aussi. `http://` est refusé, car rien
   ne protégerait le téléchargement, de même qu'un mot de passe dans l'adresse.
 - gallop se sert de la commande `git` : un dépôt privé s'ouvre donc si `git` sait déjà s'y connecter.
+- Pour que `gallop add` le trouve par son nom, proposez ses trois lignes dans [packages.toml](../packages.toml).
 - Un paquet peut contenir du [C](#appeler-du-c). C'est le code de quelqu'un d'autre : comme partout, n'ajoutez que ceux en qui vous avez confiance.
 
 ## Tests
@@ -2938,18 +2960,18 @@ Ce qui y contribue, sans rien changer au langage :
 
 ### Mon budget
 
-« Mon budget » (`applications/budget`) note ce que l'on gagne et ce que l'on dépense, et montre où part l'argent. Il compte environ 1 200 lignes de Gallop, sans une
-ligne de C, et sert de banc d'essai au langage. Ses éléments de fenêtre sont dans un paquet à part, `applications/elements`.
+« Mon budget » (`applications/budget`) note ce que l'on gagne et ce que l'on dépense, et montre où part l'argent. Il compte environ 1 100 lignes de Gallop, sans une
+ligne de C, et sert de banc d'essai au langage. Ses éléments de fenêtre, ses montants en français et ses relevés sont dans des [bibliothèques](#les-bibliothèques).
 
 ![Un mois de Mon budget](budget.png)
 
 Ce qu'il fait des possibilités du langage :
 
-- **Les montants sont des `int`**, en centimes : aucune addition ne perd un centime. `montants.gp` les lit et les écrit en français.
+- **Les montants sont des `int`**, en centimes : aucune addition ne perd un centime. La bibliothèque `french` les lit et les écrit en français.
 - **Le fichier** est du [JSON](#json) lisible, avec `fromJson<Budget>` et `toJson`. Il est remplacé d'un coup par `replaceFile`, la version d'avant la séance reste
   dans `budget.json.ancien`, et un fichier illisible n'est jamais écrasé.
 - **Annuler** garde le budget entier en JSON avant chaque changement ; `change("...", () => { ... })` reçoit le changement à faire.
-- **Les tests** des montants, des dates et du fichier sont à côté du code. `tests/applications.gp` joue en plus une séance entière au clavier et à la souris.
+- **Les tests** du fichier et des opérations sont à côté du code. `tests/applications.gp` joue en plus une séance entière au clavier et à la souris.
 
 - **Importer et exporter** passent par la boîte de dialogue du système ; un relevé en `.csv` a une ligne par opération : `date;libellé;montant`.
 
@@ -2962,7 +2984,7 @@ L'écrire a montré des manques, comblés depuis :
 
 ### Mes photos
 
-« Mes photos » (`applications/photos`) range un dossier de photos par année et par mois, et trouve celles qui sont en double. Il compte environ 1 600 lignes de Gallop,
+« Mes photos » (`applications/photos`) range un dossier de photos par année et par mois, et trouve celles qui sont en double. Il compte environ 1 500 lignes de Gallop,
 tests compris, sans une ligne de C.
 
 ![L'année 2026 dans Mes photos](photos.png)
@@ -2979,12 +3001,12 @@ tests compris, sans une ligne de C.
 - **Un dossier peut être piégé** : lien qui revient en arrière, dossier interdit, nom qui n'est pas du texte, fichier vide, ou « tube » que l'on attendrait pour toujours.
   Il est lu quand même, et le nombre de ce qui n'a pas pu l'être est dit.
 
-L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date gardée par `copyFile`, et dans le paquet `elements`, la barre d'avancement et la liste en grille. Trois gênes ont aussi changé le langage : `mot == "PNG"` quand `mot` peut être
+L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date gardée par `copyFile`, et dans la bibliothèque `elements`, la barre d'avancement et la liste en grille. Trois gênes ont aussi changé le langage : `mot == "PNG"` quand `mot` peut être
 `null`, `?.` écrit une seule fois, et les tableaux constants dont on ne compte plus les valeurs.
 
 ## Pas encore disponible
 
-Installation toute faite pour autre chose que Linux sur x86-64, paquet sans version, liste centrale de paquets, texte affiché par un programme lancé, déplacement d'un dossier, date d'un fichier,
+Installation toute faite pour autre chose que Linux sur x86-64, paquet sans version, texte affiché par un programme lancé, déplacement d'un dossier, date d'un fichier,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, suite gardée dans une variable (`let r = 1..10;`) ou test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, sortie de la méthode dans un `??` (`?? return`), appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, `throw` dans une valeur (`x ?? throw ...`), classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).

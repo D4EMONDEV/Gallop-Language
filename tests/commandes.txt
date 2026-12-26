@@ -15,7 +15,8 @@ gallop
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
     !   gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
     !   gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-    !   gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+    !   gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+    !   gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
     !   gallop remove nom                  retire un paquet
     !   gallop update [nom]                passe aux versions les plus récentes qui conviennent
     !   gallop packages                    télécharge les paquets qui manquent, et en donne la liste
@@ -50,7 +51,8 @@ gallop --help
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
@@ -85,7 +87,8 @@ gallop -h
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
@@ -120,7 +123,8 @@ gallop help
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
@@ -171,7 +175,8 @@ gallop ''
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
     !   gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
     !   gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-    !   gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+    !   gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+    !   gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
     !   gallop remove nom                  retire un paquet
     !   gallop update [nom]                passe aux versions les plus récentes qui conviennent
     !   gallop packages                    télécharge les paquets qui manquent, et en donne la liste
@@ -238,7 +243,8 @@ gallop help bon.gp
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop add adresse [1.2.0]         ajoute le paquet d'un dépôt git, ou d'un dossier
+      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste

@@ -1,6 +1,7 @@
 // Ce qui touche aux fichiers : ranger, défaire un rangement, mettre des copies à la corbeille. Chaque travail se fait dans une tâche, pendant
 // que la fenêtre montre où il en est. Rien n'est jamais écrasé ni effacé.
 import doublons;
+import paths;
 import photo;
 
 enum Sort { Fait, DejaLa, Rate }        // ce qu'il est advenu d'un fichier
@@ -80,11 +81,9 @@ method(Travail) range(photos: Photo[], destination: string, deplace: bool) {
 
 // Met ce fichier dans ce dossier. Si un autre y porte déjà son nom, il devient « photo (2).jpg ».
 private method(Pas) pose(chemin: string, dossier: string, deplace: bool) {
-    let nom = nomDe(chemin);
-    let fin = extension(nom);
-    let debut = if (fin == "") nom else nom.substring(0, nom.length - fin.length - 1);
+    let nom = fileName(chemin);
     for (let n in 1..1000) {
-        let vers = "${dossier}/${debut}${if (n > 1) " (${n})" else ""}${if (fin == "") "" else ".${fin}"}";
+        let vers = "${dossier}/${if (n == 1) nom else numberedPath(nom, n)}";
         if (vers == chemin || fileExists(vers) && identiques(chemin, vers)) { return Pas { sort: Sort.DejaLa, trajet: null }; }
         if (fileExists(vers) || folderExists(vers)) { continue; }
         let estPose = if (deplace) moveFile(chemin, vers) else copyFile(chemin, vers);
@@ -98,8 +97,8 @@ method(Travail) remets(trajets: Trajet[]) {
     return Travail("Retour en arrière", trajets.length, i => {
         let t = trajets[trajets.length - 1 - i];
         if (!moveFile(t.vers, t.de)) { return Pas { sort: Sort.Rate, trajet: null }; }
-        let mois = dossierDe(t.vers);           // les dossiers qui ne servent plus : seuls les vides s'effacent
-        if (deleteFolder(mois)) { deleteFolder(dossierDe(mois)); }
+        let mois = folderOf(t.vers);           // les dossiers qui ne servent plus : seuls les vides s'effacent
+        if (deleteFolder(mois)) { deleteFolder(folderOf(mois)); }
         return Pas { sort: Sort.Fait, trajet: null };
     });
 }
@@ -138,7 +137,7 @@ test "range sans jamais écraser, et sait revenir en arrière" {
     writeFile("${d}/vrac/bis/20261225.jpg", "b");       // le même nom, une autre photo
     writeFile("${d}/vrac/bis/20261225 (3).jpg", "a");
     writeFile("${d}/vrac/chat", "c");
-    let photos = ["20261225.jpg", "bis/20261225.jpg", "chat", "absent.jpg"].map(n => Photo { chemin: "${d}/vrac/${n}", taille: 1, date: dateDuNom(nomDe(n)) });
+    let photos = ["20261225.jpg", "bis/20261225.jpg", "chat", "absent.jpg"].map(n => Photo { chemin: "${d}/vrac/${n}", taille: 1, date: dateDuNom(fileName(n)) });
     let avant = contenu("${d}/vrac");
 
     let copie = range(photos, "${d}/album", false).termine();

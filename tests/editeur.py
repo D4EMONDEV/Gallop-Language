@@ -1084,7 +1084,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="gallop-editeur-") as folder, ProcessPoolExecutor(WORKERS) as pool:
         server = f"{folder}/gallop"
         subprocess.run([gallop, "build", "--debug", "--leak-check", str(ROOT / "compiler/gallop.gp"), "-o", server], env=env, check=True)
-        paths = sorted(p for p in ROOT.glob("**/*.gp") if "build" not in p.relative_to(ROOT).parts and is_text(p))
+        paths = sorted(p for p in ROOT.glob("**/*.gp") if not {"build", "packages"} & set(p.relative_to(ROOT).parts) and is_text(p))
         correct = [p for p in paths if p.relative_to(ROOT).parts[0] in ("examples", "compiler") or p.parent.name == "ok"]
         texts = [p.read_text() for p in paths if p.stat().st_size < 20000]
         share = max(1, -(-count // WORKERS))
