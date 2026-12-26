@@ -16,6 +16,14 @@ private class Loop {
     var hasBreak: bool = false;
 }
 
+// Un cas dont le bloc donne la valeur, avec « give ».
+private class Giving {
+    let values: Value[];            // celles du match
+    let start: int;                 // les variables déclarées avant lui
+    var after: Snapshot? = null;    // ce que l'on sait là où il donne sa valeur
+    var isCrossing: bool = false;   // un « finally » s'exécute entre un « give » et la fin du cas
+}
+
 // Ce que traitent les cas déjà lus d'un match.
 private class Covered {
     let isTest: bool;               // pour « is », qui n'examine qu'un cas
@@ -39,6 +47,8 @@ class Statements {
     var loop: Loop? = null;     // la boucle qui entoure l'instruction, dans ce corps
     var isLast: bool = false;   // on est dans un « finally »
     var isTesting: bool = false; // on est dans la condition d'une boucle, ou dans son pas
+    private var giving: Giving? = null;     // le cas où l'on est, dans ce corps
+    private var protecting: int = 0;        // le nombre de « finally » qui restent à exécuter dans ce cas
 
     constructor(checker: Checker) {
         flow = checker.flow;
@@ -111,7 +121,8 @@ class Statements {
                 checker.checkGuessed(v);
                 if (!isCall(v) && v.type != types.error && !(v.kind is OrLeave)) {
                     let hint = if (joinedParts(v) != null) " ; pour ajouter à la fin d'un tableau : a.pushAll(b)" else checker.callHint(v);
-                    error(v.span, "cette expression n'a aucun effet${hint}");
+                    let isForgotten = hint == "" && giving != null;
+                    error(v.span, "cette expression n'a aucun effet${if (isForgotten) " ; pour donner cette valeur au cas : give ...;" else hint}");
                 }
                 checkUnused(v);
                 flow.assumeStayed(v);
@@ -137,8 +148,22 @@ class Statements {
                 return TypedStmt { span: span, kind: TypedStmtKind.Match(typed), ends: typed.ends };
             }
             Return(value) => {
+                if (checker.body == null) {
+                    error(span, if (checker.isShort || flow.lambda != null) "« return » ne s'écrit que dans une fonction à accolades : x => { ... }"
+                        else "« return » ne s'écrit que dans une méthode");
+                    return TypedStmt { span: span, kind: TypedStmtKind.Invalid, ends: true };
+                }
                 if (isLast) { error(span, "« return » est interdit dans « finally » : il ferait oublier l'erreur en cours"); }
                 return TypedStmt { span: span, kind: TypedStmtKind.Return(checkReturn(span, value)), ends: true };
+            }
+            Give(value) => {
+                let v = checker.checkValue(value);
+                let g = giving ?? return wrongGive(span, v);
+                g.values.push(v);
+                if (let after = g.after) { flow.merge(after); }
+                g.after = flow.save();
+                if (protecting > 0) { g.isCrossing = true; }
+                return TypedStmt { span: span, kind: TypedStmtKind.Give(v), ends: true };
             }
             Break => {
                 let current = loop;
@@ -348,6 +373,13 @@ class Statements {
         checker.coerceOrError(value, type, "affectation");
         let lost = lostIn(flow, target);
         if (lost != null) { error(targetNameSpan(targetExpr), whyLost(lost, "")); }
+        // Dans le bloc d'un cas, le reste de l'instruction a peut-être déjà lu cette variable.
+        if (homeOf(target).kind is Local(changed) && let g = giving) {
+            if (flow.scope.slice(0, min(g.start, flow.scope.length)).contains(changed)) {
+                changed.isChanged = true;
+                changed.midway.push(span.start);
+            }
+        }
         let variable = localOf(target);
         if (variable != null) {
             variable.assignCount++;
@@ -362,7 +394,7 @@ class Statements {
         let name = field.decl.name.text;
         if (field.decl.value != null) {
             error(span, "le champ « ${name} » a déjà une valeur par défaut et est déclaré avec « let »");
-        } else if (loop != null) {
+        } else if (loop != null || isTesting) {
             error(span, "le champ « ${name} », déclaré avec « let », ne peut pas être affecté dans une boucle");
         } else if (flow.mayBeSet[field.index]) {
             error(span, "le champ « ${name} », déclaré avec « let », a peut-être déjà reçu une valeur");
@@ -511,11 +543,24 @@ class Statements {
                 subject.isNonnull = true;
             }
             var body: TypedStmt? = null;
-            let armValue = arm.value;
+            var given: Value? = null;
+            var mayGiveAgain = false;
             let armBody = arm.body;
-            if (armValue != null) {
-                result.values.push(checker.checkValue(armValue));
+            if (let armValue = arm.value) {
+                given = checker.checkValue(armValue);
+                result.values.push(given);
                 result.ends = false;
+                if (after != null) { flow.merge(after); }
+                after = flow.save();
+            } else if (armBody != null && choice.isValue) {
+                let g = Giving { values: result.values, start: start };
+                body = checkGiving(armBody, g, before);
+                mayGiveAgain = g.isCrossing;
+                if (let state = g.after) {
+                    flow.restore(state);
+                    if (after != null) { flow.merge(after); }
+                    after = flow.save();
+                }
             } else if (armBody != null) {
                 let isLet = armBody.kind is Let;
                 if (isLet) {
@@ -530,13 +575,52 @@ class Statements {
                     body = statement;
                 }
             }
-            result.arms.push(TypedArm { span: arm.span, isElse: arm.isElse, patterns: patterns, body: body });
+            result.arms.push(TypedArm {
+                span: arm.span, isElse: arm.isElse, patterns: patterns, body: body, value: given, mayGiveAgain: mayGiveAgain
+            });
             flow.close(start);
         }
         flow.restore(after ?? before);
         if (!isError(underlying(type))) { checkExhaustive(choice, type, covered, hasElse); }
         if (choice.arms.length == 0) { result.ends = false; }
         return result;
+    }
+
+    // « give » ailleurs que dans un tel bloc.
+    private method(TypedStmt) wrongGive(span: Span, v: Value) {
+        if (isLast) {
+            error(span, "« give » ne peut pas sortir de « finally » : il ferait oublier l'erreur en cours");
+            return TypedStmt { span: span, kind: TypedStmtKind.Invalid, ends: true };
+        }
+        let help = "« give » donne sa valeur à un cas de « match » qui en produit une : let x = match (y) { 1 => { ... give 3; } ... }";
+        if (let l = flow.lambda) {
+            error(span, help + " ; une fonction x => { ... } renvoie la sienne avec « return »");
+            l.returns.push(v);
+            return TypedStmt { span: span, kind: TypedStmtKind.Invalid, ends: true };
+        }
+        error(span, help);
+        return done(span, TypedStmtKind.Invalid);
+    }
+
+    // Le bloc d'un cas qui donne sa valeur avec « give ». `before` : ce que l'on savait avant le match.
+    private method(TypedStmt) checkGiving(source: Stmt, g: Giving, before: Snapshot) {
+        let outer = giving;
+        let crossed = protecting;
+        giving = g;
+        protecting = 0;
+        let body = check(source);
+        giving = outer;
+        protecting = crossed;
+        if (!body.ends && source.kind is Nested(block)) {
+            error(block.close, "ce cas peut finir sans donner de valeur ; terminez ce chemin par « give valeur; »");
+        }
+        if (g.isCrossing) {         // ce que fait le « finally » n'est pas encore compté
+            flow.restore(g.after!);
+            flow.forgetAssignedSince(before);
+            for (let i in before.first..<flow.setFields.length) { flow.mayBeSet[flow.setFields[i]] = true; }
+            g.after = flow.save();
+        }
+        return body;
     }
 
     // valeur is motif
@@ -870,10 +954,12 @@ class Statements {
         let start = flow.scope.length;
         let firstRead = flow.narrowed.length;
         let begin = if (first != null) check(first, start) else null;
+        for (let block in s.inner) { flow.forgetAssigned(block); }
         if (step != null) { flow.forgetAssigned(step); }
         flow.forgetAssigned(body);
         let entry = flow.save();
         let named = flow.scope.length;
+        let wasTesting = isTesting;
         isTesting = true;
         let test = if (condition != null) checker.checkCondition(condition) else null;
         isTesting = false;
@@ -894,9 +980,9 @@ class Statements {
             else {
                 isTesting = true;
                 next = check(step);
-                isTesting = false;
             }
         }
+        isTesting = wasTesting;
         flow.restore(entry);
         flow.checkNarrowedInLoop(firstRead, start);
         if (test != null && !current.hasBreak) { flow.assume(test, false); }
@@ -971,9 +1057,12 @@ class Statements {
     // Le corps d'un parcours, dont les variables viennent d'être déclarées.
     method(TypedBlock) checkEach(body: Block, start: int, entry: Snapshot, firstRead: int) {
         let outer = loop;
+        let wasTesting = isTesting;
         loop = Loop { };
+        isTesting = false;
         let block = check(body);
         loop = outer;
+        isTesting = wasTesting;
         flow.close(start);
         flow.restore(entry);
         flow.checkNarrowedInLoop(firstRead, start);
@@ -1026,13 +1115,13 @@ class Statements {
     // « finally » n'en sait pas plus, mais il est exécuté sur tous les chemins.
     method(TypedStmt) checkTry(span: Span, body: Block, handlers: Handler[], last: Block?) {
         let before = flow.save();
-        let first = flow.setFields.length;
+        if (last != null) { protecting++; }
         let main = check(body);
         var after = if (main.ends) null else flow.save();
         var ends = main.ends;
         let typed: TypedHandler[] = [];
         for (let h in handlers) {
-            flow.interrupt(before, first);
+            flow.interrupt(before);
             let start = flow.scope.length;
             let variable = flow.add(h.name, checkCaught(h, typed), start);
             variable.isCaught = true;
@@ -1047,15 +1136,19 @@ class Statements {
         }
         var end: TypedBlock? = null;
         if (last != null) {
+            protecting--;
             let outer = loop;
             let wasLast = isLast;
+            let given = giving;
             loop = null;
+            giving = null;
             isLast = true;
-            flow.interrupt(before, first);
+            flow.interrupt(before);
             let start = flow.save();
             let block = check(last);
             let effects = flow.save();
             loop = outer;
+            giving = given;
             isLast = wasLast;
             flow.restore(after ?? before);
             flow.apply(start, effects);

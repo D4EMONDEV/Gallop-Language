@@ -375,7 +375,7 @@ class Selector {
             Label => m.place(x.n);
             Mark => {
                 let place = if (x.a == NONE) 0 else if (isSlot(x.a)) slotPlaces[slotOf(x.a)] else spillPlace + (-1 - homeOf(x.a)) * 8;
-                note?.marks?.push(Mark { at: m.code.length, kind: x.c, value: x.n, place: place });
+                note?.marks?.push(Mark { at: m.code.length, kind: x.c, value: x.n, place: place, column: x.size });
             }
             Jump => { if (!leadsTo(i + 1, x.n)) { m.jump(x.n); } }
             Branch => return writeBranch(i, x);

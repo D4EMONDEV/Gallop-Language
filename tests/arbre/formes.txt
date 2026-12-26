@@ -870,6 +870,34 @@ méthode cas 111:8+3
             suite .. 113:83+8
               caractère 97 113:83+3
               caractère 122 113:88+3
+méthode blocDansUnMatch 116:13+15
+  type int 116:8+3
+  paramètre n 116:29+1
+    type int 116:32+3
+  bloc 118:1+1
+    return 117:5+82
+      match 117:12+5
+        nom n 117:19+1
+        cas 117:24+1
+          motif valeur 117:24+1
+            entier 1 117:24+1
+          instructions 117:24+1
+            bloc 117:54+1
+              let a 117:31+9 117:35+1
+                nom n 117:39+1
+              give 117:42+4
+                binaire + 117:47+5
+                  nom a 117:47+1
+                  entier 1 117:51+1
+        cas 117:56+1
+          motif valeur 117:56+1
+            entier 2 117:56+1
+          entier 3 117:61+1
+        else 117:64+4
+          instructions 117:64+4
+            bloc 117:84+1
+              return 117:74+8
+                entier 4 117:81+1
 méthode mois 103:25+4
   ajoutée à 103:16+8
     type DateTime 103:16+8

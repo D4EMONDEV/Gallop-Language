@@ -231,6 +231,10 @@ class TreePrinter {
                 node("return", span);
                 if (value != null) { inside(() => show(value)); }
             }
+            Give(value) => {
+                node("give", span);
+                inside(() => show(value));
+            }
             Throw(value) => {
                 node("throw", span);
                 inside(() => show(value));

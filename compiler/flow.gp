@@ -12,6 +12,7 @@ import typed;
 class Snapshot {
     let nonnull: bool[];
     let assigns: int[];
+    let first: int;             // le nombre de champs déjà affectés
     let isSet: bool[]?;         // champs, dans un constructeur
     let mayBeSet: bool[]?;
 }
@@ -67,6 +68,7 @@ class Flow {
         return Snapshot {
             nonnull: scope.map(v => v.isNonnull),
             assigns: scope.map(v => v.assignCount),
+            first: setFields.length,
             isSet: if (inConstructor()) isSet.copy() else null,
             mayBeSet: if (inConstructor()) mayBeSet.copy() else null
         };
@@ -102,6 +104,7 @@ class Flow {
     method forgetAssigned(block: Block) { for (let s in block.statements) { forgetAssigned(s); } }
 
     method forgetAssigned(s: Stmt) {
+        for (let block in s.inner) { forgetAssigned(block); }
         match (s.kind) {
             Assign(target, op, value) => {
                 if (op != null) { return; }
@@ -131,22 +134,22 @@ class Flow {
                 for (let h in handlers) { forgetAssigned(h.body); }
                 if (last != null) { forgetAssigned(last); }
             }
-            Let, Evaluate, Return, Break, Continue, Throw => {}
+            Let, Evaluate, Return, Give, Break, Continue, Throw => {}
         }
     }
 
     method forgetAssignedSince(s: Snapshot) {
-        for (let i, count in s.assigns) {
-            if (scope[i].assignCount != count) { scope[i].isNonnull = false; }
+        for (var i = 0; i < s.assigns.length && i < scope.length; i++) {
+            if (scope[i].assignCount != s.assigns[i]) { scope[i].isNonnull = false; }
         }
     }
 
-    // Une erreur a pu interrompre n'importe où ce qui suivait `s` : on ne sait plus rien de ce qui y est affecté.
-    // `first` : le nombre de champs déjà affectés.
-    method interrupt(s: Snapshot, first: int) {
+    // Une erreur a pu interrompre n'importe où ce qui suivait `s`, ou cette partie d'une expression n'a peut-être pas été calculée : on ne
+    // sait plus rien de ce qui y est affecté.
+    method interrupt(s: Snapshot) {
         restore(s);
         forgetAssignedSince(s);
-        for (let i in first..<setFields.length) { mayBeSet[setFields[i]] = true; }
+        for (let i in s.first..<setFields.length) { mayBeSet[setFields[i]] = true; }
     }
 
     // Ajoute à ce que l'on sait les effets d'un bloc « finally » analysé à part, de `start` à `end`.
@@ -162,36 +165,43 @@ class Flow {
     }
 
     // Applique ce que l'on apprend quand la condition vaut `truth`.
-    method assume(condition: Value, truth: bool) {
+    method assume(condition: Value, truth: bool) { learn(condition, truth, condition.span.end()); }
+
+    // `end` : la fin de toute la condition. Le bloc d'un cas a pu y changer, plus loin, la variable que l'on vient de tester.
+    private method learn(condition: Value, truth: bool, end: int) {
         match (condition.kind) {
-            Unary(op, operand) => { if (op == Op.Not) { assume(operand, !truth); } }
+            Unary(op, operand) => { if (op == Op.Not) { learn(operand, !truth, end); } }
             Binary(op, left, right) => {
                 if (op == (if (truth) Op.And else Op.Or) || op == (if (truth) Op.BitAnd else Op.BitOr)) {
-                    assume(left, truth);
-                    assume(right, truth);
+                    learn(left, truth, end);
+                    learn(right, truth, end);
                 } else if (op == (if (truth) Op.NotEqual else Op.Equal)) {
-                    if (isNullLiteral(right)) { assumeNonnull(left); }
-                    else if (isNullLiteral(left)) { assumeNonnull(right); }
+                    if (isNullLiteral(right)) { assumeNonnull(left, end); }
+                    else if (isNullLiteral(left)) { assumeNonnull(right, end); }
                 } else if (op == (if (truth) Op.Equal else Op.NotEqual)) {      // x == 3 : x n'est donc pas null
-                    if (!mayBeNull(bareOf(right))) { assumeNonnull(left); }
-                    if (!mayBeNull(bareOf(left))) { assumeNonnull(right); }
+                    if (!mayBeNull(bareOf(right))) { assumeNonnull(left, end); }
+                    if (!mayBeNull(bareOf(left))) { assumeNonnull(right, end); }
                 }
             }
-            Let(_, value) => { if (truth) { assumeNonnull(value); } }
+            Let(_, value) => { if (truth) { assumeNonnull(value, end); } }
             Is(value, pattern) => {     // aucun autre motif que null ne reconnaît null
                 let isNull = pattern.kind is Null;
-                if (truth != isNull) { assumeNonnull(value); }
+                if (truth != isNull) { assumeNonnull(value, end); }
             }
             else => {}
         }
     }
 
-    method assumeNonnull(v: Value) {
+    method assumeNonnull(v: Value) { assumeNonnull(v, v.span.end()); }
+    private method assumeNonnull(v: Value, end: int) {
         match (v.kind) {
-            Convert(value) => assumeNonnull(value);
-            Adapt(value) => assumeNonnull(value);
-            Access(_, value, _) => assumeNonnull(value);        // si a?.b n'est pas null, a non plus
-            Local(variable) => { if (isNullable(variable.type) && !variable.isWeak) { variable.isNonnull = true; } }
+            Convert(value) => assumeNonnull(value, end);
+            Adapt(value) => assumeNonnull(value, end);
+            Access(_, value, _) => assumeNonnull(value, end);        // si a?.b n'est pas null, a non plus
+            Local(variable) => {
+                if (variable.midway.any(at => at > v.span.start && at < end)) { return; }
+                if (isNullable(variable.type) && !variable.isWeak) { variable.isNonnull = true; }
+            }
             else => {}
         }
     }

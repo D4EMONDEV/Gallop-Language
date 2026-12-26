@@ -6,6 +6,7 @@
 # make bootstrap  adopte la version actuelle comme point de départ des prochaines constructions
 # make install    installe dans $(PREFIX)/bin
 # make install-vscode    installe l'extension de VS Code
+# make site       fait le site de la documentation dans build/site ; GitHub le refait à chaque envoi
 # make installer  fabrique le fichier qui installe Gallop sur un autre ordinateur, dans dist/
 
 PREFIX  ?= $(HOME)/.local
@@ -108,7 +109,12 @@ machine: gallop
 	python3 tests/hasard_taches.py ./gallop 100
 	python3 tests/hasard_programmes.py ./gallop 200
 	python3 tests/hasard_sorties.py ./gallop 60
+	python3 tests/hasard_match.py ./gallop 100
 	python3 tests/debogage.py ./gallop
+	python3 tests/debogueur.py ./gallop
+
+site: gallop
+	cd applications/site && ../../gallop run faire ../../docs ../../build/site
 
 compare: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED) --strict
@@ -142,4 +148,4 @@ test-installer: installer
 clean:
 	rm -rf build dist gallop
 
-.PHONY: test unit self machine compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine site compare bootstrap install install-vscode installer test-installer clean

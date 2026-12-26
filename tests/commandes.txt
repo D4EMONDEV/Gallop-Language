@@ -10,6 +10,7 @@ gallop
     !   gallop tree fichier.gp             affiche l'arbre syntaxique
     !   gallop types fichier.gp            affiche le programme avec tous ses types
     !   gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+    !   gallop debug                       de même, pour suivre un programme pas à pas
     !
     ! Projets :
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
@@ -46,6 +47,7 @@ gallop --help
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+      gallop debug                       de même, pour suivre un programme pas à pas
 
     Projets :
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
@@ -82,6 +84,7 @@ gallop -h
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+      gallop debug                       de même, pour suivre un programme pas à pas
 
     Projets :
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
@@ -118,6 +121,7 @@ gallop help
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+      gallop debug                       de même, pour suivre un programme pas à pas
 
     Projets :
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
@@ -170,6 +174,7 @@ gallop ''
     !   gallop tree fichier.gp             affiche l'arbre syntaxique
     !   gallop types fichier.gp            affiche le programme avec tous ses types
     !   gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+    !   gallop debug                       de même, pour suivre un programme pas à pas
     !
     ! Projets :
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
@@ -238,6 +243,7 @@ gallop help bon.gp
       gallop tree fichier.gp             affiche l'arbre syntaxique
       gallop types fichier.gp            affiche le programme avec tous ses types
       gallop lsp                         répond à un éditeur de texte, qui le lance lui-même
+      gallop debug                       de même, pour suivre un programme pas à pas
 
     Projets :
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore

@@ -112,3 +112,7 @@ method cas(x: Forme, is: int) {
     if (x is Rond(r) && r > 1 || x is null) { } while (!(x is Forme.Vide)) { } let b = a + 1 is -2..<MAX == c;
     let is = is is 3; let d = is(is) is "a" && t[is] is Chien<int>(_) && is.is is 'a'..'z';
 }
+
+method(int) blocDansUnMatch(n: int) {
+    return match (n) { 1 => { let a = n; give a + 1; } 2 => 3; else => { return 4; } };
+}

@@ -246,28 +246,26 @@ private class Rendu {
 
     private method(string) bloc(b: Bloc) {
         return match (b) {
-            Titre(niveau, texte, ligne) => titre(niveau, texte, ligne);
+            Titre(niveau, texte, ligne) => {
+                let ancre = ancres[titres.length];
+                titres.push(Titre { niveau: niveau, texte: texte, ancre: ancre });
+                let lien = "<a class=\"ancre\" href=\"#${propre(ancre)}\" aria-label=\"Lien vers ce titre\">#</a>";
+                give "<h${niveau} id=\"${propre(ancre)}\">${phrase.enHtml(texte, ligne)}${lien}</h${niveau}>";
+            }
             Paragraphe(texte, ligne) => "<p>${phrase.enHtml(texte, ligne)}</p>";
             Code(langue, texte) => "<pre><code>${enCouleurs(langue, texte)}</code></pre>";
-            Liste(depart, points, estAeree) => liste(depart, points, estAeree);
+            Liste(depart, points, estAeree) => {
+                let balise = if (depart < 0) "ul" else "ol";
+                let debut = if (depart > 1 || depart == 0) " start=\"${depart}\"" else "";
+                let lignes = points.map(p => "<li>${if (estAeree) enHtml(p) else serre(p)}</li>").join("\n");
+                give "<${balise}${debut}>\n${lignes}\n</${balise}>";
+            }
             Tableau(cotes, rangees, ligne) => tableau(cotes, rangees, ligne);
             Citation(dedans) => "<blockquote>\n${enHtml(dedans)}\n</blockquote>";
             Html(texte) => texte;
             Trait => "<hr>";
             Pages => voisines();
         };
-    }
-
-    private method(string) titre(niveau: int, texte: string, ligne: int) {
-        let ancre = ancres[titres.length];
-        titres.push(Titre { niveau: niveau, texte: texte, ancre: ancre });
-        return "<h${niveau} id=\"${propre(ancre)}\">${phrase.enHtml(texte, ligne)}<a class=\"ancre\" href=\"#${propre(ancre)}\" aria-label=\"Lien vers ce titre\">#</a></h${niveau}>";
-    }
-
-    private method(string) liste(depart: int, points: Bloc[][], estAeree: bool) {
-        let balise = if (depart < 0) "ul" else "ol";
-        let debut = if (depart > 1 || depart == 0) " start=\"${depart}\"" else "";
-        return "<${balise}${debut}>\n${points.map(p => "<li>${if (estAeree) enHtml(p) else serre(p)}</li>").join("\n")}\n</${balise}>";
     }
 
     // Dans une liste serrée, un point n'est pas un paragraphe.

@@ -3,7 +3,9 @@
 "use strict";
 const assert = require("assert");
 const fs = require("fs");
+const { spawn } = require("child_process");
 const Module = require("module");
+const net = require("net");
 const path = require("path");
 const { pathToFileURL, fileURLToPath } = require("url");
 
@@ -46,11 +48,15 @@ class Emitter {
 const simple = (...names) => class { constructor(...values) { names.forEach((n, i) => { this[n] = values[i]; }); } };
 const listeners = {};       // ce que l'extension écoute
 const providers = {};       // ce qu'elle sait donner
+const commands = {};        // ce que l'on peut lui demander
+const started = [];         // les programmes qu'elle lance dans un terminal
 const settings = { path: gallop, showTypes: true };
 const listen = (name) => (action) => { listeners[name] = action; return { dispose() {} }; };
 const register = (name) => (...values) => { providers[name] = values.find((v) => Object.values(v).some((f) => typeof f === "function")); return { dispose() {} }; };
 const shown = new Map();
 const documents = [];
+
+let debugged = null;        // ce qu'elle demande à VS Code de déboguer
 
 const vscode = {
     Position, Range, Uri, Location, TextEdit, WorkspaceEdit, MarkdownString, EventEmitter: Emitter,
@@ -61,11 +67,34 @@ const vscode = {
     CodeActionKind: { QuickFix: "quickfix" }, SignatureHelp: simple(), SignatureInformation: simple("label", "documentation"),
     ParameterInformation: simple("label"), InlayHint: simple("position", "label", "kind"), InlayHintKind: { Type: 1 },
     SymbolInformation: simple("name", "kind", "containerName", "location"),
-    window: { createOutputChannel: () => ({ appendLine() {}, dispose() {} }), showErrorMessage: (text) => { throw new Error(text); } },
-    commands: { registerCommand: () => ({ dispose() {} }) },
-    tasks: { onDidEndTask: listen("taskEnd") },
+    window: {
+        createOutputChannel: () => ({ appendLine() {}, dispose() {} }), showErrorMessage: (text) => { throw new Error(text); },
+        get activeTextEditor() { return { document: documents[0] }; },
+    },
+    commands: { registerCommand: (name, action) => { commands[name] = action; return { dispose() {} }; } },
+    Task: simple("definition", "scope", "name", "source", "execution"), ProcessExecution: simple("process", "args", "options"),
+    TaskScope: { Global: 1 }, TaskRevealKind: { Always: 1 }, TaskPanelKind: { Dedicated: 2 },
+    tasks: {
+        onDidEndTask: listen("taskEnd"),
+        async executeTask(task) {
+            const { process: program, args, options } = task.execution;
+            const execution = { task, text: "", terminate() { child.kill(); } };
+            const child = spawn(program, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+            for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { execution.text += data; });
+            child.on("close", (code) => { execution.code = code; listeners.taskEnd({ execution }); });
+            started.push(execution);
+            return execution;
+        },
+    },
+    debug: {
+        registerDebugConfigurationProvider: register("configurations"), registerDebugAdapterDescriptorFactory: register("adapters"),
+        onDidTerminateDebugSession: listen("debugEnd"),
+        startDebugging: async (place, configuration) => { debugged = configuration; return true; },
+    },
+    DebugAdapterNamedPipeServer: simple("path"),
     workspace: {
-        isTrusted: true, textDocuments: documents,
+        isTrusted: true, textDocuments: documents, getWorkspaceFolder: () => null,
+        openTextDocument: async (uri) => documents.find((d) => d.uri.toString() === uri.toString()),
         workspaceFolders: [{ uri: Uri.file(folder), name: "essai" }],
         getConfiguration: () => ({ get: (name, other) => settings[name] ?? other }),
         createFileSystemWatcher: () => ({ onDidCreate: listen("created"), onDidChange: listen("saved"), onDidDelete: listen("deleted"), dispose() {} }),
@@ -178,13 +207,54 @@ async function run() {
     assert.strictEqual(item.additionalTextEdits[0].newText, "import plan;\n\n");
     assert.strictEqual(item.command.command, "editor.action.triggerParameterHints");
 
-    assert.strictEqual((await providers.lenses.provideCodeLenses(main)).length, 1);
+    assert.strictEqual((await providers.lenses.provideCodeLenses(main)).length, 2);
     assert.strictEqual((await providers.symbols.provideDocumentSymbols(plan)).length, 2);
     listeners.folders({ added: [], removed: vscode.workspace.workspaceFolders });
     assert.strictEqual((await providers.search.provideWorkspaceSymbols("poi")).length, 1);      // le dossier des fichiers ouverts
     listeners.close(main);
+    await debug();
     extension.deactivate();
     console.log("ok");
+}
+
+// Le débogueur : ce que l'extension demande, puis le dialogue avec le vrai « gallop debug ».
+async function debug() {
+    const file = open("pas.gp", "method main(args: string[]) {\n    let n = args.length;\n    println(n);\n}\n");
+    await commands["gallop.debug"](file.uri.toString());
+    assert.deepStrictEqual([debugged.type, debugged.request, debugged.program], ["gallop", "launch", file.uri.fsPath]);
+    documents.unshift(documents.pop());
+    const empty = await providers.configurations.resolveDebugConfiguration(undefined, {});
+    assert.deepStrictEqual([empty.type, empty.program], ["gallop", file.uri.fsPath]);
+
+    const session = { id: "un", configuration: { program: file.uri.fsPath, args: ["a", "b c"], cwd: folder } };
+    const server = await providers.adapters.createDebugAdapterDescriptor(session);
+    const socket = net.connect(server.path);
+    let heard = "";
+    socket.on("data", (data) => { heard += data; });
+    const say = (command, values) => {
+        const text = JSON.stringify({ seq: 1, type: "request", command, arguments: values });
+        socket.write(`Content-Length: ${Buffer.byteLength(text)}\r\n\r\n${text}`);
+    };
+    say("initialize", {});
+    say("launch", {});
+    await until(() => heard.includes('"initialized"'));
+    say("setBreakpoints", { source: { path: file.uri.fsPath }, breakpoints: [{ line: 3 }] });
+    say("configurationDone", {});
+    await until(() => heard.includes('"stopped"'));
+    say("stackTrace", { threadId: 1 });
+    say("evaluate", { frameId: 1, expression: "args" });
+    say("continue", { threadId: 1 });
+    await until(() => started[0].code !== undefined);
+    assert(heard.includes('[\\"a\\", \\"b c\\"]') && heard.includes('"terminated"'), heard);
+    assert.deepStrictEqual([started[0].code, started[0].text], [0, "2\n"]);
+    const place = path.dirname(server.path);
+    listeners.debugEnd(session);
+    assert(!fs.existsSync(place));
+
+    const wrong = open("faux.gp", "method main() { let n: int = true; }\n");
+    await assert.rejects(providers.adapters.createDebugAdapterDescriptor({ id: "deux", configuration: { program: wrong.uri.fsPath } }), /le terminal dit pourquoi/);
+    assert(started[1].text.includes("« bool »"), started[1].text);
+    await assert.rejects(providers.adapters.createDebugAdapterDescriptor({ id: "trois", configuration: { program: "notes.txt" } }), /n'est pas un fichier/);
 }
 
 run().then(() => process.exit(0), (error) => { console.error(error); process.exit(1); });

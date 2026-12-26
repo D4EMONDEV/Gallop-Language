@@ -54,21 +54,31 @@ class Nest {
     let stop: int = NONE;                   // où mènent « break » et « continue »
     let next: int = NONE;
     let region: Shelter? = null;            // le bloc d'un « try »
+    let temps: int;                         // les temporaires qui existaient déjà : il y en a dans le bloc d'un cas, au milieu d'un calcul
     let slots: int[] = [];                  // les emplacements de ses variables
 }
 
+// Le cas dont on écrit le bloc : où ranger la valeur que donne « give », et où aller ensuite.
+class Giver {
+    let to: Got;
+    let scope: Nest;
+    let end: int;
+    let mayGiveAgain: bool;
+}
+
 // Un bloc d'où une erreur ne sort pas directement : elle va aux « catch », ou au « finally » (isLast). Dans ce dernier cas, « return »,
-// « break » et « continue » y passent aussi, et sont repris ensuite.
+// « break », « continue » et « give » y passent aussi, et sont repris ensuite.
 class Shelter {
     let label: int;
     let isLast: bool;
     let temps: int;                         // temporaires qui existaient déjà
-    let exit: int = NONE;                   // le registre qui dit pourquoi l'on sort : 1, return ; 2, break ; 3, continue
+    let exit: int = NONE;                   // le registre qui dit pourquoi l'on sort : 1, return ; 2, break ; 3, continue ; 4, give
     let result: Got = Got { };              // ce que renvoie le « return »
     var isThrown: bool = false;             // une erreur peut y arriver
     var hasReturn: bool = false;
     var hasBreak: bool = false;
     var hasContinue: bool = false;
+    var hasGive: bool = false;
 }
 
 struct Held {                               // une erreur attrapée, et l'objet qui la transporte
@@ -103,6 +113,7 @@ class Writer {
     var temps: Kept[] = [];                 // temporaires possédés de l'instruction en cours
     var locals: Kept[] = [];                // variables à relâcher en sortie de bloc
     var scope: Nest? = null;
+    var giver: Giver? = null;
     var held: Held[] = [];                  // les erreurs des « catch » où l'on est
     var result: Type? = null;               // ce que renvoie la fonction ; null si rien
     var resultAt: int = NONE;               // l'adresse où le ranger, s'il est grand
@@ -116,6 +127,7 @@ class Writer {
     private var lastKey: int = 0;
     private let free: int[][int] = [];      // les emplacements qui peuvent resservir, par taille
     private var used: int[] = [];           // ceux de l'instruction en cours
+    private var firstUsed: int = 0;         // les précédents sont à l'instruction dont celle-ci est une partie
     private let changing: bool[int] = [];   // les registres des variables « var »
 
     // --- Outils ---
@@ -139,6 +151,7 @@ class Writer {
     method line(span: Span) {
         if (r.file == NONE) { return; }
         r.line = file.places.row(span) + 1;
+        r.column = span.start - file.places.start(span) + 1;
         r.mark(MARK_LINE, r.line, NONE);
     }
 
@@ -198,6 +211,12 @@ class Writer {
         return Spot { base: slotBase(s) };
     }
     method(int) markSlots() { return used.length; }
+    // L'instruction qui commence ne touche pas aux emplacements d'avant ; à rendre à la fin.
+    method(int) keepSlots(first: int) {
+        let outer = firstUsed;
+        firstUsed = first;
+        return outer;
+    }
     method freeSlots(mark: int) { while (used.length > mark) { give(used.pop()); } }
 
     // La place d'une nouvelle valeur de ce type.
@@ -215,7 +234,7 @@ class Writer {
         }
         let base = got.at.base;
         if (isSlot(base) && got.at.offset == 0 && got.at.index == NONE) {
-            for (let i in used.length - 1..0 by -1) {       // un temporaire : il change simplement de propriétaire
+            for (let i in used.length - 1..firstUsed by -1) {       // un temporaire : il change simplement de propriétaire
                 if (used[i] == slotOf(base) && r.slots[used[i]] == sizeOf(type)) {
                     scope?.slots?.push(used.removeAt(i));
                     return Got { at: got.at };
@@ -418,8 +437,8 @@ class Writer {
 
     method releaseTemps(mark: int) { while (temps.length > mark) { release(temps.pop()); } }
 
-    // Relâche tous les temporaires sur un chemin qui s'en va ; l'autre s'en sert encore.
-    method releaseLeaving() { for (let i in temps.length - 1..0 by -1) { release(temps[i]); } }
+    // Relâche les temporaires, depuis celui-ci, sur un chemin qui s'en va ; l'autre s'en sert encore.
+    method releaseLeaving(first: int) { for (let i in temps.length - 1..first by -1) { release(temps[i]); } }
 
     method release(k: Kept) {
         if (let action = k.action) { action(); return; }
@@ -461,7 +480,7 @@ class Writer {
     // --- Blocs ---
 
     method(Nest) enter(isLoop: bool, stop: int, next: int) {
-        let nest = Nest { outer: scope, first: locals.length, isLoop: isLoop, stop: stop, next: next };
+        let nest = Nest { outer: scope, first: locals.length, isLoop: isLoop, stop: stop, next: next, temps: temps.length };
         scope = nest;
         r.mark(MARK_OPEN, 0, NONE);
         return nest;
@@ -611,7 +630,10 @@ class Writer {
         let place = placeOf(v, false);
         if (place.r != NONE) {
             if (isWeakPlace(v)) { return own(v.type, Got { r: engine("weakLoad", [place.r]) }); }
-            return Got { r: place.r };
+            if (place.isStable || isTransient) { return Got { r: place.r }; }
+            let kept = Got { r: r.copyOf(place.r) };        // le bloc d'un cas peut la changer dans la suite de l'instruction
+            retain(v.type, kept);
+            return own(v.type, kept);
         }
         let at = place.spot();
         if (isWeakPlace(v)) { return own(v.type, Got { r: engine("weakLoad", [r.load(at)]) }); }
@@ -1425,9 +1447,31 @@ class Writer {
 
     method(Got) writeMatch(type: Type, choice: TypedChoice) {
         let got = write(choice.value, false);
-        let to = room(type);
-        writeArms(choice, got, i => writeResult(to, choice.values[i]));
-        return own(type, to);
+        if (!choice.arms.any(a => a.value == null)) {
+            let to = room(type);
+            writeArms(choice, got, i => writeResult(to, choice.arms[i].value!));
+            return own(type, to);
+        }
+        // Un « finally » peut lancer une erreur après « give » : la valeur a donc un propriétaire dès le départ.
+        let to = copied(nothing(type), type);
+        if (!isBig(type)) { vary(to.r); }
+        let owned = own(type, to);
+        let line = r.line; let column = r.column;
+        writeArms(choice, got, i => {
+            let arm = choice.arms[i];
+            if (let value = arm.value) { writeResult(to, value); return; }
+            let outer = giver;
+            let end = r.label();
+            enter();
+            giver = Giver { to: to, scope: scope!, end: end, mayGiveAgain: arm.mayGiveAgain };
+            StatementWriter { w: this }.write(arm.body!);
+            leave(true);
+            giver = outer;
+            r.place(end);
+        });
+        r.line = line; r.column = column;
+        r.mark(MARK_ASIDE, line, NONE);
+        return owned;
     }
 
     // Un « if » dont la condition nomme des valeurs : à la fin du premier bloc, donc avant le « else », les noms disparaissent. `first` et

@@ -85,7 +85,7 @@ erreur: « ; » attendu à la fin de l'instruction
 1 erreur
 ```
 
-Si vous avez VS Code, il y a aussi ajouté les couleurs, ces erreurs soulignées pendant que l'on tape, et un bouton « Lancer ».
+Si vous avez VS Code, il y a aussi ajouté les couleurs, ces erreurs soulignées pendant que l'on tape, et des boutons « Lancer » et « Déboguer ».
 
 **Dans la suite, un exemple sans `method main()` montre seulement ce qu'elle contient.** Pour l'essayer, placez-le entre ses accolades.
 
@@ -730,6 +730,38 @@ method main() { println(peutPasser(Feu.Vert)); }
 erreur: ce « match » ne traite pas : Orange
 ```
 
+Un cas a parfois besoin de plusieurs lignes. Ouvrez alors des accolades, et donnez sa valeur avec `give` :
+
+```gallop
+enum Commande { Vide, Articles(prix: double[]) }
+
+method(string) facture(c: Commande) {
+    return match (c) {
+        Vide => "Rien à payer.";
+        Articles(prix) => {
+            var total = 0.0;
+            for (let p in prix) { total += p; }
+            if (total > 50) { give "${total} €, livraison offerte"; }
+            give "${total + 5} €, livraison comprise";
+        }
+    };
+}
+
+method main() {
+    println(facture(Commande.Vide));
+    println(facture(Commande.Articles([12.5, 20.0])));
+    println(facture(Commande.Articles([40.0, 15.5])));
+}
+```
+
+```text
+Rien à payer.
+37.5 €, livraison comprise
+55.5 €, livraison offerte
+```
+
+`give` termine le cas ; `return`, lui, quitterait la méthode entière.
+
 Quand un seul cas vous intéresse, `is` suffit. Il répond par vrai ou faux, et peut nommer ce que le cas transporte :
 
 ```gallop
@@ -996,6 +1028,17 @@ $ gallop test notes.gp
 
 Les tests ne vont pas dans le programme fini : on peut en écrire autant que l'on veut.
 
+### Le regarder travailler
+
+Quand un résultat est faux, le mieux est de voir où il le devient. Dans VS Code :
+
+1. cliquez dans la marge, à gauche d'un numéro de ligne : un point rouge apparaît ;
+2. cliquez sur « Déboguer », au-dessus de `main` : le programme démarre, et s'arrête juste avant cette ligne ;
+3. le panneau de gauche montre chaque variable et sa valeur, écrite comme dans le code ;
+4. F10 passe à la ligne suivante, F11 entre dans la méthode appelée, et F5 continue jusqu'au prochain point.
+
+Sans aucun point, « Déboguer » sert aussi : si le programme s'arrête sur une erreur, l'éditeur montre la ligne, et ce que valaient les variables à ce moment-là.
+
 ## 17. Plusieurs fichiers et paquets
 
 `import` donne accès à ce que contient un autre fichier `.gp` :
@@ -1184,6 +1227,7 @@ partie du langage dans le détail.
 | lire une ligne | `readLine("Ton nom : ")`, un `string?` |
 | choisir | `if (a) { } else if (b) { } else { }`, `if (a) x else y` comme valeur |
 | choisir parmi des cas | `match (x) { 1 => ...; 2..5 => ...; else => ...; }` |
+| la valeur d'un cas, en plusieurs lignes | `Liste(t) => { ...; give x; }` |
 | reconnaître un seul cas | `if (f is Rond(r) && r > 3) { }`, `a is Chien`, `n is 1..9`, `!(f is Vide)` |
 | compter | `for (let i in 1..10) { }`, `0..<n`, `10..0 by -2` |
 | parcourir | `for (let x in t) { }`, `for (let i, x in t) { }`, `for (let cle, valeur in d) { }` |

@@ -19,6 +19,22 @@ struct Shown {
     offset: int;
 }
 
+// Ce qu'il faut savoir d'un programme pour le suivre pendant qu'il tourne : voir debugger.gp.
+class DebugMap {
+    let notes: FunctionNote[];
+    let shown: Shown[];
+    let guards: Type[][];
+    let files: SourceFile[];
+    let layouts: Layouts;
+    let code: int[];
+    let base: int;                  // l'adresse du premier octet de code
+    let classes: TypeSymbol[];      // dans l'ordre de leurs numéros, voir TYPE_NUMBER
+    let errors: Type[int];          // les exceptions, par l'adresse de leur description
+    let symbols: TypeSymbol[];
+    let statics: ConstantSymbol[];  // les champs « static » dont il se sert, et leur place
+    let places: int[];
+}
+
 struct Section {
     name: string;
     kind: int = 1;              // 1 : des octets, 2 : des noms de fonctions, 3 : des textes

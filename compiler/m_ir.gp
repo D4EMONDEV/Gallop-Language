@@ -148,6 +148,7 @@ class Routine {
     var file: int = NONE;           // le fichier et la ligne de cette méthode du programme, et la ligne que l'on traduit
     var row: int = 0;
     var line: int = 0;
+    var column: int = 0;            // celle où commence l'instruction que l'on traduit
     var shownResult: int = NONE;
     let pinned: int[] = [];         // les registres des variables, qui restent en mémoire
 
@@ -163,9 +164,9 @@ class Routine {
     method(int) label() { depths.push(depth); return depths.length - 1; }
 
     method mark(kind: int, n: int, a: int) {
-        if (!isDebug || file == NONE) { return; }
+        if (!isDebug || file == NONE && (kind == MARK_LINE || kind == MARK_ASIDE || kind == MARK_SHOWN)) { return; }
         if (a >= 0) { pinned.push(a); }
-        code.push(Ins { step: Step.Mark, a: a, c: kind, n: n });
+        code.push(Ins { step: Step.Mark, a: a, c: kind, n: n, size: column });
     }
 
     // Les variables que déclare `action` n'existent que là.

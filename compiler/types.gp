@@ -188,6 +188,10 @@ class TypePrinter {
                 node("return", span);
                 if (value != null) { inside(() => show(value)); }
             }
+            Give(value) => {
+                node("give", span);
+                inside(() => show(value));
+            }
             Throw(value) => {
                 node("throw", span);
                 inside(() => show(value));
@@ -212,12 +216,11 @@ class TypePrinter {
         node("match", choice.span);
         inside(() => {
             show(choice.value);
-            for (let i, arm in choice.arms) {
+            for (let arm in choice.arms) {
                 node(if (arm.isElse) "else" else "cas", arm.span);
-                let value = if (choice.values.length > 0) choice.values[i] else null;
                 inside(() => {
                     for (let p in arm.patterns) { show(p); }
-                    if (value != null) { show(value); } else { show(arm.body); }
+                    if (arm.value != null) { show(arm.value); } else { show(arm.body); }
                 });
             }
         });

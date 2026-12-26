@@ -262,6 +262,7 @@ def conversation(server):
         lenses = e.about("codeLens", game)
         equal([(x["range"]["start"]["line"], x["command"]) for x in lenses], [
             (8, {"title": "▶ Lancer", "command": "gallop.run", "arguments": [game]}),
+            (8, {"title": "Déboguer", "command": "gallop.debug", "arguments": [game]}),
             (14, {"title": "▶ Tester", "command": "gallop.test", "arguments": [game]})])
 
         # Une faute pendant la frappe, et ce que l'on peut quand même demander
@@ -560,7 +561,8 @@ def every_name(server, jobs):
             offset = starts[int(row) - 1] + int(column) - 1
             line = text[starts[int(row) - 1]:text.find("\n", offset)]
             is_word = name == "_" or name == "by" and " by " in line or name == "as" and ' as "' in line or name == "with" and " with {" in line \
-                or name == "is" and not re.search(r"(let|var|[,(=&|:{;]) ?$", text[:offset]) or name in ("test", "extern", "link") and re.match(r"(test|extern) \"", line)
+                or name == "is" and not re.search(r"(let|var|[,(=&|:{;]) ?$", text[:offset]) or name in ("test", "extern", "link") and re.match(r"(test|extern) \"", line) \
+                or name == "give" and re.search(r"[{;}\s]give ([\w\"'\[(]|-\d)", line) and "let give" not in line
             if line.startswith("import ") or is_word:
                 continue
             total += 1
@@ -594,7 +596,7 @@ def every_completion(server, paths):
             line = text[offset - int(column) + 1:text.find("\n", offset)]
             found = e.about("definition", uri, at)
             is_declared = found and found["uri"] == uri and found["range"]["start"] == at
-            if is_declared or name in ("test", "by", "with", "is", "_") or line.startswith("extern ") or line.startswith("import "):
+            if is_declared or name in ("test", "by", "with", "is", "give", "_") or line.startswith("extern ") or line.startswith("import "):
                 continue
             total += 1
             erased = text[:offset] + text[offset + len(name):]
@@ -1042,7 +1044,7 @@ def extension():
     colored = set()
     for text in (p.get("match", p.get("begin")) for p in patterns):
         colored |= {w for w in re.findall(r"[a-z]{2,}", re.sub(r"\\p\{\w+\}|\\[bspSwd]", " ", text))}
-    equal(colored - {"as", "by", "is", "with", "test", "extern", "link", "uint"}, keywords)
+    equal(colored - {"as", "by", "give", "is", "with", "test", "extern", "link", "uint"}, keywords)
 
     snippets = json.loads((folder / "snippets.json").read_text())
     for name, snippet in snippets.items():

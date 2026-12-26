@@ -55,6 +55,7 @@ fichier apercu.gp, module apercu
   voit enC(f: FILE?) => void de apercu.gp
   voit nouveautes(c: Coin, n: Noeud, b: Bavard) => void de apercu.gp
   voit suite(p: Plat, q: Plat?, b: Bavard, cles: int[Noeud], n: Noeud, octets: int[]) => void de apercu.gp
+  voit blocDansUnMatch(n: int) => double de apercu.gp
   voit DateTime.enMots() => string de apercu.gp
   voit T[].dernier<T>() => T? de apercu.gp
   voit Bavard.crie() => string de apercu.gp
@@ -152,7 +153,7 @@ enum Forme 6:6+5
   vide() => bool 7:18+4
     bloc 7:85+1
       return 7:27+56
-        choix : bool 7:34+5
+        choix : bool 7:34+49
         match 7:34+5
           this : Forme 7:41+4
           cas 7:49+4
@@ -590,7 +591,7 @@ class Banque 65:7+6
   lit(x: int) => string 78:20+3
     bloc 78:105+1
       return 78:34+69
-        choix : string 78:41+5
+        choix : string 78:41+62
         match 78:41+5
           variable x 78:24+1 : int 78:48+1
           cas 78:53+3
@@ -889,7 +890,7 @@ animaux(c: Chien, a: Animal) => void 48:8+7
         null : Animal? 53:19+4
     expression 54:5+72
       appel intégré println : void 54:5+72
-        choix : string 54:13+5
+        choix : string 54:13+63
         match 54:13+5
           variable a 48:26+1 : Animal 54:20+1
           cas 54:25+5
@@ -1076,8 +1077,8 @@ suites(t: string[], d: int[string], c: char) => void 91:8+6
                   variable v 100:36+1 : int 100:54+1
     expression 101:5+64
       appel intégré println : void 101:5+64
-        interpolation : string 101:13+5
-          choix : int 101:13+5
+        interpolation : string 101:13+55
+          choix : int 101:13+55
           match 101:13+5
             variable c 91:44+1 : char 101:20+1
             cas 101:25+3
@@ -1621,6 +1622,31 @@ suite(p: Plat, q: Plat?, b: Bavard, cles: int[Noeud], n: Noeud, octets: int[]) =
         interpolation : string 214:13+23
           appel intégré makeExecutable : bool 214:13+23
             texte "lance" : string 214:28+7
+blocDansUnMatch(n: int) => double 217:16+15
+  bloc 219:1+1
+    return 218:5+80
+      choix : double 218:12+73
+      match 218:12+5
+        variable n 217:32+1 : int 218:19+1
+        cas 218:24+1
+          motif valeur 218:24+1
+            entier 1 : int 218:24+1
+          instructions, sans suite 218:24+1
+            bloc 218:50+1
+              let a: int 218:35+1
+                variable n 217:32+1 : int 218:39+1
+              give 218:42+4
+                adaptation : double 218:47+1
+                  variable a 218:35+1 : int 218:47+1
+        cas 218:52+1
+          motif valeur 218:52+1
+            entier 2 : int 218:52+1
+          décimal 3.5 : double 218:57+3
+        else 218:62+4
+          instructions, sans suite 218:62+4
+            bloc 218:82+1
+              return 218:72+8
+                décimal 4.0 : double 218:79+1
 DateTime.enMots() => string 177:25+6
   bloc 177:91+1
     return 177:36+53

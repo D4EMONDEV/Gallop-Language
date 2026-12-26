@@ -166,13 +166,15 @@ class Maker:
         return "\n".join(text)
 
 
-def check(seed):
+def check(seed, maker=Maker):
     with tempfile.TemporaryDirectory(prefix="gallop-sorties-") as folder:
         source, exe = Path(folder, "essai.gp"), Path(folder, "essai")
-        source.write_text(Maker(seed).program())
+        source.write_text(maker(seed).program())
         built = subprocess.run([GALLOP, "build", "--leak-check", source, "-o", exe], capture_output=True, text=True, env=os.environ | {"NO_COLOR": "1"})
         if built.returncode:
-            return seed, "ne se compile pas\n" + built.stderr[:1500], 0
+            faults = [line for line in built.stderr.splitlines() if line.startswith(("erreur", "   -->", "   ^"))]
+            first = next((i for i, line in enumerate(faults) if line.startswith("erreur")), 0)
+            return seed, "ne se compile pas\n" + "\n".join(faults[first:first + 6] or [built.stderr[-600:]]), 0
         short, long = [subprocess.run([exe, name], capture_output=True, text=True, timeout=60) for name in ("court", "long")]
         for what, r in (("court", short), ("long", long)):
             if r.returncode or r.stderr:
@@ -185,14 +187,18 @@ def check(seed):
         return seed, f"objets jamais libérés : {left[:3]}" if left else None, len(a)
 
 
-if __name__ == "__main__":
+def run(what, maker=Maker):
     failures = lines = 0
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
-        for seed, problem, count in pool.map(check, range(SEED, SEED + COUNT)):
+        for seed, problem, count in pool.map(lambda seed: check(seed, maker), range(SEED, SEED + COUNT)):
             lines += count
             if problem:
                 failures += 1
                 if failures < 4:
                     print(f"ÉCHEC graine {seed} : {problem}")
-    print(f"sorties : {COUNT} programmes à partir de la graine {SEED}, {lines} lignes comparées, {failures} échec{'s' if failures > 1 else ''}")
+    print(f"{what} : {COUNT} programmes à partir de la graine {SEED}, {lines} lignes comparées, {failures} échec{'s' if failures > 1 else ''}")
     sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    run("sorties")

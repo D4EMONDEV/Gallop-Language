@@ -3,6 +3,8 @@
 Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
 Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur.
 
+**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, et la référence.
+
 ```gallop
 class Player {
     let name: string;
@@ -111,10 +113,10 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop add elements` | ajoute un paquet au projet, par son nom, son adresse git ou son dossier |
 | `gallop remove nom`, `gallop update`, `gallop packages` | retire un paquet, les met à jour, ou en donne la liste |
 | `gallop publish 1.2.0` | prépare une version de son propre paquet |
-| `gallop lsp` | répond à un [éditeur de texte](#dans-vs-code), qui le lance lui-même |
+| `gallop lsp`, `gallop debug` | répondent à un [éditeur de texte](#dans-vs-code), qui les lance lui-même |
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
-[dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb). `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
+[dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
 `~/.local/bin`.
 
 ## De vrais programmes
@@ -138,7 +140,8 @@ make install install-vscode
 ```
 
 Les fichiers `.gp` ont alors leurs couleurs, leurs erreurs soulignées pendant la frappe avec une correction proposée, le survol, la
-définition, la complétion, les paramètres et les types affichés, et des boutons ▶ Lancer et ▶ Tester. F2 renomme un nom dans tout le
+définition, la complétion, les paramètres et les types affichés, et des boutons ▶ Lancer, Déboguer et ▶ Tester. Un clic dans la marge
+arrête le programme à une ligne : on [avance alors pas à pas](docs/decisions.md#déboguer), en voyant les variables. F2 renomme un nom dans tout le
 projet, Maj+F12 trouve ses utilisations et Ctrl+T cherche partout. Si VS Code était ouvert, relancez-le ou choisissez « Developer: Reload Window ». Le
 détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs/decisions.md#dans-un-éditeur).
 
@@ -174,7 +177,7 @@ make test-installer
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) est lancé aussi.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+[tests/fenetre.py](tests/fenetre.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 

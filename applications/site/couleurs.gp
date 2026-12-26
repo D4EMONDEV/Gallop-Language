@@ -1,6 +1,6 @@
 // Le code d'une page, en couleurs : Gallop, et les commandes d'un terminal. Le reste est montré tel quel.
 
-private let MOTS = ["let", "var", "if", "else", "for", "while", "match", "return", "break", "continue", "try", "catch", "finally", "throw", "in", "by", "with",
+private let MOTS = ["let", "var", "if", "else", "for", "while", "match", "return", "give", "break", "continue", "try", "catch", "finally", "throw", "in", "by", "with",
     "is", "as", "method", "class", "struct", "enum", "interface", "exception", "extends", "implements", "constructor", "destructor", "private", "protected",
     "public", "static", "abstract", "override", "weak", "import", "test", "extern", "this", "super"];
 private let VALEURS = ["true", "false", "null"];
@@ -49,7 +49,7 @@ private class Peintre {
             } else if (estDansUnNom(c)) {
                 while (i < texte.length && estDansUnNom(texte[i])) { i++; }
                 let mot = texte.substring(debut, i);
-                sortie += if (MOTS.contains(mot)) marque("mot", mot)
+                sortie += if (MOTS.contains(mot) && !(mot == "give" && suit("("))) marque("mot", mot)     // give(3) appelle une méthode
                     else if (VALEURS.contains(mot)) marque("nombre", mot)
                     else if (TYPES.contains(mot) || c != c.toLower() && mot != mot.toUpper()) marque("type", mot)
                     else if (suit("(")) marque("appel", mot)

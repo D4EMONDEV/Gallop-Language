@@ -18,6 +18,8 @@ class Parser {
     var hostEnd: int = -1;      // où s'arrête le type devant le nom d'une méthode : voir parseHost
     var panic: bool = false;
     var inTest: bool = false;   // dans test "..." { ... }, et non dans une méthode
+    private var isGiving: bool = false;     // dans le bloc d'un cas qui donne sa valeur avec « give »
+    private var inner: Block[] = [];        // ces blocs, dans les expressions de l'instruction que l'on lit
     var header: Extern? = null; // dans extern "..." { ... } : ce bloc
     var errorPos: int = -1;     // jeton de la dernière erreur : jamais deux messages au même endroit
 
@@ -496,7 +498,10 @@ class Parser {
                 return Expr { span: since(span), kind: ExprKind.Call(null, Name { text: "super", span: span }, args) };
             }
             StringStart => return parseString();
-            Match => return Expr { span: span, kind: ExprKind.Match(parseMatch(true)) };
+            Match => {
+                let choice = parseMatch(true);
+                return Expr { span: since(span), kind: ExprKind.Match(choice) };
+            }
             LeftParen => {
                 advance();
                 let inner = parseExpr();
@@ -758,7 +763,10 @@ class Parser {
         }
         expect(Kind.Arrow, "après les paramètres d'une fonction");
         if (at(Kind.LeftBrace)) {
+            let outer = isGiving;
+            isGiving = false;
             let block = parseBlock();
+            isGiving = outer;
             return Expr { span: since(start), kind: ExprKind.LambdaBlock(params, block) };
         }
         let body = parseExpr();
@@ -941,7 +949,7 @@ class Parser {
     // Comme instruction, chaque cas contient une instruction ; comme expression, une valeur.
     method(Choice) parseMatch(isValue: bool) {
         let start = advance().span();
-        let choice = Choice { span: start, value: parseCondition("match") };
+        let choice = Choice { span: start, value: parseCondition("match"), isValue: isValue };
         if (!enter() || !expect(Kind.LeftBrace, "pour ouvrir le « match »")) {
             leave();
             return choice;
@@ -972,15 +980,57 @@ class Parser {
         var body: Stmt? = null;
         var value: Expr? = null;
         if (isValue) {
-            if (at(Kind.LeftBrace)) {
-                error(here(), "ce « match » produit une valeur : écrivez une expression après « => »");
+            if (at(Kind.LeftBrace)) { body = parseGiving(start); }
+            else {
+                match (current().kind) {
+                    Return, Throw, Break, Continue => {
+                        error(here(), "ce « match » produit une valeur ; pour s'en aller dans ce cas : "
+                            + "=> { ${current().text}${if (at(Kind.Return) || at(Kind.Throw)) " ..." else ""}; }");
+                        panic = false;
+                        parseExit();
+                        expect(Kind.Semicolon, "après la valeur du cas");
+                        return Arm { span: start, isElse: isElse, patterns: patterns, body: null, value: Expr { span: start, kind: ExprKind.Null } };
+                    }
+                    else => {
+                        if (atGive()) {
+                            error(here(), "sans accolades, la valeur du cas s'écrit seule, sans « give »");
+                            panic = false;
+                            advance();
+                        }
+                    }
+                }
+                value = parseExpr();
+                expect(Kind.Semicolon, "après la valeur du cas");
             }
-            value = parseExpr();
-            expect(Kind.Semicolon, "après la valeur du cas");
         } else if (!panic) {
             body = parseStmt();
         }
+        if (at(Kind.Semicolon) && !panic && previous().kind == Kind.RightBrace) {
+            error(here(), "le bloc d'un cas se termine par « } », sans « ; »");
+            panic = false;
+            advance();
+        }
         return Arm { span: start, isElse: isElse, patterns: patterns, body: body, value: value };
+    }
+
+    // Le bloc d'un cas qui donne sa valeur avec « give ».
+    private method(Stmt) parseGiving(start: Span) {
+        let outer = isGiving;
+        isGiving = true;
+        let block = parseBlock();
+        isGiving = outer;
+        inner.push(block);
+        return Stmt { span: start, kind: StmtKind.Nested(block) };
+    }
+
+    // « give » reste un nom comme un autre, sauf devant une valeur. Hors d'un tel bloc, give(3) appelle une méthode.
+    private method(bool) atGive() {
+        if (!atWord("give")) { return false; }
+        return match (peek(1)) {
+            Name, Integer, Decimal, Character, StringStart, True, False, Null, This, Super, If, Match, Bang, Tilde => true;
+            LeftParen, LeftBracket, Minus, Semicolon => isGiving;
+            else => false;
+        };
     }
 
     method(Stmt) parseIf() {
@@ -1038,6 +1088,15 @@ class Parser {
     }
 
     method(Stmt) parseStmt() {
+        let outer = inner;
+        inner = [];
+        let statement = parseOne();
+        statement.inner = inner;
+        inner = outer;
+        return statement;
+    }
+
+    private method(Stmt) parseOne() {
         let start = here();
         var statement = Stmt { span: start, kind: StmtKind.Break };
         match (current().kind) {
@@ -1053,7 +1112,18 @@ class Parser {
             Return, Throw, Break, Continue => statement = parseExit();
             Try => return parseTry();
             Catch, Finally => error(start, "« ${current().text} » suit toujours un « try { ... } »");
-            else => statement = parseSimple();
+            else => {
+                if (atGive()) {
+                    advance();
+                    if (at(Kind.Semicolon)) { error(here(), "« give » donne une valeur : give x;"); }
+                    statement = Stmt { span: start, kind: StmtKind.Give(parseExpr()) };
+                } else { statement = parseSimple(); }
+            }
+        }
+        if (isGiving && at(Kind.RightBrace) && !panic && statement.kind is Evaluate) {
+            error(here(), "pour donner cette valeur au cas, écrivez « give valeur; »");
+            panic = false;
+            return statement;
         }
         expect(Kind.Semicolon, "à la fin de l'instruction");
         return statement;
@@ -1732,7 +1802,7 @@ class Parser {
     method(Name) parseFileName() {
         let name = parsePlainText("nom de fichier attendu : ${EXTERN_USAGE}") ?? return Name { text: MISSING_NAME, span: here() };
         let text = name.text;
-        if (text == MISSING_NAME || isLibrary) { return name; }
+        if (text == MISSING_NAME || isLibrary || text == "machine" && source.path.endsWith("compiler/tracer.gp")) { return name; }
         if (text.startsWith("<")) {
             error(name.span, "le nom du fichier s'écrit seul : extern \"${text.replace("<", "").replace(">", "")}\"");
         } else if (text.endsWith(".gp")) {

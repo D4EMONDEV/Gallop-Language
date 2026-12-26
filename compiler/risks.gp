@@ -97,6 +97,7 @@ class RiskFinder {
             ForRange(_, range, body) => { visit(range); visit(body); }
             Match(choice) => visit(choice);
             Return(value) => visit(value);
+            Give(value) => visit(value);
             Super(target, args) => { visitAll(args); use(target.risk); }
             Throw(value) => {
                 visit(value);
@@ -118,8 +119,7 @@ class RiskFinder {
 
     method visit(choice: TypedChoice) {
         visit(choice.value);
-        for (let arm in choice.arms) { visit(arm.body); }
-        visitAll(choice.values);
+        for (let arm in choice.arms) { visit(arm.body); visit(arm.value); }
     }
 
     // --- Valeurs ---

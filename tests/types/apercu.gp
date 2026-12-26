@@ -213,3 +213,7 @@ method suite(p: Plat, q: Plat?, b: Bavard, cles: int[Noeud], n: Noeud, octets: i
     println(octets.littleDoubleAt(octets.last(), 4));
     println(makeExecutable("lance"));
 }
+
+method(double) blocDansUnMatch(n: int) {
+    return match (n) { 1 => { let a = n; give a; } 2 => 3.5; else => { return 4; } };
+}

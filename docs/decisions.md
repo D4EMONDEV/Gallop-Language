@@ -101,7 +101,8 @@ Choix confirmés par l'auteur du langage du 22 au 26 décembre 2026.
 | Saisie | `readLine()` renvoie une `string?`, `null` à la fin de l'entrée |
 | Lire un nombre exact d'octets | `readInput(42)` renvoie une `string?`, `null` si l'entrée se termine avant |
 | Gallop dans un éditeur de texte | `gallop lsp`, écrit en Gallop, lui répond ; il convient à tous ceux qui connaissent le protocole LSP |
-| Extension VS Code | couleurs, erreurs pendant la frappe, survol, définition, plan, complétion, boutons ▶ Lancer et ▶ Tester |
+| Extension VS Code | couleurs, erreurs pendant la frappe, survol, définition, plan, complétion, boutons ▶ Lancer, Déboguer et ▶ Tester |
+| Suivre un programme pas à pas | dans VS Code : un clic dans la marge, puis « Déboguer » ; les valeurs se montrent [écrites en Gallop](#déboguer) |
 | Lire et écrire un fichier | `readFile(chemin)`, `readLines(chemin)`, `writeFile(chemin, texte)`, `appendFile(chemin, texte)` |
 | Lire et écrire des octets | `readBytes("photo.png")` donne un `int[]?`, des nombres de 0 à 255 ; `writeBytes(chemin, tableau)` et `appendBytes` les écrivent |
 | Un nombre qui n'est pas un octet | arrête le programme avec un message, avant de toucher au fichier |
@@ -182,6 +183,7 @@ Choix confirmés par l'auteur du langage du 22 au 26 décembre 2026.
 | Clé absente | `ages["Max"]` est un `int?`, donc `null` |
 | Parcours d'un dictionnaire | `for (let name, age in ages)`, clé puis valeur |
 | `match` comme valeur | permis : `let text = match (d) { ... };` |
+| Un cas sur plusieurs lignes | `Liste(points) => { ...; give texte; }` : `give` donne la valeur du cas |
 | `if` comme valeur | `let text = if (n > 1) "points" else "point";`, sans accolades |
 | Calculer sur les bits | `a & b`, `a \| b`, `a ^ b`, `~a`, `a << 2`, `a >> 2` ; `&`, `\|` et `^` valent aussi entre deux `bool` |
 | Priorité de ces calculs | avant les comparaisons : `n & 1 == 0` se lit `(n & 1) == 0` |
@@ -2461,12 +2463,43 @@ method(int) moveX(x: int, direction: Direction) {
 - Pour une variable `T?`, elle est considérée non `null` dans les cas qui ne traitent pas `null`.
 - `break` et `continue` dans un `match` agissent sur la boucle qui l'entoure.
 - Comme valeur, chaque cas donne une expression, et toutes doivent avoir un type commun. Seule celle du
-  cas choisi est évaluée.
+  cas choisi est évaluée. Un cas qui demande plusieurs lignes s'écrit [dans un bloc](#un-cas-sur-plusieurs-lignes).
 - Un enum se compare avec `==` : même cas, et [mêmes données](#comparer). Il [s'affiche](#afficher) par le nom
   du cas, suivi de ses données : `Circle(2.0)`.
 - Une valeur d'enum est immuable et peut contenir son propre type, pour un arbre par exemple :
   `enum Tree { Leaf, Branch(left: Tree, value: int, right: Tree) }`.
 - Un enum ne se convertit pas en `int`, et ses cas n'ont pas de numéro.
+
+### Un cas sur plusieurs lignes
+
+```gallop
+enum Bloc { Titre(texte: string), Liste(points: string[]), Trait }
+
+method(string) enHtml(bloc: Bloc) {
+    return match (bloc) {
+        Titre(t) => "<h1>${t}</h1>";
+        Liste(points) => {
+            var lignes = "";
+            for (let p in points) { lignes += "<li>${p}</li>"; }
+            give "<ul>${lignes}</ul>";
+        }
+        Trait => "<hr>";
+    };
+}
+```
+
+Dans un `match` qui donne une valeur, un cas est une expression suivie de `;`, ou un bloc `{ ... }`, sans `;` après lui. Dans ce bloc, `give valeur;` donne la
+valeur du cas, et le cas est fini. C'est un mot de Gallop ; `return` garde partout son seul sens, quitter la méthode.
+
+- `give` s'écrit où l'on veut dans le bloc : dans un `if`, une boucle ou un `try`, dont il sort. Un `finally` traversé est exécuté.
+- Chaque chemin du bloc finit par `give`, ou s'en va : `return`, `throw`, `break` et `continue` ont leur sens habituel, et le calcul en cours est abandonné. Un chemin
+  oublié est refusé, comme un `match` dont tous les cas s'en vont.
+- Dans deux `match` l'un dans l'autre, `give` sert le plus proche. Dans une fonction `x => { ... }`, il ne sert à rien : elle renvoie sa valeur avec `return`.
+- Le bloc peut modifier les variables qui l'entourent. Ce qui a été calculé avant lui n'en sait rien : dans `x + match (n) { 1 => { x = 5; give 2; } else => 0; }`, le
+  premier `x` est l'ancien. Une variable `T?` qu'il remet à `null` n'est plus sûre ensuite, même dans la condition où on l'a testée.
+- `give` est interdit là où il sortirait d'un `finally`, comme `return`.
+- `give` reste un nom ordinaire partout ailleurs : `let give = 3;`, et `give(3)` appelle une méthode. Dans le bloc d'un cas, une instruction qui commence par `give (` donne une valeur.
+- Un `if` qui donne une valeur, `if (c) a else b`, s'écrit toujours sans accolades.
 
 ### Un seul cas
 
@@ -3053,7 +3086,8 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 
 ![Le guide de Gallop dans Mon site](site.png)
 
-- **Cette documentation est un de ses sites** : `docs/index.md` et `docs/site.txt` suffisent. `tests/applications.gp` la refait à chaque fois, et refuse un lien cassé.
+- **Cette documentation est un de ses sites**, [en ligne](https://d4emondev.github.io/Gallop-Language/) : `docs/index.md` et `docs/site.txt` suffisent. `make site` le fait sur
+  son ordinateur ; à chaque envoi, GitHub construit Gallop, puis le site, avec [site.yml](../.github/workflows/site.yml). `tests/applications.gp` la refait à chaque fois, et refuse un lien cassé.
 - **Lire un texte** se fait en deux temps : `blocs.gp` en tire un `enum Bloc` (titre, liste, tableau...) dont certains cas contiennent d'autres blocs, puis `pages.gp` les
   écrit avec `match`. Un cas oublié serait une erreur de compilation.
 - **L'aperçu** relit tout le dossier à chaque question du navigateur, plus de deux fois par seconde, et compare le contenu : deux dictionnaires avec `!=`. Rien n'est
@@ -3061,8 +3095,8 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 - **Un lien cassé est dit** avec son fichier et sa ligne : page, image, ou titre qui n'existe pas.
 - **Rien d'autre n'est remplacé** : le site est préparé dans un dossier provisoire, puis prend la place de l'ancien, seulement si celui-ci porte la marque du programme.
 
-`deleteWholeFolder`, `moveFolder`, `listAllFiles`, `createTempFolder` et `?? return` y servent tous. Une gêne est restée : dans un `match` qui donne une valeur, un cas ne peut
-pas être un bloc `{ ... }` de plusieurs lignes ; il faut en faire une méthode.
+`deleteWholeFolder`, `moveFolder`, `listAllFiles`, `createTempFolder` et `?? return` y servent tous. Une gêne était restée : dans un `match` qui donne une valeur, un cas ne
+pouvait pas avoir plusieurs lignes, et il fallait en faire une méthode. C'est ce qui a fait naître [`give`](#un-cas-sur-plusieurs-lignes).
 
 ## Pas encore disponible
 
@@ -3115,6 +3149,7 @@ L'[installateur](#installer) ajoute l'extension à VS Code ; depuis les sources,
 | Plan | types, champs, méthodes et tests du fichier |
 | Recherche | Ctrl+T : un type, une méthode ou une constante de n'importe quel fichier du projet, même fermé. `nvj` trouve `nouveauJeu` |
 | ▶ Lancer, ▶ Tester | au-dessus de `main` et de chaque test ; enregistrent les fichiers, puis lancent `gallop run` ou `gallop test` dans le terminal |
+| Déboguer | à côté de ▶ Lancer, ou F5 : [suit le programme pas à pas](#déboguer) |
 
 - Tout vient de `gallop lsp`, que l'éditeur lance lui-même. C'est le compilateur : il connaît donc exactement le même langage. Un autre
   éditeur peut l'utiliser aussi ; il lui faut seulement savoir que les fichiers `.gp` se confient à la commande `gallop lsp`.
@@ -3137,6 +3172,40 @@ L'[installateur](#installer) ajoute l'extension à VS Code ; depuis les sources,
 - Ranger la mise en page n'existe pas encore.
 - Le compilateur entier, soit le plus gros programme Gallop à ce jour, se vérifie en deux dixièmes de seconde. Y renommer un type
   écrit à 200 endroits, dans 22 fichiers, prend une demi-seconde.
+
+### Déboguer
+
+Un clic dans la marge, devant une ligne, y met un point rouge : le programme s'arrêtera là. « Déboguer », au-dessus de `main`, ou F5 le lance.
+
+| Touche | Ce qu'elle fait |
+|---|---|
+| F5 | continue jusqu'au prochain point |
+| F10 | fait l'instruction, et s'arrête à la suivante |
+| F11 | entre dans la méthode que l'instruction appelle |
+| Maj+F11 | finit cette méthode, et s'arrête dans celle qui l'a appelée |
+| F6 | arrête le programme là où il en est |
+
+- **Les valeurs s'écrivent comme dans le code** : `Joueur { nom: "Zoé", points: 5 }`, `["Zoé": 9, "Léa": 7]`, `Carre(1.5, "c")`, `null`. Elles se déplient, et poser la souris
+  sur un nom du code montre la sienne.
+- « Espion » garde une expression sous les yeux : `joueurs[0].points * 2`, `ages["Zoé"] ?? 0`, `sens == Direction.Nord`. Elle peut lire des variables, des champs et des éléments,
+  et calculer. Elle n'appelle aucune méthode : ce serait faire avancer un programme arrêté.
+- Un clic droit sur un point lui donne une **condition**, `i == 100`, ou en fait un **message** affiché sans s'arrêter : `tour {i} : {somme}`.
+- **Une erreur que rien n'attrape** arrête le programme là où elle est lancée, tant que ses variables existent encore ; dans les tâches aussi. Une faute, comme un indice
+  hors limites ou une récursion infinie, fait de même. « Toutes les erreurs lancées », dans la liste des points d'arrêt, s'arrête aussi à celles qu'un `catch` attrape.
+- Le programme garde son terminal : il lit le clavier et affiche comme avec ▶ Lancer. Ctrl+C l'arrête.
+- Avec des [tâches](#tâches), toutes s'arrêtent ensemble, et chacune montre où elle en est. Un pas suit la même, pendant que les autres avancent.
+- Un point sur une ligne où rien ne s'exécute se déplace à la suivante de la même méthode. Il reste gris si le programme n'appelle jamais cette méthode : elle n'est pas dans
+  l'exécutable.
+- Les méthodes du langage se traversent d'un seul pas, avec la petite fonction `x => valeur` donnée à `map`, `filter` ou `sortBy`. Un bloc `x => { ... }` se suit comme une méthode.
+- Un `launch.json` n'est utile que pour donner des arguments : `"args": ["ajoute", "du pain"]`.
+- Le programme est un peu plus lent, comme avec `--debug` : ses variables restent en mémoire. Un point avec une condition, dans une boucle, arrête le programme à chaque
+  tour pour la calculer : comptez une seconde pour 50 000 tours environ.
+- On ne peut pas changer une valeur, ni déboguer un test ou un programme lancé par `runProgram`.
+
+**Comment ?** L'éditeur lance `gallop debug`, qui compile le programme, le lance, et le tient avec `ptrace`, l'appel de Linux fait pour cela. Un point d'arrêt est un octet
+du programme, remplacé le temps qu'il faut. Le compilateur sait où il a mis chaque ligne et chaque variable : il n'a rien à écrire dans l'exécutable, et rien d'autre
+que Gallop n'est à installer. Il parle le protocole DAP, que d'autres éditeurs connaissent aussi : `gallop debug --editor ADRESSE jeu.gp`, où l'adresse est celle d'une
+« socket » de Linux, à laquelle l'éditeur se relie dès qu'elle existe.
 
 ### Renommer
 
@@ -3206,6 +3275,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | `gallop new`, `add`, `publish`... s'occupent d'un projet | [commands.gp](../compiler/commands.gp) |
 | Ces étapes sont testées ensemble | [tests.gp](../compiler/tests.gp) |
 | `gallop lsp` échange des messages avec un éditeur | [lsp.gp](../compiler/lsp.gp), [json.gp](../compiler/json.gp) |
+| `gallop debug` suit un programme pas à pas | [dap.gp](../compiler/dap.gp) parle à l'éditeur, [debugger.gp](../compiler/debugger.gp) relie les adresses aux lignes et aux variables, [debug_values.gp](../compiler/debug_values.gp) montre les valeurs, [tracer.gp](../compiler/tracer.gp) tient le programme |
 | Il analyse un fichier, même incomplet | [analysis.gp](../compiler/analysis.gp) |
 | Il cherche ce que désigne chaque nom, et l'explique | [names.gp](../compiler/names.gp), [lookup.gp](../compiler/lookup.gp), [builtins.gp](../compiler/builtins.gp) |
 | Il complète un nom, montre les paramètres et les types | [completion.gp](../compiler/completion.gp), [signatures.gp](../compiler/signatures.gp), [hints.gp](../compiler/hints.gp) |
@@ -3222,7 +3292,7 @@ Tout ce dont Gallop est fait est écrit en Gallop. Seules des vérifications et 
 | Le moteur : la mémoire, les textes, les appels à Linux, les pixels, les verrous des tâches | Gallop | `runtime/engine/` |
 | L'installateur, l'emballage de l'extension, les lanceurs de tests, du guide et des applications | Gallop | `installer/`, `tools/`, `tests/*.gp` |
 | Les tirages au hasard, et les faux éditeur, sites et dépôts des tests | Python | un avis extérieur : une faute de Gallop ne peut pas s'y cacher elle-même |
-| L'extension VS Code | JavaScript | VS Code n'en accepte pas d'autre ; elle ne fait que transmettre à `gallop lsp` |
+| L'extension VS Code | JavaScript | VS Code n'en accepte pas d'autre ; elle ne fait que transmettre à `gallop lsp` et à `gallop debug` |
 
 Il faut donc un compilateur Gallop pour construire le compilateur Gallop. Le projet garde pour cela
 `bootstrap/gallop`, un exécutable fait par une version précédente :
@@ -3328,6 +3398,8 @@ Fedora, d'Arch et d'openSUSE, d'après `/etc/os-release` ; ailleurs, le message 
 
 ### Chercher une erreur avec gdb
 
+Dans VS Code, [« Déboguer »](#déboguer) suffit, et montre les valeurs écrites en Gallop. Dans un terminal, il y a gdb.
+
 `gallop build --debug jeu.gp` ajoute à l'exécutable ce dont gdb a besoin : la ligne que traduit chaque instruction, et le nom, le type et la place de chaque
 variable. Le programme est celui que l'on a écrit, sans rien de ce que le compilateur ajoute :
 
@@ -3367,7 +3439,7 @@ de références. Remplir un élément ne change ni une longueur ni un champ. Deu
 ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
-une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là, et dans `tracer.gp`, le débogueur : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
 vont dans son exécutable.
 
 Quand un programme lance des tâches, chacune est faite par un fil de Linux, que [tasks.gp](../runtime/engine/tasks.gp) lui demande directement, ou par la bibliothèque
@@ -3390,6 +3462,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   chose, ou s'arrêter au même endroit.
 - [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
   rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
+- [tests/debogueur.py](../tests/debogueur.py) parle à `gallop debug` comme le ferait un éditeur : où le programme s'arrête, ce que contiennent ses variables, les erreurs, les
+  tâches. Puis il avance pas à pas dans tous ceux de `tests/ok/` en montrant tout : suivre un programme ne doit rien changer à ce qu'il fait.
 - [tests/debogage.py](../tests/debogage.py) suit des programmes dans gdb et compare ce qu'il montre, puis avance pas à pas dans tous ceux de `tests/ok/`, en regardant
   chaque variable : gdb ne doit jamais se plaindre.
 - [tests/reseau.py](../tests/reseau.py) et [tests/fenetre.py](../tests/fenetre.py) mettent à l'épreuve le reste du moteur ; [tests/noms.py](../tests/noms.py) compare les adresses que trouve le

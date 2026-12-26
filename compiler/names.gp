@@ -417,6 +417,7 @@ class Names {
             ForRange(_, range, body) => { visit(range); visit(body); }
             Match(choice) => visit(choice);
             Return(value) => visit(value);
+            Give(value) => visit(value);
             Throw(value) => visit(value);
             Try(body, handlers, last) => {
                 visit(body);
@@ -541,6 +542,7 @@ class Names {
             ForRange(variable, range, body) => { declared(variable); visit(range); visit(body); }
             Match(choice) => visit(choice);
             Return(value) => visit(value);
+            Give(value) => visit(value);
             Throw(value) => visit(value);
             Try(body, handlers, last) => {
                 visit(body);
@@ -561,8 +563,8 @@ class Names {
         for (let arm in choice.arms) {
             for (let p in arm.patterns) { visit(p, choice.value.type); }
             visit(arm.body);
+            visit(arm.value);
         }
-        visitAll(choice.values);
     }
 
     private method visit(p: TypedPattern, type: Type) {

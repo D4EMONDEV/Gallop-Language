@@ -1,0 +1,31 @@
+# À chaque envoi sur GitHub, « Mon site » refait la documentation : https://d4emondev.github.io/Gallop-Language/
+name: site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Si deux envois se suivent, le second attend que le premier soit en ligne.
+concurrency:
+  group: site
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.publie.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: make site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+      - id: publie
+        uses: actions/deploy-pages@v5

@@ -488,7 +488,10 @@ private class Server {
         let list: Json[] = [];
         for (let i in ready(d).outline()) {
             if (i.entry == Entry.Test) { list.push(lens(d, i, "▶ Tester", "gallop.test")); }
-            else if (i.entry == Entry.Function && i.name == "main") { list.push(lens(d, i, "▶ Lancer", "gallop.run")); }
+            else if (i.entry == Entry.Function && i.name == "main") {
+                list.push(lens(d, i, "▶ Lancer", "gallop.run"));
+                list.push(lens(d, i, "Déboguer", "gallop.debug"));
+            }
         }
         return Json.List(list);
     }

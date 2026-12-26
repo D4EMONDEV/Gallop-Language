@@ -390,11 +390,23 @@ private class Completer {
         addDeclared(m => true, 2);
         for (let b in builtins()) { if (b.home == Home.Global) { addBuiltin(b, null, 3); } }
         for (let word in STATEMENT_WORDS) { add(word, Sort.Keyword, "", "", 4); }
+        if (isInCase()) { add("give", Sort.Keyword, "", "", 4); }
         if (watch.start < 0) {
             for (let word in OTHER_WORDS) { add(word, Sort.Keyword, "", "", 4); }
             if (analysis!.module().tree.externs.any(e => e.isShared())) { for (let word in SIZED_WORDS) { add(word, Sort.Keyword, "", "", 4); } }
         }
         addOffers(false);
+    }
+
+    // Dans un bloc qui suit « => » : celui d'un cas, ou d'une fonction.
+    private method(bool) isInCase() {
+        var closed = 0;
+        for (let i in at - 1..0 by -1) {
+            if (kindAt(i) == Kind.RightBrace) { closed++; }
+            if (kindAt(i) != Kind.LeftBrace) { continue; }
+            if (closed > 0) { closed--; } else if (kindAt(i - 1) == Kind.Arrow) { return true; }
+        }
+        return false;
     }
 
     // Ce que déclarent en dehors des types ceux des fichiers visibles qui conviennent.

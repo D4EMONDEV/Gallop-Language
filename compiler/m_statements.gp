@@ -36,6 +36,7 @@ class StatementWriter {
     method write(s: TypedStmt) {
         let mark = w.temps.length;
         let slots = w.markSlots();
+        let outer = w.keepSlots(slots);
         w.line(s.span);
         match (s.kind) {
             Let(variable, value) => writeLet(variable, value!);
@@ -50,6 +51,7 @@ class StatementWriter {
             ForRange(variable, range, body) => writeForRange(variable, range, body);
             Match(choice) => writeMatch(s, choice);
             Return(value) => writeReturn(value, mark);
+            Give(value) => writeGive(value);
             Throw(value) => writeThrow(s, value, mark);
             Try(body, handlers, last) => writeTry(s, body, handlers, last);
             Break => writeJump(true);
@@ -58,6 +60,7 @@ class StatementWriter {
         }
         w.releaseTemps(mark);
         w.freeSlots(slots);
+        w.keepSlots(outer);
     }
 
     // --- Variables ---
@@ -405,6 +408,7 @@ class StatementWriter {
     method writeJump(isBreak: bool) {
         var scope = w.scope!;
         while (!scope.isLoop && !isLast(scope)) { scope = scope.outer!; }
+        w.releaseLeaving(scope.temps);
         w.releaseLocals(scope.first, 0);
         if (let region = scope.region) {
             if (isBreak) { region.hasBreak = true; } else { region.hasContinue = true; }
@@ -415,6 +419,32 @@ class StatementWriter {
         w.r.jump(if (isBreak) scope.stop else scope.next);
     }
 
+    method writeGive(value: Value) {
+        let giver = w.giver!;
+        let mark = w.temps.length;
+        let got = w.writeOwned(value);
+        if (giver.mayGiveAgain) { w.release(value.type, giver.to, false); }
+        w.set(giver.to, got, value.type);
+        w.releaseTemps(mark);
+        writeGiven();
+    }
+
+    // La valeur du cas est rangée : on va à la fin du cas, en passant par les « finally ».
+    method writeGiven() {
+        let giver = w.giver!;
+        var scope = w.scope!;
+        while (scope != giver.scope && !isLast(scope)) { scope = scope.outer!; }
+        w.releaseLeaving(scope.temps);
+        w.releaseLocals(scope.first, 0);
+        if (scope != giver.scope && let region = scope.region) {
+            region.hasGive = true;
+            w.r.copy(region.exit, w.r.number(4));
+            w.r.jump(region.label);
+            return;
+        }
+        w.r.jump(giver.end);
+    }
+
     // return, throw, break ou continue au milieu d'une instruction, à droite de « ?? » : ce qui était déjà calculé est relâché.
     method writeExit(s: TypedStmt) {
         let mark = w.temps.length;
@@ -422,8 +452,8 @@ class StatementWriter {
         match (s.kind) {
             Return(value) => writeReturn(value, mark);
             Throw(value) => writeThrow(s, value, mark);
-            Break => { w.releaseLeaving(); writeJump(true); }
-            Continue => { w.releaseLeaving(); writeJump(false); }
+            Break => writeJump(true);
+            Continue => writeJump(false);
             else => {}
         }
         w.freeSlots(slots);
@@ -432,7 +462,6 @@ class StatementWriter {
     // `mark` : les temporaires qui existaient avant ; ils sont relâchés aussi, mais serviront encore si l'on n'est pas parti.
     method writeReturn(value: Value?, mark: int) {
         if (value == null) {
-            w.releaseLeaving();
             writeLeave(null, 0);
             return;
         }
@@ -446,9 +475,8 @@ class StatementWriter {
             if (kept != null) { moved = kept.key; }
         }
         let got = if (moved != 0) Got { r: w.homes[variableOf(value)!]!.got.r, at: w.homes[variableOf(value)!]!.got.at } else w.writeOwned(value);
-        w.releaseLeaving();
-        while (w.temps.length > mark) { w.temps.pop(); }
         writeLeave(got, moved);
+        while (w.temps.length > mark) { w.temps.pop(); }
     }
 
     // Le bloc le plus proche dont on ne sort que par son « finally ».
@@ -466,12 +494,14 @@ class StatementWriter {
         let type = w.result;
         if (scope != null && let region = scope.region) {
             if (got != null && type != null) { w.set(region.result, got, type); }
+            w.releaseLeaving(scope.temps);
             w.releaseLocals(scope.first, moved);
             region.hasReturn = true;
             r.copy(region.exit, r.number(1));
             r.jump(region.label);
             return;
         }
+        w.releaseLeaving(0);
         if (got == null || type == null) {
             w.releaseLocals(0, moved);
             w.become();
@@ -505,11 +535,14 @@ class StatementWriter {
     method writeThrow(s: TypedStmt, value: Value, mark: int) {
         let r = w.r;
         let known = if (value.kind is Local(variable)) w.held.find(c => c.variable == variable)?.error else null;
+        var thrown = NONE;
         if (known != null) {        // elle garde la ligne où elle a été lancée d'abord
             r.addNumber(Spot { base: known }, 1, 4);
             r.store(w.gen.thrown(), known);
+            thrown = known;
         } else if (isAnyException(value.type)) {
-            r.store(w.gen.thrown(), w.writeOwned(value).r);
+            thrown = w.writeOwned(value).r;
+            r.store(w.gen.thrown(), thrown);
         } else {
             let got = w.writeOwned(value);
             let size = ERROR_VALUE + roundUp(w.sizeOf(value.type), 8);
@@ -517,7 +550,9 @@ class StatementWriter {
             r.store(Spot { base: error, offset: ERROR_WHERE }, if (w.file.isLibrary) r.load(w.gen.site()) else w.where(s.span));
             w.storeTo(Spot { base: error, offset: ERROR_VALUE }, got, value.type);
             r.store(w.gen.thrown(), error);
+            thrown = error;
         }
+        r.mark(MARK_THROW, 0, thrown);
         w.escape(0);
         while (w.temps.length > mark) { w.temps.pop(); }        // déjà relâchés
     }
@@ -531,7 +566,7 @@ class StatementWriter {
     }
 
     private method(Shelter) enterRegion(region: Shelter) {
-        w.scope = Nest { outer: w.scope, first: w.locals.length, region: region };
+        w.scope = Nest { outer: w.scope, first: w.locals.length, region: region, temps: w.temps.length };
         w.r.mark(MARK_OPEN, 0, NONE);
         return region;
     }
@@ -567,11 +602,12 @@ class StatementWriter {
             r.place(none);
             w.locals.pop();
         }
-        for (let i, isUsed in [region.hasReturn, region.hasBreak, region.hasContinue]) {
+        for (let i, isUsed in [region.hasReturn, region.hasBreak, region.hasContinue, region.hasGive]) {
             if (!isUsed) { continue; }
             let none = r.label();
             r.branchNumber(Test.NotEqual, exit, i + 1, none);
-            if (i > 0) { writeJump(i == 1); }
+            if (i == 3) { writeGiven(); }
+            else if (i > 0) { writeJump(i == 1); }
             else if (type != null) { writeLeave(result, resultKey); }
             else { writeLeave(null, 0); }
             r.place(none);
@@ -583,6 +619,8 @@ class StatementWriter {
         if (handlers.length == 0) { writeBlock(body); return; }
         let r = w.r;
         let region = enterRegion(Shelter { label: r.label(), isLast: false, temps: w.temps.length });
+        w.gen.guards.push(handlers.map(h => h.variable.type));
+        r.mark(MARK_GUARD, w.gen.guards.length - 1, NONE);
         writeBlock(body);
         w.leave(true);
         if (!region.isThrown) { return; }       // rien à attraper

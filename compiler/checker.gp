@@ -897,8 +897,12 @@ class Checker {
     }
 
     method(Value) checkMatch(span: Span, choice: Choice) {
-        let typed = Statements(this).checkMatch(choice);
-        let type = unify(typed.values, span, "les cas d'un « match »");
+        let typed = (body ?? Statements(this)).checkMatch(choice);
+        if (typed.values.length == 0 && choice.arms.length > 0) {
+            error(choice.span, "aucun cas de ce « match » ne donne de valeur : ils s'en vont tous");
+            return newValue(span, types.error, ValueKind.Match(typed));
+        }
+        let type = unify(typed.values, choice.span, "les cas d'un « match »");
         for (let l in lacking) { if (l.choice == choice) { l.type = type; } }
         return newValue(span, type, ValueKind.Match(typed));
     }
@@ -911,10 +915,10 @@ class Checker {
         flow.assume(test, true);
         values.push(checkValue(first));
         flow.close(start);
-        flow.restore(before);
+        flow.interrupt(before);
         flow.assume(test, false);
         values.push(checkValue(second));
-        flow.restore(before);
+        flow.interrupt(before);
         let type = unify(values, span, "les deux valeurs d'un « if »");
         return newValue(span, type, ValueKind.If(test, values));
     }
@@ -964,14 +968,16 @@ class Checker {
         let value = checkValue(first);
         let isValid = checkMayBeNull(value, "« ?? » est inutile", errors);
         if (second.kind is Leave(exit)) {
-            let typed = checkLeave(exit);
+            let typed = (body ?? Statements(this)).check(exit);
             if (!isValid) { return invalid(span); }
             let known = knownPart(value);
             known.isTaken = true;
             let values = [newValue(value.span, known.type, ValueKind.Local(known))];
             return newValue(span, known.type, ValueKind.OrLeave(known, value, values, typed));
         }
+        let before = flow.save();
         let other = checkValue(second);
+        flow.interrupt(before);
         if (!isValid || other.type == types.error) { return invalid(span); }
         if (isNullLiteral(other)) {
             error(other.span, "« ?? null » ne change rien : donnez une autre valeur que null");
@@ -982,17 +988,6 @@ class Checker {
         let values = [newValue(value.span, known.type, ValueKind.Local(known)), other];
         let type = unify(values, span, "les deux côtés de « ?? »");
         return newValue(span, type, ValueKind.Otherwise(known, value, values));
-    }
-
-    // return, throw, break ou continue, à droite de « ?? ».
-    method(TypedStmt) checkLeave(exit: Stmt) {
-        if (let inside = body) { return inside.check(exit); }
-        if (exit.kind is Return) {
-            error(exit.span, if (isShort || flow.lambda != null) "« return » ne s'écrit que dans une fonction à accolades : x => { ... }"
-                else "« return » ne s'écrit que dans une méthode");
-            return TypedStmt { span: exit.span, kind: TypedStmtKind.Invalid, ends: true };
-        }
-        return Statements(this).check(exit);
     }
 
     // a + b ?? c se lit (a + b) ?? c, où la valeur de gauche n'est jamais null : ce n'est pas ce que l'on voulait écrire.
@@ -1032,7 +1027,7 @@ class Checker {
         let member = if (list != null) Calls { checker: this }.callOn(e.span, object, name, list)
             else readMember(e, object, name, false);
         let result = if (member.type == types.error) member else rest(member);
-        flow.restore(before);
+        flow.interrupt(before);
         if (result.type == types.error) { return invalid(span); }
         if (result.type != types.voidType) { coerce(result, types.nullable(result.type)); }
         return newValue(span, result.type, ValueKind.Access(known, value, result));
@@ -1087,7 +1082,7 @@ class Checker {
             let before = flow.save();
             flow.assume(left, op == Op.And);
             let right = checkValue(second);
-            flow.restore(before);
+            flow.interrupt(before);
             coerceOrError(left, types.boolType, "opérande de « ${opText(op)} »");
             coerceOrError(right, types.boolType, "opérande de « ${opText(op)} »");
             return newValue(span, types.boolType, ValueKind.Binary(op, left, right));

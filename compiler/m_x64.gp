@@ -39,13 +39,15 @@ class FunctionNote {
     method(int) height() { return heights.map(h => h.size).max() ?? 8; }
 }
 struct Height { at: int; size: int; }
-struct Mark { at: int; kind: int; value: int; place: int = 0; }     // place : celle d'une variable, à partir de rsp
+struct Mark { at: int; kind: int; value: int; place: int = 0; column: int = 0; }     // place : celle d'une variable, à partir de rsp
 
 let MARK_LINE = 0;                      // ici commence la ligne `value`
 let MARK_ASIDE = 1;                     // de même, mais inutile de s'y arrêter : une erreur, écrite à l'écart
 let MARK_OPEN = 2;                      // un bloc
 let MARK_CLOSE = 3;
 let MARK_SHOWN = 4;                     // la variable `value`
+let MARK_THROW = 5;                     // une erreur vient d'être lancée ; `place` contient son adresse
+let MARK_GUARD = 6;                     // le bloc que l'on vient d'ouvrir est celui d'un « try » : `value` dit ce qu'attrapent ses « catch »
 
 class Machine {
     let notes: FunctionNote[] = [];

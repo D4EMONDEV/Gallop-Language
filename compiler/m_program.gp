@@ -68,6 +68,9 @@ class Generator {
     let isTest: bool;                   // lance les tests au lieu de « main »
     let isDebug: bool;                  // pour gdb : voir m_debug.gp
     let shown: Shown[] = [];            // les variables qu'il peut montrer
+    let guards: Type[][] = [];          // ce qu'attrape chaque « try »
+    private let thrownTypes: Type[] = [];
+    var map: DebugMap? = null;          // de même, pour « gallop debug » : voir debugger.gp
     private let writers: Writer[] = [];     // ceux qui écrivent la fonction en cours
     let files: SourceFile[];
     let layouts: Layouts = Layouts { };
@@ -123,13 +126,13 @@ class Generator {
         let foreignTypes = typed.types.map(t => t.symbol).filter(isBridged);
         bridge = Bridge {
             files: files,
-            methods: typed.foreign.filter(m => !m.decl.header!.isShared() && !m.module.isLibrary),
+            methods: typed.foreign.filter(m => !m.decl.header!.isShared() && !m.decl.header!.isMachine() && !m.module.isLibrary),
             structs: foreignTypes.filter(s => !s.isForeign()),
             objects: foreignTypes.filter(s => s.isForeign())
         };
         for (let m in program.modules) {
             if (m.isLibrary) { continue; }
-            for (let e in m.tree.externs) { if (!e.isShared()) { bridge.add(e, m.rank); } }
+            for (let e in m.tree.externs) { if (!e.isShared() && !e.isMachine()) { bridge.add(e, m.rank); } }
         }
         hasLibraries = bridge.externs.length > 0 || program.modules.any(m => m.tree.externs.any(e => e.isShared()));
         for (let t in typed.types) {
@@ -190,8 +193,17 @@ class Generator {
     }
     private method(((int) => Section[])?) describer() {
         if (!isDebug) { return null; }
-        let machine = this.machine; let shown = this.shown; let files = this.files; let layouts = this.layouts;
-        return base => DebugWriter { machine: machine, shown: shown, files: files, layouts: layouts, base: base }.run();
+        return base => {
+            let own = statics.keys().filter(c => !blocks[statics[c]!].isLocal);     // ceux d'une tâche ne sont pas à une adresse fixe
+            let errors: Type[int] = [];
+            for (let t in thrownTypes) { errors[blocks[errorType(t)].place] = t; }
+            map = DebugMap {
+                notes: machine.notes, shown: shown, guards: guards, files: files, layouts: layouts, code: machine.code, base: base,
+                classes: classes, errors: errors, symbols: program.symbols,
+                statics: own, places: own.map(c => blocks[statics[c]!].place)
+            };
+            return DebugWriter { machine: machine, shown: shown, files: files, layouts: layouts, base: base }.run();
+        };
     }
 
     // Cette fonction traduit une méthode du programme, ou une fonction x => ..., écrite ici.
@@ -336,7 +348,7 @@ class Generator {
         return body(m);
     }
 
-    method(bool) isMachine(m: MethodSymbol) { return m.module.isLibrary && m.decl.header != null && m.decl.header!.file.text == "machine"; }
+    method(bool) isMachine(m: MethodSymbol) { return m.decl.header?.isMachine() ?? false; }
 
     // La fonction à appeler pour cette méthode d'un objet de type `from`.
     method(int) chosen(target: MethodSymbol, from: TypeSymbol) {
@@ -842,6 +854,7 @@ class Generator {
     // L'objet qui transporte une erreur lancée.
     method(int) errorType(type: Type) {
         return blockOf("erreur ${type.id}", () => {
+            thrownTypes.push(type);
             let drop = if (!hasRefs(type)) NONE else function("erreur ${type.id}", "fin de ${typeName(type)}",
                 r => typeWriter(r).writeDropValue(type, ERROR_VALUE, false));
             let at = describe(typeName(type), drop, 0);
@@ -971,6 +984,7 @@ class Generator {
             if (!StatementWriter { w: w }.writeBlock(block)) { r.leave(NONE); }
             return;
         }
+        w.line(l.value!.span);
         if (isVoid(result)) {
             w.write(l.value!, true);
             w.releaseTemps(0);

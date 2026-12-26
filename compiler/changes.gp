@@ -157,7 +157,7 @@ method(string?) lostIn(flow: Flow, v: Value) {
 
 // Où est rangée cette struct ou ce tableau : x pour x.a.b[i], si a est une struct et b un tableau de taille fixe,
 // contenus dans x.
-private method(Value) homeOf(v: Value) {
+method(Value) homeOf(v: Value) {
     return match (v.kind) {
         Field(base, _) => if (isClass(underlying(base.type))) v else homeOf(base);
         Index(base, _) => if (sizeOf(underlying(base.type)) != null) homeOf(base) else v;

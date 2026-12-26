@@ -1,15 +1,15 @@
 {
     "name": "gallop",
     "displayName": "Gallop",
-    "description": "Pour le langage Gallop : couleurs, erreurs et corrections pendant la frappe, survol, définition, utilisations, renommage, plan, complétion, boutons Lancer et Tester",
+    "description": "Pour le langage Gallop : couleurs, erreurs et corrections pendant la frappe, survol, définition, utilisations, renommage, plan, complétion, boutons Lancer, Déboguer et Tester",
     "version": "0.1.0",
     "publisher": "gallop",
     "license": "MIT",
     "private": true,
     "engines": { "vscode": "^1.80.0" },
-    "categories": ["Programming Languages", "Snippets"],
+    "categories": ["Programming Languages", "Snippets", "Debuggers"],
     "main": "./extension.js",
-    "activationEvents": ["workspaceContains:**/*.gp"],
+    "activationEvents": ["workspaceContains:**/*.gp", "onDebugResolve:gallop"],
     "capabilities": {
         "untrustedWorkspaces": {
             "supported": "limited",
@@ -34,19 +34,50 @@
         ],
         "commands": [
             { "command": "gallop.run", "title": "Lancer ce programme", "category": "Gallop", "icon": "$(play)" },
+            { "command": "gallop.debug", "title": "Déboguer ce programme", "category": "Gallop", "icon": "$(debug-alt)" },
             { "command": "gallop.test", "title": "Lancer les tests de ce fichier", "category": "Gallop", "icon": "$(beaker)" },
             { "command": "gallop.restart", "title": "Relancer l'assistance de l'éditeur", "category": "Gallop" }
         ],
         "menus": {
             "editor/title/run": [
                 { "command": "gallop.run", "when": "resourceLangId == gallop", "group": "navigation@1" },
-                { "command": "gallop.test", "when": "resourceLangId == gallop", "group": "navigation@2" }
+                { "command": "gallop.debug", "when": "resourceLangId == gallop", "group": "navigation@2" },
+                { "command": "gallop.test", "when": "resourceLangId == gallop", "group": "navigation@3" }
             ],
             "commandPalette": [
                 { "command": "gallop.run", "when": "editorLangId == gallop" },
+                { "command": "gallop.debug", "when": "editorLangId == gallop" },
                 { "command": "gallop.test", "when": "editorLangId == gallop" }
             ]
         },
+        "breakpoints": [{ "language": "gallop" }],
+        "debuggers": [
+            {
+                "type": "gallop",
+                "label": "Gallop",
+                "languages": ["gallop"],
+                "configurationAttributes": {
+                    "launch": {
+                        "required": ["program"],
+                        "properties": {
+                            "program": { "type": "string", "default": "${file}", "description": "Le fichier .gp à lancer" },
+                            "args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Ce que reçoit main(args)" },
+                            "cwd": { "type": "string", "default": "${workspaceFolder}", "description": "Le dossier où il se lance" }
+                        }
+                    }
+                },
+                "initialConfigurations": [
+                    { "type": "gallop", "request": "launch", "name": "Déboguer ce fichier", "program": "${file}", "args": [] }
+                ],
+                "configurationSnippets": [
+                    {
+                        "label": "Gallop : déboguer un fichier",
+                        "description": "Suivre un programme Gallop pas à pas",
+                        "body": { "type": "gallop", "request": "launch", "name": "Déboguer ${1:main}", "program": "^\"\\${workspaceFolder}/${1:main}.gp\"", "args": [] }
+                    }
+                ]
+            }
+        ],
         "configuration": {
             "title": "Gallop",
             "properties": {

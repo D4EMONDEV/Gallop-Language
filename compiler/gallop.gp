@@ -4,10 +4,12 @@ import bridge;
 import c_compiler;
 import checker;
 import commands;
+import dap;
 import declarations;
 import externs;
 import lexer;
 import lsp;
+import m_debug;
 import m_elf;
 import m_program;
 import modules;
@@ -34,6 +36,7 @@ method(string) usage() {
         "  gallop tree fichier.gp             affiche l'arbre syntaxique",
         "  gallop types fichier.gp            affiche le programme avec tous ses types",
         "  gallop lsp                         répond à un éditeur de texte, qui le lance lui-même",
+        "  gallop debug                       de même, pour suivre un programme pas à pas",
         "",
         "Projets :",
         "  gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore",
@@ -67,6 +70,7 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
+    var editor: string? = null;     // où « gallop debug » attend l'éditeur
 
     // Le code de fin s'il n'y a rien de plus à faire.
     method(int?) read(args: string[]) {
@@ -84,24 +88,31 @@ class CommandLine {
                 if (i == args.length || args[i] == "") { return fail("« -o » doit être suivi d'un nom"); }
                 output = args[i];
             }
+            else if (a == "--editor" && command == "debug") {
+                i++;
+                if (i == args.length || args[i] == "") { return fail("« --editor » doit être suivi d'une adresse"); }
+                editor = args[i];
+            }
             else if (a == "--stdio" && command == "lsp") { continue; }  // que beaucoup d'éditeurs ajoutent
-            else if (a == "--" && command == "run") { isForProgram = true; }
+            else if (a == "--" && isLaunched(command)) { isForProgram = true; }
             else if (a.startsWith("-")) { return fail("option inconnue « ${a} » ; voir gallop --help"); }
             else if (command == "") { command = a; }
             else {
                 // Dans un projet, « gallop run zoé » lance main.gp.
-                if (command == "run" && !a.endsWith(".gp") && projectAround("") != null) { programArgs.push(a); } else { words.push(a); }
-                isForProgram = command == "run";
+                if (isLaunched(command) && !a.endsWith(".gp") && projectAround("") != null) { programArgs.push(a); } else { words.push(a); }
+                isForProgram = isLaunched(command);
             }
         }
         return null;
     }
 }
 
+private method(bool) isLaunched(command: string) { return command == "run" || command == "debug"; }
+
 // Le nombre de mots qui suivent cette commande, au plus ; null si elle n'existe pas.
 private method(int?) mostWords(command: string) {
     return match (command) {
-        "run", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish", "search" => 1;
+        "run", "debug", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish", "search" => 1;
         "add" => 2;
         "packages", "lsp" => 0;
         else => null;
@@ -120,6 +131,12 @@ method(int) main(args: string[]) {
     if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
     if (command == "lsp") { return runServer(VERSION); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
+    if (command == "debug") {
+        if (request.editor == null) {
+            return fail("c'est l'éditeur qui lance « gallop debug » : dans VS Code, cliquez dans la marge devant une ligne, puis sur « Déboguer »");
+        }
+        request.isDebug = true;
+    }
     if (["new", "add", "remove", "update", "packages", "search", "publish"].contains(command)) { return manage(command, words); }
     if (words.length == 0) { return runProject(request); }
 
@@ -204,13 +221,14 @@ method(int) showFile(source: Source, isTree: bool) {
     return if (report.errors > 0) 1 else 0;
 }
 
-method(bool) isBuilt(command: string) { return command == "run" || command == "build" || command == "test"; }
+method(bool) isBuilt(command: string) { return isLaunched(command) || command == "build" || command == "test"; }
 
 // Vérifie ce programme et fait ce que demande la commande. `exe` : l'exécutable de « gallop build », sauf avec -o.
 method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let command = request.command;
     let build = Build { };
     let bytes = translate(loader, request, build) ?? return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0;
+    build.editor = request.editor;
     return build.run(bytes, request.output ?? exe, if (command == "build") null else request.programArgs);
 }
 
@@ -249,10 +267,15 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour en recevoir, déclarez « method main(args: string[]) »"));
         return null;
     }
-    build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.length > 0);
+    build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.any(e => !e.isMachine()));
     let links = linkOptions(program.modules);
     let isDebug = request.isDebug;
-    try { return Generator(program, typed, request.isLeakCheck, isTest, isDebug, code => compileBridge(code, links, isDebug)).run(); }
+    try {
+        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, code => compileBridge(code, links, isDebug));
+        let bytes = generator.run();
+        build.map = generator.map;
+        return bytes;
+    }
     catch (e: NoBridge) { fail(e.reason); }
     catch (e: EngineFault) { fail("${e}"); }
     return null;
@@ -267,6 +290,8 @@ method(string) defaultOutput(path: string) {
 // Range un exécutable, et le lance au besoin.
 class Build {
     var usesC: bool = false;        // il se sert de bibliothèques écrites en C
+    var editor: string? = null;     // l'éditeur qui le suit pas à pas
+    var map: DebugMap? = null;
 
     // `args` : les arguments à donner au programme, ou null pour seulement l'écrire dans `output`.
     method(int) run(bytes: int[], output: string, args: string[]?) {
@@ -275,7 +300,7 @@ class Build {
         if (folder == null) { return fail("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); }
         let exe = "${folder}/programme";
         var exitCode = write(bytes, exe);
-        if (exitCode == 0) { exitCode = launch(exe, args); }
+        if (exitCode == 0) { exitCode = if (let address = editor) follow(exe, args, address) else launch(exe, args); }
         deleteWholeFolder(folder);
         return exitCode;
     }
@@ -286,6 +311,10 @@ class Build {
         if (folder != "" && !folderExists(folder)) { return fail("impossible d'écrire « ${exe} » : le dossier « ${folder} » n'existe pas"); }
         deleteFile(exe);        // un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher
         return if (writeBytes(exe, bytes) && makeExecutable(exe)) 0 else fail("impossible d'écrire « ${exe} » (disque plein ?)");
+    }
+
+    private method(int) follow(exe: string, args: string[], address: string) {
+        return DebugSession(map!, exe, args).run(address) ?? fail("impossible d'attendre l'éditeur à l'adresse « ${address} »");
     }
 
     method(int) launch(exe: string, args: string[]) {

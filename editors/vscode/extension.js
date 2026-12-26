@@ -1,4 +1,4 @@
-// L'extension Gallop : relie VS Code à « gallop lsp », et lance les programmes et les tests dans le terminal.
+// L'extension Gallop : relie VS Code à « gallop lsp », lance les programmes et les tests dans le terminal, et les suit pas à pas avec « gallop debug ».
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -303,19 +303,24 @@ async function execute(command, uri) {
     if (!document) return;
     const program = gallopPath();
     if (!program) return showMissing(NOT_FOUND);
-    const file = document.uri.fsPath;
-    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    const name = `${command} ${path.basename(file)}`;
+    await launch(program, command, document.uri.fsPath, [], [], null);
+}
 
+// Lance gallop dans un terminal. `options` : avant le fichier ; `args` : après, pour le programme. `cwd` : null pour le dossier ouvert.
+async function launch(program, command, file, options, args, cwd) {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+    const name = `${command} ${path.basename(file)}`;
     const task = new vscode.Task(
         { type: "gallop", command, file }, folder || vscode.TaskScope.Global, name, "gallop",
-        new vscode.ProcessExecution(program, [command, file], { cwd: folder ? folder.uri.fsPath : path.dirname(file) }));
+        new vscode.ProcessExecution(program, [command, ...options, file, ...args], { cwd: cwd || (folder ? folder.uri.fsPath : path.dirname(file)) }));
     task.presentationOptions = {
         reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated,
-        focus: command === "run", clear: true, showReuseMessage: false,     // « run » peut lire le clavier
+        focus: command !== "test", clear: true, showReuseMessage: false,     // le programme peut lire le clavier
     };
     await stopPrevious(name);
-    running.set(name, await vscode.tasks.executeTask(task));
+    const execution = await vscode.tasks.executeTask(task);
+    running.set(name, execution);
+    return execution;
 }
 
 // Le fichier demandé, ou celui de l'éditeur, une fois enregistré ; null s'il ne l'est pas.
@@ -346,6 +351,57 @@ function stopPrevious(name) {
         });
         previous.terminate();
     });
+}
+
+// --- Déboguer ---
+
+async function debug(uri) {
+    const document = await targetOf(uri);
+    if (!document) return;
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    await vscode.debug.startDebugging(folder, {
+        type: LANGUAGE, request: "launch", name: `Déboguer ${path.basename(document.uri.fsPath)}`, program: document.uri.fsPath,
+    });
+}
+
+// Ce que VS Code demande avant de déboguer, avec ou sans launch.json.
+const configurations = {
+    async resolveDebugConfiguration(folder, config) {
+        if (!config.type && !config.request) {          // F5, sans launch.json
+            const document = await targetOf();
+            if (!document) return undefined;
+            Object.assign(config, { type: LANGUAGE, request: "launch", name: "Déboguer ce fichier", program: document.uri.fsPath });
+        } else await targetOf();                        // ce qui n'est pas enregistré ne serait pas débogué
+        return config;
+    },
+};
+
+const addresses = new Map();    // les dossiers où gallop debug attend, par session
+
+// Le programme se lance dans un terminal, dont il garde le clavier et l'affichage. gallop debug attend VS Code à une adresse que l'on choisit ici.
+const adapters = {
+    async createDebugAdapterDescriptor(session) {
+        const { program: file, args = [], cwd = null } = session.configuration;
+        const program = gallopPath();
+        if (!program) throw new Error(NOT_FOUND);
+        if (!file || !file.endsWith(".gp")) throw new Error(`« ${file || ""} » n'est pas un fichier .gp : ouvrez le programme à déboguer.`);
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), "gallop-debug-"));
+        addresses.set(session.id, folder);
+        const address = path.join(folder, "porte");
+        const execution = await launch(program, "debug", file, ["--editor", address], args.map(String), cwd);
+        while (!fs.existsSync(address)) {
+            if (![...running.values()].includes(execution)) throw new Error("Le programme ne se lance pas : le terminal dit pourquoi.");
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return new vscode.DebugAdapterNamedPipeServer(address);
+    },
+};
+
+function forget(session) {
+    const folder = addresses.get(session.id);
+    if (!folder) return;
+    addresses.delete(session.id);
+    fs.rmSync(folder, { recursive: true, force: true });
 }
 
 // --- Activation ---
@@ -380,6 +436,10 @@ function activate(context) {
         }),
 
         vscode.commands.registerCommand("gallop.run", (uri) => execute("run", uri)),
+        vscode.commands.registerCommand("gallop.debug", (uri) => debug(uri)),
+        vscode.debug.registerDebugConfigurationProvider(LANGUAGE, configurations),
+        vscode.debug.registerDebugAdapterDescriptorFactory(LANGUAGE, adapters),
+        vscode.debug.onDidTerminateDebugSession(forget),
         vscode.commands.registerCommand("gallop.test", (uri) => execute("test", uri)),
         vscode.commands.registerCommand("gallop.restart", () => current.restart()),
 
@@ -478,6 +538,7 @@ function activate(context) {
 function deactivate() {
     session?.stop();
     session = null;
+    for (const id of [...addresses.keys()]) forget({ id });
 }
 
 module.exports = { activate, deactivate };

@@ -95,6 +95,7 @@ class Loader {
     // Un fichier C est d'abord cherché à côté de celui qui l'annonce. Sinon, un « .h » est fourni par le système ; un « .c »,
     // lui, fait partie du programme.
     method locate(m: Module, header: Extern) {
+        if (header.isMachine()) { return; }
         if (header.isShared()) {
             if (header.file.text.contains("/")) { return; }      // déjà signalé
             let place = findShared(header.file.text);

@@ -122,6 +122,7 @@ struct Param {
 class Choice {
     let span: Span;
     let value: Expr;
+    let isValue: bool;      // sinon, c'est une instruction
     let arms: Arm[] = [];
 }
 
@@ -129,7 +130,7 @@ class Arm {
     let span: Span;
     let isElse: bool;
     let patterns: Pattern[];
-    let body: Stmt?;    // l'un ou l'autre, selon que le match est une instruction ou une valeur
+    let body: Stmt?;    // l'un ou l'autre ; dans un match qui produit une valeur, un bloc { ... } qui la donne avec « give »
     let value: Expr?;
 }
 
@@ -176,6 +177,7 @@ class Block {
 class Stmt {
     let span: Span;
     let kind: StmtKind;
+    var inner: Block[] = [];    // les blocs que contiennent ses expressions : ceux d'un « match » qui produit une valeur
 }
 
 enum StmtKind {
@@ -190,6 +192,7 @@ enum StmtKind {
     ForRange(name: Name, range: Range, body: Block),
     Match(choice: Choice),
     Return(value: Expr?),
+    Give(value: Expr),                                      // la valeur du cas où l'on est
     Break, Continue,
     Throw(value: Expr),
     Try(body: Block, handlers: Handler[], last: Block?),    // last : le bloc « finally »
@@ -294,6 +297,7 @@ class Extern {
     var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
 
     method(bool) isShared() { return isSharedName(file.text); }
+    method(bool) isMachine() { return file.text == "machine"; }     // seulement dans le moteur et dans tracer.gp
 }
 
 method(bool) isSharedName(name: string) {

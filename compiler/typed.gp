@@ -143,7 +143,8 @@ class Variable {
     var isTaken: bool = false;          // lue une seule fois : elle cède la référence qu'elle détient
     var isShared: bool = false;         // « var » utilisée par une fonction x => ... : les deux la voient changer
     var writtenByLambda: bool = false;  // une fonction x => ... peut la modifier à n'importe quel appel
-    var isChanged: bool = false;        // une méthode de struct la modifie, peut-être au milieu d'une instruction
+    var isChanged: bool = false;        // une méthode de struct, ou le bloc d'un cas, la modifie peut-être au milieu d'une instruction
+    let midway: int[] = [];             // où, dans le programme : seulement par le bloc d'un cas
     var number: int = 0;                // voir c_names.gp
     // À l'endroit analysé :
     var isNonnull: bool = false;        // de type T?, mais on sait qu'elle n'est pas null
@@ -213,6 +214,7 @@ enum TypedStmtKind {
     ForRange(variable: Variable, range: TypedRange, body: TypedBlock),
     Match(choice: TypedChoice),
     Return(value: Value?),
+    Give(value: Value),
     Super(target: MethodSymbol, args: Value[]),             // le constructeur de la classe parente
     Break, Continue,
     Throw(value: Value),
@@ -240,7 +242,7 @@ class TypedChoice {
     let span: Span;
     let value: Value;
     let arms: TypedArm[] = [];
-    let values: Value[] = [];   // une par cas, si le match produit une valeur
+    let values: Value[] = [];   // toutes celles que le match peut produire ; aucune si c'est une instruction
     var ends: bool = true;
 }
 
@@ -248,7 +250,9 @@ class TypedArm {
     let span: Span;
     let isElse: bool;
     let patterns: TypedPattern[];
-    let body: TypedStmt?;       // null si le match produit une valeur
+    let body: TypedStmt?;       // l'un ou l'autre : voir Arm
+    let value: Value?;
+    let mayGiveAgain: bool;     // une erreur lancée par un « finally » peut faire oublier la valeur déjà donnée
 }
 
 struct TypedPattern {
