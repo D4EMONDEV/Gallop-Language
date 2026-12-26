@@ -71,9 +71,9 @@ class TypeWriter {
         let list = param();
         let element = elementOf(type);
         if (hasRefs(element)) {
-            let i = r.copyOf(r.load(Spot { base: list, offset: LIST_LENGTH }));
+            let i = r.copyOf(r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head }));
             downward(i, () => {
-                w.release(element, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA }), i, w.sizeOf(element)), element));
+                w.release(element, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), About.Item), element));
             });
         }
         w.run("freeList", [list, r.number(w.sizeOf(element))]);
@@ -101,10 +101,10 @@ class TypeWriter {
         let key = keyOf(type);
         let element = elementOf(type);
         if (hasRefs(key) || hasRefs(element)) {
-            let i = r.copyOf(r.load(Spot { base: map, offset: MAP_USED }));
+            let i = r.copyOf(r.load(Spot { base: map, offset: MAP_USED, about: About.Head }));
             downward(i, () => {
                 let next = r.label();
-                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES }), index: i, scale: 4 }, 4), 0, next);
+                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4 }, 4), 0, next);
                 w.release(key, w.loadFrom(w.keyAt(type, map, i), key));
                 w.release(element, w.loadFrom(w.valueAt(type, map, i), element));
                 r.place(next);
@@ -188,9 +188,9 @@ class TypeWriter {
                 r.depth++;
                 let top = r.label();
                 r.place(top);
-                r.branch(Test.GreaterEqual, i, r.load(Spot { base: a.r, offset: LIST_LENGTH }), same);
-                differs(element, w.loadFrom(w.elementAt(r.load(Spot { base: a.r, offset: LIST_DATA }), i, size), element),
-                    w.loadFrom(w.elementAt(r.load(Spot { base: b.r, offset: LIST_DATA }), i, size), element), other);
+                r.branch(Test.GreaterEqual, i, r.load(Spot { base: a.r, offset: LIST_LENGTH, about: About.Head }), same);
+                differs(element, w.loadFrom(w.elementAt(r.load(Spot { base: a.r, offset: LIST_DATA, about: About.Head }), i, size, About.Item), element),
+                    w.loadFrom(w.elementAt(r.load(Spot { base: b.r, offset: LIST_DATA, about: About.Head }), i, size, About.Item), element), other);
                 r.applyTo(i, Step.Add, i, r.number(1));
                 r.jump(top);
                 r.depth--;
@@ -205,8 +205,8 @@ class TypeWriter {
                 let top = r.label();
                 r.place(top);
                 r.applyTo(i, Step.Add, i, r.number(1));
-                r.branch(Test.GreaterEqual, i, r.load(Spot { base: a.r, offset: MAP_USED }), same);
-                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: a.r, offset: MAP_HASHES }), index: i, scale: 4 }, 4), 0, top);
+                r.branch(Test.GreaterEqual, i, r.load(Spot { base: a.r, offset: MAP_USED, about: About.Head }), same);
+                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: a.r, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4 }, 4), 0, top);
                 let j = w.findInMap(type, b.r, w.loadFrom(w.keyAt(type, a.r, i), key));
                 r.branchNumber(Test.Less, j, 0, other);
                 differs(element, w.loadFrom(w.valueAt(type, a.r, i), element), w.loadFrom(w.valueAt(type, b.r, j), element), other);
@@ -332,7 +332,7 @@ class TypeWriter {
         r.place(missing);
         w.retain(type, key);
         let added = w.engine("enterKey", [map, hash]);
-        w.storeTo(w.elementAt(r.load(Spot { base: map, offset: MAP_KEYS }), added, w.sizeOf(type)), key, type);
+        w.storeTo(w.elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), added, w.sizeOf(type)), key, type);
         r.leave(added);
     }
 
@@ -494,9 +494,9 @@ class TypeWriter {
         r.depth++;
         let top = r.label();
         r.place(top);
-        r.branch(Test.GreaterEqual, i, if (count != null) r.number(count) else r.load(Spot { base: list, offset: LIST_LENGTH }), end);
+        r.branch(Test.GreaterEqual, i, if (count != null) r.number(count) else r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head }), end);
         writeComma(i);
-        let start = if (isShared) r.load(Spot { base: list, offset: LIST_DATA }) else list;
+        let start = if (isShared) r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }) else list;
         let isKept = isShared && runsText(element, []);
         var x = w.loadFrom(w.elementAt(start, i, w.sizeOf(element)), element);
         if (isKept) { x = w.copied(x, element); w.retain(element, x); }
@@ -524,7 +524,7 @@ class TypeWriter {
     private method writeEntries(type: Type, key: Type, value: Type, map: int) {
         let r = w.r;
         writeGuard(map);
-        r.addNumber(Spot { base: map, offset: MAP_WALKERS }, 1, 4);
+        r.addNumber(Spot { base: map, offset: MAP_WALKERS, about: About.Head }, 1, 4);
         let n = r.copyOf(r.number(0));
         pending += "[";
         flush();
@@ -534,8 +534,8 @@ class TypeWriter {
         let top = r.label();
         r.place(top);
         r.applyTo(i, Step.Add, i, r.number(1));
-        r.branch(Test.GreaterEqual, i, r.load(Spot { base: map, offset: MAP_USED }), end);
-        r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES }), index: i, scale: 4 }, 4), 0, top);
+        r.branch(Test.GreaterEqual, i, r.load(Spot { base: map, offset: MAP_USED, about: About.Head }), end);
+        r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4 }, 4), 0, top);
         writeComma(n);
         r.applyTo(n, Step.Add, n, r.number(1));
         let isKept = runsText(type, []);
@@ -555,7 +555,7 @@ class TypeWriter {
         r.place(end);
         pending += "]";
         flush();
-        r.addNumber(Spot { base: map, offset: MAP_WALKERS }, -1, 4);
+        r.addNumber(Spot { base: map, offset: MAP_WALKERS, about: About.Head }, -1, 4);
         w.run("leaveShow", []);
     }
 

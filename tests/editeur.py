@@ -994,7 +994,8 @@ def moved_file(e, rnd, copy, main, path, uri, text):
     after = copy.after(main, texts, {path: new})
     e.open(uri, text)
     old_name, new_name = (str(p.relative_to(root)) for p in (path, new))
-    plain = lambda text: without(re.sub(r"(?m), module .*$", "", text), new_name, old_name)
+    # Un nom plus long, comme rangement.dessin.Point, décale ce qui le suit sur la ligne.
+    plain = lambda text: without(re.sub(r"(?m), module .*$|\d+:\d+\+\d+", "", text), new_name, old_name)
     assert after and plain(after) == plain(before), f"vers {new_name} : {main.name} n'a plus le même sens"
     return 1
 

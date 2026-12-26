@@ -11,6 +11,7 @@ extern "machine" {
     private method(int) peek4(at: int);
     private method(int) peek2(at: int);
     private method(int) peek1(at: int);
+    private method(int) peekFresh(at: int);                         // 4 octets qu'une autre tâche peut changer à tout moment
     private method poke(at: int, value: int);
     private method poke4(at: int, value: int);
     private method poke2(at: int, value: int);
@@ -84,6 +85,7 @@ private class Engine {
     static var chunk: int = 0;          // le morceau en cours : ce qui n'a encore servi à personne
     static var chunkEnd: int = 0;
     static var chunkSize: int = 0;      // du dernier ; 0 s'il n'y en a pas encore eu
+    static var largeKept: int = 0;      // ce que tiennent les grandes places que l'on garde
     // Le texte en construction.
     static var text: int = 0;
     static var textTop: int = 0;        // sa longueur

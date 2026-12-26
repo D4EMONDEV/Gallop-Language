@@ -25,6 +25,8 @@ method(Change[]) changes() {
         // Ce qui s'agrandit déménage, même quand la place suffirait, et l'ancienne place est salie.
         Change { file: "memory.gp", old: "if (from == to) { return at; }", new: "if (from == to && used > 20000) { return at; }" },
         Change { file: "memory.gp", old: "    giveKind(at, from);\n", new: "    fillBytes(at, 0xDB, sizeOfKind(from));\n    giveKind(at, from);\n" },
+        // Une grande place que l'on garde est salie, elle aussi : rien ne doit compter sur les zéros d'une place neuve.
+        Change { file: "memory.gp", old: "    poke(at, peek(largeOf(kind)));\n", new: "    fillBytes(at, 0xDB, size);\n    poke(at, peek(largeOf(kind)));\n" },
     ];
 }
 

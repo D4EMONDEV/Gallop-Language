@@ -114,8 +114,8 @@ class CopyCode {
         let element = elementOf(type);
         w.run("detachList", [list]);
         if (needsCopy(element)) {
-            let items = r.load(Spot { base: list, offset: LIST_DATA });
-            w.eachUpTo(r.load(Spot { base: list, offset: LIST_LENGTH }), i => replace(element, w.elementAt(items, i, w.sizeOf(element)), false));
+            let items = r.load(Spot { base: list, offset: LIST_DATA, about: About.Head });
+            w.eachUpTo(r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head }), i => replace(element, w.elementAt(items, i, w.sizeOf(element)), false));
         }
         r.leave(NONE);
     }
@@ -128,15 +128,15 @@ class CopyCode {
         let isMoved = isKeyedByObject(key);         // les copies ont une autre adresse
         w.run("detachMap", [map]);
         if (needsCopy(key) || needsCopy(element)) {
-            w.eachUpTo(r.load(Spot { base: map, offset: MAP_USED }), i => {
+            w.eachUpTo(r.load(Spot { base: map, offset: MAP_USED, about: About.Head }), i => {
                 let next = r.label();
-                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES }), index: i, scale: 4 }, 4), 0, next);
+                r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4 }, 4), 0, next);
                 replace(key, w.keyAt(type, map, i), false);
                 if (isMoved) { w.run("renewHash", [map, i, TypeWriter { w: w }.hashOf(key, w.loadFrom(w.keyAt(type, map, i), key))]); }
                 replace(element, w.valueAt(type, map, i), false);
                 r.place(next);
             });
-            if (isMoved) { w.run("resizeMap", [map, r.load(Spot { base: map, offset: MAP_ROOM })]); }      // refait sa table
+            if (isMoved) { w.run("resizeMap", [map, r.load(Spot { base: map, offset: MAP_ROOM, about: About.Head })]); }      // refait sa table
         }
         r.leave(NONE);
     }

@@ -2835,6 +2835,8 @@ method card(p: Player?, ages: int[string]) {
 - Le comptage n'est pas atomique, et n'a pas à l'être : deux [tâches](#tâches) ne partagent aucun objet.
 - Chaque taille d'objet, de chaîne ou de tableau a sa liste de places libres : créer un objet
   prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin.
+- Au-delà de 1 Mo, une place libérée est gardée elle aussi, jusqu'à 32 Mo en tout (16 Mo par tâche) : un programme qui crée et oublie de grands tableaux ne redemande
+  pas chaque fois de la mémoire à Linux. Au-delà, tout est rendu aussitôt.
 
 ### Destructeurs
 
@@ -2890,25 +2892,26 @@ qui [passait par le C](#gallop-et-le-c).
 
 | Secondes | Gallop | Par GCC | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| appels de méthodes (`fib(40)`) | 0,29 | 0,15 | 0,15 | 0,24 | 0,40 | 0,44 | 1,07 | 5,29 | 10,10 |
-| arbres d'objets | 0,21 | 0,18 | 0,29 | 0,45 | 0,13 | 0,34 | 0,25 | 2,53 | 2,16 |
-| dictionnaire, 5 millions d'accès | 0,46 | 0,36 | 0,19 | 0,31 | 0,70 | 0,43 | 0,83 | 0,60 | 1,91 |
-| lire et découper un fichier | 0,23 | 0,18 | – | 0,10 | 0,55 | 0,37 | 0,68 | – | 0,70 |
-| `map`, `filter`, `sum` | 0,16 | 0,07 | – | 0,05 | 0,11 | 0,15 | 0,69 | 1,76 | 2,11 |
-| produit de matrices | 0,33 | 0,23 | 0,12 | 0,14 | 0,20 | 0,25 | 0,32 | 3,73 | 6,87 |
-| nombres premiers | 0,15 | 0,14 | 0,14 | 0,14 | 0,18 | 0,17 | 0,21 | 1,23 | 1,57 |
-| planètes, calcul en réels | 0,13 | 0,12 | 0,10 | 0,06 | 0,16 | 0,13 | 0,21 | 4,70 | 8,40 |
-| composer et découper un texte | 0,35 | 0,32 | – | 0,23 | 0,55 | 0,46 | 0,77 | – | 1,03 |
-| trier 3 millions d'entiers et 500 000 objets | 0,10 | 0,09 | 0,47 | 0,17 | 0,36 | 0,50 | 1,85 | 1,52 | 1,99 |
-| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,79 | 0,86 | 0,87 | 1,23 | 1,39 | 2,28 | 10,6 | 17,0 |
-| mémoire, en Mo, en moyenne sur ces sept | 8 | 8 | 9 | 11 | 74 | 44 | 94 | 56 | 32 |
+| appels de méthodes (`fib(40)`) | 0,25 | 0,16 | 0,15 | 0,26 | 0,42 | 0,45 | 1,08 | 5,19 | 10,37 |
+| arbres d'objets | 0,21 | 0,17 | 0,29 | 0,47 | 0,13 | 0,34 | 0,25 | 2,53 | 2,18 |
+| dictionnaire, 5 millions d'accès | 0,33 | 0,36 | 0,20 | 0,31 | 0,66 | 0,42 | 0,82 | 0,59 | 1,89 |
+| lire et découper un fichier | 0,23 | 0,18 | – | 0,10 | 0,55 | 0,37 | 0,68 | – | 0,69 |
+| `map`, `filter`, `sum` | 0,09 | 0,08 | – | 0,05 | 0,11 | 0,16 | 0,70 | 1,77 | 2,11 |
+| produit de matrices | 0,21 | 0,23 | 0,12 | 0,14 | 0,20 | 0,25 | 0,32 | 3,92 | 7,09 |
+| nombres premiers | 0,16 | 0,15 | 0,14 | 0,15 | 0,19 | 0,17 | 0,22 | 1,26 | 1,59 |
+| planètes, calcul en réels | 0,14 | 0,12 | 0,10 | 0,07 | 0,15 | 0,14 | 0,22 | 4,80 | 8,60 |
+| composer et découper un texte | 0,33 | 0,33 | – | 0,24 | 0,57 | 0,47 | 0,77 | – | 1,06 |
+| trier 3 millions d'entiers et 500 000 objets | 0,11 | 0,09 | 0,49 | 0,18 | 0,37 | 0,51 | 1,92 | 1,57 | 2,06 |
+| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,88 | 0,97 | 1,02 | 1,36 | 1,55 | 2,57 | 11,8 | 19,2 |
+| mémoire, en Mo, en moyenne sur ces sept | 9 | 8 | 9 | 11 | 75 | 44 | 94 | 57 | 32 |
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Pour les planètes, Python et PHP n'ont fait
 qu'un dixième du calcul, et leur temps est multiplié par dix. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
-`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte un
-quart à un tiers du temps en moyenne, et jusqu'à deux fois le temps quand presque tout est dans des appels de très petites fonctions, comme `fib` ou `map`. C et Rust
-restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et sur les dictionnaires ; Java l'est sur les arbres, grâce à son ramasse-miettes. Ces
-programmes ne sont pas gardés dans le projet.
+`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte 13 %
+de temps en moyenne sur ces dix programmes, et jusqu'à deux fois le temps quand presque tout est dans une très petite méthode qui s'appelle plusieurs fois elle-même,
+comme `fib` ou les tours de Hanoï. C et Rust restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et C sur les dictionnaires ; Java l'est sur les
+arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire : 86 Mo au
+lieu de 59 pour le tri. Ces programmes ne sont pas gardés dans le projet.
 
 Ce qui y contribue, sans rien changer au langage :
 
@@ -2923,6 +2926,12 @@ Ce qui y contribue, sans rien changer au langage :
   texte écrit dans le programme se fait sur place.
 - **Le code machine est retouché** avant d'être écrit : les petites fonctions sont recopiées à la place de leur appel, ce qui est connu d'avance est calculé, une
   division par un nombre connu devient une multiplication, et ce qui sert rarement est mis à l'écart.
+- **Rien n'est refait pour rien.** Dans une boucle, ce qui donne la même chose à chaque tour (la longueur d'un tableau, une ligne de matrice, un champ, la vérification
+  d'un indice qui ne change pas) est fait une fois, avant elle. Dans `d[k] = d.get(k, 0) + 1`, une clé `int` ou `string` n'est cherchée qu'une fois. Une petite struct que la méthode garde
+  pour elle vit dans des registres. Toutes les vérifications restent : un indice hors limites arrête le programme au même moment, après les mêmes affichages.
+- **Une méthode qui finit par s'appeler elle-même**, comme `return 1 + longueur(n.suite);`, recommence à son début au lieu de s'appeler. De temps en temps, l'appel se
+  fait vraiment : une récursion sans fin remplit donc toujours la pile, et s'arrête avec son message. Une petite méthode qui s'appelle plusieurs fois, comme `fib`,
+  est recopiée en elle-même.
 - Le compilateur retrouve les noms par des dictionnaires : le temps suit la taille du programme. Vérifier 16 000 méthodes prend un quart de seconde.
 
 ## De vrais programmes
@@ -3263,11 +3272,16 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 |---|---|---|
 | instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent de l'arbre vérifié ; [ownership.gp](../compiler/ownership.gp) dit qui garde chaque objet en vie, et [risks.gp](../compiler/risks.gp), quels appels peuvent lancer une erreur |
 | les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
+| ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
 | code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
 | exécutable | [m_elf.gp](../compiler/m_elf.gp) | les range dans un fichier que Linux sait lancer |
 | avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
+
+Pour savoir si une valeur déjà lue est encore bonne, chaque lecture et chaque écriture dit ce qu'elle regarde : le début d'un tableau, un élément, un champ, un compteur
+de références. Remplir un élément ne change ni une longueur ni un champ. Deux tableaux, eux, sont peut-être le même : écrire dans l'un oblige à relire l'autre. Et rien de
+ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
 une adresse de la mémoire et d'appeler Linux. Ces méthodes n'existent que là : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
@@ -3286,7 +3300,11 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
 - [tests/hasard_taches.py](../tests/hasard_taches.py) invente des types et des objets qui se partagent, et les fait passer dans une tâche, un canal, `parallelMap`, un champ
   `static` ou une exception. Le programme doit afficher la même chose avec et sans `--debug`, et construit par la version de `bootstrap/`, sans rien oublier en mémoire.
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
-  l'exécutable doit donner les mêmes nombres.
+  l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
+  adresses peut-être nulles, des indices vérifiés, des struct, des récursions.
+- [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
+  dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même
+  chose, ou s'arrêter au même endroit.
 - [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
   rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
 - [tests/debogage.py](../tests/debogage.py) suit des programmes dans gdb et compare ce qu'il montre, puis avance pas à pas dans tous ceux de `tests/ok/`, en regardant

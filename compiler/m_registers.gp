@@ -212,10 +212,8 @@ class Allocator {
         }
         var wholes = 0; var reals = 0;
         for (let k, p in r.params) {
-            let rank = ranks[p];
-            let isShared = rank >= 0 && zones[0].before.length > 0 && (zones[0].before[rank >> 6] >> (rank & 63) & 1) == 1;
-            arrives.push(isShared || until[p] >= 0 || isPinned[p]);
             if (until[p] >= 0) { occupy(p, 0); }        // lu dans la première zone seulement
+            arrives.push(heads[p] >= 0 && starts[heads[p]] == 0 || isPinned[p]);        // sinon, son registre est peut-être à un autre
             if (k >= r.params.length - r.stacked) { continue; }
             if (r.reals[p]) { if (reals < 8 && wishes[p] < 0) { wishes[p] = reals; } reals++; }
             else { if (wholes < 6 && wishes[p] < 0) { wishes[p] = GIVEN[wholes]; } wholes++; }
@@ -278,6 +276,7 @@ class Allocator {
         }
         let order: int[] = [];
         let ranks: double[] = [];
+        var empty = NOWHERE;
         for (let v in 0..<heads.length) {
             var length = 0;
             var s = heads[v];
@@ -288,6 +287,14 @@ class Allocator {
                 homes[v] = -1 - spillCount;
                 spillCount++;
             } else if (heads[v] >= 0) { order.push(v); }
+            else if (until[v] >= 0) {   // lue, mais jamais remplie, comme le nombre d'un « int? » qui vaut null : on y lit n'importe quoi, sans danger
+                if (empty == NOWHERE) {
+                    spills.pushAll([-1; words]);
+                    empty = -1 - spillCount;
+                    spillCount++;
+                }
+                homes[v] = empty;
+            }
         }
         order.sortBy(v => ranks[v]);
         for (let v in order) { settle(v); }

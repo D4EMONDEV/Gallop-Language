@@ -106,6 +106,7 @@ machine: gallop
 	python3 tests/hasard_json.py ./gallop 200
 	python3 tests/hasard_bibliotheques.py ./gallop 100
 	python3 tests/hasard_taches.py ./gallop 100
+	python3 tests/hasard_programmes.py ./gallop 200
 	python3 tests/debogage.py ./gallop
 
 compare: gallop

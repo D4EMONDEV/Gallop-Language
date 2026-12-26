@@ -20,7 +20,7 @@ private method(int) mixHash(h: int, v: int) {
     let mixed = (h ^ v) * SCATTER;
     return mixed ^ mixed >>> 32;
 }
-private method(int) summary(h: int) { return if (h & 0xFFFFFFFF == 0) 1 else h & 0xFFFFFFFF; }
+private method(int) summary(h: int) { return h & 0xFFFFFFFF | 0x40000000; }        // jamais 0
 
 private method(int) hashText(s: int) {
     let length = peek(s + 16);
@@ -50,7 +50,7 @@ private method(int) searchInt(map: int, key: int, h: int) {
         p = p + 1 & mask;
     }
 }
-private method(int) hashInt(key: int) { return summary(key * SCATTER >>> 32); }
+private method(int) hashInt(key: int) { return key * SCATTER >>> 32 | 0x40000000; }
 private method(int) findInt(map: int, key: int) { return searchInt(map, key, hashInt(key)); }
 private method(int) placeInt(map: int, key: int) {
     let h = hashInt(key);

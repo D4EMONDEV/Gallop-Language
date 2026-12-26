@@ -1,17 +1,20 @@
 // --- Mémoire ----------------------------------------------------------------------------------
 // Chaque objet prend une place dont la taille est l'une de celles-ci : de 16 en 16 octets jusqu'à 256, puis quatre tailles par
-// doublement. Rendue, une place attend le prochain objet de cette taille. Au-delà d'un mégaoctet, chaque place vient de Linux, et lui est
-// rendue.
+// doublement. Rendue, une place attend le prochain objet de cette taille. Au-delà d'un mégaoctet, chaque place vient de Linux. La lui rendre
+// aussitôt coûterait cher à un programme qui en reprend une semblable peu après, car il remplit de zéros chacune de ses pages : on en garde
+// quelques-unes.
 //
 // Avec des tâches, chaque fil a ses propres places libres, et n'attend donc personne. Mais celles que l'un rend sont parfois celles qu'un
 // autre a prises, comme les messages d'un canal : dès qu'il en a une poignée d'avance, il la passe à tous, et celui qui en manque la prend.
 
-private let LAST_KEPT = 64;                 // la dernière sorte de place que l'on garde : un mégaoctet
+private let LAST_KEPT = 64;                 // la dernière sorte de place que l'on garde toujours : un mégaoctet
+private let LAST_LARGE = 84;                // et celle que l'on garde parfois : 32
 private let FIRST_CHUNK = 65536;
 private let LAST_CHUNK = 4_194_304;
 // Dans room() : combien de places libres a la poignée en cours, pour chaque taille, puis celle qu'il garde d'avance.
 private let COUNTS = 2048;
 private let SPARES = 2600;
+private let LARGE = 3200;                   // et ses grandes places libres : seules celles après LAST_KEPT s'en servent
 
 private method(int) kindOf(size: int) {
     if (size <= 256) { return (size + 15) >> 4; }
@@ -25,10 +28,45 @@ private method(int) sizeOfKind(kind: int) {
 }
 
 private method(int) mapPages(size: int) {
-    let at = systemLong(9, 0, size, 3, 0x22, -1, 0);            // mmap
-    if (at < 0 && at > -4096) { panic(TOO_BIG, null); }
+    var at = systemLong(9, 0, size, 3, 0x22, -1, 0);            // mmap
+    if (isRefused(at) && Engine.largeKept > 0) {
+        returnLarge();
+        at = systemLong(9, 0, size, 3, 0x22, -1, 0);
+    }
+    if (isRefused(at)) { panic(TOO_BIG, null); }
     return at;
 }
+private method(bool) isRefused(at: int) { return at < 0 && at > -4096; }
+
+// Où est la première des grandes places libres de cette sorte.
+private method(int) largeOf(kind: int) { return room() + LARGE + (kind - LAST_KEPT) * 8; }
+private method(bool) hasLarge(kind: int) { return kind <= LAST_LARGE && peek(largeOf(kind)) != 0; }
+
+private method(int) takeLarge(kind: int) {
+    if (!hasLarge(kind)) { return mapPages(sizeOfKind(kind)); }
+    let at = peek(largeOf(kind));
+    poke(largeOf(kind), peek(at));
+    Engine.largeKept -= sizeOfKind(kind);
+    return at;
+}
+
+// --leak-check la rend toujours à Linux : s'en servir encore arrête alors le programme.
+private method giveLarge(at: int, kind: int) {
+    let size = sizeOfKind(kind);
+    let most = if (hasTasks()) 16 << 20 else 32 << 20;          // pour chaque fil
+    if (kind > LAST_LARGE || size > most || isCounting()) { returnPages(at, size); return; }
+    if (Engine.largeKept + size > most) { returnLarge(); }      // elles ne servent peut-être plus
+    poke(at, peek(largeOf(kind)));
+    poke(largeOf(kind), at);
+    Engine.largeKept += size;
+}
+
+private method returnLarge() {
+    for (let kind in LAST_KEPT + 1..LAST_LARGE) {
+        while (hasLarge(kind)) { returnPages(takeLarge(kind), sizeOfKind(kind)); }
+    }
+}
+private method returnPages(at: int, size: int) { system(11, at, size, 0); }     // munmap
 
 private method(int) take(size: int) {
     if (size > 1 << 47 || size < 0) { panic(TOO_BIG, null); }
@@ -54,7 +92,7 @@ private method(int) takeSlowly(kind: int) {
 }
 
 private method(int) findPlace(kind: int) {
-    if (kind > LAST_KEPT) { return mapPages(sizeOfKind(kind)); }
+    if (kind > LAST_KEPT) { return takeLarge(kind); }
     let at = peek(room() + kind * 8);
     if (at == 0) {
         if (hasTasks()) { return takeHandful(kind); }
@@ -127,6 +165,7 @@ private method leaveMemory() {
         let spare = peek(room() + SPARES + kind * 8);
         if (spare != 0) { shareHandful(kind, spare, handful(kind)); }
     }
+    returnLarge();
     if (Engine.chunkEnd - Engine.chunk < 16) { return; }
     lock(MEMORY);
     poke(Engine.chunk, Shared.chunks);
@@ -180,7 +219,7 @@ private method giveKind(at: int, kind: int) {
 }
 private method giveSlowly(at: int, kind: int) {
     if (isCounting()) { fillBytes(at, 0xDB, sizeOfKind(kind)); }        // --leak-check : s'en servir encore se verra
-    if (kind > LAST_KEPT) { system(11, at, sizeOfKind(kind), 0); return; }      // munmap
+    if (kind > LAST_KEPT) { giveLarge(at, kind); return; }
     keepPlace(at, kind);
 }
 private method keepPlace(at: int, kind: int) {
@@ -197,10 +236,9 @@ private method(int) widen(at: int, old: int, used: int, wanted: int) {
     let from = kindOf(old);
     let to = kindOf(wanted);
     if (from == to) { return at; }
-    if (from > LAST_KEPT && to > LAST_KEPT) {
+    if (from > LAST_KEPT && to > LAST_KEPT && !hasLarge(to)) {
         let moved = systemLong(25, at, sizeOfKind(from), sizeOfKind(to), 1, 0, 0);     // mremap
-        if (moved < 0 && moved > -4096) { panic(TOO_BIG, null); }
-        return moved;
+        if (!isRefused(moved)) { return moved; }
     }
     let place = takeKind(to);
     copyWords(place, at, used);

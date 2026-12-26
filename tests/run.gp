@@ -8,7 +8,7 @@
 //   tests/erreurs/X.gp  doit être refusé ; chaque ligne fautive porte « //! texte attendu »
 //                       (plusieurs textes séparés par « | »), et aucune autre erreur n'est admise ;
 //                       les fichiers du dossier X/, que X.gp importe, suivent la même règle
-//   tests/panique/X.gp  doit s'arrêter avec le code 101 et le message « //! texte »
+//   tests/panique/X.gp  doit s'arrêter avec le code 101 et le message « //! texte » ; X.out, s'il existe, est ce qu'il affiche avant
 //   tests/pont/X.gp     annonce des fonctions du C qui n'existent pas ainsi : le compilateur C doit signaler chaque ligne
 //                       marquée « //! texte », et aucune autre ; le texte, s'il n'est pas vide, est dans le message
 //   tests/essais/X.gp   est lancé par « gallop test », qui doit afficher exactement X.out ; X.err comme pour tests/ok
@@ -91,7 +91,8 @@ struct Runner {
         let marked = readLines("${path}.gp")!.find(l => l.contains("//! "))!;
         let expected = marked.split("//! ")[1].trim();
         let r = gallopRun(running("run", path), null);
-        return if (r.code == 101 && r.err.contains(expected)) null else "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}";
+        if (r.code != 101 || !r.err.contains(expected)) { return "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}"; }
+        return if (fileExists("${path}.out")) different(companion(path, "out", ""), r.out) else null;
     }
 
     method(string?) checkErrors(path: string) {

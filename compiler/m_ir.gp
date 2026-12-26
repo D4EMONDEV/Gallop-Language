@@ -71,6 +71,20 @@ method(Test) swapped(t: Test) {
     };
 }
 
+// Ce que regarde une instruction qui lit ou change la mémoire : ce que change l'une ne touche pas toujours à ce qu'a lu l'autre. Voir m_loops.gp.
+enum About {
+    Any,                    // on ne sait pas
+    Head,                   // le début d'un tableau, d'un dictionnaire ou d'un texte : sa longueur, l'adresse de ses éléments
+    Item,                   // un élément d'un tableau ou d'un dictionnaire
+    Field,                  // un champ d'un objet ; a est l'adresse de cet objet
+    Part,                   // de même, mais a est une adresse à l'intérieur de l'objet
+    Count,                  // le nombre de références d'un objet
+    Fresh,                  // une autre tâche peut le changer à tout moment : toujours relu
+}
+
+// Ce que regarde une adresse à l'intérieur de celle-ci.
+method(About) inside(a: About) { return if (a is Field) About.Part else a; }
+
 let NONE = -1;
 
 struct Ins {
@@ -83,6 +97,7 @@ struct Ins {
     size: int = 8;
     scale: int = 1;
     test: Test = Test.Equal;
+    about: About = About.Any;
 }
 
 // Où commence une adresse : un registre, un emplacement de la méthode, ou un bloc de données. Les deux derniers se notent par
@@ -106,6 +121,7 @@ struct Spot {
     index: int = NONE;
     scale: int = 1;
     offset: int = 0;
+    about: About = About.Any;
 
     method(Spot) plus(more: int) { return this with { offset: offset + more }; }
 }
@@ -242,20 +258,20 @@ class Routine {
     method(int) load(from: Spot, size: int) { return load(from, size, false); }
     method(int) load(from: Spot) { return load(from, 8, false); }
     method loadTo(to: int, from: Spot, size: int) {
-        emit(Ins { step: Step.Load, to: to, a: from.base, b: from.index, scale: from.scale, n: from.offset, size: size });
+        emit(Ins { step: Step.Load, to: to, a: from.base, b: from.index, scale: from.scale, n: from.offset, size: size, about: from.about });
     }
 
     method store(to: Spot, value: int, size: int) {
         let n = small(value);
         if (n != null) { storeNumber(to, n, size); return; }
-        emit(Ins { step: Step.Store, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: value, size: size });
+        emit(Ins { step: Step.Store, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: value, size: size, about: to.about });
     }
     method store(to: Spot, value: int) { store(to, value, 8); }
     method storeNumber(to: Spot, n: int, size: int) {
-        emit(Ins { step: Step.StoreNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size });
+        emit(Ins { step: Step.StoreNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size, about: to.about });
     }
     method addNumber(to: Spot, n: int, size: int) {
-        emit(Ins { step: Step.AddNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size });
+        emit(Ins { step: Step.AddNumber, a: to.base, b: to.index, scale: to.scale, n: to.offset, c: n, size: size, about: to.about });
     }
 
     method(int) address(of: Spot) {
@@ -326,7 +342,7 @@ class Routine {
     method stop() { emit(Ins { step: Step.Stop }); }
 
     method countDown(at: Spot, size: int, label: int) {
-        emit(Ins { step: Step.CountDown, a: at.base, n: at.offset, size: size, c: label });
+        emit(Ins { step: Step.CountDown, a: at.base, n: at.offset, size: size, c: label, about: at.about });
     }
 
     // Écrit à l'écart ce que fait `action`, à partir de cette étiquette : une erreur, un objet à détruire.
@@ -383,6 +399,7 @@ class Routine {
             if (x.step is Branch || x.step is SetIf || x.step is BranchReal || x.step is SetIfReal) { t += " ${x.test}"; }
             if (x.step is Call || x.step is CallAt || x.step is CallC || x.step is System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
             else if (x.c != NONE) { t += " c ${x.c}"; }
+            if (!(x.about is Any)) { t += " ${x.about}"; }
             lines.push(t);
         }
         return lines.join("\n") + "\n";

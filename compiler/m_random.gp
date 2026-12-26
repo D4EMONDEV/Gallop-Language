@@ -5,6 +5,10 @@
 // Chaque programme est fait de fonctions tirées au hasard, écrites en instructions simples (compiler/m_ir.gp). Elles sont d'abord suivies
 // une à une par un petit interprète, puis traduites, et l'exécutable doit donner les mêmes nombres. L'un de ses deux blocs de données est rangé
 // comme ce qui appartient à une tâche.
+//
+// Les autres blocs imitent ce que fait un vrai programme : deux objets, deux débuts de tableau et leurs éléments, chacun lu et changé comme
+// l'annonce About (compiler/m_ir.gp). Un indice y est toujours vérifié, et une adresse peut-être nulle n'est lue qu'après un test : une
+// lecture faite trop tôt arrête le programme.
 import m_elf;
 import m_ir;
 import m_optimize;
@@ -16,8 +20,20 @@ let FUNCTIONS = 14;         // par programme ; chacune n'appelle que les suivant
 let BUDGET = 3_000_000;     // d'instructions suivies par l'interprète : au-delà, le programme ne sert à rien
 let BLOCK_SIZE = 256;
 let RESULTS = 3;            // le bloc des résultats ; les données sont dans les blocs 1 et 2
+let HEADS = [4, 5];         // des débuts de tableau : une longueur, de 8 à 15, puis un nombre
+let OBJECTS = [6, 7];
+let ITEMS = 8;              // les éléments, 8 nombres
+let COUNTS = 9;             // des nombres de références
+let BLOCKS = 9;
+let POINTERS = 10;          // l'adresse de chacun des précédents
+struct FieldPlace { at: int; size: int; }
+method(FieldPlace) someField() {
+    let at = pick([0, 8, 16, 20, 24]);
+    return FieldPlace { at: at, size: match (at) { 16 => 4; 20 => 1; else => 8; } };
+}
 
 exception TooLong { }
+exception Broken { }        // le programme inventé ferait ce qui ne doit pas arriver : une vérification qui échoue
 
 let WHOLES = [Step.Add, Step.Subtract, Step.Multiply, Step.And, Step.Or, Step.Xor];
 let SHIFTS = [Step.ShiftLeft, Step.ShiftRight, Step.ShiftZero];
@@ -40,8 +56,20 @@ class Writer {
     let wholes: int[] = [];         // ses variables
     let reals: int[] = [];
     let slots: int[] = [];
+    let objects: int[] = [];        // des variables qui contiennent l'adresse d'un objet
+    let maybes: int[] = [];         // de même, ou 0
+    let heads: int[] = [];          // l'adresse d'un début de tableau
+    let items: int[] = [];          // celle des éléments
+    let indexes: int[] = [];        // des indices, de 0 à 7
+    let fields: FieldPlace[] = [];  // les champs dont se sert surtout cette fonction
+    let plains: int[] = [];         // des emplacements dont personne ne prend l'adresse : un nombre, un nombre à virgule, un octet, un nombre
+    let options: int[] = [];        // des valeurs « int? » : un nombre, puis 1 s'il compte ; à 0, le nombre n'est peut-être jamais écrit
+    let isReader: bool;             // elle ne change que ce qu'elle garde pour elle
+    let isPlainLoop: bool;          // elle fait surtout des boucles sur des objets et des tableaux, comme un vrai programme
     let size: int;                  // le nombre d'étapes à écrire, au plus
+    var lent: int = NONE;           // l'adresse d'une struct de 64 octets, que lui donne celle qui l'appelle
     var left: int = 0;
+    var failure: int = NONE;        // là où s'arrête le programme quand une vérification échoue : cela n'arrive jamais
 
     method(int) someNumber() { return if (random(1..3) == 1) pick(ODD.copy()) else random(-100..100); }
 
@@ -56,8 +84,7 @@ class Writer {
     }
 
     method(Spot) spot(size: int) {
-        let isBlockSpot = random(1..3) == 1;
-        let base = if (isBlockSpot) blockBase(random(1..2)) else slotBase(pick(slots));
+        let base = if (random(1..3) == 1) blockBase(random(1..2)) else someSlot();
         let bytes = max(size, -size);
         match (random(1..4)) {
             1 => return Spot { base: base, offset: random(0..64 - bytes) };
@@ -74,11 +101,18 @@ class Writer {
         }
     }
 
+    method(int) someSlot() { return if (lent != NONE && random(1..3) == 1) lent else if (slots.length > 0) slotBase(pick(slots)) else blockBase(random(1..2)); }
+
     method setWhole(value: int) { r.copy(pick(wholes), value); }
 
     method step() {
         left--;
-        match (random(1..25)) {
+        if (lent != NONE && random(1..5) == 1) { useLent(); return; }
+        var kind = random(1..40);
+        while (isReader && kind > 18 && kind < 25) { kind = random(1..40); }
+        if (isPlainLoop && kind > 7) { if (kind == 8) { call(); } else { typedStep(); } return; }
+        if (kind > 25) { typedStep(); return; }
+        match (kind) {
             1, 2, 3, 4, 5 => r.applyTo(pick(wholes), pick(WHOLES.copy()), whole(), whole());
             6 => {
                 let count = if (random(1..2) == 1) r.number(random(0..63)) else r.applyNumber(Step.And, pick(wholes), 63);
@@ -115,13 +149,13 @@ class Writer {
                 r.addNumber(spot(size), random(-100..100), size);
             }
             22 => {
-                let to = r.address(Spot { base: slotBase(pick(slots)) }); let from = r.address(Spot { base: blockBase(random(1..2)) });
+                let to = r.address(Spot { base: someSlot() }); let from = r.address(Spot { base: blockBase(random(1..2)) });
                 let count = if (random(1..2) == 1) r.number(random(0..64)) else r.applyNumber(Step.And, pick(wholes), 63);
                 if (random(1..2) == 1) { r.emit(Ins { step: Step.MoveBytes, a: to, b: from, c: count }); }
                 else { r.emit(Ins { step: Step.FillBytes, a: to, b: r.applyNumber(Step.And, whole(), 255), c: count }); }
             }
             23 => {     // d'un seul geste
-                let base = if (random(1..2) == 1) blockBase(random(1..2)) else slotBase(pick(slots));
+                let base = if (random(1..2) == 1) blockBase(random(1..2)) else someSlot();
                 let at = r.address(Spot { base: base, offset: random(8..48) });
                 let n = random(-8..8);
                 if (random(1..2) == 1) { r.emit(Ins { step: Step.AddTogether, a: at, n: n, c: pick(wholes) }); return; }
@@ -133,19 +167,226 @@ class Writer {
         }
     }
 
+    method useLent() {
+        let place = Spot { base: lent, offset: pick([0, 8, 24]) };
+        if (isReader || random(1..3) != 1) { use(r.load(place)); } else { r.store(place, whole()); }
+    }
+
     method call() {
         if (r.id + 1 >= all.length) { return; }
-        let other = all[random(r.id + 1..all.length - 1)];
+        let others = all.slice(r.id + 1).filter(o => !(isReader || isPlainLoop) || onlyReads(o.id));
+        if (others.length == 0) { return; }
+        let other = pick(others);
         let args: int[] = [];
-        for (let p in other.params) { args.push(if (other.reals[p]) real() else whole()); }
+        let given = someSlot();         // une struct est donnée par son adresse
+        for (let p in other.params) {
+            args.push(if (p == 0 && isLent(other.id)) r.address(Spot { base: given }) else if (other.reals[p]) real() else whole());
+        }
         let isReal = returnsReal(other.id);
         let to = r.register(isReal);
-        if (random(1..3) == 1) {
+        if (!isReader && random(1..3) == 1) {
             let code = r.register();
             r.emit(Ins { step: Step.Function, to: code, n: other.id });
             r.callAt(to, code, args);
         } else { r.call(if (random(1..8) == 1) NONE else to, other.id, args); if (r.code.last().to == NONE) { return; } }
         r.copy(pick(if (isReal) reals else wholes), to);
+        if (random(1..(if (onlyReads(other.id)) 2 else 8)) == 1) {         // une seconde fois, avec les mêmes arguments ou presque
+            if (random(1..2) == 1) { r.applyTo(pick(wholes), pick(WHOLES.copy()), whole(), whole()); }
+            else if (isLent(other.id) && (!isReader || isSlot(given))) { r.store(Spot { base: given, offset: pick([0, 8, 24]) }, whole()); }
+            else if (random(1..2) == 1 && !isReader) { for (let at in [0, 8, 24]) { r.addNumber(field(pick(objects), FieldPlace { at: at, size: 8 }), random(1..9), 8); } }
+            let again = r.register(isReal);
+            r.call(again, other.id, args);
+            r.copy(pick(if (isReal) reals else wholes), again);
+        }
+    }
+
+    // --- Ce que fait un vrai programme ---
+
+    method(Spot) field(object: int, f: FieldPlace) {
+        if (random(1..4) != 1) { return Spot { base: object, offset: f.at, about: About.Field }; }
+        return Spot { base: r.address(Spot { base: object, offset: 8 }), offset: f.at - 8, about: About.Part };     // une struct rangée dans l'objet
+    }
+
+    // Ce que l'on vient de lire sert dans un calcul, ou devient la valeur d'une variable.
+    method use(value: int) { setWhole(if (random(1..4) == 1) value else r.apply(pick(WHOLES.copy()), pick(wholes), value)); }
+
+    // Un objet, un début de tableau ou des éléments dont l'adresse n'est connue qu'en la lisant, comme dans un vrai programme.
+    method(int) pointer(block: int) {
+        return if (random(1..4) == 1) r.address(Spot { base: blockBase(block) }) else r.load(Spot { base: blockBase(POINTERS), offset: block * 8 });
+    }
+
+    // L'adresse d'un élément, une fois son indice vérifié.
+    method(Spot) item() {
+        let index = match (random(1..5)) { 1 => r.applyNumber(Step.And, pick(wholes), 7); 2 => r.number(random(0..7)); else => pick(indexes); };
+        if (!isReader) {        // arrêter le programme, c'est déjà changer quelque chose
+            let length = r.load(Spot { base: pick(heads), about: About.Head });
+            r.branch(Test.AboveEqual, index, length, failure);
+        }
+        return Spot { base: pick(items), index: index, scale: 8, about: About.Item };
+    }
+
+    method useField(object: int) {
+        let f = if (random(1..4) == 1) someField() else fields.pick();
+        if (isReader || random(1..5) <= 3) { use(r.load(field(object, f), if (random(1..6) == 1 && f.size < 8) -f.size else f.size)); }
+        else if (random(1..3) == 1) { r.addNumber(field(object, f), random(-9..9), f.size); }
+        else { r.store(field(object, f), whole(), f.size); }
+    }
+
+    // Une boucle qui s'arrête si l'adresse est nulle, et ne s'en sert qu'ensuite.
+    method leaveIfNull(end: int) {
+        let maybe = pick(maybes);
+        if (random(1..2) == 1) { r.branchNumber(Test.Equal, maybe, 0, end); }
+        else {
+            // Le test ne se fait que si un nombre est impair, et l'on ne continue que dans ce cas.
+            let isOdd = r.applyNumber(Step.And, pick(wholes), 1);
+            let skip = r.label();
+            r.branchNumber(Test.Equal, isOdd, 0, skip);
+            r.branchNumber(Test.Equal, maybe, 0, end);
+            r.place(skip);
+            r.branchNumber(Test.Less, isOdd, 1, end);
+        }
+        useField(maybe);
+    }
+
+    method typedStep() {
+        let canWrite = !isReader;
+        var kind = random(1..15);
+        if ((kind == 5 || kind == 6) && isPlainLoop && random(1..5) != 1) { kind = random(7..15); }     // presque toujours les mêmes objets
+        match (kind) {
+            1, 2, 3, 4 => useField(pick(objects));
+            5 => r.copy(pick(objects), if (random(1..2) == 1) pick(objects) else pointer(pick(OBJECTS.copy())));
+            6 => r.copy(pick(maybes), r.apply(Step.Multiply, pick(objects), r.applyNumber(Step.And, pick(wholes), 1)));
+            7, 8 => {
+                let maybe = pick(maybes); let end = r.label();
+                r.branchNumber(Test.Equal, maybe, 0, end);
+                useField(maybe);
+                if (random(1..2) == 1) { useField(maybe); }
+                r.place(end);
+            }
+            9 => {
+                let head = pick(heads);
+                if (canWrite && random(1..2) == 1) { r.store(Spot { base: head, about: About.Head }, r.applyNumber(Step.Or, r.applyNumber(Step.And, whole(), 7), 8)); }
+                else if (canWrite && random(1..2) == 1) { r.store(Spot { base: head, offset: 8, about: About.Head }, whole()); }
+                else { use(r.load(Spot { base: head, offset: pick([0, 8]), about: About.Head })); }
+            }
+            10, 11 => {
+                let place = item();
+                if (canWrite && random(1..2) == 1) { r.store(place, whole()); } else { use(r.load(place)); }
+            }
+            12 => {
+                let place = Spot { base: r.address(Spot { base: blockBase(COUNTS) }), offset: pick([0, 4]), about: About.Count };
+                if (canWrite) { r.addNumber(place, random(-1..1), 4); } else { use(r.load(place, 4)); }
+            }
+            13 => useOption();
+            14 => { if (isPlainLoop && random(1..2) == 1) { r.copy(pick(indexes), r.applyNumber(Step.And, pick(wholes), 7)); } else { usePlain(); } }
+            else => usePlain();
+        }
+    }
+
+    method useOption() {
+        if (options.length == 0) { usePlain(); return; }
+        let base = slotBase(pick(options));
+        let isThere = Spot { base: base, offset: 8 };
+        match (random(1..5)) {
+            1 => r.store(isThere, r.number(0), 1);
+            2 => { r.store(Spot { base: base }, whole()); r.store(isThere, r.number(1), 1); }
+            3 => {      // une autre reçoit la même valeur, même absente
+                let to = slotBase(pick(options));
+                let value = r.load(Spot { base: base }); let there = r.load(isThere, 1);
+                r.store(Spot { base: to }, value);
+                r.store(Spot { base: to, offset: 8 }, there, 1);
+            }
+            else => {
+                let end = r.label();
+                r.branchNumber(Test.Equal, r.load(isThere, 1), 0, end);
+                use(r.load(Spot { base: base }));
+                r.place(end);
+            }
+        }
+    }
+
+    // Une struct ou une valeur T? : ses parties, une par une, ou toutes à la fois.
+    method usePlain() {
+        if (plains.length == 0) { return; }
+        let base = slotBase(pick(plains));
+        match (random(1..6)) {
+            1 => r.store(Spot { base: base, offset: pick([0, 24]) }, whole());
+            2 => use(r.load(Spot { base: base, offset: pick([0, 24]) }));
+            3 => {
+                if (random(1..2) == 1) { r.emit(Ins { step: Step.Store, a: base, n: 8, c: pick(reals) }); }
+                else { r.copy(pick(reals), r.load(Spot { base: base, offset: 8 }, 8, true)); }
+            }
+            4 => { if (random(1..2) == 1) { r.store(Spot { base: base, offset: 16 }, whole(), 1); } else { use(r.load(Spot { base: base, offset: 16 }, 1)); } }
+            5 => r.addNumber(Spot { base: base, offset: pick([0, 24]) }, random(-9..9), 8);
+            else => {
+                let to = slotBase(pick(plains));
+                for (let k in 0..<4) { r.store(Spot { base: to, offset: k * 8 }, r.load(Spot { base: base, offset: k * 8 })); }
+            }
+        }
+    }
+
+    method prepareTyped() {
+        if (!isReader) {
+            failure = r.label();
+            r.away(failure, () => {
+                r.emit(Ins { step: Step.System, to: NONE, c: r.list([r.number(60), r.number(3)]) });
+                r.stop();
+            });
+        }
+        for (let _ in 1..random(1..3)) { objects.push(r.copyOf(pointer(pick(OBJECTS.copy())))); }
+        for (let _ in 1..random(1..2)) { maybes.push(r.copyOf(if (random(1..2) == 1) r.number(0) else pick(objects))); }
+        for (let _ in 1..random(1..2)) { heads.push(r.copyOf(pointer(pick(HEADS.copy())))); }
+        for (let _ in 1..2) { indexes.push(r.copyOf(r.applyNumber(Step.And, pick(wholes), 7))); fields.push(someField()); }
+        items.push(r.copyOf(pointer(ITEMS)));
+        for (let _ in 1..random(0..2)) {
+            let s = r.slot(16);
+            options.push(s);
+            r.store(Spot { base: slotBase(s), offset: 8 }, r.number(0), 1);
+        }
+        for (let _ in 1..random(0..2)) {
+            let s = r.slot(32);
+            plains.push(s);
+            for (let at in [0, 16, 24]) { r.store(Spot { base: slotBase(s), offset: at }, pick(wholes)); }
+            r.emit(Ins { step: Step.Store, a: slotBase(s), n: 8, c: pick(reals) });
+        }
+    }
+
+    // Une fonction qui s'appelle elle-même commence par raccourcir ce qui compte ses appels. Ce qu'elle renvoie quand il n'en reste rien :
+    method startAgain(count: int, isTwice: bool) {
+        r.applyTo(count, Step.ShiftZero, count, r.number(if (isTwice) random(20..40) else random(6..30)));
+        let more = r.label();
+        r.branchNumber(Test.NotEqual, count, 0, more);
+        r.leave(if (random(1..2) == 1) r.number(someNumber()) else pick(r.params.filter(p => !r.reals[p])));
+        r.place(more);
+    }
+    method callAgain(count: int, isTwice: bool) {
+        let given = r.params.filter(p => !r.reals[p]);
+        let again = () => {
+            let args: int[] = [];
+            for (let p in r.params) { args.push(if (p == count) count else if (r.reals[p]) real() else if (random(1..2) == 1) pick(given) else whole()); }
+            let to = r.register();
+            r.call(to, r.id, args);
+            return to;
+        };
+        var result = NONE;
+        if (isTwice) { let first = again(); result = r.apply(pick([Step.Add, Step.Xor]), first, again()); }
+        else {
+            let before = r.apply(Step.Xor, whole(), pick(wholes));
+            result = again();
+            for (let _ in 1..random(0..2)) {
+                match (random(1..7)) {
+                    1 => { result = r.apply(Step.Add, before, result); }
+                    2 => { result = r.apply(Step.Add, result, pick(wholes)); }
+                    3 => { result = r.applyNumber(Step.Add, result, random(-3..3)); }
+                    4 => { let late = r.number(pick([1 << 40, 5, -7])); result = r.apply(Step.Add, result, late); }       // rangé après l'appel
+                    5 => { let more = r.applyNumber(Step.Add, result, 1); result = r.apply(Step.Add, more, result); }     // compté deux fois
+                    6 => { let old = r.copyOf(result); if (random(1..4) == 1) { r.copy(old, r.number(3)); } result = r.apply(Step.Add, old, whole()); }
+                    else => { if (random(1..3) == 1) { result = r.apply(Step.Subtract, before, result); } }
+                }
+            }
+        }
+        r.leave(result);
+        r.finish();
     }
 
     method branch(label: int) {
@@ -156,7 +397,7 @@ class Writer {
     method block(depth: int) {
         for (let _ in 1..random(1..5)) {
             if (left <= 0) { return; }
-            let kind = random(1..9);
+            let kind = if (isPlainLoop && random(1..3) == 1) 2 else random(1..9);
             if (kind == 1 && depth < 4) {
                 let no = r.label(); let end = r.label();
                 branch(no);
@@ -170,6 +411,7 @@ class Writer {
                 r.depth++;
                 let start = r.label(); let end = r.label();
                 r.place(start);
+                if (random(1..3) == 1) { leaveIfNull(end); }
                 block(depth + 1);
                 if (random(1..3) == 1) { branch(end); }
                 block(depth + 1);
@@ -192,9 +434,10 @@ class Writer {
                 r.place(skip);
                 step();
                 r.place(end);
-            } else if (kind == 4) {
+            } else if (kind == 6 && depth < 2) { twoLoops(depth);
+            } else if (kind == 4 && !isReader && !isPlainLoop) {
                 let size = pick([4, 8]); let end = r.label();
-                let place = Spot { base: if (random(1..2) == 1) blockBase(random(1..2)) else slotBase(pick(slots)), offset: random(0..56) };
+                let place = Spot { base: if (random(1..2) == 1) blockBase(random(1..2)) else someSlot(), offset: random(0..56) };
                 if (random(1..2) == 1) { r.store(place, r.number(1), size); }
                 r.countDown(place, size, end);
                 step();
@@ -203,9 +446,33 @@ class Writer {
         }
     }
 
+    // Deux boucles l'une dans l'autre. Quand l'adresse est nulle, la petite recommence ; et quand elle a fini, la grande aussi, ou les deux.
+    method twoLoops(depth: int) {
+        let count = r.copyOf(r.number(random(2..5))); let inner = r.copyOf(r.number(random(2..9)));
+        let start = r.label(); let end = r.label();
+        r.depth++;
+        r.place(start);
+        r.applyTo(count, Step.Subtract, count, r.number(1));
+        r.branch(Test.Less, count, r.number(0), end);
+        if (random(1..2) == 1) { step(); }
+        r.depth++;
+        let again = r.label();
+        r.place(again);
+        r.applyTo(inner, Step.Subtract, inner, r.number(1));
+        r.branch(Test.Less, inner, r.number(0), if (random(1..2) == 1) start else end);
+        let maybe = pick(maybes);
+        r.branchNumber(Test.Equal, maybe, 0, again);
+        useField(maybe);
+        if (random(1..2) == 1) { block(depth + 2); }
+        if (random(1..2) == 1) { branch(again); }
+        r.depth -= 2;
+        r.branch(pick([Test.GreaterEqual, Test.Greater]), inner, r.number(random(0..3)), if (random(1..4) == 1) again else start);
+        r.place(end);
+    }
+
     // Une fonction peut commencer par une boucle, qui se sert tout de suite de ses paramètres.
     method startWithLoop() {
-        let given = r.params.filter(p => !r.reals[p]);
+        let given = r.params.filter(p => !r.reals[p] && p != lent);
         if (given.length < 2) { return; }
         let count = given[0]; let other = pick(given.slice(1));
         r.depth++;
@@ -219,17 +486,24 @@ class Writer {
     }
 
     method run() {
-        if (random(1..3) == 1) { startWithLoop(); }
-        for (let p in r.params) { if (random(1..2) == 1) { (if (r.reals[p]) reals else wholes).push(p); } }
+        if (isLent(r.id)) { lent = 0; }
+        let isAgain = r.id % 3 == 1 && !returnsReal(r.id) && r.params.any(p => !r.reals[p]);
+        let isTwice = random(1..3) == 1;
+        let count = if (isAgain) r.params.find(p => !r.reals[p])! else NONE;
+        if (isAgain) { startAgain(count, isTwice); }
+        else if (random(1..3) == 1) { startWithLoop(); }
+        for (let p in r.params) { if (random(1..2) == 1) { if (p != count && p != lent) { (if (r.reals[p]) reals else wholes).push(p); } } }
         for (let _ in 1..random(2..14)) { wholes.push(r.copyOf(r.number(someNumber()))); }
         for (let _ in 1..random(1..9)) { reals.push(r.copyOf(r.real(double(random(-50..50)) / 4, 8))); }
-        for (let _ in 1..random(1..3)) {
+        for (let _ in 1..(if (isAgain && random(1..4) != 1) 0 else random(1..3))) {
             let s = r.slot(64);
             slots.push(s);
             for (let i in 0..<8) { r.store(Spot { base: slotBase(s), offset: i * 8 }, pick(wholes)); }
         }
-        left = random(1..size);
+        prepareTyped();
+        left = random(1..(if (isAgain) max(size / 4, 1) else size));
         while (left > 0) { block(0); }
+        if (isAgain) { callAgain(count, isTwice); return; }
         if (returnsReal(r.id)) {
             var sum = reals[0];
             for (let x in reals.slice(1)) { sum = r.applyReal(Step.RealAdd, sum, x, 8); }
@@ -241,12 +515,15 @@ class Writer {
         for (let x in wholes) { sum = r.apply(Step.Add, r.applyNumber(Step.Multiply, sum, 31), x); }
         for (let x in reals) { sum = r.apply(Step.Xor, r.applyNumber(Step.Multiply, sum, 33), r.wholeOf(x, 8)); }
         for (let s in slots) { for (let i in 0..<8) { sum = r.apply(Step.Xor, sum, r.load(Spot { base: slotBase(s), offset: i * 8 })); } }
+        for (let s in plains) { for (let at in [0, 24]) { sum = r.apply(Step.Xor, sum, r.load(Spot { base: slotBase(s), offset: at })); } }
         r.leave(sum);
         r.finish();
     }
 }
 
 method(bool) returnsReal(id: int) { return id % 5 == 4; }
+method(bool) onlyReads(id: int) { return id % 4 == 2; }
+method(bool) isLent(id: int) { return id % 2 == 0 && id % 3 != 1; }          // son premier paramètre est l'adresse d'une struct
 
 // --- L'interprète ---
 
@@ -349,11 +626,19 @@ class Interpreter {
                 ToWhole => ints[x.to] = if (p >= -9223372036854775808.0 && p < 9223372036854775808.0) int(p) else 1 << 63;
                 Resize => reals[x.to] = if (x.size == 8) four(p) else p;
                 Load => {
+                    if (at < 0 || at >= memory.length) { throw Broken { }; }
+                    if (r.reals[x.to]) { reals[x.to] = memory.littleDoubleAt(at, 8); continue; }
                     let size = max(x.size, -x.size);
                     let n = memory.littleIntAt(at, size);
                     ints[x.to] = if (x.size < 0) n << 64 - 8 * size >> 64 - 8 * size else n;
                 }
-                Store => write(at, ints[x.c], x.size);
+                Store => {
+                    if (r.reals[x.c]) {
+                        let bytes: int[] = [];
+                        bytes.pushLittleDouble(reals[x.c], 8);
+                        for (let k in 0..<8) { memory[at + k] = bytes[k]; }
+                    } else { write(at, ints[x.c], x.size); }
+                }
                 StoreNumber => write(at, x.c, x.size);
                 AddNumber => write(at, memory.littleIntAt(at, x.size) + x.c, x.size);
                 CountDown => {
@@ -386,7 +671,7 @@ class Interpreter {
                     while (memory.length > frame) { memory.pop(); }
                     return;
                 }
-                else => throw TooLong { };
+                else => throw Broken { };
             }
         }
     }
@@ -405,10 +690,10 @@ method(Trial) invent(size: int) {
     let all: Routine[] = [];
     for (let id in 0..<FUNCTIONS) {
         let r = Routine { name: "f${id}", id: id };
-        for (let _ in 1..random(1..11)) { r.params.push(r.register(random(1..3) == 1)); }
+        for (let k in 1..random(1..11)) { r.params.push(r.register(random(1..3) == 1 && !(k == 1 && isLent(id)))); }
         all.push(r);
     }
-    for (let r in all) { Writer { all: all, r: r, size: size }.run(); }
+    for (let r in all) { Writer { all: all, r: r, size: size, isReader: onlyReads(r.id), isPlainLoop: random(1..2) == 1 }.run(); }
     let calls: int[][] = [];
     for (let r in all) { calls.push(r.params.map(_ => random(0..<ODD.length))); }
     return Trial { routines: all, calls: calls };
@@ -417,16 +702,18 @@ method(Trial) invent(size: int) {
 // Les nombres attendus : le résultat de chaque fonction, puis les données.
 method(int[]) expected(t: Trial) {
     let run = Interpreter { all: t.routines };
-    run.memory.pushAll([0; BLOCK_SIZE * 2]);
+    run.memory.pushAll([0; BLOCK_SIZE * POINTERS]);
+    for (let part in 1..BLOCKS) { run.write((POINTERS - 1) * BLOCK_SIZE + part * 8, (part - 1) * BLOCK_SIZE, 8); }
+    for (let h in HEADS) { run.memory[(h - 1) * BLOCK_SIZE] = 8; }
     let results: int[] = [];
     for (let r in t.routines) {
         let wholes: int[] = []; let reals: double[] = [];
-        for (let k, p in r.params) { if (r.reals[p]) { reals.push(double(t.calls[r.id][k])); } else { wholes.push(ODD[t.calls[r.id][k]]); } }
+        for (let k, p in r.params) { if (r.reals[p]) { reals.push(double(t.calls[r.id][k])); } else { wholes.push(if (k == 0 && isLent(r.id)) 0 else ODD[t.calls[r.id][k]]); } }
         run.run(r, wholes, reals);
         results.pushLittleInt(if (returnsReal(r.id)) (if (run.realResult >= -1e18 && run.realResult <= 1e18) int(run.realResult) else 1 << 63)
             else run.wholeResult, 8);
     }
-    results.pushAll(run.memory.slice(0, BLOCK_SIZE * 2));
+    for (let part in 1..BLOCKS) { if (part != RESULTS) { results.pushAll(run.memory.slice((part - 1) * BLOCK_SIZE, part * BLOCK_SIZE)); } }
     return results;
 }
 
@@ -435,11 +722,14 @@ method(int[]) translate(t: Trial, isFast: bool) {
     let start = Routine { name: "départ", id: FUNCTIONS };
     let blocks = [DataBlock { bytes: [0; 16], isLocal: true }, DataBlock { empty: BLOCK_SIZE }, DataBlock { empty: BLOCK_SIZE, isLocal: true },
         DataBlock { empty: FUNCTIONS * 8 }];
+    for (let part in RESULTS + 1..POINTERS) { blocks.push(DataBlock { empty: BLOCK_SIZE, isLocal: part == OBJECTS[1] }); }
+    for (let part in 1..BLOCKS) { start.store(Spot { base: blockBase(POINTERS), offset: part * 8 }, start.address(Spot { base: blockBase(part) })); }
+    for (let h in HEADS) { start.storeNumber(Spot { base: blockBase(h) }, 8, 8); }
     for (let r in t.routines) {
         let args: int[] = [];
         for (let k, p in r.params) {
             let n = t.calls[r.id][k];
-            args.push(if (r.reals[p]) start.real(double(n), 8) else start.number(ODD[n]));
+            args.push(if (r.reals[p]) start.real(double(n), 8) else if (k == 0 && isLent(r.id)) start.address(Spot { base: blockBase(1) }) else start.number(ODD[n]));
         }
         let to = start.register(returnsReal(r.id));
         start.call(to, r.id, args);
@@ -454,7 +744,7 @@ method(int[]) translate(t: Trial, isFast: bool) {
         }
         start.store(Spot { base: blockBase(RESULTS), offset: r.id * 8 }, value);
     }
-    for (let part in [RESULTS, 1, 2]) {
+    for (let part in [RESULTS, 1, 2, 4, 5, 6, 7, 8, 9]) {
         start.emit(Ins {
             step: Step.System, to: NONE,
             c: start.list([start.number(1), start.number(1), start.address(Spot { base: blockBase(part) }),
@@ -469,7 +759,7 @@ method(int[]) translate(t: Trial, isFast: bool) {
     for (let r in t.routines) {
         let ends: int[] = [r.code.length];
         for (let i, x in r.code) { if (x.step is Jump || x.step is Return || x.step is Stop) { ends.push(i + 1); } }
-        r.coldAt = ends.pick();
+        if (random(1..2) == 1) { r.coldAt = ends.pick(); }
     }
     let all: Routine?[] = [];
     for (let r in t.routines + [start]) { all.push(r); }

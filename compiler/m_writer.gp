@@ -326,7 +326,7 @@ class Writer {
         let end = r.label();
         if (mayBeNull) { r.branchNumber(Test.Equal, p, 0, end); }
         if (mayBeFixed) { skipFixed(p, end); }
-        r.addNumber(Spot { base: p }, 1, 4);
+        r.addNumber(Spot { base: p, about: About.Count }, 1, 4);
         r.place(end);
     }
 
@@ -341,7 +341,7 @@ class Writer {
         let last = r.label();
         r.branchNumber(Test.Equal, p, 0, end);
         if (mayBeFixed) { skipFixed(p, end); }
-        r.countDown(Spot { base: p }, 4, last);
+        r.countDown(Spot { base: p, about: About.Count }, 4, last);
         r.away(last, () => {
             run("destroy", [p]);
             r.jump(end);
@@ -374,7 +374,7 @@ class Writer {
             let next = r.label();
             r.place(next);
             r.applyTo(i, Step.Subtract, i, r.number(1));
-            act(element, elementAt(r.address(at), i, size), false);
+            act(element, elementAt(r.address(at), i, size, inside(at.about)), false);
             r.branchNumber(Test.NotEqual, i, 0, next);
             r.depth--;
             return;
@@ -419,7 +419,7 @@ class Writer {
 
     method release(k: Kept) {
         if (let action = k.action) { action(); return; }
-        if (k.isWalked) { r.addNumber(Spot { base: k.got.r, offset: MAP_WALKERS }, -1, 4); }
+        if (k.isWalked) { r.addNumber(Spot { base: k.got.r, offset: MAP_WALKERS, about: About.Head }, -1, 4); }
         if (k.isBox) { releaseAddress(k.got.r, false); } else { release(k.type, k.got, k.isWeak); }
     }
 
@@ -518,7 +518,15 @@ class Writer {
         return Spot { base: list, index: r.applyNumber(Step.Multiply, i, size) };
     }
 
-    method(Spot) boxAt(home: Home) { return Spot { base: home.got.r, offset: HEAD }; }
+    method(Spot) elementAt(list: int, i: int, size: int, about: About) { return elementAt(list, i, size) with { about: about }; }
+
+    // Le tableau dont l'adresse est dans ce registre n'en est pas un : il désigne une struct ou un champ, rangé n'importe où. Voir viewOf.
+    private let lent: bool[int] = [];
+    method lend(list: int) { lent[list] = true; }
+    method(bool) isLent(list: int) { return lent.contains(list); }
+    method(Spot) headOf(list: int, offset: int) { return Spot { base: list, offset: offset, about: if (isLent(list)) About.Any else About.Head }; }
+
+    method(Spot) boxAt(home: Home) { return Spot { base: home.got.r, offset: HEAD, about: About.Field }; }
 
     // `isHeld` : l'objet qui contient le champ doit rester en vie pendant que d'autres expressions sont calculées.
     method(Place) placeOf(v: Value, isHeld: bool) {
@@ -544,7 +552,7 @@ class Writer {
                 if (isClass(base.type) || isException(base.type) && !isBig(base.type)) {
                     let object = if (isThis(base)) self.r else write(base, !isHeld).r;      // l'objet n'est peut-être pas complet
                     let offset = sizes().offset(base.type.symbol!, field);
-                    return Place { find: () => Spot { base: object, offset: offset } };
+                    return Place { find: () => Spot { base: object, offset: offset, about: About.Field } };
                 }
                 let offset = sizes().offset(base.type.symbol!, field);
                 if (isPlace(base)) {
@@ -565,9 +573,9 @@ class Writer {
 
     // Où est l'élément i de ce tableau, une fois l'indice vérifié.
     method(Spot) elementOfList(list: int, i: int, size: int, span: Span) {
-        let length = r.load(Spot { base: list, offset: LIST_LENGTH });
+        let length = r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head });
         panicIf(Test.AboveEqual, i, length, () => run("panicIndex", [i, length, where(span)]));
-        return elementAt(r.load(Spot { base: list, offset: LIST_DATA }), i, size);
+        return elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, size, About.Item);
     }
 
     // L'élément d'un tableau de taille fixe, rangé là où l'est le tableau.
@@ -590,7 +598,7 @@ class Writer {
                 panicIf(Test.AboveEqual, i, r.number(count), () => run("panicIndex", [i, r.number(count), where(v.span)]));
                 let size = sizeOf(v.type);
                 if (row.index == NONE && (size == 1 || size == 2 || size == 4 || size == 8)) { return row with { index: i, scale: size }; }
-                return elementAt(r.address(row), i, size);
+                return elementAt(r.address(row), i, size, inside(row.about));
             }
         };
     }
@@ -911,12 +919,13 @@ class Writer {
         let step = if (isQuotient) Step.Divide else Step.Modulo;
         let known = r.numbers[b];
         if (known != null && known != 0 && known != -1) { return r.apply(step, a, b); }
-        panicIf(Test.Equal, b, r.number(0), () => run("panic", [literal(if (isQuotient) "division par zéro" else "modulo par zéro"), where(span)]));
+        // Sans signe, seul 0 n'est pas plus grand que 0, et seul -1 est le plus grand : m_loops.gp voit ainsi que l'on ne cherche pas null.
+        panicIf(Test.BelowEqual, b, r.number(0), () => run("panic", [literal(if (isQuotient) "division par zéro" else "modulo par zéro"), where(span)]));
         // -1 : le plus petit entier divisé par -1 arrêterait le processeur.
         let to = r.register();
         let other = r.label();
         let end = r.label();
-        r.branchNumber(Test.Equal, b, -1, other);
+        r.branchNumber(Test.AboveEqual, b, -1, other);
         r.applyTo(to, step, a, b);
         r.away(other, () => {
             r.copy(to, if (isQuotient) r.alone(Step.Negate, a) else r.number(0));
@@ -964,9 +973,9 @@ class Writer {
             return Got { r: r.number(count) };
         }
         let list = write(base, true).r;
-        if (!isText(base.type)) { return Got { r: r.load(Spot { base: list, offset: if (isMap(base.type)) MAP_LENGTH else LIST_LENGTH }) }; }
+        if (!isText(base.type)) { return Got { r: r.load(Spot { base: list, offset: if (isMap(base.type)) MAP_LENGTH else LIST_LENGTH, about: About.Head }) }; }
         // Un texte ne compte ses caractères qu'une fois.
-        let to = r.copyOf(r.load(Spot { base: list, offset: TEXT_CHARS }));
+        let to = r.copyOf(r.load(Spot { base: list, offset: TEXT_CHARS, about: About.Head }));
         let unknown = r.label();
         let end = r.label();
         r.branchNumber(Test.Less, to, 0, unknown);
@@ -991,7 +1000,7 @@ class Writer {
         }
         let list = engine("newList", [typeBlock(type), r.number(values.length), r.number(size)]);
         if (values.length > 0) {
-            let data = r.load(Spot { base: list, offset: LIST_DATA });
+            let data = r.load(Spot { base: list, offset: LIST_DATA, about: About.Head });
             for (let i, value in values) { storeTo(Spot { base: data, offset: i * size }, value, element); }
         }
         return own(type, Got { r: list });
@@ -1022,8 +1031,8 @@ class Writer {
         eachUpTo(end, i => {
             let mark = temps.length;
             let got = writeOwned(value);
-            let start = if (row != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA });
-            storeTo(elementAt(start, i, size), got, element);
+            let start = if (row != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA, about: About.Head });
+            storeTo(elementAt(start, i, size, if (row != null) About.Any else About.Item), got, element);
             releaseTemps(mark);
         });
         return kept;
@@ -1074,10 +1083,10 @@ class Writer {
     }
 
     method(Spot) valueAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES }), i, sizeOf(elementOf(type)));
+        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES, about: About.Head }), i, sizeOf(elementOf(type)), About.Item);
     }
     method(Spot) keyAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS }), i, keySize(type));
+        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), i, keySize(type), About.Item);
     }
     // Une clé plus petite qu'un int en prend toute la place : le moteur les compare toutes de la même façon.
     private method(int) keySize(type: Type) { return if (isStruct(keyOf(type))) sizeOf(keyOf(type)) else 8; }
@@ -1091,10 +1100,10 @@ class Writer {
         let to = r.register();
         let slow = r.label();
         let end = r.label();
-        let length = r.load(Spot { base: text, offset: TEXT_LENGTH });
-        r.branch(Test.NotEqual, length, r.load(Spot { base: text, offset: TEXT_CHARS }), slow);
+        let length = r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head });
+        r.branch(Test.NotEqual, length, r.load(Spot { base: text, offset: TEXT_CHARS, about: About.Head }), slow);
         r.branch(Test.AboveEqual, i, length, slow);
-        r.loadTo(to, Spot { base: text, index: i, offset: TEXT_DATA }, 1);
+        r.loadTo(to, Spot { base: text, index: i, offset: TEXT_DATA, about: About.Head }, 1);
         r.away(slow, () => {
             r.copy(to, engine("charAt", [text, i, where(v.span)]));
             r.jump(end);
@@ -1305,8 +1314,8 @@ class Writer {
         let base = underlying(type);
         if (!isEnum(base) && !isObject(base)) { return NONE; }
         let read = () => {
-            if (isObject(base)) { return r.load(Spot { base: r.load(Spot { base: got.r, offset: 8 }), offset: TYPE_NUMBER }); }
-            if (hasRefs(base)) { return r.load(Spot { base: got.r, offset: CASE_TAG }); }
+            if (isObject(base)) { return r.load(Spot { base: r.load(Spot { base: got.r, offset: 8, about: About.Field }), offset: TYPE_NUMBER, about: About.Head }); }
+            if (hasRefs(base)) { return r.load(Spot { base: got.r, offset: CASE_TAG, about: About.Field }); }
             return content(type, got).r;
         };
         if (!isNullable(type)) { return read(); }
@@ -1376,7 +1385,7 @@ class Writer {
                 let layout = sizes().ofCase(which);
                 for (let i, binding in bindings) {
                     if (let variable = binding.variable) {
-                        house(variable, Home { got: loadFrom(Spot { base: got.r, offset: layout.offsets[i] }, variable.type) });
+                        house(variable, Home { got: loadFrom(Spot { base: got.r, offset: layout.offsets[i], about: About.Field }, variable.type) });
                     }
                 }
             }
@@ -1612,7 +1621,7 @@ class Writer {
             if (c == l.bound) { storeTo(at, bound, c.type); continue; }
             let home = homes[c]!;
             if (home.isBox) {
-                r.addNumber(Spot { base: home.got.r }, 1, 4);
+                r.addNumber(Spot { base: home.got.r, about: About.Count }, 1, 4);
                 r.store(at, home.got.r);
                 continue;
             }

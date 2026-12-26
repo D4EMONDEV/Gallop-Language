@@ -334,19 +334,19 @@ class StatementWriter {
             w.releaseTemps(mark);
             w.locals.push(Kept { key: w.newKey(), got: list, type: type, isWalked: isMap(type) });
         }
-        let i = r.copyOf(if (isMap(type)) r.load(Spot { base: list.r, offset: MAP_FIRST }) else r.number(0));
+        let i = r.copyOf(if (isMap(type)) r.load(Spot { base: list.r, offset: MAP_FIRST, about: About.Head }) else r.number(0));
         w.vary(i);
         // L'indice dans un texte se compte en caractères, et non en octets.
         let at = if (second != null && isText(type)) r.copyOf(r.number(0)) else i;
         if (at != i) { w.vary(at); }
-        if (isMap(type)) { r.addNumber(Spot { base: list.r, offset: MAP_WALKERS }, 1, 4); }
+        if (isMap(type)) { r.addNumber(Spot { base: list.r, offset: MAP_WALKERS, about: About.Head }, 1, 4); }
         let end = r.label();
         r.depth++;
         let top = r.label();
         r.place(top);
         w.enter(true, end, top);
         // Le corps peut modifier le tableau : sa longueur est relue à chaque tour.
-        let length = if (count != null) r.number(count) else r.load(Spot { base: list.r, offset: if (isMap(type)) MAP_USED else if (isText(type)) TEXT_LENGTH else LIST_LENGTH });
+        let length = if (count != null) r.number(count) else r.load(Spot { base: list.r, offset: if (isMap(type)) MAP_USED else if (isText(type)) TEXT_LENGTH else LIST_LENGTH, about: About.Head });
         r.branch(Test.GreaterEqual, i, length, end);
         if (isMap(type)) { writeEntry(x, second, type, list.r, i, top); }
         else {
@@ -354,13 +354,13 @@ class StatementWriter {
             if (second != null) { w.house(x, Home { got: Got { r: r.copyOf(at) } }); }
             if (isText(type)) {
                 let c = r.register();
-                r.loadTo(c, Spot { base: list.r, index: i, offset: TEXT_DATA }, 1);
+                r.loadTo(c, Spot { base: list.r, index: i, offset: TEXT_DATA, about: About.Head }, 1);
                 let long = r.label();
                 let done = r.label();
                 r.branchNumber(Test.GreaterEqual, c, 128, long);
                 r.applyTo(i, Step.Add, i, r.number(1));
                 r.away(long, () => {
-                    let start = r.address(Spot { base: list.r, index: i, offset: TEXT_DATA });
+                    let start = r.address(Spot { base: list.r, index: i, offset: TEXT_DATA, about: About.Head });
                     r.applyTo(i, Step.Add, i, w.engine("charSize", [c]));
                     r.copy(c, w.engine("readChar", [start]));
                     r.jump(done);
@@ -369,8 +369,8 @@ class StatementWriter {
                 if (at != i) { r.applyTo(at, Step.Add, at, r.number(1)); }
                 w.house(item, Home { got: Got { r: c } });
             } else {
-                let start = if (count != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA });
-                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(item.type)), item.type);
+                let start = if (count != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA, about: About.Head });
+                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(item.type), if (count != null) About.Any else About.Item), item.type);
                 hold(item, got);
                 r.applyTo(i, Step.Add, i, r.number(1));
             }
@@ -392,7 +392,7 @@ class StatementWriter {
 
     private method writeEntry(x: Variable, second: Variable?, type: Type, map: int, i: int, top: int) {
         let r = w.r;
-        let hash = r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES }), index: i, scale: 4 }, 4);
+        let hash = r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4, about: About.Item }, 4);
         let old = r.copyOf(i);
         r.applyTo(i, Step.Add, i, r.number(1));
         r.branchNumber(Test.Equal, hash, 0, top);       // une entrée supprimée

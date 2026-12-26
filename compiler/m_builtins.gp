@@ -321,8 +321,8 @@ class Builtins {
             "keys", "values" => {
                 let kept = elementOf(v.type);
                 let size = w.sizeOf(kept);
-                let list = call(v.type, "newList", [w.typeBlock(v.type), r.load(Spot { base: map, offset: MAP_LENGTH }), r.number(size)]);
-                let to = r.copyOf(r.load(Spot { base: list.r, offset: LIST_DATA }));
+                let list = call(v.type, "newList", [w.typeBlock(v.type), r.load(Spot { base: map, offset: MAP_LENGTH, about: About.Head }), r.number(size)]);
+                let to = r.copyOf(r.load(w.headOf(list.r, LIST_DATA)));
                 eachEntry(map, 0, (i, next) => {
                     let x = w.loadFrom(if (name == "keys") w.keyAt(type, map, i) else w.valueAt(type, map, i), kept);
                     w.retain(kept, x);
@@ -353,8 +353,8 @@ class Builtins {
         let top = r.label();
         let next = r.label();
         r.place(top);
-        r.branch(Test.GreaterEqual, i, r.load(Spot { base: map, offset: MAP_USED }), end);
-        r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES }), index: i, scale: 4 }, 4), 0, next);
+        r.branch(Test.GreaterEqual, i, r.load(Spot { base: map, offset: MAP_USED, about: About.Head }), end);
+        r.branchNumber(Test.Equal, r.load(Spot { base: r.load(Spot { base: map, offset: MAP_HASHES, about: About.Head }), index: i, scale: 4 }, 4), 0, next);
         body(i, next);
         r.place(next);
         r.applyTo(i, Step.Add, i, r.number(1));
@@ -369,8 +369,8 @@ class Builtins {
         let r = w.r;
         let key = keyOf(type);
         let element = elementOf(type);
-        r.addNumber(Spot { base: other, offset: MAP_WALKERS }, 1, 4);
-        eachEntry(other, r.load(Spot { base: other, offset: MAP_FIRST }), (i, next) => {
+        r.addNumber(Spot { base: other, offset: MAP_WALKERS, about: About.Head }, 1, 4);
+        eachEntry(other, r.load(Spot { base: other, offset: MAP_FIRST, about: About.Head }), (i, next) => {
             let k = w.copied(w.loadFrom(w.keyAt(type, other, i), key), key);
             w.retain(key, k);
             let x = w.copied(w.loadFrom(w.valueAt(type, other, i), element), element);
@@ -378,7 +378,7 @@ class Builtins {
             w.storeInMap(type, map, k, x);
             w.release(key, k);
         });
-        r.addNumber(Spot { base: other, offset: MAP_WALKERS }, -1, 4);
+        r.addNumber(Spot { base: other, offset: MAP_WALKERS, about: About.Head }, -1, 4);
         return nothing();
     }
 
@@ -393,13 +393,13 @@ class Builtins {
         for (let i, p in parts) { lists.push(listOf(p, parts.slice(i + 1).all(x => isSimple(x)))); }
         var total = NONE;
         for (let list in lists) {
-            let length = r.load(Spot { base: list, offset: LIST_LENGTH });
+            let length = r.load(w.headOf(list, LIST_LENGTH));
             total = if (total == NONE) length else r.apply(Step.Add, total, length);
         }
         let all = call(v.type, "newList", [w.typeBlock(v.type), total, r.number(size)]);
-        let to = r.copyOf(r.load(Spot { base: all.r, offset: LIST_DATA }));
+        let to = r.copyOf(r.load(w.headOf(all.r, LIST_DATA)));
         for (let list in lists) { r.copy(to, w.engine("copyItems", [to, list, r.number(size)])); }
-        retainItems(element, all.r, r.number(0), r.load(Spot { base: all.r, offset: LIST_LENGTH }));
+        retainItems(element, all.r, r.number(0), r.load(w.headOf(all.r, LIST_LENGTH)));
         return all;
     }
 
@@ -420,7 +420,7 @@ class Builtins {
         r.place(stop);
     }
 
-    private method(Spot) itemAt(list: int, i: int, size: int) { return w.elementAt(w.r.load(Spot { base: list, offset: LIST_DATA }), i, size); }
+    private method(Spot) itemAt(list: int, i: int, size: int) { return w.elementAt(w.r.load(w.headOf(list, LIST_DATA)), i, size, if (w.isLent(list)) About.Any else About.Item); }
 
     // 1..5, donnée à pushAll : un tableau de ses valeurs.
     private method(Got) writeSteps(v: Value, args: Value[]) {
@@ -443,27 +443,29 @@ class Builtins {
         r.storeNumber(view.plus(LIST_LENGTH), w.sizeOfRow(type)!, 8);
         r.storeNumber(view.plus(LIST_ROOM), w.sizeOfRow(type)!, 8);
         r.store(view.plus(LIST_DATA), r.address(at));
-        return r.address(view);
+        let list = r.address(view);
+        w.lend(list);
+        return list;
     }
 
     private method append(list: int, type: Type, got: Got) {
         let r = w.r;
         let size = w.sizeOf(type);
-        let length = r.load(Spot { base: list, offset: LIST_LENGTH });
+        let length = r.load(w.headOf(list, LIST_LENGTH));
         let full = r.label();
         let ready = r.label();
-        r.branch(Test.Equal, length, r.load(Spot { base: list, offset: LIST_ROOM }), full);
+        r.branch(Test.Equal, length, r.load(w.headOf(list, LIST_ROOM)), full);
         r.away(full, () => {
             w.run("growList", [list, r.number(size)]);
             r.jump(ready);
         });
         r.place(ready);
         w.storeTo(itemAt(list, length, size), got, type);
-        r.addNumber(Spot { base: list, offset: LIST_LENGTH }, 1, 8);
+        r.addNumber(w.headOf(list, LIST_LENGTH), 1, 8);
     }
 
     private method checkNotEmpty(list: int, name: string, v: Value) {
-        w.panicIf(Test.Equal, w.r.load(Spot { base: list, offset: LIST_LENGTH }), w.r.number(0),
+        w.panicIf(Test.Equal, w.r.load(w.headOf(list, LIST_LENGTH)), w.r.number(0),
             () => w.run("panic", [w.literal("« ${name} » sur un tableau vide"), w.where(v.span)]));
     }
 
@@ -481,14 +483,14 @@ class Builtins {
                 let step = r.number(w.sizeOf(inner));
                 let all = if (row != null) call(v.type, "flattenRows", [w.typeBlock(v.type), list, r.number(row), step])
                     else call(v.type, "flattenLists", [w.typeBlock(v.type), list, step]);
-                retainItems(inner, all.r, r.number(0), r.load(Spot { base: all.r, offset: LIST_LENGTH }));
+                retainItems(inner, all.r, r.number(0), r.load(w.headOf(all.r, LIST_LENGTH)));
                 return all;
             }
             "pushAll", "insertAll" => {
                 let list = value(receiver, args.all(a => isSimple(a)));
                 let given = if (args.length > 1) value(args[0], isSimple(args[1])) else NONE;
                 let other = listOf(args.last(), true);
-                let at = if (given != NONE) given else r.load(Spot { base: list, offset: LIST_LENGTH });
+                let at = if (given != NONE) given else r.load(w.headOf(list, LIST_LENGTH));
                 let count = w.engine("insertItems", [list, at, other, size, where()]);
                 if (hasRefs(element)) { retainItems(element, list, at, r.apply(Step.Add, at, count)); }
                 return nothing();
@@ -527,14 +529,14 @@ class Builtins {
             "pop" => {      // la référence du tableau passe à l'appelant
                 let list = value(receiver, true);
                 checkNotEmpty(list, name, v);
-                r.addNumber(Spot { base: list, offset: LIST_LENGTH }, -1, 8);
-                let at = itemAt(list, r.load(Spot { base: list, offset: LIST_LENGTH }), w.sizeOf(element));
+                r.addNumber(w.headOf(list, LIST_LENGTH), -1, 8);
+                let at = itemAt(list, r.load(w.headOf(list, LIST_LENGTH)), w.sizeOf(element));
                 return w.own(v.type, take(at, element));
             }
             "last", "pick" => {
                 let list = listOf(receiver, true);
                 checkNotEmpty(list, name, v);
-                let length = r.load(Spot { base: list, offset: LIST_LENGTH });
+                let length = r.load(w.headOf(list, LIST_LENGTH));
                 let last = r.applyNumber(Step.Subtract, length, 1);
                 let i = if (name == "last") last else w.engine("randomTo", [last]);
                 let got = take(itemAt(list, i, w.sizeOf(element)), element);
@@ -545,7 +547,7 @@ class Builtins {
             "min", "max" => return writeExtreme(v, listOf(receiver, true), element, name == "max");
             "copy" => {
                 let copy = call(v.type, "copyList", [w.typeBlock(v.type), listOf(receiver, true), size]);
-                retainItems(element, copy.r, r.number(0), r.load(Spot { base: copy.r, offset: LIST_LENGTH }));
+                retainItems(element, copy.r, r.number(0), r.load(w.headOf(copy.r, LIST_LENGTH)));
                 return copy;
             }
             else => return writeEach(v, receiver, name, args[0]);
@@ -566,7 +568,7 @@ class Builtins {
         r.depth++;
         let top = r.label();
         r.place(top);
-        r.branch(Test.GreaterEqual, i, r.load(Spot { base: list, offset: LIST_LENGTH }), end);
+        r.branch(Test.GreaterEqual, i, r.load(w.headOf(list, LIST_LENGTH)), end);
         r.inside(() => body(i, end));
         r.applyTo(i, Step.Add, i, r.number(1));
         r.jump(top);
@@ -591,8 +593,8 @@ class Builtins {
         let to = w.room(v.type);
         w.set(to, w.nothing(v.type), v.type);
         let none = r.label();
-        r.branchNumber(Test.Equal, r.load(Spot { base: list, offset: LIST_LENGTH }), 0, none);
-        let best = r.copyOf(r.load(Spot { base: r.load(Spot { base: list, offset: LIST_DATA }) }, size, isReal(element)));
+        r.branchNumber(Test.Equal, r.load(w.headOf(list, LIST_LENGTH)), 0, none);
+        let best = r.copyOf(r.load(Spot { base: r.load(w.headOf(list, LIST_DATA)) }, size, isReal(element)));
         eachItem(list, 1, (i, end) => {
             let x = r.load(itemAt(list, i, size), size, isReal(element));
             if (isReal(element)) { r.copy(best, extremeReal(best, x, size, isMax)); return; }
@@ -624,9 +626,9 @@ class Builtins {
             w.run("closeList", [list, i, r.number(size)]);
             return w.own(v.type, got);
         }
-        let end = if (args.length > 1) value(args[1], false) else r.load(Spot { base: list, offset: LIST_LENGTH });
+        let end = if (args.length > 1) value(args[1], false) else r.load(w.headOf(list, LIST_LENGTH));
         let part = call(v.type, "sliceList", [w.typeBlock(v.type), list, i, end, r.number(size), w.where(v.span)]);
-        retainItems(element, part.r, r.number(0), r.load(Spot { base: part.r, offset: LIST_LENGTH }));
+        retainItems(element, part.r, r.number(0), r.load(w.headOf(part.r, LIST_LENGTH)));
         return part;
     }
 
@@ -683,7 +685,7 @@ class Builtins {
         let isList = (name == "map" || name == "filter") && !isMapped;
         var result = Got { };
         if (isList) {
-            let count = if (name == "map") r.load(Spot { base: list, offset: LIST_LENGTH }) else r.number(0);
+            let count = if (name == "map") r.load(w.headOf(list, LIST_LENGTH)) else r.number(0);
             result = call(v.type, "newRoomyList", [w.typeBlock(v.type), count, r.number(w.sizeOf(elementOf(v.type)))]);
         } else {
             result = w.room(v.type);
@@ -742,7 +744,7 @@ class Builtins {
         let element = elementOf(from);
         let body = lambda.value!;
         writeBound(lambda);
-        let count = r.copyOf(r.load(Spot { base: list, offset: LIST_LENGTH }));
+        let count = r.copyOf(r.load(w.headOf(list, LIST_LENGTH)));
         let ranks = w.engine("newRanks", [count]);
         let done = r.copyOf(r.number(0));
         let guard = w.guard(() => w.run("dropRanks", [ranks, count, done, flag(hasRefs(body.type))]));
@@ -793,7 +795,7 @@ class Builtins {
         r.depth++;
         let top = r.label();
         r.place(top);
-        r.branch(Test.GreaterEqual, i, r.load(Spot { base: text, offset: TEXT_LENGTH }), end);
+        r.branch(Test.GreaterEqual, i, r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head }), end);
         let c = w.engine("readChar", [r.address(Spot { base: text, index: i, offset: TEXT_DATA })]);
         r.applyTo(i, Step.Add, i, w.engine("charSize", [r.load(Spot { base: text, index: i, offset: TEXT_DATA }, 1)]));
         r.inside(() => {
@@ -820,6 +822,7 @@ class Builtins {
     method(Got) writeMachine(v: Value, target: MethodSymbol, args: Value[]) {
         let r = w.r;
         let name = target.name();
+        if (name == "peekFresh") { return Got { r: r.load(spotOf(args[0]) with { about: About.Fresh }, 4) }; }
         if (name.startsWith("peek")) {
             let size = if (name == "peek") 8 else name.substring(4).toInt()!;
             return Got { r: r.load(spotOf(args[0]), size) };

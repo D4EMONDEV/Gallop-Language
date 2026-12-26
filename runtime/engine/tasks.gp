@@ -201,7 +201,7 @@ private method checkStuck() {
 }
 
 // Un destructeur va au bout de son travail, même si l'on arrête sa tâche.
-private method(bool) isStopped() { return Engine.task != 0 && Engine.destructors == 0 && peek4(Engine.task + IS_CANCELLED) != 0; }
+private method(bool) isStopped() { return Engine.task != 0 && Engine.destructors == 0 && peekFresh(Engine.task + IS_CANCELLED) != 0; }
 
 private method leaveQueue(w: int) {
     let before = peek(w + BEFORE); let after = peek(w + AFTER); let queue = peek(w + QUEUE);
