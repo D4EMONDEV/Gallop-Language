@@ -1,12 +1,16 @@
-# Décisions d'implémentation
+# Référence de Gallop
 
-La [spécification 0.1](specification-0.1.md) laisse volontairement des points ouverts. Ce
-document décrit comment le compilateur les tranche. Pour apprendre le langage, mieux vaut commencer par [le guide](guide.md) ; pour retrouver une méthode,
-par [la bibliothèque standard](library.md).
+Cette page décrit tout ce que fait Gallop aujourd'hui, partie par partie : c'est elle qui fait foi. Pour apprendre le langage, mieux vaut commencer par [le guide](guide.md) ; pour
+retrouver une méthode, par [la bibliothèque standard](library.md).
 
-## Validé
+La [spécification 0.1](specification-0.1.md), le texte de départ, laissait volontairement des points ouverts : voici [comment ils ont été
+tranchés](#depuis-la-spécification).
 
-Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
+Les exemples de cette page sont compilés à chaque vérification de Gallop, et une ligne marquée `// erreur : ...` doit être refusée avec ce message.
+
+## En un coup d'œil
+
+Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 27 décembre 2026. Le détail est dans les chapitres qui suivent.
 
 | Sujet | Décision |
 |---|---|
@@ -223,6 +227,81 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 
 Tout le reste est **provisoire** : ce que fait le compilateur aujourd'hui, pas une règle
 définitive du langage.
+
+## L'écriture
+
+```gallop
+// Un commentaire va jusqu'à la fin de la ligne.
+/* Celui-ci peut en occuper plusieurs. */
+let million = 1_000_000;            // les « _ » ne servent qu'à lire
+let rouge = 0xFF0000;               // en base 16 ; 0b1010 est en base 2
+let masse = 1.5e-3;                 // un double : 0.0015
+let lettre = 'é';                   // un char
+let texte = "à la ligne\n${million} \u{1F40E}";
+let nombres = [
+    1,
+    2,                              // la dernière virgule est permise dans toute liste
+];
+```
+
+- Un programme est un texte en UTF-8. Espaces et retours à la ligne n'y comptent pas, sauf à l'intérieur d'un texte. Une instruction finit par `;`, un bloc s'ouvre par `{` et se
+  ferme par `}`.
+- Un nom est fait de lettres, accents compris, de chiffres et de `_`, sans commencer par un chiffre. Les majuscules comptent : `age` et `Age` sont deux noms.
+- L'ordre des déclarations ne compte pas : une méthode peut en appeler une autre, écrite plus bas. Une méthode ne se déclare pas dans une autre ; pour cela, il y a les
+  [fonctions](#fonctions).
+- Un nombre à virgule a un chiffre de chaque côté du point : `0.5`, et non `.5` ni `5.`. Un 0 devant un entier ne change rien : `010` vaut 10.
+- Dans un texte ou un `char`, `\n` va à la ligne, `\t` est une tabulation, `\r` un retour au début de la ligne, `\0` le caractère numéro 0, et `\u{1F40E}` celui qui a ce numéro
+  Unicode. `\\`, `\"`, `\'` et `\$` donnent le signe lui-même. Tout autre `\` est refusé.
+- `${...}` contient n'importe quel calcul, même un autre texte entre guillemets. Un long texte s'écrit [entre `"""`](#texte-sur-plusieurs-lignes).
+- Un commentaire `/* ... */` n'en contient pas un autre : le premier `*/` le termine.
+
+### Les mots réservés
+
+Ces mots ne peuvent pas servir de nom :
+
+`abstract` `bool` `break` `catch` `char` `class` `constructor` `continue` `destructor` `double` `else` `enum` `exception` `extends` `false` `finally` `float` `for` `if` `implements`
+`import` `in` `int` `interface` `let` `match` `method` `null` `override` `private` `protected` `public` `return` `static` `string` `struct` `super` `this` `throw` `true` `try` `var`
+`void` `weak` `while`
+
+D'autres n'ont un sens qu'à une place précise, et restent des noms ordinaires partout ailleurs : `as`, `by`, `check`, `extern`, `give`, `is`, `link`, `or`, `test` et `with`.
+
+### Les noms déjà pris
+
+Les méthodes et les types que Gallop fournit ont des noms ordinaires. Trois règles disent quand un programme peut les donner à autre chose :
+
+- **`println`, `printf`, `eprintln`, `eprintf`, `readLine` et `random`** ne se redéfinissent pas, même dans un type.
+- **Ceux des fichiers, du système et du temps** ne vont ni à une méthode écrite en dehors d'un type, ni à une constante. Dans un type, ils conviennent : `porte.open()`, `chat.sleep()`. Ce
+  sont `readFile`, `readLines`, `readBytes`, `readInput`, `writeFile`, `writeBytes`, `appendFile`, `appendBytes`, `fileExists`, `fileSize`, `deleteFile`, `moveFile`, `copyFile`, `replaceFile`,
+  `makeExecutable`, `fullPath`, `inside`, `listFolder`, `listAllFiles`, `folderExists`, `createFolder`, `createTempFolder`, `deleteFolder`, `deleteWholeFolder`, `copyFolder`, `moveFolder`,
+  `moveToTrash`, `getEnv`, `runProgram`, `open`, `exit`, `sleep`, `clock`, `now` et `seedRandom`.
+- **Tous les autres sont libres** : les [fonctions de calcul](#calcul), `PI`, `date`, `fileDate`, `setFileDate`, `isTerminal`, `isExecutable`, `isLink`, et les méthodes et les types du réseau, du JSON,
+  des fenêtres, des sons et des tâches. Un programme qui donne l'un de ces noms à une méthode, une constante ou un type se sert alors du sien.
+
+Une variable, un paramètre ou un champ peut porter tous ces noms, même `println`.
+
+### L'ordre des calculs
+
+Du premier calculé au dernier. Les parenthèses passent avant tout, et à égalité on va de gauche à droite.
+
+| Écriture | Ce que c'est |
+|---|---|
+| `a.b` `a?.b` `a[i]` `f(x)` `a!` `a with { ... }` | ce qui suit une valeur |
+| `!a` `-a` `~a` | ce qui la précède |
+| `*` `/` `%` | multiplier, diviser, reste |
+| `+` `-` | ajouter, retirer |
+| `<<` `>>` `>>>` | [décaler des bits](#calcul-sur-les-bits) |
+| `&`, puis `^`, puis `\|` | combiner des bits |
+| `a..b` `a..<b` | une [suite](#garder-une-suite) |
+| `??` | [remplacer un `null`](#se-passer-du-test) |
+| `<` `<=` `>` `>=` | comparer |
+| `==` `!=` `is` | être égal, [reconnaître un cas](#un-seul-cas) |
+| `&&` | et |
+| `\|\|` | ou |
+| `if (c) a else b` `x => ...` | prennent tout ce qui les suit |
+
+- Après `is` vient un motif, et non un calcul : `n is 1..MAX` convient, mais pas `n is 1..MAX + 1`.
+- `a ?? b..c` est refusé, car on pourrait s'y tromper : on écrit `(a ?? b)..c`.
+- `=`, `+=`, `++` et les autres ne sont pas des calculs, mais des instructions : ils ne donnent pas de valeur.
 
 ## Créer un objet
 
@@ -574,7 +653,7 @@ method(T?) premier<T>(t: T[]) { return if (t.length > 0) t[0] else null; }
 let p = Pile<int> { };                      // rien ne permet de deviner T
 let q: Pile<string> = Pile { };             // ici, si
 let r = Paire { a: 1, b: "x" };             // une Paire<int, string>
-println(premier([4, 5]));                   // 4
+println(premier([4, 5])!);                  // 4
 
 method(Resultat<int>) lis(s: string) {
     let n = s.toInt();
@@ -596,7 +675,7 @@ method(Resultat<int>) lis(s: string) {
 - Le corps est vérifié une première fois sans connaître `T`, ce qui trouve déjà un nom inconnu ; puis pour chaque type dont le
   programme se sert. `a > b` est donc permis dans `method(T) max2<T>(a: T, b: T)`, et refusé si on l'appelle avec deux textes :
 
-```
+```text
 erreur: « > » ne s'applique pas à « string » et « string »
  3 | method(T) max2<T>(a: T, b: T) { return if (a > b) a else b; }
    |                                            ^~~~~
@@ -686,7 +765,7 @@ method exemple() {
 - Sur une struct, elle peut modifier les champs, avec [les mêmes règles](#méthodes-de-struct) que les autres.
 - `toString` ne s'ajoute pas : `println` ne la trouverait pas.
 - Une méthode d'un type, ajoutée ou non, peut porter le nom d'une méthode du langage : `porte.open()`, `chat.sleep()`. Dans ce type, `open(chemin)` reste celle du langage si la
-  sienne n'attend pas le même nombre de valeurs. Restent réservés `println` et ses semblables, `readLine` et `random`.
+  sienne n'attend pas le même nombre de valeurs. Les autres [noms déjà pris](#les-noms-déjà-pris) sont dans la même liste.
 
 Exemples : [agenda.gp](../examples/agenda.gp) et [mots.gp](../examples/mots.gp).
 
@@ -768,6 +847,7 @@ method(string) podium(runners: Runner[]) {
 | `t.any(x => condition)`, `t.all(x => condition)` | `bool` ; sur un tableau vide, `false` et `true` |
 | `t.slice(debut, fin)` | une copie de `debut` inclus à `fin` exclu ; sans `fin`, jusqu'au bout |
 | `t.join(separateur)` | un `string[]` assemblé en un texte |
+| `t.parallelMap(x => valeur)` | comme `map`, [avec tous les processeurs](#tout-un-tableau-à-la-fois) |
 | `t.copy()` | une copie |
 
 - `x => ...` est une [fonction](#fonctions). Une fonction rangée dans une variable ou une méthode
@@ -779,12 +859,13 @@ method(string) podium(runners: Runner[]) {
   alors être un texte ou une date, qu'un `-` devant ne sait pas inverser : `notes.sortDownBy(n => n.date)`. Un réel qui n'est pas un nombre (`nan`) va toujours à la fin.
 - Le critère est calculé une seule fois par élément.
 - Les `string` se classent par code Unicode : les majuscules avant les minuscules, et les lettres
-  accentuées après `z`. Un classement alphabétique français reste à faire.
+  accentuées après `z`. Le classement d'un dictionnaire français reste à faire. `<` et `>` ne comparent pas deux textes.
 - `nan` est classé en dernier.
 - `indexOf`, `lastIndexOf` et `contains` [comparent comme `==`](#comparer) : le contenu des `string`, des struct et des tableaux, l'identité
   des objets. Pour des valeurs facultatives (`int?[]`), il faut `find` ou `any`.
 - `any`, `all` et `find` s'arrêtent dès que la réponse est connue.
 - Un critère de tri qui ajoute ou retire des éléments arrête le programme.
+- `slice` hors du tableau arrête le programme, comme un indice : il ne raccourcit pas la demande en silence. `substring` fait de même pour un texte.
 
 ### Réunir des tableaux
 
@@ -815,6 +896,7 @@ let toutes = [[12, 8], [17]].flatten();     // [12, 8, 17]
 
 ### Remplir un tableau
 
+<!-- avec: let noms = ["Zoé"]; -->
 ```gallop
 let zeros = [0; 16];            // int[], extensible comme un autre
 let vues = [false; noms.length];
@@ -882,8 +964,8 @@ method play(key: char) {
 
 - Un `let` écrit en dehors des méthodes, avec ou sans type. `var` y est refusé : ce qui change se range
   dans un type, avec [`static var`](#membres-static).
-- Une constante contient un nombre, un texte, un `char`, un `bool`, un cas d'enum sans données, ou un tableau de taille
-  fixe de ces valeurs.
+- Une constante contient un nombre, un texte, un `char`, un `bool`, un cas d'enum sans données, un tableau de taille
+  fixe de ces valeurs, ou une [suite](#garder-une-suite). Ni objet, ni struct, ni date.
 - Les valeurs d'un tableau constant sont comptées : `let MOIS = ["janvier", "février", "mars"];` est un `string[3]`, `[1.5, 2]` un `double[2]`,
   `[[1, 2], [3, 4]]` un `int[2][2]`. Partout ailleurs, `[1, 2]` reste un `int[]`, que l'on peut modifier ; `MOIS.copy()` en donne un. Écrire la taille,
   `let MOIS: string[12] = [...]`, reste possible, et la vérifie. Un tableau constant n'est jamais vide.
@@ -899,7 +981,7 @@ method play(key: char) {
 - Entre crochets, dans un type, on écrit un nombre ou un nom de constante (`ROWS`, `World.ROWS`), pas un calcul :
   `let SIZE = ROWS * 2;` puis `int[SIZE]`. Dans `[0; ROWS * 2]`, un calcul convient.
 - Comme motif, elle vaut sa valeur : si `QUIT` et `'q'` sont dans le même `match`, le second est refusé. Le nom d'un cas
-  d'enum passe avant celui d'une constante.
+  d'enum passe avant celui d'une constante. Une suite, elle, ne sert pas de motif : on écrit ses bornes, `MIN..MAX`, qui peuvent être des constantes.
 - Une variable, un paramètre ou un champ du même nom passe avant elle. Un type ou une méthode du même fichier ne peut pas
   porter son nom ; entre deux fichiers, la règle est celle de [tous les noms](#plusieurs-fichiers).
 - Rien n'oblige à l'écrire en majuscules.
@@ -943,7 +1025,7 @@ method mapDemo() {
 | `d.length`, `d.copy()`, `d.clear()` | comme pour un tableau |
 | `d.keys()`, `d.values()` | de nouveaux tableaux |
 
-- Une clé est de type `string`, `int`, `char`, `bool` ou enum sans données. Pas de décimaux : `0.1 + 0.2`
+- Une clé est de type `string`, `int`, `char`, `bool` ou enum sans données. Une [suite](#garder-une-suite) convient aussi. Pas de décimaux : `0.1 + 0.2`
   ne retrouverait pas `0.3`.
 - Une struct est aussi une clé si tous ses champs sont de ces types, ou d'autres struct qui conviennent : `int[Point]`.
   Pas de champ `T?`, enum avec données ou tableau de taille fixe. Deux clés égales au sens de `==` sont la même. Le
@@ -1000,9 +1082,10 @@ method askAge() {
 | `s.filter(c => condition)` | un texte, fait des caractères qui conviennent |
 | `s.split(x)` | `string[]` ; le séparateur ne peut pas être vide |
 | `s.replace(x, y)`, `s.replaceFirst(x, y)` | le texte avec `y` [à la place](#remplacer-du-texte) de `x`, partout ou la première fois |
+| `s.toUpper()`, `s.toLower()` | le texte en [majuscules ou en minuscules](#majuscules-et-minuscules) |
 | `s.trim()` | sans espaces, tabulations ni fins de ligne aux extrémités |
 | `s.alignLeft(n)`, `s.alignRight(n)`, `s.alignCenter(n)` | le texte [complété](#aligner-du-texte) par des espaces jusqu'à `n` caractères |
-| `s.toInt()`, `s.toDouble()` | `int?`, `double?` ; tout le texte doit être un nombre, sans espace |
+| `s.toInt()`, `s.toDouble()` | `int?`, `double?` ; tout le texte doit être un nombre, sans espace ni `_`, avec un point et non une virgule ; un signe et `1e3` conviennent |
 | `s.toInt(16)` | de même, en base 16, ou dans toute base de 2 à 36 : voir [Calcul sur les bits](#calcul-sur-les-bits) |
 | `s.toBytes()` | `int[]`, ses octets en UTF-8 : voir [Lire et écrire des octets](#lire-et-écrire-des-octets) |
 | `s.toDate()` | [`DateTime?`](#calculer-avec-des-dates) ; tout le texte doit être une date comme `2026-12-25` |
@@ -1168,7 +1251,7 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `makeExecutable(chemin)` | `bool` ; permet de lancer ce fichier comme un programme, à tous ceux qui peuvent le lire ; `false` pour un dossier |
 | `isExecutable(chemin)` | `bool` ; ce fichier peut-il se lancer comme un programme ? |
 | `isLink(chemin)` | `bool` ; ce chemin est-il un lien vers un autre, même si celui-ci n'existe plus ? |
-| `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp` ; il s'efface à la fin du programme |
+| `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp`, et sous Windows dans le dossier provisoire de l'utilisateur ; il s'efface à la fin du programme |
 | `inside(fichier)` | `string`, un chemin vers ce fichier, que le programme [emporte](#emporter-des-fichiers) dans son exécutable |
 
 - Un chemin relatif part du dossier où le programme est lancé, pas de celui où il se trouve.
@@ -1196,7 +1279,8 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 - `writeFile` sur un fichier qui existe commence par le vider : une panne à ce moment perd tout. Pour ce qui compte, écrire à côté, puis remplacer.
   L'ancien contenu ou le nouveau est alors toujours là, même si l'ordinateur s'éteint :
 
-  ```
+  <!-- avec: let texte = ""; -->
+  ```gallop
   let ok = writeFile("scores.neuf", texte) && replaceFile("scores.neuf", "scores.json");
   ```
 
@@ -1235,7 +1319,8 @@ method(int) main() {
 
 ### Emporter des fichiers
 
-```
+<!-- extrait -->
+```gallop
 let style = readFile(inside("style.css"))!;
 let logo = loadImage(inside("images/logo.png"));
 let niveau = readBytes(inside("niveaux/1.bin"))!;
@@ -1299,7 +1384,8 @@ Un octet est un `int` de 0 à 255, dans un tableau ordinaire : tout ce qui march
   le tableau reste ordinaire et prend 8 fois la taille du fichier. Le programme fait la même chose dans les deux cas.
 - `for (let o in readBytes(chemin)!)` lit un gros fichier [au fur et à mesure](#fichiers-et-arguments), comme avec `readLines`. Pour avancer soi-même par morceaux :
 
-  ```
+  <!-- avec: let chemin = ""; -->
+  ```gallop
   for (let place in 0..<(fileSize(chemin) ?? 0) by 65536) { let morceau = readBytes(chemin, place, 65536)!; }
   ```
 
@@ -1359,13 +1445,15 @@ method payer(compte: Compte, prix: int) {
   s'arrête.
 - Une erreur que rien n'attrape arrête le programme avec le code 101. `gallop test` la montre sous le nom du test, et passe au suivant :
 
-```
+```text
 erreur non attrapée à compte.gp:11 :
 SoldeInsuffisant { manque: 5 }
 ```
 
 - Pour une erreur attendue tout de suite par l'appelant, comme un texte qui n'est pas un nombre, renvoyer `null` reste plus simple :
-  c'est ce que font `toInt`, `readFile` et les autres méthodes intégrées. Aucune ne lance d'exception.
+  c'est ce que font `toInt`, `readFile` et les autres méthodes pour les textes, les fichiers et le système. Celles qui ont une raison à donner lancent une exception, dont `message` la dit :
+  [`NetworkError`](#réseau) pour le réseau, [`JsonError`](#json) pour le JSON, [`MediaError`](#ce-quil-faut-sur-lordinateur) pour les fenêtres, les images et les sons. Attendre une tâche que l'on
+  a [arrêtée](#arrêter-une-tâche) lance une `TaskCancelled`.
 - Le compilateur cherche d'où une erreur peut sortir, et le programme n'en cherche une qu'après ces appels-là. Un programme sans `throw`
   n'a rien à vérifier.
 - `exception`, `throw`, `try`, `catch` et `finally` ne peuvent plus servir de nom.
@@ -1383,7 +1471,8 @@ Il y a deux façons de se servir d'une bibliothèque écrite en C :
 
 La première convient à une bibliothèque que l'on trouve partout. Ce qui suit vaut pour les deux, sauf là où c'est dit.
 
-```
+<!-- extrait -->
+```gallop
 extern "zlib.h" link "z" {
     let Z_BEST_SPEED: int;
     method(string) zlibVersion();
@@ -1408,7 +1497,7 @@ méthode. `link "z"` ajoute la bibliothèque, comme `-lz` ; il en faut parfois p
 
 ### Nommer la bibliothèque
 
-```
+```gallop
 let Z_BEST_SPEED = 1;                  // la bibliothèque ne contient pas ses constantes
 
 extern "libz.so.1" {
@@ -1479,7 +1568,8 @@ bibliothèque ne contient que des noms. Si elle n'est pas installée sur l'ordin
 
 ### Objets
 
-```
+<!-- extrait -->
+```gallop
 extern "stdio.h" {
     class FILE;
     method(FILE?) fopen(chemin: string, mode: string);
@@ -1498,7 +1588,7 @@ de le rendre dans son `destructor`. Un tel objet se compare avec `==` (même adr
 
 Beaucoup de bibliothèques ne renvoient pas l'objet : elles le rangent dans une case qu'on leur donne. C'est un tableau d'un élément, vide au départ :
 
-```
+```gallop
 extern "libsqlite3.so.0" {
     class sqlite3;
     method(int32) sqlite3_open(chemin: string, vers: sqlite3?[]);
@@ -1518,7 +1608,8 @@ Le nom doit être celui d'un type C utilisable seul. Pour `struct tm`, un `typed
 
 ### Struct
 
-```
+<!-- extrait -->
+```gallop
 extern "SDL3/SDL.h" link "SDL3" {
     struct SDL_FRect { x: float; y: float; w: float; h: float; }
 }
@@ -1536,7 +1627,8 @@ de taille de tableau, ni dans une constante du programme : Gallop ne connaît pa
 
 ### Donner une fonction au C
 
-```
+<!-- extrait -->
+```gallop
 extern "pont.c" {
     method chaque(n: int, f: (int) => void);     // static void chaque(int n, void (*f)(int64_t)) { ... }
 }
@@ -1555,7 +1647,7 @@ method main() {
 
 ## Réseau
 
-```
+```gallop
 method main() {
     try {
         let r = httpGet("https://exemple.fr/meteo.txt");
@@ -1596,7 +1688,7 @@ Exemple : [page.gp](../examples/page.gp).
 
 ### Deux programmes qui se parlent
 
-```
+```gallop
 let serveur = listen(7000);             // chez Zoé
 let ami = serveur.accept();             // attend que quelqu'un se connecte
 println(ami.readLine() ?? "parti");
@@ -1625,7 +1717,7 @@ Exemple : [discussion.gp](../examples/discussion.gp).
 
 ### Un serveur web
 
-```
+```gallop
 serve(8080, r => Response { body: "Bonjour ${r.path}" });
 ```
 
@@ -1656,7 +1748,7 @@ Exemple : [livre.gp](../examples/livre.gp), un livre d'or.
 
 ### Messages UDP
 
-```
+```gallop
 let prise = openUdp(7000);              // openUdp() : sur un port libre, pour parler le premier
 let m = prise.receive();
 println("${m.host} dit : ${m.text}");
@@ -1673,7 +1765,7 @@ Pas de proxy, ni de nom de site accentué (il faut écrire sa forme `xn--...`), 
 
 ## JSON
 
-```
+```gallop
 struct Joueur { nom: string; age: int; ville: string?; }
 
 method main() {
@@ -1726,7 +1818,8 @@ qui déclare une méthode ou un type de ce nom garde le sien.
 
 ### Sans connaître sa forme
 
-```
+<!-- avec: let url = ""; -->
+```gallop
 let doc = parseJson(httpGet(url).body);
 println(doc["joueurs"][0]["nom"].text() ?? "inconnu");
 for (let j in doc["joueurs"].items()) { println(j["age"].toInt() ?? 0); }
@@ -1748,7 +1841,7 @@ Exemples : [scores.gp](../examples/scores.gp), qui garde des scores dans un fich
 
 ## Fenêtres et dessin
 
-```
+```gallop
 method main() {
     let w = Window("Balle", 800, 600);
     var x = 0.0;
@@ -1816,7 +1909,9 @@ Exemples : [briques.gp](../examples/briques.gp), un casse-briques, et [peinture.
 Un jeu se redessine 60 fois par seconde. Une application où rien ne bouge tout seul peut dormir entre deux gestes, et ne presque rien demander au
 processeur :
 
-```
+<!-- avec: method dessine(w: Window) { } -->
+<!-- avec: let w = Window("Essai", 400, 300); -->
+```gallop
 while (w.isOpen()) {
     dessine(w);
     w.show();
@@ -1828,7 +1923,9 @@ while (w.isOpen()) {
 
 ### Boutons et champs
 
-```
+<!-- avec: let w = Window("Essai", 400, 300); -->
+<!-- avec: var nom = ""; -->
+```gallop
 if (w.button(20, 20, "Valider")) { println("Bonjour ${nom}"); }
 nom = w.field(20, 60, 200, nom);
 ```
@@ -1852,7 +1949,10 @@ Ce que l'on tape remplace la sélection.
 
 ### Choisir un fichier
 
-```
+<!-- avec: let w = Window("Essai", 400, 300); -->
+<!-- avec: var dessin = loadImage("dessin.png"); -->
+<!-- avec: let feuille = Canvas(400, 300); -->
+```gallop
 if (w.button(20, 20, "Ouvrir") && let chemin = w.chooseFile(["png", "jpg"])) { dessin = loadImage(chemin); }
 if (w.button(120, 20, "Enregistrer") && let chemin = w.chooseNewFile("dessin.png")) { feuille.save(chemin); }
 ```
@@ -1871,7 +1971,9 @@ Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles, graph
 
 ### Images
 
-```
+<!-- avec: let w = Window("Essai", 400, 300); -->
+<!-- avec: let planche = loadImage("planche.png"); -->
+```gallop
 let chat = loadImage("chat.png");
 w.image(chat, 100, 50);                 // à sa taille
 w.image(chat, 100, 50, 64, 64);         // à cette taille
@@ -1887,7 +1989,7 @@ prend alors un demi-Mo de mémoire au lieu de cinquante. Une photo prise debout 
 
 ### Dessiner sans fenêtre
 
-```
+```gallop
 let c = Canvas(400, 300);               // transparent au départ
 c.circle(200, 150, 80, Color.Orange);
 c.save("dessin.png");
@@ -1924,7 +2026,8 @@ n'y a pas de 3D.
 
 ## Tâches
 
-```
+<!-- avec: method(int) compte(fichier: string) { return 0; } -->
+```gallop
 let t = start(() => compte("gros.txt"));    // se met au travail à côté
 println("Je continue pendant ce temps...");
 println("${t.wait()} mots");                // attend la réponse
@@ -1950,7 +2053,7 @@ si la fonction renvoie un `int`, et une `Task` si elle ne renvoie rien. Ces noms
 
 ### Une tâche travaille sur une copie
 
-```
+```gallop
 let noms = ["Zoé"];
 start(() => { noms.push("Léa"); println(noms); }).wait();   // ["Zoé", "Léa"]
 println(noms);                                              // ["Zoé"]
@@ -1962,7 +2065,7 @@ recopié, sauf si plusieurs parties du programme gardent la même `Task`.
 
 Changer une variable extérieure est refusé, puisque ce changement serait perdu :
 
-```
+```gallop
 var total = 0;
 start(() => { total++; });      // erreur : une tâche n'a qu'une copie de « total », et ce changement serait perdu
 ```
@@ -1977,7 +2080,7 @@ De même pour une struct, un tableau de taille fixe, un champ de `this` ou un ch
 
 ### Se parler : les canaux
 
-```
+```gallop
 let lignes = Channel<string>();
 start(() => {
     for (let l in readLines("gros.txt") ?? []) { lignes.send(l); }
@@ -2002,25 +2105,30 @@ message, pour indiquer où répondre.
 fini. Ça l'est quand le canal est vide, et qu'il est fermé ou que plus aucune autre tâche ne le connaît. Une tâche arrêtée en route, ou avant d'avoir commencé, n'a donc pas besoin de
 le fermer.
 
-```
+<!-- avec: let w = Window("Essai", 400, 300); -->
+<!-- avec: let photos = Channel<string>(); -->
+<!-- avec: let trouvees: string[] = []; -->
+```gallop
 while (w.isOpen()) {
     while (let p = photos.receive(0)) { trouvees.push(p); }
     w.clear(Color.White);
-    if (!photos.isDone()) { w.text(20, 20, "${trouvees.length} photos..."); }
+    if (!photos.isDone()) { w.text(20, 20, "${trouvees.length} photos...", 24, Color.Black); }
     w.show();
 }
 ```
 
 Si plus aucune tâche ne peut avancer, le programme s'arrête et dit pourquoi, au lieu d'attendre toujours :
 
-```
+```text
 erreur d'exécution à mots.gp:9 : le programme est bloqué : ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à
 envoyer, fermez le canal avec close()
 ```
 
 ### Tout un tableau à la fois
 
-```
+<!-- avec: method(int) reduis(p: string) { return p.length; } -->
+<!-- avec: let photos = ["a.jpg"]; -->
+```gallop
 let petites = photos.parallelMap(p => reduis(p));
 ```
 
@@ -2029,9 +2137,10 @@ sort, comme avec `map`. Chaque élément est recopié, et avec `seedRandom` les 
 
 ### Arrêter une tâche
 
-```
+<!-- avec: method surveille() { } -->
+```gallop
 let t = start(() => { while (!isCancelled()) { surveille(); sleep(1); } });
-...
+// plus tard
 t.cancel();
 ```
 
@@ -2208,8 +2317,7 @@ method draw(players: Player[]) {
   leur valeur est calculée avant le lancement.
 - Le générateur est xoshiro256++ : rapide et bien réparti, mais il ne convient ni aux mots de passe ni aux clés secrètes, car
   ses tirages permettent de deviner les suivants.
-- `random` et `seedRandom` ne peuvent pas servir de nom à une méthode ou à une constante, comme `println`. Une variable ou un
-  champ peut porter ce nom.
+- `random` et `seedRandom` sont des [noms déjà pris](#les-noms-déjà-pris).
 
 ## Temps
 
@@ -2241,8 +2349,7 @@ method compte() {
 - `DateTime` est une struct comme les autres : elle se copie, se compare avec `==` et peut servir de clé. Elle se crée aussi
   à la main, avec tous ses champs ; rien ne vérifie alors que cette date existe, ni que `weekday` correspond. Mieux vaut
   [`date(...)`](#calculer-avec-des-dates).
-- `sleep`, `clock` et `now` ne peuvent pas servir de nom à une méthode, même dans un type, ni à une constante. Une variable ou
-  un champ peut porter ce nom.
+- `sleep`, `clock` et `now` sont des [noms déjà pris](#les-noms-déjà-pris) : une méthode écrite en dehors d'un type et une constante ne peuvent pas les porter.
 - `DateTime` reste libre : si un programme donne ce nom à l'un de ses types, c'est le sien qui compte, et `now()` donne
   toujours celui du langage.
 
@@ -2294,6 +2401,7 @@ method main() {
 }
 ```
 
+<!-- fichier: outils/texte.gp -->
 ```gallop
 // outils/texte.gp
 method(string) encadre(texte: string) {
@@ -2313,8 +2421,8 @@ private method(string) trait(longueur: int) {
 - **Tous partent du dossier du fichier donné à gallop**, même ceux écrits dans un sous-dossier :
   `import outils.texte;` désigne le même fichier partout. Pour vérifier un programme, on donne donc à gallop
   son fichier principal. Dans un [projet](#projets-et-paquets), ils partent du dossier de `gallop.toml`.
-- `private` se place devant `let`, `method`, `class`, `struct`, `enum` ou `interface`. À l'intérieur d'un type, il a un
-  [autre effet](#membres-private).
+- `private` se place devant `let`, `method`, `class`, `struct`, `enum`, `interface` ou `exception`. Dans un bloc [`extern`](#appeler-du-c), il se place devant chaque nom à cacher. À
+  l'intérieur d'un type, il a un [autre effet](#membres-private).
 - Deux fichiers peuvent s'importer l'un l'autre. L'ordre des imports ne change rien.
 - Un nom déclaré dans deux fichiers visibles, dont le fichier courant, est refusé là où il est utilisé :
   aucun des deux ne l'emporte en silence. Il faut renommer, rendre l'un des deux `private`, ou [préciser](#deux-noms-identiques) : `texte.trait(3)`.
@@ -2345,6 +2453,7 @@ couleurs = { git = "https://github.com/zoe/couleurs", version = "1.2.0" }
 outils = { path = "../outils" }
 ```
 
+<!-- extrait -->
 ```gallop
 // main.gp
 import couleurs;            // couleurs.gp, dans le paquet couleurs
@@ -2387,6 +2496,7 @@ dont il se sert.
 Deux paquets peuvent déclarer le même nom, et l'on ne peut pas renommer ceux des autres. Le nom court suffit tant qu'il n'y a pas de doute ;
 sinon, on met devant celui de l'import, comme le dit le message :
 
+<!-- extrait -->
 ```gallop
 import cartes;
 import dessin;
@@ -2502,7 +2612,7 @@ test "accepte un côté négatif" {
   qui peut manquer. Son code de fin est 0 si tout réussit, 1 sinon, ou s'il n'y a aucun test.
 - `check` ne sert que dans un test, même au milieu d'une fonction `x => ...`. Une méthode qui aide plusieurs tests renvoie un `bool`, que
   l'on vérifie : `check(isSorted(t));`.
-- Les autres commandes vérifient aussi les tests : `gallop run` refuse un programme dont un test a une faute. Mais ils ne vont ni
+- Les autres commandes vérifient aussi les tests : `gallop run` refuse un programme dont un test a une faute. Mais ils ne vont pas
   dans l'exécutable.
 - `test` et `check` ne sont pas des mots réservés : un champ, une variable ou une méthode peut porter ces noms. Dans un fichier qui a sa
   propre méthode `check`, c'est elle qui est appelée.
@@ -2610,7 +2720,7 @@ method montre(f: Forme, a: Animal, note: int?) {
 ```
 
 `x is Cas` répond par vrai ou faux. Ce qui suit `is` est exactement un cas de `match` : un cas d'enum, une classe ou une interface, une valeur, une constante,
-`null` ou une suite, avec les mêmes messages quand il ne convient pas. Le mot vient de Kotlin et de C#.
+`null` ou une suite, avec les mêmes messages quand il ne convient pas.
 
 - Les noms donnés, comme `r`, sont connus dans la suite de la condition, après `&&`, et dans le premier bloc d'un `if` ou le corps d'un `while` ; ni dans le `else`, ni
   après. C'est la règle de [`let` dans une condition](#nommer-ce-que-lon-teste), et les deux se mélangent.
@@ -2723,9 +2833,12 @@ class Button {
 - `int` : 64 bits signés, le débordement reboucle. `float` : 32 bits. `double` : 64 bits.
 - Seules les conversions qui élargissent sont implicites : `int` → `float` → `double`.
   Les autres s'écrivent `int(x)`, `float(x)`, `double(x)`, `char(x)`, `string(x)`.
-- `int(x)` tronque vers zéro et sature aux bornes ; `nan` donne 0.
-- `7 / 2` vaut `3`. Une division entière par zéro arrête le programme avec sa position.
-- `+` concatène des `string` et des `char`, jamais un nombre : l'interpolation est là pour ça.
+- `int(x)` retire ce qui suit la virgule : `int(-3.9)` vaut `-3`. Un nombre trop grand donne le plus grand `int`, et `nan` donne 0. `int(c)` est le numéro d'un caractère, `char(n)` le contraire.
+- Un texte ne se convertit pas ainsi : [`texte.toInt()`](#texte-et-saisie) donne un `int?`.
+- `7 / 2` vaut `3`. Une division entière par zéro arrête le programme avec sa position ; entre deux réels, elle donne un infini ou `nan`.
+- `+` met bout à bout deux `string`, ou une `string` et un `char`, jamais un nombre : `"${n} €"` est là pour ça. Entre deux `char`, il est refusé. Entre deux tableaux, il en fait
+  [un nouveau](#réunir-des-tableaux).
+- `%` est le reste d'une division entre deux `int`, avec le signe du premier : `-7 % 3` vaut `-1`, et `-7 / 2` vaut `-3`.
 
 ### Comparer
 
@@ -2828,13 +2941,16 @@ method affiche() {
 - Les paramètres ne sont pas modifiables.
 - Une `struct` déclarée avec `let` est entièrement immuable. Un objet désigné par un `let`
   reste modifiable à travers ses champs `var`.
-- Un champ peut avoir une valeur par défaut : `var health: int = 100;`. Un champ `T?` vaut `null` par défaut.
+- Une variable peut porter le nom d'une autre dans un bloc plus petit : elle la cache jusqu'à la fin de ce bloc. Deux du même nom dans le même bloc sont refusées.
+- Une `var` ne se déclare que dans une méthode. En dehors, il y a les [constantes](#constantes) et les [`static var`](#membres-static).
+- Un champ écrit toujours son type, et peut avoir une valeur par défaut : `var health: int = 100;`. Un champ `T?` vaut `null` par défaut. Seule une constante `static let` peut se
+  passer de type.
 - Dans une classe, `health` et `this.health` désignent le même champ, sauf si une variable locale le masque.
 
 ## Contrôle
 
-- `if`, `else if`, `else`, `while`, `for (let x in ...)`, `for (init; condition; pas)`, `break`, `continue`. Accolades
-  obligatoires.
+- `if`, `else if`, `else`, `while`, `for (let x in ...)`, `for (init; condition; pas)`, `break` et `continue`, avec des accolades obligatoires ; puis [`match`](#enums-et-match) et
+  [`try`](#exceptions). `break` et `continue` agissent sur la boucle la plus proche.
 - `=`, `+=`, `++` et les autres sont des instructions, pas des expressions : `if (x = 5)` est refusé.
 - L'évaluation se fait toujours de gauche à droite, y compris pour les arguments.
 - `main` peut aussi être `method(int) main()` ; la valeur renvoyée est le code de sortie.
@@ -2890,7 +3006,7 @@ déjà les mots pour le dire, mais seulement dans un `for`. `askInt("Ligne : ", 
 
 - **Son type est `int..`**, ou `char..` pour `'a'..'z'`, comme `int[]` est un tableau et `int?` un nombre qui manque peut-être.
 - **Elle a** `length`, `contains(n)`, `last()` et `toArray()`. Comme un tableau, elle a aussi `r[i]`, `map`, `filter`, `find`, `any`, `all`, `sum`, `min`, `max`, `indexOf`,
-  `lastIndexOf`, `slice`, `pick` et `parallelMap`. `random(r)`, `t.pushAll(r)` et `t.insertAll(0, r)` la prennent aussi.
+  `lastIndexOf`, `slice`, `pick` et `parallelMap`. `random(r)`, `t.pushAll(r)` et `t.insertAll(0, r)` la prennent aussi. Pas `join`, ni ce qui changerait un tableau : `r.toArray()` en fait un.
 - **Elle ne change jamais**, et ne prend presque pas de place : `0..1000000000` ne range pas un milliard de nombres. `contains` ne les parcourt pas non plus. En revanche, `map`,
   `filter` et les autres méthodes d'un tableau en font un le temps du calcul.
 - **La parcourir va aussi vite** que d'écrire ses bornes dans le `for`.
@@ -3036,7 +3152,8 @@ method card(p: Player?, ages: int[string]) {
   Ce qui suit va jusqu'au bout de l'expression : `a ?? return b + 1` renvoie `b + 1`. `break` et `continue` ne se calculent pas : `(a ?? break) + 1`.
 - Quand il y a plus à faire que sortir, par exemple prévenir l'utilisateur, un bloc remplace cette seule instruction :
 
-  ```
+  <!-- extrait -->
+  ```gallop
   let ligne = readLine("Votre tir ? ") ?? { println("Au revoir."); return; };
   let place = ligne.toInt() ?? { println("Un nombre, s'il vous plaît."); continue; };
   let reglages = readFile(chemin) ?? { eprintln("${chemin} manque : réglages habituels."); give ""; };
@@ -3057,9 +3174,70 @@ method card(p: Player?, ages: int[string]) {
 - Dans `a?.f(x)`, `x` peut utiliser `a` sans le tester. Après, il faut de nouveau le tester.
 - La place de `??=` n'est cherchée qu'une fois : `t[suivant()] ??= 0` n'appelle `suivant` qu'une fois. Une variable remplie
   ainsi n'est plus `null` ensuite ; un champ, lui, doit encore être testé.
-- Sur une valeur qui n'est jamais `null`, ces trois écritures sont refusées, car inutiles, de même que `?? null`. Elles
-  restent permises sur une variable `T?` qu'un test a prouvée non `null`.
+- Sur une valeur qui n'est jamais `null`, `??`, `?.`, `??=` et `!` sont refusés, car inutiles, de même que `?? null`. Ils
+  restent permis sur une variable `T?` qu'un test a prouvée non `null`.
 - Une [constante](#constantes) ne peut pas les utiliser : elle n'est jamais `null`.
+
+## Quand deux écritures conviennent
+
+Gallop a parfois plusieurs façons de dire presque la même chose. Voici lesquelles, ce qui les sépare, et laquelle choisir quand on hésite.
+
+### Celles qui font la même chose
+
+| On écrit de préférence | On peut aussi écrire | Ce qui les sépare |
+|---|---|---|
+| `d[k] ?? 0` | `d.get(k, 0)` | `get` calcule toujours la valeur de remplacement, `??` seulement si la clé manque |
+| `method f()` | `public method f()` | rien : tout est visible, sauf ce que `private` ou `protected` précède |
+| `method f()` | `method(void) f()` | rien |
+| `nom` | `this.nom` | rien, sauf si une variable ou un paramètre s'appelle aussi `nom` : il faut alors `this.nom` |
+| `"${x}"` | `string(x)` | rien |
+| `t.sortDownBy(x => x.score)` | `t.sortBy(x => -x.score)` | la seconde n'accepte qu'un nombre ; la première aussi un texte ou une date |
+| `t.last()` | `t[t.length - 1]` | rien : les deux arrêtent le programme si `t` est vide |
+| `n is 0..9` | `n >= 0 && n <= 9` | rien ; si la suite est dans une variable, c'est `r.contains(n)` |
+| `for (let i in 0..<n)` | `for (var i = 0; i < n; i++)` | la première compte ses tours une fois pour toutes ; la seconde relit la condition à chaque tour, et `i` peut y changer |
+| `t.map(double2)` | `t.map(x => double2(x))` | rien, pour une méthode du programme ; une [fonction de calcul](#calcul) demande la seconde, `x => sqrt(x)` |
+| `s += "x"` | `s = s + "x"` | rien, pas même la vitesse |
+
+**La virgule ou le mot `or` ?** Les deux séparent plusieurs cas, chacun à sa place. Dans un `match`, c'est la virgule : `Nord, Sud => ...`. Après `is`, c'est `or` : `d is Nord or Sud`. La
+virgule y serait trompeuse, car `is` s'écrit au milieu d'un calcul : dans `f(d is Nord, x)`, elle sépare déjà ce que l'on donne à `f`. Écrire `if (d is Nord, Sud)`, ou `or` dans un
+`match`, est une erreur, et le message donne la bonne écriture.
+
+### Devant une valeur qui peut être null
+
+| Ce que l'on veut | On écrit |
+|---|---|
+| s'en servir seulement si elle est là | `if (let x = y) { ... }`, pour un champ, un appel ou une clé ; `if (x != null) { ... }`, pour une variable |
+| une valeur de remplacement | `y ?? 0` |
+| ne pas continuer sans elle | `let x = y ?? return;`, et de même `?? continue`, `?? break`, `?? throw ...` |
+| dire quelque chose d'abord | `let x = y ?? { println("Il manque y."); return; };` |
+| son champ, ou l'une de ses méthodes, si elle est là | `y?.nom` |
+| la remplir une fois pour toutes | `y ??= 0;` |
+| la comparer | `y == "oui"`, sans autre précaution |
+| elle ne peut pas manquer, et le programme a tort si c'est le cas | `y!`, qui l'arrête alors |
+
+Le détail est dans [Null](#null).
+
+### Celles qui se ressemblent
+
+| Entre | Il faut choisir |
+|---|---|
+| `struct` et `class` | une `struct` est une valeur, copiée chaque fois qu'on la donne : un point, une date. Une `class` est un objet, que l'on partage : un joueur, un compte |
+| `enum` et classe `abstract` | un `enum` si les cas sont connus une fois pour toutes, car `match` vérifie alors qu'aucun n'est oublié ; une classe si d'autres peuvent en ajouter |
+| [interface](#interfaces) et classe `abstract` | une classe peut implémenter plusieurs interfaces, mais n'a qu'une parente. Une interface n'a ni champ ni constructeur ; une classe `abstract` peut en avoir |
+| `null` et [exception](#exceptions) | `null` quand l'absence est une réponse normale, que l'appelant traite aussitôt ; une exception quand il y a une raison à donner, ou plusieurs méthodes à quitter |
+| `int[]` et `int[3]` | `int[]` grandit et se partage ; `int[3]` a toujours trois éléments, et se copie |
+| `1..5` et `[1, 2, 3, 4, 5]` | une [suite](#garder-une-suite) ne change jamais et ne prend pas de place ; un tableau se modifie |
+| `a.pushAll(b)`, `a + b` et `[a, b].flatten()` | la première change `a` ; les deux autres font un nouveau tableau, `flatten` avec autant de tableaux que l'on veut |
+| `let` en dehors des méthodes, `static let` et `static var` | les deux premiers ne changent jamais, et `static let` se range dans un type ; `static var` peut changer |
+| `readFile`, `readLines` et `readBytes` | tout le texte, ses lignes, ou les octets de ce qui n'est pas du texte |
+| `moveFile` et `replaceFile` | la première refuse d'écraser un fichier ; la seconde prend sa place |
+| `deleteFolder`, `deleteWholeFolder` et `moveToTrash` | un dossier vide ; un dossier et tout son contenu, pour toujours ; à la corbeille, d'où l'on peut le reprendre |
+| `fromJson` et `parseJson` | la première donne une valeur d'un type du programme ; la seconde sert quand on ne connaît pas la forme du texte |
+| `start` et `parallelMap` | un travail à côté du reste ; le même calcul sur tout un tableau |
+| `runProgram` et `open` | la première lance un programme précis et attend sa fin ; la seconde confie un fichier ou une adresse au programme habituel, sans attendre |
+| `sleep` et `w.waitForInput` | attendre un temps donné ; dans une fenêtre, attendre un geste de l'utilisateur |
+| `return` dans `main` et `exit` | la première finit le programme normalement, destructeurs compris ; `exit` l'arrête d'où l'on est, sans eux |
+| `extern "libz.so.1"` et `extern "zlib.h"` | voir le tableau d'[Appeler du C](#appeler-du-c) |
 
 ## Mémoire
 
@@ -3081,7 +3259,7 @@ method card(p: Player?, ages: int[string]) {
 
 Une classe peut dire ce qu'il faut faire quand un de ses objets disparaît :
 
-```text
+```gallop
 class Brouillon {
     let chemin: string;
 
@@ -3340,14 +3518,29 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
   `allure/` et `depart/`, que l'exécutable [emporte](#emporter-des-fichiers) ;
 - ouvrir l'aperçu dans le navigateur demandait une commande pour Linux et une autre pour Windows : c'est devenu `open(adresse)`.
 
+## Depuis la spécification
+
+La [spécification 0.1](specification-0.1.md), du 22 décembre 2026, est gardée telle qu'elle a été écrite. Tout ce qu'elle annonçait existe, et voici ce qu'est devenu chaque point
+qu'elle laissait ouvert :
+
+| Elle disait | Aujourd'hui |
+|---|---|
+| un compilateur écrit en C, puis en Gallop un jour | il est [écrit en Gallop](#un-compilateur-écrit-en-gallop) depuis le 23 décembre 2026, et [n'a plus besoin du C](#gallop-et-le-c) depuis le 26 |
+| typage statique, « avec inférence de types envisagée » | un type se devine pour une variable, une constante et une petite fonction ; il s'écrit pour un champ, un paramètre et ce que renvoie une méthode |
+| « la liste définitive des types numériques et leurs tailles reste à établir » | `int` a 64 bits, `float` 32 et `double` 64 ; `char` s'y ajoute : [Types et conversions](#types-et-conversions) |
+| « les constructeurs, destructeurs, règles de visibilité et mécanismes d'héritage restent à spécifier » | [constructeurs](#créer-un-objet), [destructeurs](#destructeurs), [`private`](#membres-private), [héritage](#héritage) |
+| « les règles exactes de copie, d'affectation et de passage en paramètres » des struct | une struct est copiée à chaque fois ; un paramètre [ne se modifie pas](#variables-champs-et-paramètres) |
+| « la gestion des références circulaires devra être prise en charge » | par `weak`, écrit dans le programme ; `gallop run --leak-check` montre les oublis : [Mémoire](#mémoire) |
+| le comportement en mémoire des chaînes et des collections | elles sont comptées comme les objets ; une chaîne ne change jamais, un tableau et un dictionnaire se partagent |
+| les mots-clés « prévus pour la conception future » | tous existent |
+
 ## Pas encore disponible
 
-Gallop pour autre chose que Linux et Windows sur x86-64, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
-fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
+Gallop pour autre chose que Linux et Windows sur x86-64, dessin par la carte graphique et 3D, son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
 
-Tous les mots-clés de la section 9 de la spécification existent désormais.
 
 ## Installer
 
@@ -3613,9 +3806,9 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   programme n'écrit pas apparaissent (« adaptation »). « avec références » signale un type qui contient des
   chaînes, des tableaux ou des objets, que le compilateur devra compter ; « sans suite », une instruction
   après laquelle rien ne s'exécute. C'est tout ce que la suite a besoin de savoir.
-- `make test` donne aussi au compilateur 5 700 textes et programmes tirés au hasard, corrects ou abîmés, d'un ou
+- `make test` donne aussi au compilateur des milliers de textes et de programmes tirés au hasard, corrects ou abîmés, d'un ou
   de plusieurs fichiers. Il ne doit jamais s'arrêter brusquement ni oublier un objet, et chaque programme correct doit
-  donner un exécutable. `tests/commandes.txt` montre ce que donnent 149 lignes de commande.
+  donner un exécutable. `tests/commandes.txt` montre ce que donnent plus de 150 lignes de commande.
 - `make test` met aussi le réseau à l'épreuve, avec `tests/reseau.py`, sans sortir de l'ordinateur : de faux sites, bien élevés ou non, avec ou sans
   https, puis un serveur écrit en Gallop face à des visiteurs qui envoient n'importe quoi ou s'arrêtent en route.
 - `make test` vérifie de même les fenêtres, avec `tests/fenetre.py`, sans écran ni haut-parleur : un petit fichier joue le rôle de l'utilisateur, et des
@@ -3628,7 +3821,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
 - `make test` compare aussi le JSON à celui de Python, avec `tests/hasard_json.py` : des types tirés au hasard, et des textes justes ou abîmés. Les valeurs lues,
   ou l'endroit de la première erreur, doivent être les mêmes.
 - `make test` parle enfin à `gallop lsp` comme un éditeur, avec `tests/editeur.py` : il doit montrer les mêmes erreurs que `gallop check`,
-  expliquer chacun des 100 000 noms du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
+  expliquer chaque nom du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
 - Une méthode intégrée de plus se décrit aussi dans [builtins.gp](../compiler/builtins.gp), pour le survol et la complétion. Un mot-clé
   de plus s'ajoute aux couleurs, dans `editors/vscode/syntaxes/` ; `make test` signale l'oubli.
 - `readFile` remplace par `�` un octet qui n'est pas de l'UTF-8. Le compilateur refuse donc aussi un vrai `�`
@@ -3643,12 +3836,12 @@ Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide
 programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
 - L'exécutable est un seul fichier, pour Linux et les processeurs x86-64 ; [une option](#pour-windows) en fait un pour Windows. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
-  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 2,5 ko.
+  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 9 Ko.
 - **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous macOS.
 - Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
   fenêtre, n'en demandent aucune.
-- Construire un petit programme prend quelques centièmes de seconde, et le compilateur entier, une demi-seconde.
+- Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 40 000 lignes, quelques secondes.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
 

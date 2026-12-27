@@ -89,6 +89,7 @@ test: self unit machine
 	$(SEED) run tests/run.gp ./gallop --debug
 	$(SEED) run tests/guide.gp ./gallop
 	$(SEED) run tests/guide.gp ./gallop docs/library.md
+	$(SEED) run tests/guide.gp ./gallop docs/decisions.md
 	./gallop run compiler/library_page.gp
 	python3 tests/compiler.py ./gallop --avant $(SEED)
 	python3 tests/editeur.py ./gallop

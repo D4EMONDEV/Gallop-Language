@@ -37,7 +37,7 @@ Sur un ordinateur sous Linux (x86-64), un seul fichier suffit :
 sh gallop-0.1.0-linux-x86_64.sh
 ```
 
-`make installer` le fabrique, dans `dist/`. Ce qu'il fait, et comment l'enlever, est dans [les décisions](docs/decisions.md#installer).
+`make installer` le fabrique, dans `dist/`. Ce qu'il fait, et comment l'enlever, est dans [la référence](docs/decisions.md#installer).
 
 ## Démarrer depuis les sources
 
@@ -157,7 +157,7 @@ Les fichiers `.gp` ont alors leurs couleurs, leurs erreurs soulignées pendant l
 définition, la complétion, les paramètres et les types affichés, et des boutons ▶ Lancer, Déboguer et ▶ Tester. Un clic dans la marge
 arrête le programme à une ligne : on [avance alors pas à pas](docs/decisions.md#déboguer), en voyant les variables. F2 renomme un nom dans tout le
 projet, Maj+F12 trouve ses utilisations et Ctrl+T cherche partout. Si VS Code était ouvert, relancez-le ou choisissez « Developer: Reload Window ». Le
-détail, et ce qu'il faut pour un autre éditeur, est dans [les décisions](docs/decisions.md#dans-un-éditeur).
+détail, et ce qu'il faut pour un autre éditeur, est dans [la référence](docs/decisions.md#dans-un-éditeur).
 
 ## Organisation
 
@@ -191,7 +191,7 @@ make windows
 
 `make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop, et `make machine` ceux du
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
-le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi.
+le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi, et chaque exemple de la [référence](docs/decisions.md) est compilé.
 `make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe` et son installateur.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
 [tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
@@ -202,8 +202,8 @@ Après un changement du langage, `make bootstrap` adopte la nouvelle version pou
 
 - [Apprendre Gallop](docs/guide.md) : un guide qui part de zéro, avec un aide-mémoire
 - [Bibliothèque standard](docs/library.md) : chaque méthode et chaque type que Gallop fournit, par sujet
-- [Spécification 0.1](docs/specification-0.1.md)
-- [Décisions d'implémentation](docs/decisions.md) : ce que la spécification laissait ouvert
+- [Référence](docs/decisions.md) : ce que fait chaque partie du langage, dans le détail, et [comment choisir](docs/decisions.md#quand-deux-écritures-conviennent) entre deux écritures
+- [Spécification 0.1](docs/specification-0.1.md) : le texte de départ, et [ce qu'il est devenu](docs/decisions.md#depuis-la-spécification)
 
 ## Licence
 

@@ -39,6 +39,11 @@ private class Peintre {
             if (c == '/' && suit("//")) {
                 while (i < texte.length && texte[i] != '\n') { i++; }
                 sortie += marque("note", texte.substring(debut, i));
+            } else if (c == '/' && suit("/*")) {
+                i += 2;
+                while (i < texte.length && !suit("*/")) { i++; }
+                i = min(i + 2, texte.length);
+                sortie += marque("note", texte.substring(debut, i));
             } else if (c is '"' or '\'') {
                 chaine(c);
                 sortie += marque("texte", texte.substring(debut, i));
@@ -102,6 +107,7 @@ test "colorie Gallop" {
     check(vu("gallop", "a.b(1..10, 2.5, null)") == "a.[appel|b]([nombre|1]..[nombre|10], [nombre|2.5], [nombre|null])");
     check(vu("gallop", "method(int) f(p: Point, MAX: int[])") == "[mot|method]([type|int]) [appel|f](p: [type|Point], MAX: [type|int][])");
     check(vu("gallop", "a < b && c") == "a &lt; b &amp;&amp; c");
+    check(vu("gallop", "a /* un\n// deux */ / 2 /* fin") == "a [note|/* un\n// deux */] / [nombre|2] [note|/* fin]");
 }
 
 test "suit les textes jusqu'au bout" {

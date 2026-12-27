@@ -27,7 +27,7 @@ enum Json {
         return match (this) { Int(value) => double(value); Double(value) => value; else => null; };
     }
 
-    // true ou false ; null si ce n'est ni l'un ni l'autre.
+    // Ce booléen, true ou false ; null si ce n'en est pas un.
     method(bool?) toBool() { return if (this is Bool(value)) value else null; }
 
     // Les éléments de ce tableau ; aucun si ce n'en est pas un.

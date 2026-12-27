@@ -1,5 +1,8 @@
 # GALLOP — Spécification du langage
 
+> Voici le texte de départ de Gallop, gardé tel qu'il a été écrit le 22 décembre 2026. Tout ce qu'il annonce existe aujourd'hui, et ce qu'il laisse ouvert est tranché : voir
+> [Depuis la spécification](decisions.md#depuis-la-spécification). Pour savoir ce que fait Gallop maintenant, c'est la [référence](decisions.md) qu'il faut lire.
+
 **Version :** 0.1  
 **Date :** 22 décembre 2026  
 **Extension des fichiers :** `.gp`  

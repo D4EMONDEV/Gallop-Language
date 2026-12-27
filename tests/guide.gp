@@ -10,8 +10,13 @@
 //   <!-- saisie: a|b -->     ce que l'on tape, ligne par ligne ; le guide le montre, comme un terminal, alors que le programme ne l'affiche pas
 //   <!-- refusé -->          le compilateur doit le refuser, avec les messages du bloc ```text
 //   <!-- à lire -->          il est seulement vérifié : une fenêtre, un tirage au hasard ou le réseau n'affiche jamais la même chose
+//   <!-- extrait -->         seule son écriture est vérifiée : il lui manque un paquet, ou un fichier C
+//   <!-- avec: ... -->       ce qu'il faut ajouter à cet exemple pour qu'il soit complet, sans le montrer ; une ligne par commentaire
 //
-// Il vérifie aussi que chaque lien du guide, du README, de l'accueil du site et des décisions mène quelque part. Il sert de même pour docs/library.md.
+// Dans un exemple, une ligne qui finit par « // erreur : ... » doit être refusée, avec ce message, et elle seule.
+//
+// Il vérifie aussi que chaque lien du guide, du README, de l'accueil du site et des décisions mène quelque part. Il sert de même pour docs/library.md, et
+// pour docs/decisions.md, où un exemple qui n'est pas suivi de ce qu'il affiche est seulement vérifié.
 //
 // usage : gallop run tests/guide.gp COMPILATEUR [--ecrire] [GUIDE]
 //
@@ -21,8 +26,10 @@ import launch;
 struct Block {
     kind: string;
     note: string;
+    hidden: string[];   // ce qui complète l'exemple, sans être montré
     body: string;
-    start: int;         // le rang de sa première ligne, commentaire compris
+    start: int;         // le rang de sa première ligne, commentaires compris
+    open: int;          // de celle qui l'ouvre
     end: int;           // et de celle qui le ferme
 
     // Ce que l'on tape au clavier.
@@ -30,7 +37,7 @@ struct Block {
     method(string?) file() { return if (note.startsWith("fichier: ")) note.replaceFirst("fichier: ", "") else null; }
     method(bool) isKnown() {
         return ["gallop", "text", "console", "bash", "json", "toml"].contains(kind)
-            && (["", "refusé", "à lire"].contains(note) || note.startsWith("saisie: ") || file() != null && !note.replaceFirst(": ", "").contains(" "));
+            && (["", "refusé", "à lire", "extrait"].contains(note) || note.startsWith("saisie: ") || file() != null && !note.replaceFirst(": ", "").contains(" "));
     }
 }
 
@@ -51,14 +58,23 @@ method(Block[]) blocksIn(lines: string[]) {
     let blocks: Block[] = [];
     var i = 0;
     while (i < lines.length) {
-        let kind = lines[i].replaceFirst("```", "");
-        let end = if (lines[i].startsWith("```") && kind != "") endOf(lines, i) else null;
+        let opening = lines[i].trim();          // en retrait, dans une liste
+        let margin = lines[i].indexOf("`") ?? 0;
+        let kind = opening.replaceFirst("```", "");
+        let end = if (opening.startsWith("```") && kind != "") endOf(lines, i) else null;
         if (end == null) { i++; continue; }
-        let before = if (i > 0) lines[i - 1] else "";
+        var from = i;
+        let hidden: string[] = [];
+        while (from > 0 && lines[from - 1].trim().startsWith("<!-- avec: ")) {
+            from--;
+            let line = lines[from].trim();
+            hidden.insert(0, line.substring(11, line.length - 4));
+        }
+        let before = if (from > 0) lines[from - 1].trim() else "";
         let hasNote = before.startsWith("<!-- ") && before.endsWith(" -->");
         blocks.push(Block {
             kind: kind, note: if (hasNote) before.substring(5, before.length - 4) else "",
-            body: lines.slice(i + 1, end).map(l => l + "\n").join(""), start: if (hasNote) i - 1 else i, end: end
+            hidden: hidden, body: lines.slice(i + 1, end).map(l => (if (l.length > margin) l.substring(margin) else l.trim()) + "\n").join(""), start: if (hasNote) from - 1 else from, open: i, end: end
         });
         i = end + 1;
     }
@@ -67,12 +83,32 @@ method(Block[]) blocksIn(lines: string[]) {
 
 // La ligne qui ferme le bloc ouvert ici.
 method(int?) endOf(lines: string[], open: int) {
-    for (let i in open + 1..<lines.length) { if (lines[i] == "```") { return i; } }
+    for (let i in open + 1..<lines.length) { if (lines[i].trim() == "```") { return i; } }
     return null;
 }
 
+// Un programme fait de cet exemple : ce qui se déclare reste dehors, et les instructions vont dans main().
+method(string) programOf(b: Block) {
+    let lines = b.hidden + b.body.split('\n');
+    if (lines.any(l => l.startsWith("method main(") || l.startsWith("method(int) main(") || l.startsWith("test \""))) { return lines.join("\n"); }
+    let outside: string[] = [];
+    let inside: string[] = [];
+    var isDeclaring = false;
+    for (let l in lines) {
+        let isConstant = l.startsWith("let ") && l.length > 5 && l[4] is 'A'..'Z' && l[5] is 'A'..'Z' or '_' or ' ';
+        let isFirst = !isDeclaring && (isConstant || DECLARATIONS.any(w => l.startsWith(w)));
+        if (isDeclaring || isFirst) { outside.push(l); } else { inside.push(l); }
+        let code = l.split("//")[0].trim();
+        if (isFirst) { isDeclaring = !code.endsWith("}") && !code.endsWith(";"); }
+        else if (isDeclaring && l.startsWith("}")) { isDeclaring = false; }
+    }
+    return outside.join("\n") + "\nmethod main() {\n" + inside.join("\n") + "\n}\n";
+}
+let DECLARATIONS = ["import ", "extern ", "class ", "abstract ", "struct ", "enum ", "interface ", "exception ", "method ", "method(", "private "];
+
 struct Guide {
     gallop: string;
+    isReference: bool;      // la référence : ce qu'affiche un exemple n'est pas toujours montré
 
     method(Outcome) run(folder: string, command: string[], typed: string?) {
         // Un test qui échoue ne range rien ; ailleurs, --leak-check s'en charge.
@@ -88,14 +124,13 @@ struct Guide {
         let problems: string[] = [];
         let changes: Change[] = [];
         var count = 0;
+        for (let b in blocks) { if (let file = b.file()) { place(folder, file, b.body); } }     // un exemple peut précéder les fichiers qu'il importe
         for (let i, b in blocks) {
             let problem = (what: string) => { problems.push("${lines[0]}, « ${b.body.trim().split('\n')[0]} » : ${what}"); };
             if (b.kind == "gallop" || b.kind == "console") { count++; }
             if (!b.isKnown()) { problem("bloc inconnu"); continue; }
             if (let file = b.file()) {
-                let path = "${folder}/${file}";
-                createFolder(path.substring(0, path.length - file.split('/').pop().length) + ".");
-                writeFile(path, b.body);
+                place(folder, file, b.body);
                 continue;
             }
             if (b.kind == "console") {
@@ -112,10 +147,17 @@ struct Guide {
                 if (next.kind == "text" && lines.slice(b.end + 1, next.start).join("").trim() == "") { shown = next; }
             }
             let name = "exemple${i}.gp";
-            let isWhole = b.body.split('\n').any(l => l.startsWith("method main(") || l.startsWith("method(int) main(") || l.startsWith("test \""));
-            writeFile("${folder}/${name}", if (isWhole) b.body else "method main() {\n${b.body}}\n");
+            let source = programOf(b);
+            writeFile("${folder}/${name}", source);
             var output = "";
-            if (b.note == "à lire") {
+            if (b.note == "extrait") {
+                let r = run(folder, [gallop, "tree", name], null);
+                if (r.code != 0) { problem(r.out); }
+                continue;
+            } else if (source.contains("// erreur : ")) {
+                for (let what in wrongRefusals(source, run(folder, [gallop, "check", name], null).out)) { problem(what); }
+                continue;
+            } else if (b.note == "à lire" || isReference && shown == null) {
                 output = run(folder, [gallop, "check", name], null).out;
                 if (output != "") { problem(output); }
                 continue;
@@ -142,11 +184,40 @@ struct Guide {
         var result = "";
         var next = 0;
         for (let c in changes) {
-            let opening = if (c.block.note == "") c.block.start else c.block.start + 1;
-            result += lines.slice(next, opening + 1).map(l => l + "\n").join("") + c.text;
+            result += lines.slice(next, c.block.open + 1).map(l => l + "\n").join("") + c.text;
             next = c.block.end;
         }
         return Chapter { text: result + lines.slice(next, lines.length).join("\n"), problems: problems, count: count };
+    }
+
+    method place(folder: string, file: string, body: string) {
+        let path = "${folder}/${file}";
+        createFolder(path.substring(0, path.length - file.split('/').last().length) + ".");
+        writeFile(path, body);
+    }
+
+    // Ce qui sépare les refus annoncés dans cet exemple de ceux du compilateur.
+    method(string[]) wrongRefusals(source: string, said: string) {
+        let lines = source.split('\n');
+        let found: string[][int] = [];
+        var message = "";
+        for (let l in said.split('\n')) {
+            if (l.startsWith("erreur: ")) { message = l.replaceFirst("erreur: ", ""); }
+            else if (l.trim().startsWith("--> ") && message != "") {
+                let row = l.split(':')[1].toInt()! - 1;
+                found[row] = (found[row] ?? []) + [message];
+                message = "";
+            }
+        }
+        let wrong: string[] = [];
+        for (let i, l in lines) {
+            let parts = l.split("// erreur : ");
+            let messages = found[i] ?? [];
+            if (parts.length > 1 && !messages.any(m => m.startsWith(parts[1].trim()))) {
+                wrong.push("« ${l.trim()} » : ${if (messages.length == 0) "cette ligne est acceptée" else "le message est\n" + messages.join("\n")}");
+            } else if (parts.length == 1 && messages.length > 0) { wrong.push("« ${l.trim()} » est refusée :\n${messages.join("\n")}"); }
+        }
+        return wrong;
     }
 
     // Le même texte, avec ce qu'affichent vraiment ses commandes.
@@ -171,7 +242,7 @@ method(string[]) withoutCode(text: string) {
     let kept: string[] = [];
     for (let i, line in lines) {
         if (i < next) { continue; }
-        if (line.startsWith("```") && let end = endOf(lines, i)) { next = end + 1; } else { kept.push(line); }
+        if (line.trim().startsWith("```") && let end = endOf(lines, i)) { next = end + 1; } else { kept.push(line); }
     }
     return kept;
 }
@@ -221,7 +292,7 @@ method(int) main(args: string[]) {
         return 2;
     }
     let path = if (words.length > 1) words[1] else "docs/guide.md";
-    let guide = Guide { gallop: fullPath(words[0]) ?? words[0] };
+    let guide = Guide { gallop: fullPath(words[0]) ?? words[0], isReference: path.endsWith("decisions.md") };
     let parts = readFile(path)!.split("\n## ");
     for (let i in 1..<parts.length) { parts[i] = "## " + parts[i]; }
 

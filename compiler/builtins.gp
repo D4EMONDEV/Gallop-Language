@@ -145,7 +145,7 @@ method(Builtin[]) builtins() {
             "Arrête aussitôt le programme avec ce code de fin, sans lancer les destructeurs ; 0 veut dire que tout va bien.",
             "exit(1);"),
         entry(Home.Global, "random", "method(élément) random(suite)",
-            "Un élément au hasard dans une suite, ou un nombre de 0 à 1 sans rien entre les parenthèses.",
+            "Un élément au hasard dans une suite. Sans rien entre les parenthèses, un nombre à virgule, de 0 compris à 1 non compris.",
             "let de = random(1..6);"),
         entry(Home.Global, "seedRandom", "method seedRandom(nombre: int)",
             "Les tirages qui suivent seront toujours les mêmes pour un même nombre.",

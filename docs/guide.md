@@ -3,7 +3,8 @@
 Ce guide part de zéro : il suffit de savoir ouvrir un terminal. Chaque chapitre se lit en quelques minutes et s'appuie sur les précédents. Si vous
 programmez déjà, commencez par [Si vous connaissez un autre langage](#si-vous-connaissez-un-autre-langage), puis parcourez les exemples.
 
-Tous les exemples fonctionnent : ils sont lancés à chaque vérification de Gallop, et affichent exactement ce que montre ce guide.
+Tous les exemples fonctionnent : à chaque vérification de Gallop, ils sont lancés, et ce qu'ils affichent est comparé à ce que montre ce guide. Seuls le jeu du chapitre 7 et la fenêtre
+du chapitre 19 ne sont pas lancés, mais seulement compilés.
 
 1. [Un premier programme](#1-un-premier-programme)
 2. [Donner un nom à une valeur](#2-donner-un-nom-à-une-valeur)
@@ -30,14 +31,21 @@ Tous les exemples fonctionnent : ils sont lancés à chaque vérification de Gal
 
 ## 1. Un premier programme
 
-Installez d'abord Gallop, avec le fichier `gallop-0.1.0-linux-x86_64.sh` :
+Installez d'abord Gallop. Sous Linux, avec `git` et `make`, cela prend moins d'une minute :
 
 ```bash
-sh gallop-0.1.0-linux-x86_64.sh
+git clone https://github.com/D4EMONDEV/Gallop-Language.git
+cd Gallop-Language
+make
+make install install-vscode
 ```
 
-Il n'a besoin d'aucun droit particulier, et dit ce qu'il fait. Depuis les sources de Gallop, `make install` fait de même. La commande `gallop` est alors disponible
-dans chaque nouveau terminal. Écrivez ceci dans un fichier `bonjour.gp` :
+La dernière ligne range la commande `gallop` dans `~/.local/bin`, et son extension dans VS Code ; sans VS Code, écrivez seulement `make install`. Si quelqu'un vous a donné un
+[installateur](decisions.md#installer), pour Linux ou [pour Windows](decisions.md#installer-sous-windows), ce seul fichier suffit : il n'a besoin d'aucun droit particulier, et dit ce qu'il
+fait.
+
+La commande `gallop` est alors disponible dans chaque nouveau terminal. S'il ne la trouve pas, fermez puis rouvrez votre session : certains systèmes ne regardent dans `~/.local/bin` qu'à
+cet instant. Écrivez ceci dans un fichier `bonjour.gp` :
 
 <!-- fichier: bonjour.gp -->
 ```gallop
@@ -56,7 +64,7 @@ Bonjour !
 - `method main() { ... }` est l'endroit où commence tout programme.
 - `println` affiche une ligne.
 - Une instruction se termine par `;`.
-- Ce qui suit `//` est un commentaire : Gallop l'ignore.
+- Ce qui suit `//` est un commentaire : Gallop l'ignore jusqu'à la fin de la ligne. Un long commentaire s'écrit entre `/*` et `*/`.
 
 Trois commandes suffisent pour commencer :
 
@@ -86,7 +94,7 @@ erreur: « ; » attendu à la fin de l'instruction
 1 erreur
 ```
 
-Si vous avez VS Code, il y a aussi ajouté les couleurs, ces erreurs soulignées pendant que l'on tape, et des boutons « Lancer » et « Déboguer ».
+Dans VS Code, l'extension de Gallop ajoute les couleurs, ces erreurs soulignées pendant que l'on tape, et des boutons « Lancer » et « Déboguer ».
 
 **Dans la suite, un exemple sans `method main()` montre seulement ce qu'elle contient.** Pour l'essayer, placez-le entre ses accolades.
 
@@ -527,6 +535,8 @@ Ce bloc doit s'en aller, ou donner une valeur avec `give` : `?? { println("Je di
 
 Dans une boucle, `?? continue` passe au suivant et `?? break` s'arrête là. `?? throw` lance une erreur, comme on le verra au [chapitre 14](#14-quand-quelque-chose-se-passe-mal).
 
+Cela fait plusieurs écritures, et chacune a son usage. Un tableau dit [laquelle choisir](decisions.md#devant-une-valeur-qui-peut-être-null) ; au début, `if (let ...)` et `??` suffisent.
+
 De quoi écrire un premier jeu :
 
 <!-- à lire -->
@@ -572,7 +582,7 @@ Luc : 9
 Max : 30
 ```
 
-Comme la clé peut manquer, `ages["Zoé"]` est un `int?`. Pour compter, `?? 0` donne une valeur de départ :
+Comme la clé peut manquer, `ages["Zoé"]` est un `int?`. `ages.get("Zoé", 0)` donne la même chose que `ages["Zoé"] ?? 0`. Pour compter, `?? 0` donne une valeur de départ :
 
 ```gallop
 let compte: int[string] = [];
@@ -1229,7 +1239,8 @@ La première commande fait `pommes`, pour un ordinateur sous Linux ; la seconde 
 Si le jeu se sert d'images ou de sons, `inside` les range dans ce même fichier. Le chemin part du dossier du programme `.gp`, et une image qui manque est signalée avant même de le
 construire :
 
-```
+<!-- extrait -->
+```gallop
 let panier = loadImage(inside("images/panier.png"));
 let regles = readFile(inside("regles.txt"))!;
 ```
@@ -1241,6 +1252,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 
 | Pour | À lire | Un exemple |
 |---|---|---|
+| choisir entre deux écritures qui se ressemblent | [Quand deux écritures conviennent](decisions.md#quand-deux-écritures-conviennent) | |
 | un type qui convient à plusieurs autres, comme `Pile<int>` | [Types génériques](decisions.md#types-génériques) | [historique.gp](../examples/historique.gp) |
 | ajouter une méthode à un type qui existe déjà | [Méthodes ajoutées](decisions.md#méthodes-ajoutées-à-un-type) | [agenda.gp](../examples/agenda.gp) |
 | les dates, l'heure et les pauses | [Temps](decisions.md#temps) | [calendrier.gp](../examples/calendrier.gp) |
@@ -1254,7 +1266,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
 | une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site) |
 
-Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque standard](library.md). Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [Les décisions](decisions.md) décrivent chaque
+Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque standard](library.md). Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [La référence](decisions.md) décrit chaque
 partie du langage dans le détail.
 
 ## Si vous connaissez un autre langage
@@ -1292,7 +1304,7 @@ L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque sta
 | une méthode | `method(int) f(x: int, nom: string) { return x; }` |
 | une fonction | `x => x * 2`, `(a: int, b: int) => a + b`, de type `(int, int) => int` |
 | un tableau | `[1, 2, 3]`, `let t: int[] = [];`, `t.push(4)`, `t.pushAll(u)`, `t + u`, `t.pop()`, `t.last()`, `t.length`, `[0; 100]` |
-| un dictionnaire | `["Zoé": 12]`, `let d: int[string] = [];`, `d["Zoé"] ?? 0`, `d.remove("Zoé")`, `d.setAll(autre)` |
+| un dictionnaire | `["Zoé": 12]`, `let d: int[string] = [];`, `d["Zoé"] ?? 0`, `(d[mot] ?? 0) += 1`, `d.remove("Zoé")`, `d.setAll(autre)` |
 | peut-être rien | `int?`, `if (let x = y) { }`, `y ?? 0`, `y ?? return`, `y ?? { ...; continue; }`, `y == 3`, `y?.nom.length`, `y?.nom = "a";`, `y!` |
 | un type | `struct P { x: int; }`, `class C { let nom: string; var n: int = 0; }` |
 | en créer un | `P { x: 1 }`, `C { nom: "Zoé" }`, ou `C("Zoé")` s'il a un `constructor` |

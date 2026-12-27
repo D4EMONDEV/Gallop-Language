@@ -373,7 +373,7 @@ class Window extends Canvas {
     // Une touche vient-elle d'être enfoncée ? Vrai pendant une seule image, même si on la garde enfoncée.
     method(bool) wasPressed(key: Key) { return gp_window_was_pressed(window, keyCode(key)); }
 
-    // Comme wasPressed, et encore vraie de temps en temps si la touche reste enfoncée : pour avancer dans une liste.
+    // Comme wasPressed, et encore vrai de temps en temps si la touche reste enfoncée : pour avancer dans une liste.
     method(bool) wasTyped(key: Key) { return wasPressed(key) || gp_window_was_pressed(window, keyCode(key) | REPEATED); }
 
     // Le bouton gauche de la souris est-il enfoncé ?

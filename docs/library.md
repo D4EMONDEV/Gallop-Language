@@ -138,7 +138,7 @@ POMME.....   1.2 €
   Les octets de ce texte en UTF-8, des nombres de 0 à 255.
 <!-- fin -->
 
-`texte[0]` est son premier caractère, `a + b` les met bout à bout, `a < b` les compare dans l'ordre de l'alphabet, et `"${x}"` y place une valeur. `string(x)` donne le texte de
+`texte[0]` est son premier caractère, `a + b` les met bout à bout, `a == b` les compare, et `"${x}"` y place une valeur. `<` ne s'applique pas à deux textes : pour les ranger, il y a `t.sort()`. `string(x)` donne le texte de
 n'importe quelle valeur.
 
 Un caractère, comme `'é'` ou `texte[0]` :
@@ -274,7 +274,8 @@ Une suite de nombres, comme 0..9 ou 100..0 by -10. Elle ne change pas.
   0..9, ou 100..0 by -10.
 <!-- fin -->
 
-Une suite a aussi `r[i]` et les méthodes d'un tableau qui ne le changent pas : `map`, `filter`, `find`, `any`, `all`, `sum`, `min`, `max`, `indexOf`, `slice`, `pick`. `'a'..'z'` est une suite de
+Une suite a aussi `r[i]` et les méthodes d'un tableau qui ne le changent pas : `map`, `filter`, `find`, `any`, `all`, `sum`, `min`, `max`, `indexOf`, `lastIndexOf`, `slice`,
+`pick` et `parallelMap`. `'a'..'z'` est une suite de
 caractères, de type `char..`, avec les mêmes méthodes. Pour en savoir plus : [Garder une suite](decisions.md#garder-une-suite).
 
 Pour tirer au hasard, voir [random](#random) ; pour les octets d'un fichier, [bytes](#bytes) ; pour calculer sur tous les processeurs à la fois, [tasks](#tasks).
@@ -286,7 +287,7 @@ Les dictionnaires : une valeur pour chaque clé, dans l'ordre où elles arrivent
 ```gallop
 let stock = ["pommes": 4, "poires": 2];
 stock["pommes"] = 5;
-stock["figues"] = stock.get("figues", 0) + 1;
+(stock["figues"] ?? 0) += 1;             // part de 0 la première fois
 for (let nom, nombre in stock) { println("${nom} : ${nombre}"); }
 println(stock["kiwis"] ?? 0);
 ```
@@ -319,7 +320,8 @@ figues : 1
   Une copie du dictionnaire.
 <!-- fin -->
 
-`d[clé]` donne la valeur, ou `null` si la clé manque ; `d[clé] = valeur;` l'ajoute ou la remplace. Pour en savoir plus : [Dictionnaires](decisions.md#dictionnaires).
+`d[clé]` donne la valeur, ou `null` si la clé manque ; `d[clé] = valeur;` l'ajoute ou la remplace. `d[clé] ?? 0` donne la même chose que `d.get(clé, 0)`, et `(d[clé] ?? 0) += 1`
+compte. Pour en savoir plus : [Dictionnaires](decisions.md#dictionnaires).
 
 ## math
 
@@ -379,7 +381,7 @@ ff
   3.141592653589793.
 <!-- fin -->
 
-`7 / 2` vaut 3, `7 % 2` le reste, 1, et `7 / 2.0` vaut 3.5. `int(2.7)` coupe après la virgule, `double(3)` fait l'inverse. Pour en savoir plus :
+`7 / 2` vaut 3, `7 % 2` le reste, 1, et `7 / 2.0` vaut 3.5. `int(2.7)` retire ce qui suit la virgule et donne 2 ; `double(3)` donne 3.0. Pour en savoir plus :
 [Calcul](decisions.md#calcul).
 
 Aligner un nombre, ou regarder ses [bits](decisions.md#calcul-sur-les-bits) :
@@ -422,7 +424,7 @@ true
 
 <!-- méthodes: random seedRandom -->
 - `random(suite)` → `élément`  
-  Un élément au hasard dans une suite, ou un nombre de 0 à 1 sans rien entre les parenthèses.
+  Un élément au hasard dans une suite. Sans rien entre les parenthèses, un nombre à virgule, de 0 compris à 1 non compris.
 - `seedRandom(nombre: int)`  
   Les tirages qui suivent seront toujours les mêmes pour un même nombre.
 <!-- fin -->
@@ -694,7 +696,7 @@ Ses cas : `Null`, `Bool(value: bool)`, `Int(value: int)`, `Double(value: double)
 - `toDouble()` → `double?`  
   Ce nombre, entier ou non ; null si ce n'en est pas un.
 - `toBool()` → `bool?`  
-  True ou false ; null si ce n'est ni l'un ni l'autre.
+  Ce booléen, true ou false ; null si ce n'en est pas un.
 - `items()` → `Json[]`  
   Les éléments de ce tableau ; aucun si ce n'en est pas un.
 - `fields()` → `Json[string]`  
@@ -1056,7 +1058,7 @@ Une fenêtre où dessiner. L'utilisateur peut l'agrandir : le dessin s'agrandit 
 - `wasPressed(key: Key)` → `bool`  
   Une touche vient-elle d'être enfoncée ? Vrai pendant une seule image, même si on la garde enfoncée.
 - `wasTyped(key: Key)` → `bool`  
-  Comme wasPressed, et encore vraie de temps en temps si la touche reste enfoncée : pour avancer dans une liste.
+  Comme wasPressed, et encore vrai de temps en temps si la touche reste enfoncée : pour avancer dans une liste.
 - `isMouseDown()` → `bool`  
   Le bouton gauche de la souris est-il enfoncé ?
 - `isMouseDown(button: MouseButton)` → `bool`  
