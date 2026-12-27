@@ -6,5 +6,6 @@ class B { static let T = DateTime { year: 1 }; } //! une constante ne contient n
 let clock = 3; //! « clock » est une méthode intégrée et ne peut pas être redéfinie
 method now() {} //! « now » est une méthode intégrée et ne peut pas être redéfinie
 class Chat {
-    method sleep() {} //! « sleep » est une méthode intégrée et ne peut pas être redéfinie
+    method readLine() {} //! « readLine » est une méthode intégrée et ne peut pas être redéfinie
+    method sleep() {}
 }

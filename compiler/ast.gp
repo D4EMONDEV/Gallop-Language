@@ -65,7 +65,7 @@ enum ExprKind {
     If(condition: Expr, first: Expr, second: Expr),         // if (condition) a else b
     Lambda(params: Param[], body: Expr),                    // x => valeur
     LambdaBlock(params: Param[], body: Block),              // x => { ... }
-    Leave(exit: Stmt),                                      // return, throw, break ou continue, toujours à droite de « ?? »
+    Leave(exit: Stmt),                                      // return, throw, break, continue ou un bloc qui s'en va, toujours à droite de « ?? »
     Unary(op: Op, operand: Expr),
     Binary(op: Op, left: Expr, right: Expr),
     Unwrap(operand: Expr),                                  // x!
@@ -123,6 +123,7 @@ class Choice {
     let span: Span;
     let value: Expr;
     let isValue: bool;      // sinon, c'est une instruction
+    let isBlock: bool = false;  // x ?? { ... give 3; } : ce bloc, comme seul cas
     let arms: Arm[] = [];
 }
 

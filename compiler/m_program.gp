@@ -4,6 +4,7 @@
 // dont elle a besoin reçoit un numéro, puis son tour vient. Ce dont personne ne se sert n'est donc pas dans l'exécutable, qu'il vienne du
 // programme ou du moteur (runtime/engine/).
 import bridge;
+import carried;
 import declarations;
 import display;
 import m_copies;
@@ -76,6 +77,7 @@ class Generator {
     let guards: Type[][] = [];          // ce qu'attrape chaque « try »
     private let thrownTypes: Type[] = [];
     var map: DebugMap? = null;          // de même, pour « gallop debug » : voir debugger.gp
+    let carried: Carried[] = [];        // les fichiers à ajouter à la fin de l'exécutable, dans cet ordre
     private let writers: Writer[] = [];     // ceux qui écrivent la fonction en cours
     let files: SourceFile[];
     let layouts: Layouts = Layouts { };
@@ -778,6 +780,21 @@ class Generator {
         let made = make();
         known[key] = made;
         return made;
+    }
+
+    // Un fichier emporté par « inside » : son nom, où est son contenu, et sa taille.
+    method(int) carriedFile(path: string, name: string) {
+        return blockOf("fichier ${path}", () => {
+            let size = fileSize(path) ?? 0;             // effacé depuis qu'il a été vérifié : on le verra en l'ajoutant
+            let content = add(DataBlock { carried: Carried { path: path, size: size } });
+            carried.push(Carried { path: path, size: size });
+            let block = DataBlock { isFixed: true };
+            fill(block, 24, 0);
+            block.links.push(Link { at: 0, base: literal(name) });
+            block.links.push(Link { at: 8, base: content });
+            put(block, 16, size, 8);
+            return add(block);
+        });
     }
 
     // Un texte écrit dans le programme.

@@ -121,6 +121,7 @@ class Builtins {
                 }
                 return call(v.type, if (name == "now") "currentDate" else "checkedDate", given);
             }
+            "inside" => return call(v.type, "insidePath", [carried(args), w.where(v.span)]);
             "gp_give" => return w.writeOwned(args[0]);      // son nouveau propriétaire est le moteur
             "gp_take" => return w.own(v.type, w.write(args[0], false));
             "gp_read_json" => return JsonCode { w: w }.readAll(v, args[0]);
@@ -128,8 +129,13 @@ class Builtins {
             "gp_json_message" => return call(v.type, "jsonMessage", []);
             else => {}
         }
+        // Un fichier emporté se lit là où il est, dans l'exécutable.
+        let file = if (name == "readFile" || name == "readLines" || name == "readBytes") insideOf(args[0]) else null;
         let given: int[] = [];
-        for (let i, a in args) { given.push(value(a, i == args.length - 1 || isSimple(args[i + 1]))); }
+        for (let i, a in args) {
+            if (i == 0 && file != null) { given.push(carried(file)); continue; }
+            given.push(value(a, i == args.length - 1 || isSimple(args[i + 1])));
+        }
         match (name) {
             "exit", "readInput" => given.push(w.where(v.span));
             "readBytes" => {
@@ -145,16 +151,27 @@ class Builtins {
         }
         let helper = match (name) {
             "exit" => "exitNow"; "seedRandom" => "startRandom"; "sleep" => "waitFor"; "clock" => "seconds";
-            "readFile" => "fileText"; "readInput" => "takeInput"; "readLines" => "fileLines"; "listFolder" => "folderNames";
-            "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => "fileBytes"; "writeBytes", "appendBytes" => "saveBytes";
+            "readFile" => if (file != null) "insideText" else "fileText"; "readInput" => "takeInput"; "readLines" => if (file != null) "insideLines" else "fileLines"; "listFolder" => "folderNames";
+            "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => if (file != null) "insideBytes" else "fileBytes"; "writeBytes", "appendBytes" => "saveBytes";
             "folderExists" => "isFolder"; "createFolder" => "makeFolder"; "makeExecutable" => "allowRunning"; "moveFile" => "move";
             "copyFile" => "copy"; "replaceFile" => "replace"; "deleteFile" => "removeFile"; "deleteFolder" => "removeFolder";
             "deleteWholeFolder" => "removeWhole"; "copyFolder" => "copyWhole"; "moveFolder" => "moveWhole"; "listAllFiles" => "allFiles";
-            "moveToTrash" => "toTrash";
+            "moveToTrash" => "toTrash"; "open" => "openOutside";
             "createTempFolder" => "makeTempFolder"; "fullPath" => "wholePath"; "getEnv" => "environmentText"; "runProgram" => "launch";
             else => "saveText";
         };
         return call(v.type, helper, given);
+    }
+
+    // Ce que contient inside(...) : le chemin et le nom de ce fichier ; null si cette valeur est autre chose.
+    private method(Value[]?) insideOf(v: Value) {
+        return match (v.kind) { Builtin(_, name, texts) => if (name == "inside") texts else null; else => null; };
+    }
+
+    // Ce que le moteur sait d'un fichier emporté ; `texts` : son chemin et son nom.
+    private method(int) carried(texts: Value[]) {
+        let words = texts.map(t => match (t.kind) { Text(value) => value; else => ""; });
+        return w.block(w.gen.carriedFile(words[0], words[1]));
     }
 
     // Un texte assemblé pour être affiché n'a pas besoin d'être créé : ses morceaux passent directement du texte en construction à la
@@ -272,6 +289,7 @@ class Builtins {
             "startsWith" => return call(v.type, "startsWithText", [s, a[0]]);
             "endsWith" => return call(v.type, "endsWithText", [s, a[0]]);
             "trim" => return call(v.type, "trimText", [s]);
+            "last" => return call(v.type, "lastCharOf", [s, where()]);
             "toUpper", "toLower" => return call(v.type, "changeTextCase", [s, flag(name == "toUpper")]);
             "alignLeft", "alignCenter", "alignRight" => return call(v.type, "alignText", [s, a[0], if (a.length > 1) a[1] else r.number(32),
                 r.number(if (name == "alignLeft") 0 else if (name == "alignCenter") 1 else 2)]);

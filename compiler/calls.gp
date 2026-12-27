@@ -1,6 +1,7 @@
 // Les appels : surcharges, constructeurs, et méthodes intégrées de println à liste.map(x => ...).
 import added;
 import ast;
+import carried;
 import changes;
 import checker;
 import conversions;
@@ -238,7 +239,9 @@ class Calls {
         let owner = flow.owner;
         if (checker.needsObject(name.text, name.span, true)) { return checker.invalid(span); }
         let own = checker.ownMethods(name.text);
-        if (own.length > 0) {
+        // Dans une classe qui a sa propre méthode open(), open("page.html") reste celle de Gallop.
+        let isOther = isBuiltinName(name.text) && !own.any(m => m.decl.params.length == args.length);
+        if (own.length > 0 && !isOther) {
             flow.checkComplete(name.span);
             return resolve(span, name, checker.readThis(name.span), own, args, null);
         }
@@ -335,6 +338,8 @@ class Calls {
         var named = program.signAll(list.filter(m => m.name() == name.text));
         if (named.length == 0) { return checker.invalid(span); } // toutes « private » : déjà signalé
         if (name.types != null) {
+            let partial = partialVersions(named, name, args);
+            if (partial.length > 0) { return resolveOpen(span, name, receiver, partial, args, open); }
             named = versionsOf(named, name);
             if (named.length == 0) { return checker.invalid(span); }
             let given = if (receiver != null) underlying(receiver.type) else null;
@@ -432,6 +437,16 @@ class Calls {
         }
     }
 
+    // query<Score>(sql, 10), pour query<T, V> : les méthodes dont seuls les premiers types sont écrits. Aucune si tous le sont dans une autre
+    // qui prend autant d'arguments.
+    private method(MethodSymbol[]) partialVersions(named: MethodSymbol[], name: Name, args: Value[]) {
+        let count = name.types!.length;
+        let possible = named.filter(m => m.isTemplate() && m.args.length >= count);
+        let fitting = possible.filter(m => m.params.length == args.length);
+        let longer = (if (fitting.length > 0) fitting else possible).filter(m => m.args.length > count);
+        return if (fitting.any(m => m.args.length == count) || fitting.length == 0 && longer.length < possible.length) [] else longer;
+    }
+
     // premier<int>(t) : les versions de ces méthodes pour les types écrits après le nom ; aucune après un message.
     method(MethodSymbol[]) versionsOf(named: MethodSymbol[], name: Name) {
         let program = checker.program;
@@ -464,9 +479,15 @@ class Calls {
         }
         let m = accepted[0];
         let params = (open?.args ?? []) + (if (m.isTemplate()) m.args else []);
+        let written: Type?[] = [null; params.length];
+        if (let types = name.types && m.isTemplate()) {
+            usesTypes = true;
+            for (let i, t in types) { written[(open?.args?.length ?? 0) + i] = checker.program.resolve(t, false); }
+            if (written.contains(checker.types.error)) { return checker.invalid(span); }
+        }
         return checker.guess(span, Guess {
             program: checker.program, name: name, owner: open, creation: Creation.Call(receiver, m), params: params,
-            wanted: m.params, values: args, result: m.result
+            written: written, wanted: m.params, values: args, result: m.result
         });
     }
 
@@ -503,6 +524,7 @@ class Calls {
                 "readLines", "listFolder", "listAllFiles" => types.nullable(types.list(types.stringType));
                 "runProgram" => types.nullable(types.intType);
                 "seedRandom", "sleep", "exit" => types.voidType;
+                "inside" => types.stringType;
                 "clock" => types.doubleType;
                 "now" => checker.program.provided("DateTime").type;
                 else => types.boolType;
@@ -521,6 +543,16 @@ class Calls {
                     else => types.stringType;
                 };
                 checker.coerceOrError(args[i], type, "${params[i]} de « ${name.text} »");
+            }
+            if (name.text == "inside" && args[0].type == types.stringType) { // ce fichier est pris dès maintenant
+                let wanted = match (args[0].kind) {
+                    Text(value) => wantedFile(value, checker.program.here.module);
+                    else => InsideFile { problem: "« inside » attend un texte écrit entre guillemets, sans \${...} : ce fichier est pris dès que l'on construit "
+                        + "le programme" };
+                };
+                if (wanted.problem != "") { error(args[0].span, wanted.problem); return result; }
+                let texts = [wanted.path, wanted.name].map(t => newValue(args[0].span, types.stringType, ValueKind.Text(t)));
+                result.kind = ValueKind.Builtin(null, name.text, texts);
             }
             if (name.text == "sleep" && checker.program.hasTasks()) { // une pause, que cancel() peut interrompre
                 result.kind = resolve(span, Name { text: "pause", span: name.span }, null, provided("pause"), args, null).kind;
@@ -1200,6 +1232,7 @@ class Calls {
             "toDouble" => types.nullable(types.doubleType);
             "split" => types.list(types.stringType);
             "toBytes" => types.list(types.intType);
+            "last" => types.charType;
             else => types.boolType;
         };
         if (args.length < m.min || args.length > m.max) {
@@ -1364,7 +1397,7 @@ method(StringMethod?) stringMethod(name: string) {
         "indexOf", "contains", "startsWith", "endsWith", "split" => StringMethod { min: 1, max: 1, takesText: true };
         "replace", "replaceFirst" => StringMethod { min: 2, max: 2, takesText: true };
         "substring" => StringMethod { min: 1, max: 2, takesText: false };
-        "trim", "toUpper", "toLower", "toDouble", "toDate", "toBytes" => StringMethod { min: 0, max: 0, takesText: false };
+        "trim", "toUpper", "toLower", "toDouble", "toDate", "toBytes", "last" => StringMethod { min: 0, max: 0, takesText: false };
         "toInt" => StringMethod { min: 0, max: 1, takesText: false };
         "alignLeft", "alignRight", "alignCenter" => StringMethod { min: 1, max: 2, takesText: false };
         "find", "filter", "any", "all" => StringMethod { min: 1, max: 1, takesText: false, takesFunction: true };

@@ -169,6 +169,27 @@ private method(int?) launch(program: int, args: int) {
         else => code & 0xFF;
     };
 }
+// Ouvre ce fichier, ce dossier ou cette adresse avec le programme habituel de l'utilisateur, comme un double-clic.
+private method(bool) openOutside(what: int) {
+    let start = Engine.textTop;
+    let isAddress = isWebAddress(what);
+    var isReady = if (isAddress) addAddress(what) else pathOf(what) != 0 && stateOf(pathOf(what)) != NO_FILE;
+    if (!isAddress) { addText(what); }
+    addChar(0);
+    let name = if (isReady) wideOf(Engine.text + start) else 0;
+    Engine.textTop = start;
+    if (name == 0) { return false; }
+    let whole = take(65536);
+    if (!isAddress) {                       // un chemin complet : « calc » tout court serait cherché parmi les programmes
+        let size = askShort("GetFullPathNameW", [name, 32000, whole, 0]);
+        isReady = size > 0 && size < 32000;
+    }
+    let isOpen = isReady && askShort("shell32.ShellExecuteW", [0, 0, if (isAddress) name else whole, 0, 0, 1]) > 32;
+    give(whole, 65536);
+    dropWide(name);
+    return isOpen;
+}
+
 private method(int) ignoreStop(what: int, b: int, c: int, d: int) { return if (what <= 1) 1 else 0; }
 
 // Écrit la ligne de commande, de façon que l'autre programme retrouve exactement les mêmes arguments.

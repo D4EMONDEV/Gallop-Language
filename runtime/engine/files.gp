@@ -6,6 +6,22 @@
 private method(int) pathOf(s: int) { return if (lengthOfC(s + 40) == peek(s + 16)) s + 40 else 0; }
 private method(int) cText(text: string) { return addressOf(text) + 40; }
 
+// Une adresse que l'on peut confier au navigateur ou à la messagerie. Tout le reste est le nom d'un fichier ou d'un dossier.
+private method(bool) isWebAddress(s: int) {
+    let start = sharedText(s).toLower();
+    return start.startsWith("https://") || start.startsWith("http://") || start.startsWith("mailto:");
+}
+
+// L'écrit dans le texte en construction. Un espace ou un guillemet y couperait la commande du navigateur ; un signe invisible n'y a pas sa place.
+private method(bool) addAddress(s: int) {
+    for (let i in 0..<peek(s + 16)) {
+        let c = peek1(s + 40 + i);
+        if (c < 32 || c == 127) { return false; }
+        if (c == 32) { addWords("%20"); } else if (c == 34) { addWords("%22"); } else { addBytes(s + 40 + i, 1); }
+    }
+    return true;
+}
+
 // Ajoute le contenu de ce fichier au texte en construction, et ferme le fichier.
 private method(bool) addFile(file: int) {
     var part = max(sizeOfOpen(file) + 1, 4096);     // une indication seulement
@@ -25,9 +41,12 @@ private method(int) openFile(path: int) {
     if (file < 0) { return -1; }
     let start = Engine.textTop;
     if (!addFile(file)) { Engine.textTop = start; return -1; }
-    let at = Engine.text + start;
-    let hasMark = Engine.textTop - start >= 3 && peek1(at) == 0xEF && peek1(at + 1) == 0xBB && peek1(at + 2) == 0xBF;
-    return if (hasMark) start + 3 else start;
+    return start + markSize(Engine.text + start, Engine.textTop - start);
+}
+
+// Combien d'octets prend cette marque, si le fichier commence par elle.
+private method(int) markSize(at: int, size: int) {
+    return if (size >= 3 && peek1(at) == 0xEF && peek1(at + 1) == 0xBB && peek1(at + 2) == 0xBF) 3 else 0;
 }
 
 private method(int) fileText(path: int) {
@@ -41,18 +60,24 @@ private method(int) fileText(path: int) {
 
 private method(int) fileLines(path: int, type: int) {
     let start = Engine.textTop;
-    var at = openFile(path);
+    let at = openFile(path);
     if (at < 0) { return 0; }
+    let list = linesOf(Engine.text + at, Engine.text + Engine.textTop, type);
+    Engine.textTop = start;
+    return list;
+}
+
+private method(int) linesOf(from: int, last: int, type: int) {
     let list = newList(type, 0, 8);
-    while (at < Engine.textTop) {           // la dernière ligne n'a pas toujours de fin de ligne
+    var at = from;
+    while (at < last) {                     // la dernière ligne n'a pas toujours de fin de ligne
         var end = at;
-        while (end < Engine.textTop && peek1(Engine.text + end) != 10) { end++; }
+        while (end < last && peek1(end) != 10) { end++; }
         let size = end - at;
-        let hasReturn = size > 0 && peek1(Engine.text + end - 1) == 13;
-        pushWord(list, textFromBytes(Engine.text + at, if (hasReturn) size - 1 else size));
+        let hasReturn = size > 0 && peek1(end - 1) == 13;
+        pushWord(list, textFromBytes(at, if (hasReturn) size - 1 else size));
         at = end + 1;
     }
-    Engine.textTop = start;
     return list;
 }
 
@@ -73,10 +98,14 @@ private method(bool) saveBytes(path: int, list: int, isAppend: bool, where: stri
     return saveBytesAt(path, to, count, isAppend);
 }
 
-// `count` octets de ce fichier au plus, à partir de la place `from`.
-private method(int) fileBytes(path: int, from: int, count: int, type: int, where: string) {
+private method checkPart(from: int, count: int, where: string) {
     if (from < 0) { panic("« readBytes » ne peut pas commencer avant le début du fichier", where); }
     if (count < 0) { panic("« readBytes » ne peut pas lire un nombre négatif d'octets", where); }
+}
+
+// `count` octets de ce fichier au plus, à partir de la place `from`.
+private method(int) fileBytes(path: int, from: int, count: int, type: int, where: string) {
+    checkPart(from, count, where);
     let file = openToRead(path);
     if (file < 0) { return 0; }
     let size = sizeOfOpen(file);
@@ -105,6 +134,73 @@ private method(int) fileBytes(path: int, from: int, count: int, type: int, where
     if (got >= 0) { return list; }
     release(list);
     return 0;
+}
+
+// --- Fichiers que le programme emporte : voir compiler/carried.gp ---
+// `file` désigne trois nombres : le nom de ce fichier, où est son contenu dans l'exécutable, et sa taille.
+
+private method(int) insideText(file: int) {
+    let at = peek(file + 8);
+    let size = peek(file + 16);
+    let mark = markSize(at, size);
+    return textFromBytes(at + mark, size - mark);
+}
+
+private method(int) insideLines(file: int, type: int) {
+    let at = peek(file + 8);
+    let size = peek(file + 16);
+    return linesOf(at + markSize(at, size), at + size, type);
+}
+
+private method(int) insideBytes(file: int, from: int, count: int, type: int, where: string) {
+    checkPart(from, count, where);
+    let size = min(max(peek(file + 16) - from, 0), count);
+    let list = newRoomyList(type, size, 8);
+    let to = peek(list + 32);
+    let start = peek(file + 8) + from;
+    for (let i in 0..<size) { poke(to + i * 8, peek1(start + i)); }
+    poke(list + 16, size);
+    return list;
+}
+
+// Le chemin de ce fichier, pour tout ce qui ne sait pas lire dans l'exécutable : il en sort la première fois, dans un dossier provisoire.
+private method(int) insidePath(file: int, where: string) {
+    if (hasTasks()) { lock(CARRIED); }
+    let start = Engine.textTop;
+    var path = 0;
+    if (Shared.carried != 0 || prepareCarried()) {
+        addBytes(Shared.carried, lengthOfC(Shared.carried));
+        addChar(47);
+        addText(peek(file));
+        path = textFromBytes(Engine.text + start, Engine.textTop - start);
+        // Le programme a pu l'effacer, ou le raccourcir.
+        if (sizeOfFile(path) != peek(file + 16) && !putOutside(file, path)) { release(path); path = 0; }
+    }
+    Engine.textTop = start;
+    if (hasTasks()) { unlock(CARRIED); }
+    if (path == 0) { panic("impossible de sortir « ${sharedText(peek(file))} » du programme : aucun dossier provisoire où l'écrire (disque plein ?)", where); }
+    return path;
+}
+private method(bool) prepareCarried() {
+    let folder = makeTempFolder();
+    if (folder == 0) { return false; }
+    let size = peek(folder + 16) + 1;
+    Shared.carried = take(size);            // un objet n'appartient pas à toutes les tâches
+    copyBytes(Shared.carried, pathOf(folder), size);
+    release(folder);
+    return true;
+}
+private method(bool) putOutside(file: int, path: int) {
+    let start = Engine.textTop;
+    var last = peek(path + 16) - 1;
+    while (peek1(path + 40 + last) != 47) { last--; }
+    addBytes(path + 40, last);
+    addWords("\0");
+    makePath(nameAt(start), 448);            // un échec se verra au fichier
+    Engine.textTop = start;
+    if (saveBytesAt(path, peek(file + 8), peek(file + 16), false)) { return true; }
+    removeFile(path);
+    return false;
 }
 
 // Crée ce dossier et ceux qui manquent au-dessus ; vrai aussi s'il existe déjà.

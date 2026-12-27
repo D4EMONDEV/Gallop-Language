@@ -74,6 +74,7 @@ make
 ./gallop run examples/course.gp
 ./gallop run examples/labyrinthe.gp
 ./gallop run examples/bataille.gp
+./gallop run examples/navires.gp               # une bataille navale
 ./gallop run examples/reflexes.gp
 ./gallop run examples/horloge.gp 10 9
 ./gallop run examples/anniversaire.gp 1990-05-17
@@ -137,7 +138,8 @@ Avec `run`, les options se placent avant le fichier. `--debug` permet de débogu
 
 ![L'année 2026 dans Mes photos](docs/photos.png)
 
-Les deux se compilent aussi pour Windows, sans une ligne à changer : `gallop build --windows`, dans leur dossier.
+Les deux se compilent aussi pour Windows, sans une ligne à changer : `gallop build --windows`, dans leur dossier. Un programme est toujours un seul fichier, même avec des images et
+des sons, qu'il [emporte](docs/decisions.md#emporter-des-fichiers) avec lui.
 
 [« Mon site »](applications/site) fait un site web à partir de simples textes, et le montre dans le navigateur pendant que l'on écrit. Le voici avec la documentation de Gallop.
 

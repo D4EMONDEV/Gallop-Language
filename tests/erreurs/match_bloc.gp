@@ -6,7 +6,7 @@ method(int) unCas(n: int) {
             for (let i in 0..<n) { give i; }
         } //! ce cas peut finir sans donner de valeur
         3 => {
-            n + 1; //! cette expression n'a aucun effet ; pour donner cette valeur au cas : give ...;
+            n + 1; //! cette expression n'a aucun effet ; pour donner cette valeur : give ...;
             give 3;
         }
         else => { give 4; println("après"); } //! ce code ne sera jamais exécuté

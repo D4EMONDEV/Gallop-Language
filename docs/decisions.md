@@ -16,6 +16,7 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | `null` | interdit par défaut ; `T?` autorise `null` et oblige à le tester, pour tous les types |
 | Valeur si `null` | `ages["Max"] ?? 0` ; la partie de droite n'est calculée que si besoin |
 | Sortir si c'est `null` | `let texte = readFile(chemin) ?? return null;`, et de même `?? throw ...`, `?? continue`, `?? break` |
+| Dire quelque chose avant de sortir | `let n = texte.toInt() ?? { println("Pas un nombre."); continue; };` ; ce bloc s'en va, ou donne une valeur avec `give` |
 | Accès si non `null` | `ami?.nom` est un `string?` ; `ami?.salue();` ne fait rien si `ami` est `null` |
 | Suite d'un accès | `?.` s'écrit une seule fois : `ami?.nom.length`, `ami?.photos[0].nom` ; si `ami` est `null`, tout le reste est sauté |
 | Changer à travers `?.` | `ami?.age = 3;`, `ami?.age += 1;` : rien si `ami` est `null` |
@@ -53,7 +54,7 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | Afficher un objet | si sa classe écrit `toString()` ; sinon c'est refusé, et l'erreur nomme le champ |
 | Tri | `t.sort()` et `t.sortBy(x => critère)` modifient le tableau lui-même |
 | Retirer au milieu | `t.removeAt(position)` |
-| Le dernier élément | `t.last()`, sans le retirer ; un tableau vide arrête le programme, comme avec `pop()` |
+| Le dernier élément | `t.last()`, sans le retirer, et `texte.last()`, son dernier caractère ; s'il n'y en a pas, le programme s'arrête, comme avec `pop()` |
 | Ajouter tout un tableau | `t.pushAll(autre)` à la fin, `t.insertAll(1, autre)` au milieu ; aussi `t.pushAll(1..5)`, et `lettres.pushAll("abc")` |
 | Réunir deux tableaux | `a + b` en fait un nouveau, sans changer ni `a` ni `b` |
 | `a += b` entre tableaux | refusé : le message montre `a.pushAll(b)`, qui change le tableau, et `a = a + b`, qui en fait un nouveau |
@@ -119,6 +120,8 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | Tous les fichiers d'un dossier | `listAllFiles("photos")`, un `string[]?` de chemins, sous-dossiers compris |
 | Jeter sans perdre | `moveToTrash("vieux.txt")` : à la corbeille, d'où l'on peut le reprendre |
 | Dossier provisoire | `createTempFolder()` ; il s'efface tout seul à la fin du programme |
+| Emporter un fichier dans l'exécutable | `readFile(inside("style.css"))!`, `loadImage(inside("images/logo.png"))` ; le chemin part du dossier de ce fichier `.gp` |
+| Ouvrir avec le programme habituel | `open("notes.pdf")`, `open("photos")`, `open("https://example.com")` ; `false` si rien n'a pu l'ouvrir |
 | Le vrai chemin d'un fichier | `fullPath("../photos")`, un `string?` : depuis la racine, sans `..` ni lien |
 | Rendre un fichier exécutable | `makeExecutable("mon-jeu")`, `false` en cas d'échec |
 | Arrêter le programme | `exit(2)`, de n'importe où ; les destructeurs ne se lancent pas |
@@ -581,6 +584,8 @@ method(Resultat<int>) lis(s: string) {
 - Les types se devinent d'après les données, puis d'après le type attendu. Celui-ci l'emporte : `let p: Paire<double, string> =
   Paire { a: 1, b: "x" };` convient, de même que `let j: Joueur? = cherche("Zoé");` avec `method(T?) cherche<T>(nom: string)`. Si cela ne suffit pas, l'erreur montre
   ce qu'il faut écrire.
+- Une méthode peut recevoir ses premiers types seulement ; les autres se devinent. Avec `method(R[]) lis<R, V>(sql: string, valeur: V)`, `lis<Score>(sql, 10)` suffit : rien
+  dans `(sql, 10)` ne dit ce qu'est `R`, mais `V` se voit. `lis<Score, int>(sql, 10)` reste permis. Ceux d'un type s'écrivent tous : `Paire<int, string> { }`.
 - `Pile<int>` et `Pile<string>` sont deux types sans rapport. Dans la classe, `Pile { }` et `Pile<T> { }` ne se valent pas : le premier
   se devine, comme ailleurs.
 - `T` peut être tout type : `Pile<int?>`, `Pile<Pile<int>>`, `Pile<(int) => bool>`. Une clé `V[K]` ou un `weak var x: T?` demandent un
@@ -677,6 +682,8 @@ method exemple() {
   [remplacement](#remplacer-une-méthode). De même, elle ne remplit pas ce que demande une interface.
 - Sur une struct, elle peut modifier les champs, avec [les mêmes règles](#méthodes-de-struct) que les autres.
 - `toString` ne s'ajoute pas : `println` ne la trouverait pas.
+- Une méthode d'un type, ajoutée ou non, peut porter le nom d'une méthode du langage : `porte.open()`, `chat.sleep()`. Dans ce type, `open(chemin)` reste celle du langage si la
+  sienne n'attend pas le même nombre de valeurs. Restent réservés `println` et ses semblables, `readLine` et `random`.
 
 Exemples : [agenda.gp](../examples/agenda.gp) et [mots.gp](../examples/mots.gp).
 
@@ -973,6 +980,7 @@ method askAge() {
 | Opération | Résultat |
 |---|---|
 | `s.length`, `s[i]` | nombre de caractères, caractère à l'indice `i` |
+| `s.last()` | le dernier caractère ; arrête le programme si le texte est vide |
 | `s.substring(debut, fin)` | de `debut` inclus à `fin` exclu ; sans `fin`, jusqu'au bout |
 | `s.indexOf(x)` | `int?`, `null` si `x` est absent |
 | `s.contains(x)`, `s.startsWith(x)`, `s.endsWith(x)` | `bool` |
@@ -1146,6 +1154,7 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `moveToTrash(chemin)` | `bool` ; met un fichier ou un dossier à la corbeille du bureau |
 | `makeExecutable(chemin)` | `bool` ; permet de lancer ce fichier comme un programme, à tous ceux qui peuvent le lire ; `false` pour un dossier |
 | `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp` ; il s'efface à la fin du programme |
+| `inside(fichier)` | `string`, un chemin vers ce fichier, que le programme [emporte](#emporter-des-fichiers) dans son exécutable |
 
 - Un chemin relatif part du dossier où le programme est lancé, pas de celui où il se trouve.
 - La raison d'un échec n'est pas donnée. Ignorer le résultat de `writeFile` est permis : l'échec passe
@@ -1200,6 +1209,28 @@ method(int) main() {
 - **Le dossier de `createTempFolder`** s'efface avec tout ce qu'il contient, que le programme finisse normalement, par `exit`, par une erreur que rien n'attrape ou par un arrêt
   avec message. S'il est interrompu de l'extérieur, par Ctrl-C ou par le système, le dossier reste. Pour garder ce dossier, le déplacer. Un programme qui en
   crée beaucoup peut les effacer lui-même plus tôt. Seul l'utilisateur du programme peut le lire.
+
+### Emporter des fichiers
+
+```
+let style = readFile(inside("style.css"))!;
+let logo = loadImage(inside("images/logo.png"));
+let niveau = readBytes(inside("niveaux/1.bin"))!;
+```
+
+Une image à côté du programme se perd dès que l'on envoie l'exécutable à quelqu'un. Avec `inside`, le compilateur la prend et la range dedans : `gallop build` donne toujours un seul
+fichier, pour Linux comme pour Windows.
+
+- **Le chemin part du dossier du fichier `.gp` qui l'écrit**, comme celui d'un `extern "calcul.c"`. Un paquet peut donc emporter ses propres fichiers. Il s'écrit entre guillemets, sans
+  `${...}`, puisque le fichier est pris quand on construit le programme. Il doit rester dans le dossier du projet.
+- **Un fichier qui manque est une erreur**, signalée avant de construire le programme, et dans l'éditeur. C'est pourquoi `!` ne risque rien derrière `readFile(inside(...))`.
+- **`readFile`, `readLines` et `readBytes`** lisent le fichier directement dans l'exécutable, qui est déjà en mémoire.
+- **Tout le reste reçoit un vrai chemin** : `loadImage`, `loadSound`, une police, `copyFile`, `open`, `runProgram`, une bibliothèque en C. Au premier `inside`, le programme sort le
+  fichier dans un dossier provisoire, qui s'efface à la fin comme celui de `createTempFolder`. S'il ne peut pas, faute de place, il s'arrête avec un message.
+- **C'est un modèle, pas un endroit où écrire** : un fichier effacé ou dont la taille a changé est remis comme il était. Pour des réglages que l'on modifie, le copier d'abord :
+  `copyFile(inside("reglages.toml"), chemin)`.
+- Un fichier demandé à plusieurs endroits n'est rangé qu'une fois. En tout, un programme peut emporter jusqu'à un gigaoctet ; le compilateur recopie par morceaux, et une longue
+  musique ne remplit pas sa mémoire.
 
 ### Lire et écrire des octets
 
@@ -1994,6 +2025,7 @@ method(int) main() {
 | `exit(code)` | arrête aussitôt le programme avec ce code de fin |
 | `getEnv(nom)` | `string?`, un réglage du système (variable d'environnement) ; `null` s'il n'existe pas |
 | `runProgram(programme, arguments)` | `int?`, le code de fin ; `null` si le programme n'a pas pu être lancé |
+| `open(cible)` | `bool` ; ouvre un fichier, un dossier ou une adresse web comme le ferait un double-clic ; `false` si rien n'a pu l'ouvrir |
 
 - `gallop run x.gp > copie.txt` met dans le fichier ce qu'écrit `println`, et laisse à l'écran ce qu'écrit
   `eprintln`. Quand tout va à l'écran, l'ordre du programme est respecté.
@@ -2008,6 +2040,10 @@ method(int) main() {
 - Chaque argument est transmis tel quel, même s'il contient des espaces, des `*` ou des `;`. Pour écrire une
   ligne comme dans un terminal : `runProgram("sh", ["-c", "ls *.gp | wc -l"])`.
 - Un nom sans `/` est cherché dans les dossiers de `PATH`, comme dans un terminal.
+- `open` choisit le programme habituel de l'ordinateur : le navigateur pour `http://` et `https://`, la messagerie pour `mailto:`, le gestionnaire de fichiers pour un dossier. Tout
+  autre texte est un chemin, et `open` répond `false` s'il n'existe pas : un texte venu d'ailleurs ne peut donc pas lancer autre chose qu'un fichier qui est là. Mais ouvrir un
+  programme, sous Windows, le lance.
+- `open` n'attend pas que l'on referme ce qu'il a ouvert. Sous Linux, il confie la demande à `xdg-open`, que les bureaux fournissent ; sans bureau, il répond `false`.
 - Un programme arrêté brusquement donne 128 + le numéro du signal : 139 pour un accès interdit à la mémoire.
 - Pendant l'attente, Ctrl-C arrête l'autre programme mais pas celui-ci, qui peut ainsi finir son travail, par
   exemple effacer ses fichiers provisoires.
@@ -2900,6 +2936,7 @@ method card(p: Player?, ages: int[string]) {
 |---|---|
 | `a ?? b` | `a`, ou `b` si `a` est `null` |
 | `a ?? return x` | `a`, ou quitte la méthode si `a` est `null` ; de même `?? throw e`, `?? continue`, `?? break` |
+| `a ?? { ... }` | `a`, ou ce bloc si `a` est `null` : il s'en va, ou donne une valeur avec `give` |
 | `a?.nom`, `a?.f(x)` | le champ ou le résultat de l'appel, ou `null` si `a` est `null` |
 | `a?.b.c[0].d(x)` | de même : `?.` protège tout ce qui le suit |
 | `a?.b = c;` | change `b` si `a` n'est pas `null` ; aussi avec `+=`, `++`, `??=`, etc. |
@@ -2912,6 +2949,16 @@ method card(p: Player?, ages: int[string]) {
   `a ?? (b + 1)`. Écrire `1 + a ?? 0` est refusé : il faut des parenthèses, `1 + (a ?? 0)`.
 - `?? return` évite d'écrire le test sur une deuxième ligne. Rien d'autre n'en dépend : les destructeurs et les `finally` se lancent comme avec un `return` seul.
   Ce qui suit va jusqu'au bout de l'expression : `a ?? return b + 1` renvoie `b + 1`. `break` et `continue` ne se calculent pas : `(a ?? break) + 1`.
+- Quand il y a plus à faire que sortir, par exemple prévenir l'utilisateur, un bloc remplace cette seule instruction :
+
+  ```
+  let ligne = readLine("Votre tir ? ") ?? { println("Au revoir."); return; };
+  let place = ligne.toInt() ?? { println("Un nombre, s'il vous plaît."); continue; };
+  let reglages = readFile(chemin) ?? { eprintln("${chemin} manque : réglages habituels."); give ""; };
+  ```
+
+  C'est le bloc d'un [cas de `match`](#un-cas-sur-plusieurs-lignes), avec les mêmes règles : chaque chemin s'en va ou finit par `give`. Avec `give`, le résultat a le type commun aux
+  deux côtés, comme `a ?? b`. Le `;` final reste celui de l'instruction.
 - Après `let t = a ?? return;`, ni `t` ni `a` ne peuvent être `null`. `a ?? return;` peut aussi s'écrire seul, juste pour cela.
 - `return` est refusé dans une fonction courte, `x => x.toInt() ?? return 0`, car on ne verrait pas de quoi il fait sortir : il faut des accolades. `throw` y est
   permis. `break` et `continue` le sont dans une boucle, mais pas dans l'en-tête d'un `while` ou d'un `for (;;)`.
@@ -3117,7 +3164,7 @@ L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date g
 
 ### Mon site
 
-« Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 1 000 lignes de
+« Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 800 lignes de
 Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du texte, des dossiers et un serveur web.
 
 ![Le guide de Gallop dans Mon site](site.png)
@@ -3132,8 +3179,12 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 - **Un lien cassé est dit** avec son fichier et sa ligne : page, image, ou titre qui n'existe pas.
 - **Rien d'autre n'est remplacé** : le site est préparé dans un dossier provisoire, puis prend la place de l'ancien, seulement si celui-ci porte la marque du programme.
 
-`deleteWholeFolder`, `moveFolder`, `listAllFiles`, `createTempFolder` et `?? return` y servent tous. Une gêne était restée : dans un `match` qui donne une valeur, un cas ne
-pouvait pas avoir plusieurs lignes, et il fallait en faire une méthode. C'est ce qui a fait naître [`give`](#un-cas-sur-plusieurs-lignes).
+`deleteWholeFolder`, `moveFolder`, `listAllFiles`, `createTempFolder` et `?? return` y servent tous. Trois gênes étaient restées, qui ont chacune fait naître quelque chose :
+
+- dans un `match` qui donne une valeur, un cas ne pouvait pas avoir plusieurs lignes : d'où [`give`](#un-cas-sur-plusieurs-lignes) ;
+- la feuille de style, le modèle de page et le site de départ étaient de longs textes entre `"""`, sans couleurs dans l'éditeur : ce sont maintenant de vrais fichiers, dans
+  `allure/` et `depart/`, que l'exécutable [emporte](#emporter-des-fichiers) ;
+- ouvrir l'aperçu dans le navigateur demandait une commande pour Linux et une autre pour Windows : c'est devenu `open(adresse)`.
 
 ## Pas encore disponible
 
@@ -3453,6 +3504,7 @@ faire un programme qui ne marcherait pas.
 
 - `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
 - `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance.
+- `open` ouvre un fichier avec le programme que Windows associe à la fin de son nom ; s'il n'y en a pas, il répond `false`.
 - Pendant que l'utilisateur déplace ou agrandit une fenêtre, le programme attend ; son image, elle, suit la nouvelle taille.
 - Une police se cherche dans le dossier des polices de Windows. Sans `font`, c'est Segoe UI qui écrit, au lieu de DejaVu Sans : un texte n'a donc pas tout à fait la même largeur.
 - `https` vérifie le certificat d'un site avec ceux que Windows connaît. Les plus vieux sites, que Linux refuse, sont refusés aussi.
@@ -3517,7 +3569,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
 | code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
-| exécutable | [m_image.gp](../compiler/m_image.gp), [m_elf.gp](../compiler/m_elf.gp), [m_pe.gp](../compiler/m_pe.gp) | les range dans un fichier que Linux sait lancer, ou Windows |
+| exécutable | [m_image.gp](../compiler/m_image.gp), [m_elf.gp](../compiler/m_elf.gp), [m_pe.gp](../compiler/m_pe.gp), [carried.gp](../compiler/carried.gp) | les range dans un fichier que Linux sait lancer, ou Windows ; le dernier y ajoute les fichiers de `inside` |
 | avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
 
 Pour savoir si une valeur déjà lue est encore bonne, chaque lecture et chaque écriture dit ce qu'elle regarde : le début d'un tableau, un élément, un champ, un compteur

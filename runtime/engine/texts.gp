@@ -168,6 +168,13 @@ private method(int) charAt(s: int, i: int, where: string) {
     return if (chars == peek(s + 16)) peek1(s + 40 + i) else readChar(s + 40 + placeOfChar(s, i));
 }
 
+private method(int) lastCharOf(s: int, where: string) {
+    var at = peek(s + 16) - 1;
+    if (at < 0) { panic("« last » sur un texte vide", where); }
+    while (peek1(s + 40 + at) & 0xC0 == 0x80) { at--; }
+    return readChar(s + 40 + at);
+}
+
 private method(int) substring(s: int, start: int, end: int, where: string) {
     if (start < 0 || end < start || end > lengthOf(s)) { panic("substring(${start}, ${end}) hors limites (longueur ${lengthOf(s)})", where); }
     let from = placeOfChar(s, start);

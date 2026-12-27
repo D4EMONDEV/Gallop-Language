@@ -20,7 +20,8 @@ private method(int) copyObject(o: int) {
             return known;
         }
     }
-    let size = if (type == textType()) peek(o + 16) + 41 else peek(type + 88);
+    // La description d'un enum donne la taille de son plus grand cas : celui-ci peut occuper une place plus petite.
+    let size = if (type == textType()) peek(o + 16) + 41 else min(peek(type + 88), sizeOfKind(peek4(o + 4) & 255));
     let copy = newObject(size, type);
     copyWords(copy + 16, o + 16, size - 16);
     if (isShared) {

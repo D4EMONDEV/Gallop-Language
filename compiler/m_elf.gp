@@ -92,7 +92,8 @@ method openLocals(m: Machine, first: int) {
 method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: int, linked: Linked?, describe: ((int) => Section[])?) {
     // Chaque partie a la même place dans le fichier et dans la mémoire, à quelques pages près.
     let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: 16, page: PAGE, isSpread: false };
-    image.file.pushAll([0; 64 + 56 * (if (linked != null) 6 else 4)]);
+    let carries = blocks.any(b => b.carried != null);
+    image.file.pushAll([0; 64 + 56 * ((if (linked != null) 6 else 4) + (if (carries) 1 else 0))]);
     image.run([]);
     let file = image.file;
     let codeAt = image.codeAt; let codeAddress = image.codeAddress; let dataAt = image.dataAt; let dataAddress = image.dataAddress; let end = image.end;
@@ -110,6 +111,8 @@ method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: 
         parts.insert(0, Part { kind: 3, flags: 4, offset: loader.place - ORIGIN, address: loader.place, size: loader.bytes.length, memory: loader.bytes.length, align: 1 });
         parts.push(Part { kind: 2, flags: 6, offset: table.place - dataAddress + dataAt, address: table.place, size: size, memory: size, align: 8 });
     }
+    // Les fichiers emportés viennent après tout le reste, même ce que lit gdb : on ne sait pas encore où.
+    if (carries) { parts.push(Part { flags: 4, offset: 0, address: image.carriedAddress, size: image.carriedSize, memory: image.carriedSize }); }
     let head = [0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // « ELF », 64 bits
     head.pushLittleInt(2, 2); head.pushLittleInt(62, 2); head.pushLittleInt(1, 4);
     head.pushLittleInt(codeAddress + starts[first], 8);
@@ -121,6 +124,10 @@ method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: 
     }
     for (let i, b in head) { file[i] = b; }
     if (describe != null) { addSections(file, describe(codeAddress), codeAt, codeAddress, m.code.length); }
+    if (carries) {
+        align(file, PAGE);
+        image.write(64 + 56 * (parts.length - 1) + 8, file.length, 8);
+    }
     return file;
 }
 

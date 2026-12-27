@@ -144,8 +144,7 @@ class Project {
 
     method load() {
         let path = folder + PROJECT_FILE;
-        let text = readFile(path);
-        if (text == null) { eprintln("gallop: ${readProblem(path)}"); report.errors++; loadPlain(); return; }
+        let text = readFile(path) ?? { eprintln("gallop: ${readProblem(path)}"); report.errors++; loadPlain(); return; };
         load(text);
     }
 
@@ -198,8 +197,7 @@ class Project {
 
     method addNeed(p: Package, source: Source, e: TomlEntry) {
         let model = "${e.name} = { git = \"https://...\", version = \"1.2.0\" }";
-        let given = e.value.entries();
-        if (given == null) { source.error(e.value.span, "écrivez d'où vient ce paquet : ${model}"); return; }
+        let given = e.value.entries() ?? { source.error(e.value.span, "écrivez d'où vient ce paquet : ${model}"); return; };
         if (wordOf(e.name) != e.name || !isProjectName(e.name)) {
             source.error(e.span, "« ${e.name} » ne peut pas s'écrire après « import » ; "
                 + (if (isProjectName(e.name)) "appelez ce paquet ${wordOf(e.name)}" else "un nom contient des lettres, des chiffres et « _ »"));

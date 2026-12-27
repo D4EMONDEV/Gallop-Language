@@ -499,6 +499,27 @@ Dans un an : 13
 Ce n'est pas un nombre.
 ```
 
+Quand il y a quelque chose à dire avant de partir, un bloc prend la place de ce seul `return` :
+
+<!-- saisie: douze|12 -->
+```gallop
+while (true) {
+    let texte = readLine("Ton âge : ") ?? return;
+    let age = texte.toInt() ?? { println("Écris-le en chiffres."); continue; };
+    println("Dans un an : ${age + 1}");
+    return;
+}
+```
+
+```text
+Ton âge : douze
+Écris-le en chiffres.
+Ton âge : 12
+Dans un an : 13
+```
+
+Ce bloc doit s'en aller, ou donner une valeur avec `give` : `?? { println("Je dirai 18."); give 18; }`.
+
 Dans une boucle, `?? continue` passe au suivant et `?? break` s'arrête là. `?? throw` lance une erreur, comme on le verra au [chapitre 14](#14-quand-quelque-chose-se-passe-mal).
 
 De quoi écrire un premier jeu :
@@ -1195,7 +1216,14 @@ gallop build --windows pommes.gp
 ```
 
 La première commande fait `pommes`, pour un ordinateur sous Linux ; la seconde `pommes.exe`, pour Windows 10 ou 11. Chacun est un seul fichier, qui se lance sans Gallop.
-Si le jeu se sert d'images ou de sons, donnez-les avec lui, à la même place que chez vous.
+
+Si le jeu se sert d'images ou de sons, `inside` les range dans ce même fichier. Le chemin part du dossier du programme `.gp`, et une image qui manque est signalée avant même de le
+construire :
+
+```
+let panier = loadImage(inside("images/panier.png"));
+let regles = readFile(inside("regles.txt"))!;
+```
 
 La première fois, Windows affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur du fichier : il faut cliquer sur « Informations
 complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisions.md#pour-windows) dit le reste, et ce qui ne marche pas encore.
@@ -1211,6 +1239,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 | faire plusieurs choses à la fois | [Tâches](decisions.md#tâches) | [cherche.gp](../examples/cherche.gp) |
 | lire une image ou un son, écrire un fichier d'un autre logiciel | [Lire et écrire des octets](decisions.md#lire-et-écrire-des-octets) | [nature.gp](../examples/nature.gp) |
 | calculer sur les bits d'un nombre | [Calcul sur les bits](decisions.md#calcul-sur-les-bits) | [pixels.gp](../examples/pixels.gp) |
+| ranger des images ou des textes dans l'exécutable | [Emporter des fichiers](decisions.md#emporter-des-fichiers) | [navires.gp](../examples/navires.gp) |
 | donner son programme à quelqu'un qui a Windows | [Pour Windows](decisions.md#pour-windows) | [briques.gp](../examples/briques.gp) |
 | se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
@@ -1253,13 +1282,14 @@ L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque sta
 | une fonction | `x => x * 2`, `(a: int, b: int) => a + b`, de type `(int, int) => int` |
 | un tableau | `[1, 2, 3]`, `let t: int[] = [];`, `t.push(4)`, `t.pushAll(u)`, `t + u`, `t.pop()`, `t.last()`, `t.length`, `[0; 100]` |
 | un dictionnaire | `["Zoé": 12]`, `let d: int[string] = [];`, `d["Zoé"] ?? 0`, `d.remove("Zoé")`, `d.setAll(autre)` |
-| peut-être rien | `int?`, `if (let x = y) { }`, `y ?? 0`, `y ?? return`, `y == 3`, `y?.nom.length`, `y?.nom = "a";`, `y!` |
+| peut-être rien | `int?`, `if (let x = y) { }`, `y ?? 0`, `y ?? return`, `y ?? { ...; continue; }`, `y == 3`, `y?.nom.length`, `y?.nom = "a";`, `y!` |
 | un type | `struct P { x: int; }`, `class C { let nom: string; var n: int = 0; }` |
 | en créer un | `P { x: 1 }`, `C { nom: "Zoé" }`, ou `C("Zoé")` s'il a un `constructor` |
 | une copie changée | `p with { x: 5 }` |
 | convertir | `int(2.7)`, `double(3)`, `string(x)`, `"12".toInt()`, `"ff".toInt(16)` |
 | calculer | `abs`, `min`, `max`, `round`, `floor`, `ceil`, `sqrt`, `pow`, `PI` |
 | ranger des dossiers | `listFolder("d")`, `listAllFiles("d")`, `createFolder("d")`, `copyFolder("d", "e")`, `moveFolder("d", "e")`, `deleteWholeFolder("d")`, `moveToTrash("d")` |
+| emporter un fichier, ouvrir une page | `inside("logo.png")`, `open("https://example.com")` |
 | lire et écrire des octets | `readBytes("a.png")`, `writeBytes("a.bin", t)`, `t.intAt(0, 4)`, `t.pushInt(n, 4)`, `"é".toBytes()`, `t.toText()` |
 | calculer sur les bits | `a & b`, `a \| b`, `a ^ b`, `~a`, `a << 2`, `a >> 2`, `n.toHex()`, `n.toBinary(8)` |
 | au hasard | `random(1..6)`, `random()`, `t.pick()`, `t.shuffle()` |

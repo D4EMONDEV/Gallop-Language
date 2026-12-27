@@ -26,7 +26,7 @@ method(Bilan) faisLeSite(site: Site, vers: string) {
         createFolder(folderOf("${neuf}/${chemin}"));
         if (!copyFile("${site.dossier}/${chemin}", "${neuf}/${chemin}")) { throw Refus { message: "Impossible de copier ${chemin}." }; }
     }
-    if (!site.fichiers.contains(STYLE)) { ecris(STYLE, FEUILLE); }
+    if (!site.fichiers.contains(STYLE)) { ecris(STYLE, feuilleDeStyle()); }
     ecris(NOTE, "Ce dossier est refait à chaque fois par « Mon site » : ne rien y ranger.\n");
 
     if (occupe != null && !deleteWholeFolder(vers)) { throw Refus { message: "Impossible de remplacer ${vers} ; vérifiez vos droits." }; }

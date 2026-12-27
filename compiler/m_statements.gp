@@ -445,7 +445,8 @@ class StatementWriter {
         w.r.jump(giver.end);
     }
 
-    // return, throw, break ou continue au milieu d'une instruction, à droite de « ?? » : ce qui était déjà calculé est relâché.
+    // return, throw, break, continue ou un bloc qui s'en va, au milieu d'une instruction, à droite de « ?? » : ce qui était déjà calculé est
+    // relâché.
     method writeExit(s: TypedStmt) {
         let mark = w.temps.length;
         let slots = w.markSlots();
@@ -454,6 +455,7 @@ class StatementWriter {
             Throw(value) => writeThrow(s, value, mark);
             Break => writeJump(true);
             Continue => writeJump(false);
+            Nested(block) => writeBlock(block);
             else => {}
         }
         w.freeSlots(slots);

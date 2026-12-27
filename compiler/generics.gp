@@ -330,6 +330,7 @@ class Guess {
     let owner: TypeSymbol?;         // le type générique à deviner ; null si seule la méthode est générique
     let creation: Creation;
     let params: Type[];             // T, U... : ceux de `owner`, puis ceux de la méthode
+    let written: Type?[] = [];      // ceux que l'appel donne : premier<int>(...)
     let wanted: Type[];             // ce qu'attendent ces données, avec des T
     let values: Value[];
     let result: Type;               // Paire<A, B>
@@ -339,6 +340,7 @@ class Guess {
     // Cherche ces types. L'objet d'une méthode ajoutée à T[] ou à Pile<T> en apprend déjà.
     method(Matcher) matcher() {
         let matcher = Matcher(program, params);
+        for (let i, type in written) { matcher.known[i] = type; }
         if (creation is Call(receiver, m) && receiver != null && m.host != null) {
             matcher.fitType(m.host!, underlying(receiver.type));
         }

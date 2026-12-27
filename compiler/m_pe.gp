@@ -53,11 +53,12 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
 
     let size = (n: int, unit: int) => (n + unit - 1) / unit * unit;
     align(file, UNIT);
+    let carries = image.carriedSize > 0;                    // des fichiers emportés, qui viendront à la suite
     let head: int[] = [];
     let put = (n: int, size: int) => { head.pushLittleInt(n, size); };
     head.pushAll([0x4D, 0x5A] + [0; 58]);                   // « MZ », puis où commence le vrai début
     put(64, 4);
-    put(0x4550, 4); put(0x8664, 2); put(3, 2);              // « PE », un processeur x86-64, trois parties
+    put(0x4550, 4); put(0x8664, 2); put(if (carries) 4 else 3, 2);      // « PE », un processeur x86-64, trois ou quatre parties
     put(0, 4); put(0, 4); put(0, 4); put(240, 2);
     put(0x23, 2);                                           // toujours à la même adresse, exécutable, et au-delà de 2 Go si besoin
     put(0x20B, 2); put(0, 2);
@@ -65,7 +66,7 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
     put(image.codeAddress + starts[first] - ORIGIN, 4); put(image.codeAddress - ORIGIN, 4);
     put(ORIGIN, 8); put(PAGE, 4); put(UNIT, 4);
     put(6, 2); put(0, 2); put(0, 2); put(0, 2); put(6, 2); put(0, 2); put(0, 4);        // à partir de Windows Vista
-    put(size(image.end - ORIGIN, PAGE), 4); put(UNIT * 2, 4); put(0, 4);
+    put(size((if (carries) image.carriedAddress + image.carriedSize else image.end) - ORIGIN, PAGE), 4); put(UNIT * 2, 4); put(0, 4);
     put(if (hasWindow) 2 else 3, 2);
     put(0x8100, 2);                                         // rien à exécuter dans les données ; un terminal lui appartient en propre
     put(8 * 1024 * 1024, 8); put(65536, 8);                 // la pile, comme sous Linux
@@ -82,6 +83,7 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
     part(".rdata", image.fixedAddress, image.fixedEnd - image.fixedAt, image.fixedAt, image.codeAt, 0x40000040);
     part(".text", image.codeAddress, m.code.length, image.codeAt, image.dataAt, 0x60000020);
     part(".data", image.dataAddress, image.end - image.dataAddress, image.dataAt, file.length, 0xC0000040);
+    if (carries) { part(".files", image.carriedAddress, image.carriedSize, file.length, file.length + image.carriedSize, 0x40000040); }
     for (let i, b in head) { file[i] = b; }
     return file;
 }

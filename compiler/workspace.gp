@@ -37,8 +37,7 @@ class Workspace {
     private var visited: int = 0;
 
     method(KnownFile?) file(path: string) {
-        let text = openFiles[path] ?? readFile(path);
-        if (text == null) { return null; }
+        let text = openFiles[path] ?? readFile(path) ?? return null;
         let before = known[path];
         if (before != null && before.text == text) { return before; }
         let tokens = if (text.contains("import")) Lexer(Source { path: path, text: text }).run() else [];

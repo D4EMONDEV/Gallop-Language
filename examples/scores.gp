@@ -18,8 +18,7 @@ method main(args: string[]) {
     try {
         let parties = relire();
         if (args.length >= 2) {
-            let score = args[1].toInt();
-            if (score == null) { println("« ${args[1]} » n'est pas un score"); return; }
+            let score = args[1].toInt() ?? { println("« ${args[1]} » n'est pas un score"); return; };
             parties.push(Partie { nom: args[0], score: score, jour: now(), avis: if (args.length > 2) args[2] else null });
             writeFile(FICHIER, toJson(parties, 2));
         }

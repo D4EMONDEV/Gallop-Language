@@ -241,8 +241,7 @@ class Constants {
 
     // Un membre « static » : seules les constantes sont connues d'avance.
     method(bool) isKnownMember(owner: TypeSymbol, name: Name) {
-        let field = owner.findStatic(name.text);
-        if (field == null) { refuseMethod(name.text, name.span); return false; }
+        let field = owner.findStatic(name.text) ?? { refuseMethod(name.text, name.span); return false; };
         if (field.isVar()) { refuse(name.span, "utiliser « ${name.text} », qui peut changer"); }
         return !field.isVar();
     }

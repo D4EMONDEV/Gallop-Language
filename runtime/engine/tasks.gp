@@ -599,7 +599,7 @@ private method(int) shareNext(s: int) {
 // Une copie de ces éléments, comme s'ils formaient un tableau.
 private method(int) twinOfPart(type: int, from: int, count: int) {
     let part = newBlock(40);
-    poke(part, 1 | ONE_WEAK << 32);
+    poke(part, 1 | (ONE_WEAK + kindOf(40)) << 32);
     poke(part + 8, type);
     poke(part + 16, count);
     poke(part + 24, count);

@@ -625,9 +625,12 @@ test "propose ce qui convient au type des éléments" {
 }
 
 test "chaque exemple des méthodes intégrées se compile" {
+    let folder = createTempFolder()!;
+    createFolder("${folder}/images");
+    writeFile("${folder}/images/logo.png", "");         // celui de « inside »
     for (let b in builtins()) {
         let text = "${if (b.name == "check") "test \"x\"" else "method main()"} { ${b.example} }";
-        let messages = analyseFile("jeu.gp", text, [], null).messages;
+        let messages = analyseFile("${folder}/jeu.gp", text, [], null).messages;
         check("${b.name} ${messages.map(m => m.text)}" == "${b.name} []");
         check(b.example.contains(b.name) && ["(", ":", "<T>("].any(next => b.usage.contains(b.name + next)));
     }

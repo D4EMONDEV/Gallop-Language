@@ -71,6 +71,7 @@ private let SIGNALS = 256;                  // les réglages du système que cha
 private let STOPPING = 384;                 // un fil arrête le programme
 private let ENDING = 400;                   // le programme principal, qui attend ses tâches
 private let SECRETS = 416;                  // ce que l'on charge pour https
+private let CARRIED = 424;                  // les fichiers que le programme emporte, et qu'il sort dans un dossier provisoire
 private let THREADS = 448;                  // comment la bibliothèque du C doit lancer un fil
 private let POOLS = 512;                    // les places libres de chaque taille
 
@@ -147,6 +148,7 @@ private class Shared {
     static var isEnding: bool = false;      // et ses fenêtres ne répondent plus : il montre ces messages, puis s'arrête
     static var temps: int = 0;              // les dossiers provisoires à effacer à la fin, et ce qui le fait : voir folders.gp
     static var tidy: int = 0;
+    static var carried: int = 0;            // le chemin de celui où le programme sort les fichiers qu'il emporte : voir files.gp
     static var running: int = 0;            // les programmes que runProgram a lancés et attend
     static var chunks: int = 0;             // ce qui reste des morceaux de mémoire des fils disparus
     static var tls: int = 0;                // si une adresse https a servi, les fonctions d'OpenSSL ou les réglages de Windows : voir secure.gp

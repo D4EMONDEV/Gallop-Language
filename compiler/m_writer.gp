@@ -394,7 +394,7 @@ class Writer {
             let next = r.label();
             r.place(next);
             r.applyTo(i, Step.Subtract, i, r.number(1));
-            act(element, elementAt(r.address(at), i, size, inside(at.about)), false);
+            act(element, elementAt(r.address(at), i, size, aboutPart(at.about)), false);
             r.branchNumber(Test.NotEqual, i, 0, next);
             r.depth--;
             return;
@@ -526,8 +526,7 @@ class Writer {
             r.leave(r.number(0));
             return;
         }
-        let type = result;
-        if (type == null) { r.leave(NONE); return; }
+        let type = result ?? { r.leave(NONE); return; };
         if (isBig(type)) { clear(Spot { base: resultAt }, sizeOf(type)); r.leave(NONE); return; }
         r.leave(nothing(type).r);
     }
@@ -621,7 +620,7 @@ class Writer {
                 panicIf(Test.AboveEqual, i, r.number(count), () => run("panicIndex", [i, r.number(count), where(v.span)]));
                 let size = sizeOf(v.type);
                 if (row.index == NONE && (size == 1 || size == 2 || size == 4 || size == 8)) { return row with { index: i, scale: size }; }
-                return elementAt(r.address(row), i, size, inside(row.about));
+                return elementAt(r.address(row), i, size, aboutPart(row.about));
             }
         };
     }
@@ -1190,8 +1189,7 @@ class Writer {
         for (let i, a in args) {
             if (!isFunction(target.params[i])) { given.push(this.given(write(a, false), a.type)); continue; }
             let bare = bareOf(a);
-            let l = lambdaOf(bare);
-            if (l == null) { given.push(r.number(0)); continue; }
+            let l = lambdaOf(bare) ?? { given.push(r.number(0)); continue; };
             gen.lambda(l, bare, this);
             let code = gen.callback(gen.lambdaCode(l), target, i, "${file.path}:${file.places.row(bare.span) + 1}");
             if (target.decl.header!.isShared()) { given.push(r.function(code)); continue; }

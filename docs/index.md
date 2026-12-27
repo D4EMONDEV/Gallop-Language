@@ -2,6 +2,8 @@
 résumé : Gallop, un langage de programmation compilé dont le compilateur est écrit en Gallop.
 ---
 
+<img src="embleme.webp" alt="Un cheval au galop dans un fer à cheval" width="280" height="262">
+
 # Gallop
 
 Un langage de programmation compilé, où les types sont vérifiés et où la mémoire s'occupe d'elle-même. Son compilateur est écrit en Gallop, et fabrique
@@ -35,7 +37,7 @@ method main() {
 ## Ce qu'il sait faire
 
 Un programme Gallop lit et écrit des fichiers, parle à Internet, répond à un navigateur, dessine dans une fenêtre, joue des sons et fait plusieurs choses à la
-fois : tout cela fait partie du langage, et se trouve dans sa [bibliothèque standard](library.md). Il devient un seul fichier, que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
+fois : tout cela fait partie du langage, et se trouve dans sa [bibliothèque standard](library.md). Il devient un seul fichier, avec ses [images et ses sons](decisions.md#emporter-des-fichiers), que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
 
 ```bash
 gallop build jeu.gp              # jeu, pour Linux

@@ -315,8 +315,7 @@ class Splitter {
         let main: Ins[] = []; let cold: Ins[] = [];
         for (let i, x in r.code) {
             let out = if (i < r.coldAt) main else cold;
-            let p = partOf(x);
-            if (p == null) { out.push(x); continue; }
+            let p = partOf(x) ?? { out.push(x); continue; };
             let to = p.register;
             let bits = if (p.small == 1) 255 else 65535;
             match (x.step) {

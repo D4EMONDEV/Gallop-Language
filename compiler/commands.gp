@@ -17,8 +17,7 @@ private let NOT_VERSION = "une version s'écrit avec trois nombres, comme 1.2.0"
 
 // Celui où l'on est, déjà lu ; null après un message.
 method(Project?) openHere() {
-    let folder = projectAround("");
-    if (folder == null) { fail(NO_PROJECT); return null; }
+    let folder = projectAround("") ?? { fail(NO_PROJECT); return null; };
     let project = Project { folder: folder, report: Report { } };
     project.load();
     return if (isAccepted(project.report)) project else null;
@@ -130,8 +129,7 @@ private class Change {
 }
 
 private method(Change?) changeHere() {
-    let folder = projectAround("");
-    if (folder == null) { fail(NO_PROJECT); return null; }
+    let folder = projectAround("") ?? { fail(NO_PROJECT); return null; };
     let change = Change { project: Project { folder: folder, report: Report { } } };
     return if (change.open()) change else null;
 }
@@ -170,8 +168,7 @@ private method(bool) isPackageFolder(place: string) {
 // Ce paquet de la liste ; null après un message.
 private method(Listed?) find(name: string) {
     let problems: string[] = [];
-    let list = readCatalog(problems);
-    if (list == null) { fail("impossible de lire la liste des paquets : ${problems[0]}"); return null; }
+    let list = readCatalog(problems) ?? { fail("impossible de lire la liste des paquets : ${problems[0]}"); return null; };
     let found = list.find(p => wordOf(p.name) == wordOf(name));
     if (found == null) {
         fail("« ${name} » n'est ni un dossier, ni un paquet de la liste, que montre « gallop search » ; les autres s'ajoutent par leur "

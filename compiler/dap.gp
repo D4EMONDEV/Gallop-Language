@@ -374,8 +374,7 @@ class DebugSession {
         let parts = text.split('{');
         var made = parts[0];
         for (let part in parts.slice(1)) {
-            let end = part.indexOf('}');
-            if (end == null) { made += "{" + part; continue; }
+            let end = part.indexOf('}') ?? { made += "{" + part; continue; };
             try {
                 let reader = debugger.reader;
                 let found = reader.simple(reader.evaluate(part.substring(0, end), known));

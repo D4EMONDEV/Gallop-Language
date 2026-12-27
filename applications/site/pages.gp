@@ -40,6 +40,7 @@ class Site {
     let dehors: string;             // où se trouve en ligne ce que les liens cherchent hors du dossier
     let langue: string;
     let couleur: string;
+    let logo: string;               // l'image à côté du nom du site et sur l'onglet du navigateur ; vide, s'il n'en a pas
     let pages: Page[string];
     let fichiers: bool[string];     // tout le reste, copié tel quel
     let modele: string;
@@ -60,9 +61,11 @@ class Site {
             let ici = if (e.chemin == page.chemin) " aria-current=\"page\"" else "";
             return "<a href=\"${lienVers(racine, e.chemin)}\"${ici}>${propre(e.titre)}</a>";
         }).join("\n");
+        let image = propre(racine + enAdresse(logo));
         let date = if (let d = page.date) "<time datetime=\"${d.year}-${d.month.alignRight(2, '0')}-${d.day.alignRight(2, '0')}\">${d.longDate()}</time>" else "";
         return rempli(modele, [
             "titre": propre(if (page.titre == titre) titre else "${page.titre} · ${titre}"), "site": propre(titre), "langue": propre(langue), "couleur": propre(couleur),
+            "icone": if (logo == "") "" else "<link rel=\"icon\" href=\"${image}\">", "logo": if (logo == "") "" else "<img src=\"${image}\" alt=\"\">",
             "racine": racine, "accueil": "${racine}index.html", "resume": propre(page.resume), "menu": choix, "date": date,
             "sommaire": if (sommaire == "") "" else "<nav class=\"sommaire\"><p>Sur cette page</p><ul>${sommaire}</ul></nav>", "contenu": contenu
         ]);
@@ -148,15 +151,19 @@ method(Site) lisSite(dossier: string) {
     let reglages = lisReglages(readFile("${dossier}/${REGLAGES}") ?? "", problemes);
     if (pages.length == 0) { throw SiteAbsent { message: "${dossier} ne contient aucun texte en .md ; « nouveau » crée un premier site." }; }
     if (!pages.contains("index.md")) { problemes.push(Probleme { fichier: "index.md", ligne: 0, message: "cette page manque : c'est elle qui s'ouvre d'abord" }); }
+    let logo = reglages["logo"] ?? "";
+    let aUnLogo = fichiers.contains(logo);
+    if (logo != "" && !aUnLogo) { problemes.push(Probleme { fichier: REGLAGES, ligne: 0, message: "le logo « ${logo} » n'existe pas" }); }
     let titre = reglages["titre"] ?? pages["index.md"]?.titre ?? fileName(fullPath(dossier) ?? dossier);
     return Site {
         dossier: dossier, titre: titre, menu: lisMenu(reglages["menu"], pages, problemes), pages: pages, fichiers: fichiers, problemes: problemes,
         dehors: reglages["dehors"] ?? "", langue: reglages["langue"] ?? "fr", couleur: reglages["couleur"] ?? "#2e62d6",
-        modele: readFile("${dossier}/${MODELE}") ?? PAGE
+        logo: if (aUnLogo) logo else "",
+        modele: readFile("${dossier}/${MODELE}") ?? modeleDePage()
     };
 }
 
-let CONNUS = ["titre", "menu", "dehors", "langue", "couleur"];
+let CONNUS = ["titre", "menu", "logo", "couleur", "langue", "dehors"];
 
 // « titre : Mon voyage », une ligne par réglage.
 private method(string[string]) lisReglages(texte: string, problemes: Probleme[]) {
@@ -164,8 +171,7 @@ private method(string[string]) lisReglages(texte: string, problemes: Probleme[])
     for (let i, l in lignesDe(texte)) {
         if (l.trim() == "" || l.startsWith("#")) { continue; }
         let signale = (message: string) => { problemes.push(Probleme { fichier: REGLAGES, ligne: i + 1, message: message }); };
-        let milieu = l.indexOf(":");
-        if (milieu == null) { signale("il faut « nom : valeur »"); continue; }
+        let milieu = l.indexOf(":") ?? { signale("il faut « nom : valeur »"); continue; };
         let nom = l.substring(0, milieu).trim().toLower();
         if (!CONNUS.contains(nom)) { signale("« ${nom} » est inconnu ; les réglages sont ${CONNUS.join(", ")}"); continue; }
         lus[nom] = l.substring(milieu + 1).trim();
@@ -203,8 +209,7 @@ private method(Page) lisPage(chemin: string, texte: string, problemes: Probleme[
         for (let i, l in lignes.slice(1, fin + 1)) {
             let signale = (message: string) => { problemes.push(Probleme { fichier: chemin, ligne: i + 2, message: message }); };
             if (l.trim() == "") { continue; }
-            let milieu = l.indexOf(":");
-            if (milieu == null) { signale("il faut « nom : valeur »"); continue; }
+            let milieu = l.indexOf(":") ?? { signale("il faut « nom : valeur »"); continue; };
             let nom = l.substring(0, milieu).trim().toLower().replace("é", "e");
             let valeur = l.substring(milieu + 1).trim();
             if (!["titre", "date", "resume"].contains(nom)) { signale("« ${nom} » est inconnu ; une page a un titre, une date et un résumé"); continue; }
@@ -316,7 +321,7 @@ test "lit les réglages du site et des pages" {
     check(s.pages["b.md"]!.titre == "b" && s.pages["b.md"]!.date == date(2026, 12, 5) && s.pages["b.md"]!.resume == "court");
     check(s.problemes.map(p => "${p}") == [
         "index.md:3 : « hier » n'est pas une date ; écrivez-la comme 2026-12-25", "index.md:4 : « auteur » est inconnu ; une page a un titre, une date et un résumé",
-        "site.txt:5 : « taille » est inconnu ; les réglages sont titre, menu, dehors, langue, couleur", "site.txt:6 : il faut « nom : valeur »", "site.txt : le menu cite « absent.md », qui n'existe pas"
+        "site.txt:5 : « taille » est inconnu ; les réglages sont titre, menu, logo, couleur, langue, dehors", "site.txt:6 : il faut « nom : valeur »", "site.txt : le menu cite « absent.md », qui n'existe pas"
     ]);
     check(corps(s, "c.md") == "<hr>\n<p>un trait</p>");
 }
@@ -329,6 +334,14 @@ test "fait un menu et la liste des pages" {
     check(s.menu.map(e => e.titre) == ["Moi", "Avion", "Journal", "Zoo"] && s.pages.length == 7);
     let liste = corps(s, "j/index.md");
     check(liste.contains("<li><a href=\"../j/b.html\">Neuf</a><time>2 novembre 2026</time><p>a &lt; b</p></li>\n<li><a href=\"../j/a.html\">Vieux</a><time>2 janvier 2026</time></li>\n<li><a href=\"../j/c.html\">Sans date</a></li></ul>"));
+}
+
+test "montre le logo du site" {
+    let modele = "{{icone}}|{{logo}}";
+    let avec = essai(["index.md": "# A", "b/c.md": "# C", "mon logo.png": "x", "site.txt": "logo : mon logo.png", "modele.html": modele]);
+    check(avec.montre(avec.pages["b/c.md"]!) == "<link rel=\"icon\" href=\"../mon%20logo.png\">|<img src=\"../mon%20logo.png\" alt=\"\">" && avec.problemes.length == 0);
+    let sans = essai(["index.md": "# A", "site.txt": "logo : absent.png", "modele.html": modele]);
+    check(sans.montre(sans.pages["index.md"]!) == "|" && sans.problemes.map(p => "${p}") == ["site.txt : le logo « absent.png » n'existe pas"]);
 }
 
 test "se sert du modèle du site" {

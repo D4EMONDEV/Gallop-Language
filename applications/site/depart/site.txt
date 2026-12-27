@@ -1,0 +1,4 @@
+# Les réglages du site. Une ligne qui commence par # ne compte pas.
+titre : Mon site
+menu : index.md Accueil, journal/index.md Journal, ecrire.md Écrire une page
+couleur : #2e62d6

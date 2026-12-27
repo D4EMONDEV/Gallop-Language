@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" role="img">
+<defs><linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc3ec"/><stop offset="1" stop-color="#fbe3c0"/></linearGradient></defs>
+<rect width="800" height="300" fill="url(#ciel)"/>
+<circle cx="560" cy="150" r="46" fill="#fff3d0"/>
+<path d="M0 210 C100 130 210 140 300 185 S480 225 600 180 S740 150 800 185 V300 H0Z" fill="#7fa58b"/>
+<path d="M0 250 C120 190 280 190 420 235 S660 265 800 225 V300 H0Z" fill="#4d7a66"/>
+</svg>

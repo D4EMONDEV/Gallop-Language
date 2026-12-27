@@ -1003,7 +1003,8 @@ class Declarations {
         let ref = decl.host;
         let host = if (ref != null) Added { program: this }.resolve(ref, decl) else null;
         let result = if (decl.isConstructor && owner != null) owner.type else resolve(decl.result, true);
-        if (isBuiltinName(name) && !here.module.isLibrary) {
+        // Dans un type, porte.open() ne se confond avec rien ; mais « println » ou « random » y servent trop pour changer de sens.
+        if (isBuiltinName(name) && !here.module.isLibrary && (owner == null && ref == null || systemParams(name) == null)) {
             error(decl.name.span, "« ${name} » est une méthode intégrée et ne peut pas être redéfinie");
         }
         let symbol = MethodSymbol {
@@ -1458,6 +1459,8 @@ method(string[]?) systemParams(name: string) {
         "readFile", "readLines", "readBytes", "fileSize", "fileExists", "deleteFile", "listFolder", "folderExists", "createFolder", "deleteFolder",
         "deleteWholeFolder", "listAllFiles", "moveToTrash", "fullPath", "makeExecutable"
             => ["chemin"];
+        "open" => ["chemin ou adresse"];
+        "inside" => ["fichier"];
         "writeFile", "appendFile" => ["chemin", "texte"];
         "writeBytes", "appendBytes" => ["chemin", "tableau"];
         "moveFile", "copyFile", "replaceFile", "moveFolder", "copyFolder" => ["ancien", "nouveau"];

@@ -8,7 +8,7 @@ method f(t: int[], s: string[], fixe: int[4], n: int) {
     println(t.first()); //! « int[] » n'a pas de méthode « first » ; écrivez [0]
     t.last() = 3; //! affectation dans une copie temporaire ; stockez d'abord le résultat dans une « var »
     let a: string = t.last(); //! variable « a » : « string » attendu, « int » reçu ; utilisez string(...) ou "${...}"
-    println("abc".last()); //! « string » n'a pas de méthode « last »
+    println("abc".last(2)); //! « last » attend 0 argument, 1 reçu
     println(t.doubleAt(0)); //! « doubleAt » attend 2 arguments, 1 reçu : doubleAt(place, octets)
     println(t.doubleAt(0, 5)); //! un « double » occupe 4 ou 8 octets, pas 5
     println(t.doubleAt("a", 4)); //! place de « doubleAt » : « int » attendu, « string » reçu

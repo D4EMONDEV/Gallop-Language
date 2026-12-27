@@ -194,6 +194,50 @@ private method(int?) launch(program: int, args: int) {
     return if ((status & 127) != 0) 128 + (status & 127) else status >> 8 & 255;
 }
 
+// Ouvre ce fichier, ce dossier ou cette adresse avec le programme habituel de l'utilisateur, que connaît xdg-open.
+private method(bool) openOutside(what: int) {
+    let start = Engine.textTop;
+    var isReady = true;
+    if (isWebAddress(what)) { isReady = addAddress(what); }
+    else {
+        isReady = stateOf(pathOf(what)) >= 0;
+        if (peek1(what + 40) != 47) { addWords("./"); }         // « -x.jpg » ou « http:notes » ne sont que des noms de fichiers
+        addText(what);
+    }
+    addChar(0);
+    let isOpen = isReady && handOver(Engine.text + start);
+    Engine.textTop = start;
+    return isOpen;
+}
+
+// Lance xdg-open, qui rend la main dès qu'il a trouvé un programme. Parfois il devient ce programme : passé trois secondes, on ne l'attend plus.
+private method(bool) handOver(what: int) {
+    let list = room() + SCRATCH;
+    poke(list, cText("xdg-open"));
+    poke(list + 8, what);
+    poke(list + 16, 0);
+    if (hasTasks()) { lock(MEMORY); }
+    let child = system(57, 0, 0, 0);
+    if (hasTasks()) { unlock(MEMORY); }
+    if (child == 0) {
+        system(112, 0, 0, 0);               // à part : un Ctrl-C dans ce terminal ne le concerne pas
+        let nowhere = system(2, cText("/dev/null"), 2, 0);
+        for (let file in 0..2) { system(33, nowhere, file, 0); }
+        for (let signal in [2, 3, 13, 17]) { let none = room() + STATE; fillBytes(none, 0, 32); systemLong(13, signal, none, 0, 8, 0, 0); }
+        runInstead(addressOf("xdg-open"), list);
+        system(231, 127, 0, 0);
+    }
+    if (child < 0) { return false; }
+    let status = room() + SCRATCH;
+    for (let turn in 1..300) {
+        let got = systemLong(61, child, status, 1, 0, 0, 0);
+        if (got == child) { return peek4(status) == 0; }
+        if (got < 0 && got != -4) { return true; }      // SIGCHLD ignoré : le système ne dit pas comment il a fini
+        waitFor(0.01);
+    }
+    return true;
+}
+
 // Remplace ce programme par celui-là, cherché dans les dossiers de PATH si son nom n'en donne pas. Ne revient qu'en cas d'échec.
 private method runInstead(program: int, list: int) {
     let environment = Shared.stack + peek(Shared.stack) * 8 + 16;

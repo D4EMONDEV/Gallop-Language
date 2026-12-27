@@ -96,8 +96,7 @@ class Library {
     }
 
     method(string[]) typeList(name: string) {
-        let type = types[name];
-        if (type == null) { problems.push("« ${name} » n'est pas un type de runtime/"); return []; }
+        let type = types[name] ?? { problems.push("« ${name} » n'est pas un type de runtime/"); return []; };
         let text = texts[type]!;
         let lines = [escaped(sentence(helpOf(text, type, "")))];
         let cases = type.children.filter(c => c.entry == Entry.Case).map(c => "`${c.name}${c.detail}`");
@@ -118,8 +117,7 @@ class Library {
     method(string[]) methodList(home: Home, before: string, names: string[]) {
         let rows: Row[] = [];
         for (let name in names) {
-            let known = builtins().find(b => b.home == home && b.name == name);
-            if (known == null) { problems.push("« ${name} » n'existe pas"); continue; }
+            let known = builtins().find(b => b.home == home && b.name == name) ?? { problems.push("« ${name} » n'existe pas"); continue; };
             let declared = if (home == Home.Global) methods.get(name, []) else [];
             for (let item in declared) { let text = texts[item]!; rows.push(rowOf(declaration(text, item, ""), "", helpOf(text, item, ""))); }
             if (declared.length == 0) { rows.push(rowOf(known.usage, before, known.help)); }

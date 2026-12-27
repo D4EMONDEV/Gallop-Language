@@ -20,6 +20,7 @@ private class Loop {
 private class Giving {
     let values: Value[];            // celles du match
     let start: int;                 // les variables déclarées avant lui
+    let isBlock: bool;              // après « ?? », et non dans un match
     var after: Snapshot? = null;    // ce que l'on sait là où il donne sa valeur
     var isCrossing: bool = false;   // un « finally » s'exécute entre un « give » et la fin du cas
 }
@@ -122,7 +123,7 @@ class Statements {
                 if (!isCall(v) && v.type != types.error && !(v.kind is OrLeave)) {
                     let hint = if (joinedParts(v) != null) " ; pour ajouter à la fin d'un tableau : a.pushAll(b)" else checker.callHint(v);
                     let isForgotten = hint == "" && giving != null;
-                    error(v.span, "cette expression n'a aucun effet${if (isForgotten) " ; pour donner cette valeur au cas : give ...;" else hint}");
+                    error(v.span, "cette expression n'a aucun effet${if (isForgotten) " ; pour donner cette valeur : give ...;" else hint}");
                 }
                 checkUnused(v);
                 flow.assumeStayed(v);
@@ -553,7 +554,7 @@ class Statements {
                 if (after != null) { flow.merge(after); }
                 after = flow.save();
             } else if (armBody != null && choice.isValue) {
-                let g = Giving { values: result.values, start: start };
+                let g = Giving { values: result.values, start: start, isBlock: choice.isBlock };
                 body = checkGiving(armBody, g, before);
                 mayGiveAgain = g.isCrossing;
                 if (let state = g.after) {
@@ -612,7 +613,7 @@ class Statements {
         giving = outer;
         protecting = crossed;
         if (!body.ends && source.kind is Nested(block)) {
-            error(block.close, "ce cas peut finir sans donner de valeur ; terminez ce chemin par « give valeur; »");
+            error(block.close, "ce ${if (g.isBlock) "bloc" else "cas"} peut finir sans donner de valeur ; terminez ce chemin par « give valeur; »");
         }
         if (g.isCrossing) {         // ce que fait le « finally » n'est pas encore compté
             flow.restore(g.after!);

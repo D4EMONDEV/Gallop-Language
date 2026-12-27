@@ -21,8 +21,7 @@ struct Listed {
 
 // Tous les paquets de la liste, par ordre alphabétique, ou null après avoir noté pourquoi dans `problems`.
 method(Listed[]?) readCatalog(problems: string[]) {
-    let folder = createTempFolder();
-    if (folder == null) { problems.push("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); return null; }
+    let folder = createTempFolder() ?? { problems.push("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); return null; };
     let copy = "${folder}/gallop";
     // Le dépôt sans aucun fichier, puis celui-là seulement.
     var result = git(["clone", "-q", "--bare", "--depth", "1", "--filter=blob:none", PLACE, copy]);

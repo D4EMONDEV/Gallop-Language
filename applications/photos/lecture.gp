@@ -64,8 +64,7 @@ class Parcours {
             let dossier = fullPath(attente.pop());
             if (dossier == null || vus.contains(dossier)) { continue; }
             vus[dossier] = true;
-            let noms = listFolder(dossier);
-            if (noms == null) { illisibles++; continue; }
+            let noms = listFolder(dossier) ?? { illisibles++; continue; };
             let avant = photos.length;
             let base = if (dossier == "/") "" else dossier;
             for (let nom in noms) {

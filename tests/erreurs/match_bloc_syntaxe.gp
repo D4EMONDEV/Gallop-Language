@@ -7,7 +7,7 @@ method(int) essais(n: int) {
     let b = match (n) {
         1 => { give 3; }; //! le bloc d'un cas se termine par « } », sans « ; »
         2 => give 3; //! sans accolades, la valeur du cas s'écrit seule, sans « give »
-        else => { let c = 4; c } //! pour donner cette valeur au cas, écrivez « give valeur; »
+        else => { let c = 4; c } //! pour donner cette valeur, écrivez « give valeur; »
     };
     let d = match (n) {
         1 => { give; } //! « give » donne une valeur : give x;

@@ -48,8 +48,7 @@ method ouvrir(fichier: Fichier) {
 }
 
 private method(int) importer(chemin: string) {
-    let texte = readFile(chemin);
-    if (texte == null) { eprintln("Impossible de lire ${chemin}"); return 1; }
+    let texte = readFile(chemin) ?? { eprintln("Impossible de lire ${chemin}"); return 1; };
     let fichier = Fichier { chemin: fichierHabituel() };
     try {
         let budget = fichier.relis();

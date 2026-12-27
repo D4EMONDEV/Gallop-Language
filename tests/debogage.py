@@ -28,7 +28,8 @@ def debug(program, commands, folder, timeout):
     script = folder / "commandes.gdb"
     script.write_text("\n".join(SETTINGS + commands) + "\n")
     try:
-        r = subprocess.run(["gdb", "-nx", "-q", "-batch", "-x", str(script), str(program)], cwd=folder, env=env, stdin=subprocess.DEVNULL,
+        # Un programme arrêté en route laisse son dossier provisoire : il sera dans celui-ci, qui s'efface.
+        r = subprocess.run(["gdb", "-nx", "-q", "-batch", "-x", str(script), str(program)], cwd=folder, env=env | {"TMPDIR": str(folder)}, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         return r.stdout.decode(errors="replace"), False
     except subprocess.TimeoutExpired as e:

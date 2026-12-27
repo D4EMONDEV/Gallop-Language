@@ -968,7 +968,13 @@ class Checker {
         let value = checkValue(first);
         let isValid = checkMayBeNull(value, "« ?? » est inutile", errors);
         if (second.kind is Leave(exit)) {
+            let before = flow.save();
             let typed = (body ?? Statements(this)).check(exit);
+            flow.restore(before);
+            if (exit.kind is Nested(block) && !typed.ends) {
+                error(block.close, "ce bloc peut finir sans donner de valeur ; terminez ce chemin par « give valeur; », ou en s'en allant : return, "
+                    + "throw, break ou continue");
+            }
             if (!isValid) { return invalid(span); }
             let known = knownPart(value);
             known.isTaken = true;

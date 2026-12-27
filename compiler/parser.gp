@@ -19,6 +19,7 @@ class Parser {
     var panic: bool = false;
     var inTest: bool = false;   // dans test "..." { ... }, et non dans une méthode
     private var isGiving: bool = false;     // dans le bloc d'un cas qui donne sa valeur avec « give »
+    private var hasGiven: bool = false;     // un « give » a été lu depuis le début du dernier bloc { ... } de « ?? »
     private var inner: Block[] = [];        // ces blocs, dans les expressions de l'instruction que l'on lit
     var header: Extern? = null; // dans extern "..." { ... } : ce bloc
     var errorPos: int = -1;     // jeton de la dernière erreur : jamais deux messages au même endroit
@@ -689,7 +690,7 @@ class Parser {
 
     // a ?? b ?? c se lit a ?? (b ?? c) : on essaie chaque valeur, de gauche à droite.
     method(Expr) parseOtherwise() {
-        match (current().kind) { Return, Throw, Break, Continue => return parseLeave(); else => {} }
+        match (current().kind) { Return, Throw, Break, Continue => return parseLeave(); LeftBrace => return parseInstead(); else => {} }
         let right = if (enter()) parseBinary(priority(Op.Otherwise)) else Expr { span: here(), kind: ExprKind.Null };
         leave();
         return right;
@@ -708,6 +709,23 @@ class Parser {
             else => {}
         }
         return Expr { span: exit.span, kind: ExprKind.Leave(exit) };
+    }
+
+    // valeur ?? { ... } : ce que l'on fait si la valeur est null, avant de s'en aller, ou d'en donner une autre avec « give ».
+    private method(Expr) parseInstead() {
+        let start = here();
+        let wasGiven = hasGiven;
+        hasGiven = false;
+        let body = if (enter()) parseGiving(start) else Stmt { span: start, kind: StmtKind.Break };
+        leave();
+        let isGiven = hasGiven;
+        hasGiven = wasGiven;
+        let span = since(start);
+        if (!isGiven) { return Expr { span: span, kind: ExprKind.Leave(body) }; }
+        let arm = Arm { span: start, isElse: true, patterns: [], body: body, value: null };
+        return Expr { span: span, kind: ExprKind.Match(Choice {
+            span: start, value: Expr { span: start, kind: ExprKind.Boolean(true) }, isValue: true, isBlock: true, arms: [arm]
+        }) };
     }
 
     // return valeur, throw erreur, break ou continue, sans ce qui les termine.
@@ -980,7 +998,11 @@ class Parser {
         var body: Stmt? = null;
         var value: Expr? = null;
         if (isValue) {
-            if (at(Kind.LeftBrace)) { body = parseGiving(start); }
+            if (at(Kind.LeftBrace)) {
+                let wasGiven = hasGiven;
+                body = parseGiving(start);
+                hasGiven = wasGiven;
+            }
             else {
                 match (current().kind) {
                     Return, Throw, Break, Continue => {
@@ -1116,12 +1138,13 @@ class Parser {
                 if (atGive()) {
                     advance();
                     if (at(Kind.Semicolon)) { error(here(), "« give » donne une valeur : give x;"); }
+                    hasGiven = true;
                     statement = Stmt { span: start, kind: StmtKind.Give(parseExpr()) };
                 } else { statement = parseSimple(); }
             }
         }
         if (isGiving && at(Kind.RightBrace) && !panic && statement.kind is Evaluate) {
-            error(here(), "pour donner cette valeur au cas, écrivez « give valeur; »");
+            error(here(), "pour donner cette valeur, écrivez « give valeur; »");
             panic = false;
             return statement;
         }

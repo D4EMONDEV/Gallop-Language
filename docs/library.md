@@ -83,9 +83,11 @@ POMME.....   1.2 €
 061234
 ```
 
-<!-- texte: length substring split trim contains startsWith endsWith indexOf replace replaceFirst toUpper toLower alignLeft alignRight alignCenter find filter any all toInt toDouble toDate toBytes -->
+<!-- texte: length last substring split trim contains startsWith endsWith indexOf replace replaceFirst toUpper toLower alignLeft alignRight alignCenter find filter any all toInt toDouble toDate toBytes -->
 - `texte.length: int`  
   Le nombre de caractères.
+- `texte.last()` → `char`  
+  Le dernier caractère. Un texte vide arrête le programme.
 - `texte.substring(début: int, fin: int)` → `string`  
   Du début inclus à la fin exclue ; sans la fin, jusqu'au bout.
 - `texte.split(séparateur: string)` → `string[]`  
@@ -531,7 +533,14 @@ Les dossiers :
   Le chemin complet de ce fichier ou de ce dossier, sans « .. » ni lien ; null s'il n'existe pas.
 <!-- fin -->
 
-Pour en savoir plus : [Fichiers et arguments](decisions.md#fichiers-et-arguments). Le paquet [paths](https://github.com/D4EMONDEV/gallop-paths) découpe un chemin en dossier, nom et extension.
+Un programme peut emporter dans son exécutable les fichiers dont il a besoin, une image ou un texte par exemple ; il n'y a alors plus qu'un fichier à donner :
+
+<!-- méthodes: inside -->
+- `inside(fichier: string)` → `string`  
+  Emporte ce fichier dans l'exécutable, et donne un chemin pour le lire. Il se cherche à partir du dossier du fichier .gp.
+<!-- fin -->
+
+Pour en savoir plus : [Fichiers et arguments](decisions.md#fichiers-et-arguments), [Emporter des fichiers](decisions.md#emporter-des-fichiers). Le paquet [paths](https://github.com/D4EMONDEV/gallop-paths) découpe un chemin en dossier, nom et extension.
 
 ## bytes
 
@@ -669,11 +678,13 @@ true
 fini avec 0
 ```
 
-<!-- méthodes: getEnv runProgram exit -->
+<!-- méthodes: getEnv runProgram open exit -->
 - `getEnv(nom: string)` → `string?`  
   Un réglage du système (variable d'environnement) ; null s'il n'existe pas.
 - `runProgram(programme: string, arguments: string[])` → `int?`  
   Lance un autre programme et attend sa fin. Donne son code de fin, ou null s'il n'a pas pu être lancé.
+- `open(cible: string)` → `bool`  
+  Ouvre un fichier, un dossier ou une adresse web avec le programme habituel de l'ordinateur ; false si rien n'a pu l'ouvrir.
 - `exit(code: int)`  
   Arrête aussitôt le programme avec ce code de fin, sans lancer les destructeurs ; 0 veut dire que tout va bien.
 <!-- fin -->

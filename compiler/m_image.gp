@@ -1,5 +1,6 @@
 // Range à la suite, dans un fichier, ce qui ne change jamais, le code, puis ce qui peut changer, et écrit partout les adresses que l'on ne
 // connaît qu'une fois tout rangé. Ce que Linux et Windows veulent autour est dans m_elf.gp et m_pe.gp.
+import carried;
 import m_ir;
 import m_x64;
 
@@ -22,6 +23,8 @@ class Image {
     var dataAt: int = 0;
     var dataAddress: int = 0;
     var end: int = 0;                   // la première adresse libre
+    var carriedAddress: int = 0;        // les fichiers emportés, qui seront à la fin de l'exécutable : voir carried.gp
+    var carriedSize: int = 0;
 
     // Où sera, en mémoire, la partie qui commence ici dans le fichier ; `after` : la fin de la précédente, et `rank`, son rang.
     private method(int) start(after: int, rank: int) {
@@ -49,7 +52,7 @@ class Image {
         dataAt = file.length;
         dataAddress = start(codeAddress + dataAt - codeAt, 2);
         for (let b in blocks.filter(b => !b.isLocal) + locals) {
-            if (b.isFixed || b.empty > 0) { continue; }
+            if (b.isFixed || b.empty > 0 || b.carried != null) { continue; }
             align(file, b.align);
             b.place = dataAddress + file.length - dataAt;
             file.pushAll(b.bytes);
@@ -60,6 +63,10 @@ class Image {
             end = (end + 15) / 16 * 16;
             b.place = end;
             end += b.empty;
+        }
+        carriedAddress = (end + page - 1) / page * page;
+        for (let b in blocks) {
+            if (let f = b.carried) { b.place = carriedAddress + carriedSize; carriedSize += carriedRoom(f.size); }
         }
         let own = if (locals.length > 0) locals[0].place else 0;
         for (let h in machine.holes) {

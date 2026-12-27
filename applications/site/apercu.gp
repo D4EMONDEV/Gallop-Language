@@ -31,7 +31,7 @@ class Apercu {
         if (site!.pageDe("${r.path}/") != null) { return Response { status: 303, headers: ["Location": enAdresse("${r.path}/")] }; }     // les liens de la page partent de là
         let chemin = r.path.substring(1);
         if (site!.fichiers.contains(chemin)) { return Response { file: "${dossier}/${chemin}" }; }
-        if (chemin == STYLE) { return Response { body: FEUILLE, headers: ["Content-Type": "text/css; charset=utf-8"] }; }
+        if (chemin == STYLE) { return Response { body: feuilleDeStyle(), headers: ["Content-Type": "text/css; charset=utf-8"] }; }
         return Response { status: 404, body: message("Cette page n'existe pas", "Aucun texte ne donne ${r.path}. Elle s'affichera ici dès que vous l'aurez écrite.") };
     }
 
@@ -70,9 +70,7 @@ method(int) montreLeSite(dossier: string) {
                 if (isCancelled()) { return; }
                 try { httpGet("${adresse}.nouvelles"); } catch (e: NetworkError) { continue; }
                 println("Votre site est ouvert : ${adresse}\nIl change à chaque enregistrement. Ctrl+C pour finir.");
-                let code = runProgram("sh", ["-c", "xdg-open \"$1\" > /dev/null 2>&1", "sh", adresse])
-                    ?? runProgram("cmd", ["/c", "start", "", adresse]);        // sous Windows
-                if (code != 0) { println("Ouvrez cette adresse dans votre navigateur."); }
+                if (!open(adresse)) { println("Ouvrez cette adresse dans votre navigateur."); }
                 return;
             }
         });

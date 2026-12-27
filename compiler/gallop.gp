@@ -2,6 +2,7 @@
 import ast;
 import bridge;
 import c_compiler;
+import carried;
 import checker;
 import commands;
 import dap;
@@ -291,6 +292,11 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
         let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.isWindows, code => compileBridge(code, links, isDebug));
         let bytes = generator.run();
         build.map = generator.map;
+        build.carried.pushAll(generator.carried);
+        if (generator.carried.map(f => carriedRoom(f.size)).sum() > CARRIED_MOST) {
+            fail("les fichiers que ce programme emporte avec « inside » font plus d'un gigaoctet ; laissez les plus gros à côté du programme");
+            return null;
+        }
         return bytes;
     }
     catch (e: NoBridge) { fail(e.reason); }
@@ -309,6 +315,7 @@ class Build {
     var usesC: bool = false;        // il se sert de bibliothèques écrites en C
     var editor: string? = null;     // l'éditeur qui le suit pas à pas
     var map: DebugMap? = null;
+    let carried: Carried[] = [];    // les fichiers qu'il emporte : voir carried.gp
 
     // `args` : les arguments à donner au programme, ou null pour seulement l'écrire dans `output`.
     method(int) run(bytes: int[], output: string, args: string[]?) {
@@ -327,7 +334,9 @@ class Build {
         let folder = folderOf(exe);
         if (folder != "" && !folderExists(folder)) { return fail("impossible d'écrire « ${exe} » : le dossier « ${folder} » n'existe pas"); }
         deleteFile(exe);        // un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher
-        return if (writeBytes(exe, bytes) && makeExecutable(exe)) 0 else fail("impossible d'écrire « ${exe} » (disque plein ?)");
+        if (!writeBytes(exe, bytes)) { return fail("impossible d'écrire « ${exe} » (disque plein ?)"); }
+        if (let problem = carry(carried, exe)) { deleteFile(exe); return fail(problem); }
+        return if (makeExecutable(exe)) 0 else fail("impossible de rendre « ${exe} » exécutable");
     }
 
     private method(int) follow(exe: string, args: string[], address: string) {

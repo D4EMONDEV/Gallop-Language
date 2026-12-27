@@ -6,6 +6,7 @@
 // Un registre contient un nombre, une adresse, ou un nombre à virgule. Ce qui est plus grand (struct, tableau de taille fixe,
 // int?) reste en mémoire, dans un emplacement de la méthode, et le registre en contient l'adresse.
 
+import carried;
 import m_x64;
 
 enum Step {
@@ -83,7 +84,7 @@ enum About {
 }
 
 // Ce que regarde une adresse à l'intérieur de celle-ci.
-method(About) inside(a: About) { return if (a is Field) About.Part else a; }
+method(About) aboutPart(a: About) { return if (a is Field) About.Part else a; }
 
 let NONE = -1;
 
@@ -413,6 +414,7 @@ class Routine {
 class DataBlock {
     let bytes: int[] = [];
     let links: Link[] = [];             // les adresses qu'il contient
+    let carried: Carried? = null;       // sinon, le contenu de ce fichier, que l'on n'ajoute qu'à la fin de l'exécutable : voir carried.gp
     let isFixed: bool = false;          // ne change jamais
     let isLocal: bool = false;          // chaque tâche a le sien : voir m_elf.gp
     let align: int = 8;

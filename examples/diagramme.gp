@@ -37,8 +37,7 @@ method(Canvas) diagramme(barres: Barre[]) {
 method main(args: string[]) {
     let choisies: Barre[] = [];
     for (let a in args) {
-        let barre = lis(a);
-        if (barre == null) { println("« ${a} » ne va pas ; écrivez par exemple Lundi=12"); return; }
+        let barre = lis(a) ?? { println("« ${a} » ne va pas ; écrivez par exemple Lundi=12"); return; };
         choisies.push(barre);
     }
     let barres = if (choisies.length > 0) choisies else [
