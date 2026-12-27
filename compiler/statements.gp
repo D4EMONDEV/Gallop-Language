@@ -219,7 +219,7 @@ class Statements {
     // --- Déclarations ---
 
     method(TypedStmtKind) checkLet(name: Name, binding: Binding, written: TypeRef?, source: Expr?, start: int) {
-        let isWeak = binding == Binding.WeakLet || binding == Binding.WeakVar;
+        let isWeak = binding is WeakLet or WeakVar;
         var type = if (written != null) checker.program.resolve(written, false) else null;
         var value: Value? = null;
         var isNonnull = false;
@@ -239,7 +239,7 @@ class Statements {
         checker.program.checkWeak(name.span, binding, known);
         if (value != null) { flow.assumeStayed(value); }
         let variable = flow.add(name, known, start);
-        variable.isVar = binding == Binding.Var || binding == Binding.WeakVar;
+        variable.isVar = binding is Var or WeakVar;
         variable.isWeak = isWeak;
         variable.isNonnull = isNonnull && isNullable(known) && !isWeak;
         return TypedStmtKind.Let(variable, value);
@@ -297,6 +297,11 @@ class Statements {
             + (if (isFixed) "${a} + ${b} en donne un nouveau" else "${a} = ${a} + ${b} fait un nouveau tableau");
     }
 
+    // Une valeur de départ, pour l'exemple d'un message.
+    private method(string) startOf(type: Type) {
+        return if (type == types.stringType) "\"\"" else if (isNumeric(type)) "0" else if (type == types.boolType) "false" else "départ";
+    }
+
     // a?.b.c = valeur : si a n'est pas null, c'est une affectation ordinaire ; sinon, rien n'est calculé ni changé.
     method(TypedStmtKind) checkLinkedAssign(span: Span, target: Expr, op: Op?, source: Expr, link: Expr) {
         var assigned: TypedStmtKind? = null;
@@ -312,7 +317,74 @@ class Statements {
         return TypedStmtKind.Invalid;
     }
 
+    // (place ?? départ) += valeur : c'est place = (place ?? départ) + valeur, où ce qui mène à la place n'est calculé qu'une fois.
+    method(TypedStmtKind) checkFrom(span: Span, target: Expr, place: Expr, op: Op?, source: Expr) {
+        let start = flow.scope.length;
+        let errors = checker.errorCount();
+        let written = checker.sourceOf(place.span, "place");
+        let wrong = (message: string) => { error(target.span, message); return TypedStmtKind.Invalid; };
+        if (op == null) { return wrong("« = » range la valeur même s'il n'y a rien ; écrivez ${written} = ..."); }
+        if (checker.linkIn(place) != null) {
+            return wrong("si ce qui est devant « ?. » est null, le résultat n'aurait pas de place ; testez-le d'abord : if (let x = ...) { ... }");
+        }
+        if (target.span.start == place.span.start) {
+            return wrong("ajoutez des parenthèses : (${checker.sourceOf(target.span, "place ?? 0")}) ${opText(op)}= ...");
+        }
+        let value = checker.checkValue(place);
+        if (checker.errorCount() > errors || value.type == types.error || !checkWritable(value, place)) { return TypedStmtKind.Invalid; }
+        let steps: TypedStmt[] = [];
+        let same = keepSteps(place, steps);
+        let sum = Expr { span: join(target.span, source.span), kind: ExprKind.Binary(op, startingFrom(target, same), source) };
+        let assigned = checkAssign(span, same, null, sum);
+        flow.close(start);
+        if (steps.length == 0) { return assigned; }
+        let block = TypedBlock { close: span };
+        block.statements.pushAll(steps);
+        block.statements.push(TypedStmt { span: span, kind: assigned, ends: false });
+        return TypedStmtKind.Nested(block);
+    }
+
+    private method(Expr) startingFrom(target: Expr, place: Expr) {
+        return if (target.kind is Binary(op, _, other)) Expr { span: target.span, kind: ExprKind.Binary(op, place, other) } else target;
+    }
+
+    // La même place, dont ce qui ne peut pas se calculer deux fois a reçu un nom : t[suivant()].n devient t[clé].n.
+    private method(Expr) keepSteps(place: Expr, steps: TypedStmt[]) {
+        return match (place.kind) {
+            Variable, This, Super => place;
+            Field(base, name) => Expr { span: place.span, kind: ExprKind.Field(keepSteps(base, steps), name) };
+            Index(base, index) => {
+                let first = keepSteps(base, steps);
+                give Expr { span: place.span, kind: ExprKind.Index(first, if (isRepeatable(index)) index else named(index, steps)) };
+            }
+            else => named(place, steps);
+        };
+    }
+
+    // Le calculer deux fois donne-t-il la même chose, sans rien faire d'autre ?
+    private method(bool) isRepeatable(e: Expr) {
+        return match (e.kind) {
+            Variable, This, Super, Integer, Decimal, Boolean, Character, Text => true;
+            Field(base, _) => isRepeatable(base);
+            Unary(_, operand) => isRepeatable(operand);
+            Binary(op, left, right) => op != Op.Otherwise && isRepeatable(left) && isRepeatable(right);
+            else => false;
+        };
+    }
+
+    private method(Expr) named(e: Expr, steps: TypedStmt[]) {
+        let value = checker.checkValue(e);
+        let name = Name { text: "·${flow.scope.length}", span: e.span };       // aucun programme ne peut écrire ce nom
+        let variable = flow.add(name, value.type, flow.scope.length);
+        variable.isKnown = true;
+        steps.push(TypedStmt { span: e.span, kind: TypedStmtKind.Let(variable, value), ends: false });
+        return Expr { span: e.span, kind: ExprKind.Variable(name.text) };
+    }
+
     method(TypedStmtKind) checkAssign(span: Span, targetExpr: Expr, op: Op?, source: Expr) {
+        if (targetExpr.kind is Binary(way, place, _) && way == Op.Otherwise && (op == null || op != Op.Otherwise)) {
+            return checkFrom(span, targetExpr, place, op, source);
+        }
         if (let link = checker.linkIn(targetExpr)) {
             return checkLinkedAssign(span, targetExpr, op, source, link);
         }
@@ -338,8 +410,8 @@ class Statements {
         if (stored != null) {
             if (op != null && !isOtherwise) {
                 let text = opText(op);
-                error(span, "« ${text}= » : cette clé peut être absente ; écrivez d[clé] = d.get(clé, valeur) ${text} "
-                    + "...");
+                error(span, "« ${text}= » : cette clé peut être absente ; dites d'où partir : "
+                    + "(${checker.sourceOf(targetExpr.span, "d[clé]")} ?? ${startOf(stored)}) ${text}= ...");
                 return result;
             }
             target.type = stored; // lire donne T?, mais on range un T
@@ -370,7 +442,7 @@ class Statements {
                 error(span, "« ${opText(op)}= » ne s'applique pas à « ${typeName(type)} »${if (isBitwise(op)) checker.bitsHint(op, target, value) else ""}");
                 return result;
             }
-            if ((op == Op.Divide || op == Op.Modulo) && type == types.intType) { checker.checkDivision(value); }
+            if ((op is Divide or Modulo) && type == types.intType) { checker.checkDivision(value); }
             if (isShift(op)) { checker.checkShift(op, value); }
             if (op == Op.Add && type == types.stringType && value.type == types.charType) { return result; } // += 'c'
         }
@@ -635,7 +707,18 @@ class Statements {
     // valeur is motif
     method(TypedPattern) checkTest(value: Value, pattern: Pattern, start: int) {
         let type = examined(value, "is");
-        return checkPattern(pattern, type, coveredBy(type, true), start);
+        let covered = coveredBy(type, true);
+        if (pattern.kind is OneOf(patterns)) {
+            let typed: TypedPattern[] = [];
+            for (let p in patterns) {
+                if (p.kind is Case(_, _, bindings, _) && bindings != null) {
+                    error(p.span, "un cas qui nomme ses données doit être seul après « is »");
+                }
+                typed.push(checkPattern(p, type, covered, start));
+            }
+            return TypedPattern { span: pattern.span, kind: TypedPatternKind.OneOf(typed) };
+        }
+        return checkPattern(pattern, type, covered, start);
     }
 
     // Le type de la valeur dont « match » ou « is » cherche le cas ; une erreur s'il n'a pas de cas.
@@ -720,6 +803,7 @@ class Statements {
                 }
             }
             Range(range) => { if (isKnown) { result.kind = checkRangePattern(range, base, covered); } }
+            OneOf => {}     // voir checkTest
         }
         return result;
     }

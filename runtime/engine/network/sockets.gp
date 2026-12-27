@@ -400,7 +400,7 @@ private method(int) netAccept(server: int) {
             namePeer(s, at);
             break;
         }
-        if (file == INTERRUPTED || file == -103) { continue; }      // celui-ci est déjà reparti
+        if (file is INTERRUPTED or -103) { continue; }      // celui-ci est déjà reparti
         isGood = if (file == NOT_NOW) netWait(server, CAN_READ) else netFail(server, "connexion impossible : ${reasonOf(-file)}");
         if (!isGood) { netLeave(server, 0); }
     }
@@ -678,7 +678,7 @@ private method(bool) netSend(s: int, from: int, count: int) {
                 if (!netWait(s, CAN_WRITE)) { return false; }
                 continue;
             }
-            if (sent < 0) { return netFail(s, if (sent == -32 || sent == -104) reasonOf(32) else "envoi impossible : ${reasonOf(-sent)}"); }
+            if (sent < 0) { return netFail(s, if (sent is -32 or -104) reasonOf(32) else "envoi impossible : ${reasonOf(-sent)}"); }
         }
         at += sent;
         left -= sent;

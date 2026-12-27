@@ -177,7 +177,7 @@ println("moyenne : ${double(notes.sum()) / notes.length}");
 moyenne : 12.2
 ```
 
-<!-- tableau: length push pushAll pop last insert insertAll removeAt clear contains indexOf lastIndexOf find filter map any all sort sortBy reverse slice copy flatten join sum min max -->
+<!-- tableau: length push pushAll pop last insert insertAll removeAt clear contains indexOf lastIndexOf find filter map any all sort sortBy sortDown sortDownBy reverse slice copy flatten join sum min max -->
 - `t.length: int`  
   Le nombre d'éléments.
 - `t.push(valeur: T)`  
@@ -216,6 +216,10 @@ moyenne : 12.2
   Classe du plus petit au plus grand. Modifie le tableau.
 - `t.sortBy(critère: (T) => valeur)`  
   Classe selon ce critère. Modifie le tableau.
+- `t.sortDown()`  
+  Classe du plus grand au plus petit. Modifie le tableau.
+- `t.sortDownBy(critère: (T) => valeur)`  
+  Classe du plus grand critère au plus petit. Modifie le tableau.
 - `t.reverse()`  
   Met les éléments dans l'ordre inverse. Modifie le tableau.
 - `t.slice(début: int, fin: int)` → `T[]`  
@@ -802,6 +806,8 @@ Une file de messages, par laquelle des tâches se parlent. Chaque message est un
   Attend le prochain message au plus ce nombre de secondes ; null s'il n'est rien arrivé.
 - `close()`  
   Plus rien ne sera envoyé. Les messages déjà envoyés arrivent encore.
+- `isDone()` → `bool`  
+  N'y a-t-il plus rien à en attendre ? Il est vide, et fermé ou abandonné par toutes les autres tâches. Répond tout de suite.
 <!-- fin -->
 
 ### TaskCancelled

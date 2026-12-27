@@ -170,7 +170,7 @@ class Names {
     private method(int?) nameAfter(base: Value, span: Span, name: string) {
         var i = firstFrom(base.span.end());
         while (i < tokens.length && tokens[i].kind == Kind.RightParen) { i++; }
-        if (i + 1 < tokens.length && (tokens[i].kind == Kind.Dot || tokens[i].kind == Kind.QuestionDot)) {
+        if (i + 1 < tokens.length && tokens[i].kind is Dot or QuestionDot) {
             let next = tokens[i + 1];
             if (next.kind == Kind.Name && next.text == name && next.start < span.end()) { return i + 1; }
         }
@@ -445,6 +445,7 @@ class Names {
             Case(_, _, _, types) => visitAll(types);
             Value(value) => visit(value);
             Range(range) => { visitNumber(range.first); visitNumber(range.last); }
+            OneOf(patterns) => { for (let one in patterns) { visit(one); } }
             Null => {}
         }
     }
@@ -584,6 +585,7 @@ class Names {
                 if (bound != null) { visit(bound); }
             }
             Value(value) => visit(value);
+            OneOf(patterns) => { for (let one in patterns) { visit(one, type); } }
             Invalid, Null, Range => {}
         }
     }
@@ -732,7 +734,7 @@ class Names {
         }
         let isFar = words.contains(".") && scope.isImport(words.substring(0, words.length - tokens[i].text.length - 1));
         let name = if (isFar) words else tokens[i].text;
-        if (!isFar && i > 1 && (tokens[i - 1].kind == Kind.Dot || tokens[i - 1].kind == Kind.QuestionDot)) {
+        if (!isFar && i > 1 && tokens[i - 1].kind is Dot or QuestionDot) {
             let isThis = tokens[i - 2].kind == Kind.This;
             let owner = if (isThis) ownerAt(i, false) ?? addedAt(i)?.host?.symbol else scope.findType(wordsAt(tokens, i - 2));
             let field = if (isThis) owner?.findField(name) else null;
@@ -820,7 +822,7 @@ class Names {
             }
             list.push(Extent { symbol: s, name: name, open: start, close: i });
         }
-        list.sortBy(e => -e.name);      // dans un programme mal fermé, le dernier commencé l'emporte
+        list.sortDownBy(e => e.name);      // dans un programme mal fermé, le dernier commencé l'emporte
         extents = list;
         return list;
     }

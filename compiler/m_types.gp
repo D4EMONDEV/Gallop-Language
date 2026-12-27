@@ -12,6 +12,9 @@ import ownership;
 import type;
 import typed;
 
+// Ce qu'il y a à relâcher à cette place d'un objet.
+private struct Part { type: Type; offset: int; isWeak: bool; }
+
 class TypeWriter {
     let w: Writer;
 
@@ -29,17 +32,25 @@ class TypeWriter {
     }
 
     // --- Relâcher ---
+    // Ces fonctions renvoient l'objet qu'il reste à relâcher, ou 0 : voir dropFrom, dans runtime/engine/memory.gp.
 
     // Les champs d'un objet, du dernier au premier.
     method writeDropFields(fields: FieldSymbol[], at: (FieldSymbol) => int) {
         let object = param();
-        for (let i in fields.length - 1..0 by -1) {
-            let f = fields[i];
-            if (!f.isWeak() && !hasRefs(f.type)) { continue; }
-            w.release(f.type, w.loadFrom(Spot { base: object, offset: at(f) }, f.type), f.isWeak());
-        }
-        w.r.leave(NONE);
+        dropEach(fields.filter(f => f.isWeak() || hasRefs(f.type)).map(f => Part { type: f.type, offset: at(f), isWeak: f.isWeak() }), object);
     }
+
+    private method dropEach(parts: Part[], object: int) {
+        let last = parts.length > 0 && !parts[0].isWeak && !isBig(parts[0].type);
+        for (let i in parts.length - 1..0 by -1) {
+            let p = parts[i];
+            let got = w.loadFrom(Spot { base: object, offset: p.offset }, p.type);
+            if (i == 0 && last) { w.r.leave(got.r); return; }
+            w.release(p.type, got, p.isWeak);
+        }
+        finish();
+    }
+    private method finish() { w.r.leave(w.r.number(0)); }
 
     method writeDropCases(s: TypeSymbol) {
         let r = w.r;
@@ -50,20 +61,18 @@ class TypeWriter {
             let next = r.label();
             r.branchNumber(Test.NotEqual, tag, c.index, next);
             let layout = w.sizes().ofCase(c);
-            for (let i in c.fields.length - 1..0 by -1) {
-                w.release(c.fields[i].type, w.loadFrom(Spot { base: object, offset: layout.offsets[i] }, c.fields[i].type));
-            }
-            r.leave(NONE);
+            let parts: Part[] = [];
+            for (let i, f in c.fields) { if (hasRefs(f.type)) { parts.push(Part { type: f.type, offset: layout.offsets[i], isWeak: false }); } }
+            dropEach(parts, object);
             r.place(next);
         }
-        r.leave(NONE);
+        finish();
     }
 
     // Une seule valeur, à cette place : dans une boîte, ou dans l'objet qui transporte une erreur.
     method writeDropValue(type: Type, offset: int, isWeak: bool) {
         let object = param();
-        w.release(type, w.loadFrom(Spot { base: object, offset: offset }, type), isWeak);
-        w.r.leave(NONE);
+        dropEach([Part { type: type, offset: offset, isWeak: isWeak }], object);
     }
 
     method writeDropList(type: Type) {
@@ -77,7 +86,7 @@ class TypeWriter {
             });
         }
         w.run("freeList", [list, r.number(w.sizeOf(element))]);
-        r.leave(NONE);
+        finish();
     }
 
     // De i - 1 à 0.
@@ -111,7 +120,7 @@ class TypeWriter {
             });
         }
         w.run("freeMap", [map]);
-        r.leave(NONE);
+        finish();
     }
 
     // Les références d'une struct ou d'un tableau de taille fixe, dont on reçoit l'adresse.

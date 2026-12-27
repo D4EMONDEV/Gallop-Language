@@ -397,7 +397,7 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
         if (!hasHeader(sent, "host")) { head += "Host: ${address.site()}\r\n"; }
         if (!hasHeader(sent, "user-agent")) { head += "User-Agent: Gallop\r\n"; }
         if (!hasHeader(sent, "accept")) { head += "Accept: */*\r\n"; }
-        if (text != "" || action == "POST" || action == "PUT" || action == "PATCH") {
+        if (text != "" || action is "POST" or "PUT" or "PATCH") {
             head += "Content-Length: ${gp_net_size(text)}\r\n";
             if (!hasHeader(sent, "content-type")) { head += "Content-Type: ${typeOfText(text)}\r\n"; }
         }
@@ -433,7 +433,7 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
         }
         if (moves && next != null) { fail("trop de redirections à partir de ${url}"); }
         if (path != null && (status < 200 || status > 299)) { fail("${address.host} répond ${status} ${reason(status)} pour ${url}"); }
-        let isEmpty = action == "HEAD" || status == 204 || status == 304;
+        let isEmpty = action == "HEAD" || status is 204 or 304;
         gp_net_read_body(link.socket, if (isEmpty) 0 else bodySize(received) ?? -1, path, 0);
         link.check();
         let kind = (received["content-type"] ?? "").toLower();

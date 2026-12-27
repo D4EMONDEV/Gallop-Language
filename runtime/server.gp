@@ -21,7 +21,7 @@ private method sendResponse(link: Link, r: Response, isHead: bool) {
             file = null;
         }
     }
-    let isEmpty = status == 204 || status == 304 || status < 200;
+    let isEmpty = status is 204 or 304 || status < 200;
     if (!isEmpty && !hasHeader(headers, "content-type")) {
         headers["Content-Type"] = if (file != null) typeOfFile(file) else typeOfText(body);
     }

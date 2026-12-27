@@ -36,7 +36,7 @@ struct Suggestion {
 private let MARKER = "nom";
 
 private let STATEMENT_WORDS = ["let", "var", "if", "else", "for", "while", "match", "return", "break",
-    "continue", "try", "catch", "finally", "throw", "true", "false", "null", "this", "super", "in", "by", "with", "is", "int", "double", "string"];
+    "continue", "try", "catch", "finally", "throw", "true", "false", "null", "this", "super", "in", "by", "with", "is", "or", "int", "double", "string"];
 private let SIZED_WORDS = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32"];     // dans le bloc d'une bibliothèque
 private let OTHER_WORDS: string[25] = ["bool", "char", "float", "void", "method", "class", "struct", "enum", "interface",
     "exception", "extends", "implements", "constructor", "destructor", "private", "protected", "public", "static", "abstract", "override",
@@ -126,7 +126,7 @@ private class Completer {
 
     method addFiles() {
         let start = if (kindAt(at - 1) == Kind.Dot) wordsAt(tokens, at - 2) + "." else "";
-        let end = if (kindAt(at + 1) == Kind.Semicolon || kindAt(at + 1) == Kind.Dot) "" else ";";
+        let end = if (kindAt(at + 1) is Semicolon or Dot) "" else ";";
         for (let f in importables(workspace, path, otherImports())) {
             if (!f.name.startsWith(start)) { continue; }
             let label = f.name.substring(start.length);
@@ -144,14 +144,14 @@ private class Completer {
                 Class => Sort.Class; Struct => Sort.Struct; Enum => Sort.Enum; Interface => Sort.Interface;
                 Function => Sort.Function; else => Sort.Constant;
             };
-            if (i.host == "" && (!isPattern || sort == Sort.Class || sort == Sort.Interface)) { addOffer(o, sort); }
+            if (i.host == "" && (!isPattern || sort is Class or Interface)) { addOffer(o, sort); }
         }
     }
 
     method addOffer(o: Offer, sort: Sort) {
         let i = o.item;
         if (i.name == MISSING_NAME || found.any(s => s.label == i.name && s.needed == null)) { return; }
-        let isCall = i.entry == Entry.Function || i.entry == Entry.Method;
+        let isCall = i.entry is Function or Method;
         let text = workspace.file(o.file.path)?.text ?? "";
         found.push(Suggestion {
             label: i.name, sort: sort, detail: headerIn(text, i), help: commentOf(text, i.nameSpan.start),
@@ -331,11 +331,17 @@ private class Completer {
         return kindAt(i - 1) == Kind.Match && addPatterns(tokens[open - 2].span().end(), patternsBetween(open, at), true);
     }
 
-    // x is | : les mêmes, sans « else ».
+    // x is | et x is Rond or | : les mêmes, sans « else ».
     method(bool) addTested() {
-        if (kindAt(at - 1) != Kind.Name || tokens[at - 1].text != "is" || at < 2) { return false; }
-        match (kindAt(at - 2)) { Name, This, RightParen, RightBracket, Bang => {} else => return false; }
-        return addPatterns(tokens[at - 2].span().end(), [], false);
+        let done: string[] = [];
+        var i = at - 1;
+        while (i > 1 && kindAt(i) == Kind.Name && tokens[i].text == "or") {        // on revient jusqu'à « is »
+            i--;
+            while (i > 1 && kindAt(i) is Name or Dot or Null && tokens[i].text != "is" && tokens[i].text != "or") { done.push(tokens[i].text); i--; }
+        }
+        if (i < 1 || kindAt(i) != Kind.Name || tokens[i].text != "is") { return false; }
+        match (kindAt(i - 1)) { Name, This, RightParen, RightBracket, Bang => {} else => return false; }
+        return addPatterns(tokens[i - 1].span().end(), done, false);
     }
 
     // Les motifs qui conviennent à la valeur dont l'expression finit là ; false s'ils ne se devinent pas.
@@ -379,6 +385,7 @@ private class Completer {
         let watch = observe(end);
         for (let i in watch.scope.length - 1..0 by -1) {
             let v = watch.scope[i];
+            if (v.isKnown) { continue; }
             add(v.name, Sort.Variable, variableText(v), "", 0);
         }
         let home = home();

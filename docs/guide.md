@@ -373,7 +373,10 @@ println(mots.map(m => m.length));
 println(mots.any(m => m.startsWith("z")));
 mots.sortBy(m => m.length);
 println(mots.join(", "));
-println([3, 9, 4].sum());
+let points = [3, 9, 4];
+points.sortDown();                  // du plus grand au plus petit
+println(points);
+println(points.sum());
 ```
 
 ```text
@@ -381,6 +384,7 @@ println([3, 9, 4].sum());
 [6, 3, 5, 5]
 true
 âne, poney, zèbre, cheval
+[9, 4, 3]
 16
 ```
 
@@ -568,12 +572,12 @@ Luc : 9
 Max : 30
 ```
 
-Comme la clé peut manquer, `ages["Zoé"]` est un `int?`. Pour compter, `get` donne une valeur de départ :
+Comme la clé peut manquer, `ages["Zoé"]` est un `int?`. Pour compter, `?? 0` donne une valeur de départ :
 
 ```gallop
 let compte: int[string] = [];
 for (let mot in "le chat voit le chien et le chat fuit".split(' ')) {
-    compte[mot] = compte.get(mot, 0) + 1;
+    (compte[mot] ?? 0) += 1;
 }
 println(compte);
 ```
@@ -796,12 +800,14 @@ method main() {
     for (let m in semaine) {
         if (m is Pluie(mm) && mm > 10) { println("Grosse pluie : ${mm} mm"); }
     }
+    println(semaine.filter(m => m is Pluie or Neige).length);       // l'un ou l'autre
 }
 ```
 
 ```text
 true
 Grosse pluie : 25 mm
+2
 ```
 
 ## 12. Des objets qui se ressemblent
@@ -1278,6 +1284,7 @@ L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque sta
 | choisir parmi des cas | `match (x) { 1 => ...; 2..5 => ...; else => ...; }` |
 | la valeur d'un cas, en plusieurs lignes | `Liste(t) => { ...; give x; }` |
 | reconnaître un seul cas | `if (f is Rond(r) && r > 3) { }`, `a is Chien`, `n is 1..9`, `!(f is Vide)` |
+| ou l'un de plusieurs cas | `if (c is ' ' or '\t') { }`, `f is Rond or Carre` |
 | compter | `for (let i in 1..10) { }`, `0..<n`, `10..0 by -2` |
 | garder une suite | `let r = 0..9;`, de type `int..` ; `r.contains(n)`, `r.length`, `r.map(i => i * 2)`, `random(r)` |
 | parcourir | `for (let x in t) { }`, `for (let i, x in t) { }`, `for (let cle, valeur in d) { }` |

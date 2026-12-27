@@ -1,0 +1,6 @@
+name = "setup"
+version = "0.1.0"
+description = "L'installateur de Gallop pour Windows, un seul fichier : voir « make windows-installer »."
+
+[packages]
+zip = { git = "https://github.com/D4EMONDEV/gallop-zip", version = "1.1.0" }

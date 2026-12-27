@@ -175,7 +175,7 @@ class RowKeeper {
             Lambda(l) => { visit(l.boundValue); visit(l.value); if (let block = l.statements) { visit(block); } }
             Unary(_, operand) => visit(operand);
             Binary(op, left, right) => {
-                if (op == Op.Equal || op == Op.NotEqual) { read(left); read(right); } else { visit(left); visit(right); }
+                if (op is Equal or NotEqual) { read(left); read(right); } else { visit(left); visit(right); }
             }
             Unwrap(operand) => visit(operand);
             Convert(value) => visit(value);
@@ -187,7 +187,7 @@ class RowKeeper {
     private method visitBuiltin(receiver: Value?, name: string, args: Value[]) {
         if (receiver != null) { if (isRow(receiver) && isReader(name, receiver.type)) { read(receiver); } else { visit(receiver); } }
         // Celles-ci recopient les éléments de ce qu'on leur donne.
-        let takesItems = name == "pushAll" || name == "insertAll" || name == JOIN;
+        let takesItems = name is "pushAll" or "insertAll" or JOIN;
         for (let a in args) {
             if (receiver == null && isPrintName(name) || takesItems && isRow(a) && !holdsRows(elementOf(a.type))) { read(a); } else { visit(a); }
         }

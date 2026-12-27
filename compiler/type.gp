@@ -141,7 +141,7 @@ class FieldSymbol {
     weak var owner: TypeSymbol? = null; // le type qui le déclare ; null pour une donnée d'enum
     let risk: Risk = Risk { };      // de sa valeur par défaut
 
-    method(bool) isVar() { return decl.binding == Binding.Var || decl.binding == Binding.WeakVar; }
+    method(bool) isVar() { return decl.binding is Var or WeakVar; }
     method(bool) isWeak() { return decl.binding == Binding.WeakVar; }
     method(bool) needsValue() { return decl.value == null && !isNullable(type); } // T? vaut null par défaut
 }

@@ -127,7 +127,7 @@ private class TomlReader {
         } else if (accept('[')) {
             readItems(']', () => { readValue(); });
         } else {
-            while (pos < text.length && (isInTomlName(text[pos]) || text[pos] == '.' || text[pos] == ':' || text[pos] == '+')) { pos++; }
+            while (pos < text.length && (isInTomlName(text[pos]) || text[pos] is '.' or ':' or '+')) { pos++; }
             let word = text.substring(start, pos);
             if (word == "") { fail(pos, "valeur attendue, comme \"1.2.0\""); }
             else if (word != "true" && word != "false" && !isDigit(word[0]) && word[0] != '-' && word[0] != '+' || word.split('.').length > 2) {

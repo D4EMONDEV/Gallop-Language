@@ -170,7 +170,7 @@ class Builtins {
             else => {}
         }
         // Un fichier emporté se lit là où il est, dans l'exécutable.
-        let file = if (name == "readFile" || name == "readLines" || name == "readBytes") insideOf(args[0]) else null;
+        let file = if (name is "readFile" or "readLines" or "readBytes") insideOf(args[0]) else null;
         let given: int[] = [];
         for (let i, a in args) {
             if (i == 0 && file != null) { given.push(carried(file)); continue; }
@@ -223,7 +223,7 @@ class Builtins {
     // Un texte assemblé pour être affiché n'a pas besoin d'être créé : ses morceaux passent directement du texte en construction à la
     // sortie.
     private method(Got) writePrint(name: string, args: Value[]) {
-        let isLine = name == "println" || name == "eprintln";
+        let isLine = name is "println" or "eprintln";
         let isError = name.startsWith("e");
         if (args.length > 0 && !isError && args[0].kind is Insert(given)) {
             let parts = joined(given, args[0].type);
@@ -528,7 +528,7 @@ class Builtins {
         });
         r.place(ready);
         w.storeTo(itemAt(list, length, size), got, type);
-        r.addNumber(w.headOf(list, LIST_LENGTH), 1, 8);
+        r.store(w.headOf(list, LIST_LENGTH), r.applyNumber(Step.Add, length, 1));      // le prochain push n'aura pas à la relire
     }
 
     private method checkNotEmpty(list: int, name: string, v: Value) {
@@ -563,9 +563,10 @@ class Builtins {
                 return nothing();
             }
             "indexOf", "lastIndexOf", "contains" => return writeSearch(v, receiver, args[0], name);
-            "sort" => {
+            "sort", "sortDown" => {
                 let list = listOf(receiver, true);
-                if (isInt(element)) { w.run("sortInts", [list]); } else { w.run(sortName(element, false), [list, size]); }
+                let isDown = flag(name == "sortDown");
+                if (isInt(element)) { w.run("sortInts", [list, isDown]); } else { w.run(sortName(element, false), [list, size, isDown]); }
                 return nothing();
             }
             "reverse", "shuffle", "clear" => {
@@ -750,11 +751,12 @@ class Builtins {
         let kind = if (isText(type)) "Texts" else if (isReal(type)) (if (w.sizeOf(type) == 4) "Floats" else "Doubles") else if (isChar(type)) "Chars" else "Whole";
         return if (isBy) "sortBy" + kind else "sort" + kind;
     }
+    private method(bool) isSortBy(name: string) { return name is "sortBy" or "sortDownBy"; }
 
     // Méthodes dont l'argument est une fonction x => ... : elle est écrite dans la boucle, sans appel. Elle peut contenir n'importe quel
     // appel, qui peut lui-même modifier le tableau : la longueur et les éléments sont donc relus à chaque tour, et l'élément retenu.
     private method(Got) writeEach(v: Value, receiver: Value, name: string, function: Value) {
-        if (name != "sortBy" || w.sizeOfRow(receiver.type) == null) {
+        if (!isSortBy(name) || w.sizeOfRow(receiver.type) == null) {
             return writeEach(v, receiver.type, listOf(receiver, false), name, function);
         }
         w.change(receiver.type, w.placeOf(receiver, true), at => { writeEach(v, receiver.type, viewOf(receiver.type, at), name, function); });
@@ -763,12 +765,12 @@ class Builtins {
 
     private method(Got) writeEach(v: Value, from: Type, list: int, name: string, function: Value) {
         let lambda = lambdaOf(function) ?? return nothing();
-        if (name == "sortBy") { writeSortBy(v, from, list, lambda); return nothing(); }
+        if (isSortBy(name)) { writeSortBy(v, from, list, lambda, name == "sortDownBy"); return nothing(); }
         let r = w.r;
         let element = elementOf(from);
         writeBound(lambda);
         let isMapped = name == "map" && w.sizeOfRow(from) != null;       // donne un tableau de même taille
-        let isList = (name == "map" || name == "filter") && !isMapped;
+        let isList = (name is "map" or "filter") && !isMapped;
         // La longueur du résultat n'est écrite qu'à la fin, si rien n'en a besoin avant : une erreur en chemin doit relâcher ce qu'il contient.
         let isCounted = isList && !hasRefs(elementOf(v.type));
         let made = if (isCounted && name == "filter") r.copyOf(r.number(0)) else NONE;
@@ -851,7 +853,7 @@ class Builtins {
     }
 
     // Chaque élément reçoit un critère, calculé une seule fois ; le moteur range ensuite les éléments d'après eux.
-    private method writeSortBy(v: Value, from: Type, list: int, lambda: Lambda) {
+    private method writeSortBy(v: Value, from: Type, list: int, lambda: Lambda, isDown: bool) {
         let r = w.r;
         let element = elementOf(from);
         let body = lambda.value!;
@@ -880,7 +882,7 @@ class Builtins {
             w.freeSlots(slots);
         });
         w.disown(guard);
-        w.run(sortName(body.type, true), [ranks, count]);
+        w.run(sortName(body.type, true), [ranks, count, flag(isDown)]);
         w.run("arrange", [list, ranks, count, r.number(w.sizeOf(element)), w.where(v.span)]);
         w.run("dropRanks", [ranks, count, count, flag(hasRefs(body.type))]);
     }
@@ -955,7 +957,7 @@ class Builtins {
             r.callC(to, code, elements.map(x => value(x, true)), [], NONE);
             return Got { r: to };
         }
-        if ((name == "ask" || name == "askShort") && args[0].kind is Text(asked)) {
+        if ((name is "ask" or "askShort") && args[0].kind is Text(asked)) {
             let given = match (args[1].kind) { List(elements) => elements; else => { throw EngineFault { what: "« ${name} » attend un tableau écrit sur place" }; } };
             let all = given.map(x => value(x, true));
             let to = r.register();
@@ -1054,7 +1056,7 @@ class Builtins {
         }
         var spot = Spot { base: NONE, offset: offset };
         for (let part in parts) {
-            if (part.kind is Call(_, target, _) && w.gen.isMachine(target) && spot.base == NONE && (target.name() == "room" || target.name() == "common")) {
+            if (part.kind is Call(_, target, _) && w.gen.isMachine(target) && spot.base == NONE && target.name() is "room" or "common") {
                 spot.base = blockBase(if (target.name() == "room") w.gen.engineRoom() else w.gen.commonRoom());
                 continue;
             }

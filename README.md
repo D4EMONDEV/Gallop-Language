@@ -123,7 +123,8 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop lsp`, `gallop debug` | répondent à un [éditeur de texte](#dans-vs-code), qui les lance lui-même |
 
 Avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou 11, sans rien à installer là-bas. La commande elle-même marche sous Linux et [sous Windows](docs/decisions.md#la-commande-gallop-sous-windows) :
-`make windows-archive` prépare de quoi l'y emporter. Elle y a été essayée avec Wine, pas encore sur un vrai Windows.
+`make windows-installer` fabrique [un installateur](docs/decisions.md#installer-sous-windows), un seul fichier à lancer d'un double-clic, et `make windows-archive` une archive à
+déballer. Tout cela a été essayé avec Wine, pas encore sur un vrai Windows.
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
 [dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
@@ -191,9 +192,9 @@ make windows
 `make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop, et `make machine` ceux du
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi.
-`make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe`.
+`make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe` et son installateur.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 

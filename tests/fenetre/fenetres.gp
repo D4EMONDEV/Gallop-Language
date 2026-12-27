@@ -375,21 +375,22 @@ method(string) vus(places: int[]) {
     return parts.join(" ");
 }
 
+// Un vrai écran met un moment à montrer une nouvelle fenêtre, ou une nouvelle taille ; davantage si l'ordinateur est occupé.
+method patiente(w: Window) { for (let i in 1..20) { w.show(); } }
+
 method montre() {
     let w = Window("Montre", 200, 100);
     w.clear(Color.White);
     w.rect(0, 0, 100, 100, Color.Red);
     w.rect(190, 90, 10, 10, Color.Blue);
     println(vus([50, 50]));
-    for (let i in 1..5) { w.show(); }       // un vrai écran met un moment à montrer une nouvelle fenêtre
+    patiente(w);
     println(vus([0, 0, 99, 99, 100, 0, 189, 89, 190, 90, 199, 99]));
     change_taille(0, 400, 300);         // 400 x 200, entre deux bandes de 50
-    w.show();
-    w.show();
+    patiente(w);
     println(vus([0, 49, 0, 50, 190, 249, 210, 249, 390, 240, 399, 249, 399, 250]));
     change_taille(0, 500, 200);
-    w.show();
-    w.show();
+    patiente(w);
     println(vus([49, 0, 50, 0, 240, 199, 260, 0, 449, 199, 450, 199]));
     w.isFullScreen = true;
     w.show();

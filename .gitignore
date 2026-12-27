@@ -20,3 +20,6 @@ build/
 /compiler/engine_graphics_windows.gp
 /docs/site/
 *.exe
+
+# Ce que « gallop » y télécharge, si on le lance dans ce dossier.
+/installer/windows/packages/

@@ -272,7 +272,7 @@ class DebugSession {
         for (let s in stops) { wanted.pushAll(s.addresses); }
         if (stopsOnThrow || stopsOnLost) { wanted.pushAll(debugger.throws()); }
         wanted.push(debugger.panicAt() ?? 0);
-        if (step == Step.Over || step == Step.In) { wanted.pushAll(fromSteps); }
+        if (step is Over or In) { wanted.pushAll(fromSteps); }
         if (step == Step.In) { wanted.pushAll(debugger.entries()); }
         if (step != Step.None && back != 0) { wanted.push(back); }
         tracer.stopAt(wanted.filter(at => at != 0));

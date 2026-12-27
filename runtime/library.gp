@@ -89,7 +89,7 @@ struct DateTime {
     // La date de ce texte : 2026-12-25, 2026-12-25 20:05 ou 2026-12-25 20:05:41 ; null s'il est incorrect.
     private static method(DateTime?) parse(text: string) {
         let length = text.length;
-        if (length != 10 && length != 16 && length != 19) { return null; }
+        if (!(length is 10 or 16 or 19)) { return null; }
         let parts: int[] = [];
         var n = 0;
         for (let i, c in text + ":") {

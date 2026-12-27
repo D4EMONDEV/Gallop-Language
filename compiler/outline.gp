@@ -49,7 +49,7 @@ private class Outline {
             else => name.text;
         };
         var from = at;
-        let isMethod = entry is Method || entry is Function;
+        let isMethod = entry is Method or Function;
         while (isMethod && from > 0 && tokens[from].kind != Kind.Method) { from--; }     // le type devant son nom peut avoir des virgules
         let start = tokens[if (isMethod) firstWord(from) else startOf(from)].start;
         let last = tokens[endOf(at, entry)].span().end();

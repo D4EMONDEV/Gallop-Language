@@ -235,6 +235,10 @@ class TypePrinter {
                 inside(() => show(value));
             }
             Range(first, last) => node("motif de ${first} à ${last}", p.span);
+            OneOf(patterns) => {
+                node("motifs", p.span);
+                inside(() => { for (let one in patterns) { show(one); } });
+            }
             Type(symbol, name) => {
                 node("motif ${symbol.label}", p.span);
                 let variable = name?.variable;

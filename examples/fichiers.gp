@@ -33,7 +33,7 @@ method(int) main(args: string[]) {
         else { mesures.push(m); }
     }
 
-    mesures.sortBy(m => -m.lignes); // le plus long d'abord
+    mesures.sortDownBy(m => m.lignes); // le plus long d'abord
     for (let m in mesures) {
         println("${m.nom} : ${m.lignes} lignes, ${m.mots} mots, ${m.caracteres} caractères");
     }

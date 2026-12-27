@@ -116,6 +116,7 @@ private method(string) groupedPattern(p: Pattern) {
         Range(range) => "${groupedExpr(range.first)}${if (range.isExclusive) "..<" else ".."}${groupedExpr(range.last)}";
         Case(owner, name, bindings, _) => "${if (owner != null) owner + "." else ""}${name}"
             + (if (bindings != null) "(${bindings.map(b => b.text).join(", ")})" else "");
+        OneOf(patterns) => patterns.map(one => groupedPattern(one)).join(" or ");
     };
 }
 
@@ -167,6 +168,8 @@ test "lit un test « is » comme une comparaison" {
     check(grouped("a || b is Rond(r) && r > 3") == "(a || ((b is Rond(r)) && (r > 3)))");
     check(grouped("a + b is 1..9 || c") == "(((a + b) is 1..9) || c)");
     check(grouped("n is -1..<MAX == b") == "((n is -1..<MAX) == b)");
+    check(grouped("a is Vide or 3..4 or null || c") == "((a is Vide or 3..4 or null) || c)");
+    check(grouped("or is or or or") == "(or is or or or)");
     check(grouped("a ?? b is null") == "((a ?? b) is null)");
     check(grouped("!a.b(1) is Forme.Rond(_, x)") == "((!a.b(1)) is Forme.Rond(_, x))");
     check(grouped("is is is") == "(is is is)" && grouped("is + 1") == "(is + 1)");

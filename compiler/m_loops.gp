@@ -19,7 +19,7 @@ private let MOST_BLOCKS = 30;           // au-delà, on ne cherche plus ce qui a
 private let MOST_PARTS = 8;             // d'une struct rangée dans des registres
 
 // Change la mémoire à un endroit que l'on connaît.
-private method(bool) isWrite(s: Step) { return s is Store || s is StoreNumber || s is AddNumber || s is CountDown; }
+private method(bool) isWrite(s: Step) { return s is Store or StoreNumber or AddNumber or CountDown; }
 // Donne un résultat qui ne dépend que de ses opérandes, et ne peut pas arrêter le programme.
 private method(bool) isCalculation(s: Step) {
     return match (s) {
@@ -29,11 +29,11 @@ private method(bool) isCalculation(s: Step) {
         else => false;
     };
 }
-private method(bool) isDivision(s: Step) { return s is Divide || s is Modulo || s is DivideWhole || s is ModuloWhole; }
-private method(bool) isBranch(s: Step) { return s is Branch || s is BranchReal || s is CountDown; }
-private method(bool) isEnd(s: Step) { return s is Jump || s is Return || s is Stop; }
+private method(bool) isDivision(s: Step) { return s is Divide or Modulo or DivideWhole or ModuloWhole; }
+private method(bool) isBranch(s: Step) { return s is Branch or BranchReal or CountDown; }
+private method(bool) isEnd(s: Step) { return s is Jump or Return or Stop; }
 // Dit peut-être si une valeur est null, ou de quelle sorte elle est.
-private method(bool) isGuard(x: Ins) { return x.step is CountDown || x.step is Branch && (x.test is Equal || x.test is NotEqual); }
+private method(bool) isGuard(x: Ins) { return x.step is CountDown || x.step is Branch && x.test is Equal or NotEqual; }
 
 // Cette écriture peut-elle changer ce que donne cette lecture ?
 private method(bool) touches(w: Ins, l: Ins) {
@@ -49,7 +49,7 @@ private method(bool) touches(w: Ins, l: Ins) {
     }
     if (w.about is Any) { return w.a >= 0; }    // sinon, un emplacement ou un champ « static » : jamais dans un objet
     if (l.about is Any) { return !isSlot(l.a); }
-    let isObject = (a: About) => a is Field || a is Part;
+    let isObject = (a: About) => a is Field or Part;
     if (isObject(w.about) && isObject(l.about)) {
         // Deux objets différents ne se touchent pas : seuls comptent les champs, comptés à partir du début.
         return w.about is Part || l.about is Part || w.b != NONE || l.b != NONE || isTogether();
@@ -106,7 +106,7 @@ private class Plan {
     // Peut changer la mémoire n'importe où.
     method(bool) isWild(x: Ins) {
         if (x.step is Call) { return x.n >= isReader.length || !isReader[x.n]; }
-        return hasList(x.step) || x.step is MoveBytes || x.step is FillBytes || x.step is Exchange || x.step is AddTogether;
+        return hasList(x.step) || x.step is MoveBytes or FillBytes or Exchange or AddTogether;
     }
 
     method prepare() {
@@ -268,7 +268,7 @@ class Splitter {
             if (x.step is Return && x.n > 0) { isBad[x.n - 1] = true; }
             if (!isSlot(x.a)) { continue; }
             let s = slotOf(x.a);
-            if (!(x.step is Load || x.step is Store || x.step is StoreNumber || x.step is AddNumber) || x.b != NONE) { isBad[s] = true; }
+            if (!(x.step is Load or Store or StoreNumber or AddNumber) || x.b != NONE) { isBad[s] = true; }
             else if (!isBad[s]) { note(s, x); }
         }
         var isUseful = false;
@@ -514,10 +514,10 @@ class Reuser {
         for (let i in known.length - 1..0 by -1) { if (known[i].to == v || known[i].a == v || known[i].b == v || known[i].step is Call && r.lists[known[i].c].contains(v)) { known.removeAt(i); } }
     }
     private method forgetTouched(w: Ins) {
-        for (let i in known.length - 1..0 by -1) { if ((known[i].step is Load || known[i].step is Call) && touches(w, known[i])) { known.removeAt(i); } }
+        for (let i in known.length - 1..0 by -1) { if ((known[i].step is Load or Call) && touches(w, known[i])) { known.removeAt(i); } }
     }
     private method forgetMemory() {
-        for (let i in known.length - 1..0 by -1) { if (known[i].step is Load || known[i].step is Call) { known.removeAt(i); } }
+        for (let i in known.length - 1..0 by -1) { if (known[i].step is Load or Call) { known.removeAt(i); } }
     }
 
     // --- Les comparaisons dont on connaît la réponse ---
@@ -528,8 +528,8 @@ class Reuser {
             Less, Below => 1; Equal => 2; Greater, Above => 4; LessEqual, BelowEqual => 3; NotEqual => 5; GreaterEqual, AboveEqual => 6;
         };
     }
-    private method(bool) isSigned(t: Test) { return t is Less || t is Greater || t is LessEqual || t is GreaterEqual; }
-    private method(bool) isUnsigned(t: Test) { return t is Below || t is Above || t is BelowEqual || t is AboveEqual; }
+    private method(bool) isSigned(t: Test) { return t is Less or Greater or LessEqual or GreaterEqual; }
+    private method(bool) isUnsigned(t: Test) { return t is Below or Above or BelowEqual or AboveEqual; }
 
     // null si l'on ne sait pas.
     private method(bool?) answerOf(x: Ins) {
@@ -568,7 +568,7 @@ class Reuser {
                     Add => isSmall[x.a] && x.b == NONE && x.n >= 0 && x.n <= 16;
                     And => x.b == NONE && x.n >= 0;
                     ShiftRight, ShiftZero => isSmall[x.a];
-                    Load => x.size == 1 || x.size == 2 || x.size == 4;
+                    Load => x.size is 1 or 2 or 4;
                     SetIf, SetIfReal => true;
                     else => false;
                 };
@@ -702,7 +702,7 @@ class Mover {
         if (x.step is Load) {
             if (x.about is Fresh || isWildLoop || writes.any(w => touches(w, x))) { return false; }
             if (trust <= CERTAIN || x.a < 0 && x.b == NONE) { return true; }
-            return trust == TYPED && x.b == NONE && (x.about is Head || x.about is Field);
+            return trust == TYPED && x.b == NONE && x.about is Head or Field;
         }
         if (trust == UNSURE) { return false; }
         if (x.step is Address) { return x.b != NONE; }          // les autres se refont pour rien
@@ -730,7 +730,7 @@ class Mover {
 
 // --- Un registre le temps d'une boucle ---
 
-private method(bool) isCall(s: Step) { return s is Call || s is CallAt || s is CallC || s is System; }
+private method(bool) isCall(s: Step) { return s is Call or CallAt or CallC or System; }
 
 class Keeper {
     let r: Routine;

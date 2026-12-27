@@ -62,7 +62,7 @@ private method addText(text: string, parts: string[]) {
     var start = 0;  // ce qui suit s'écrit tel quel
     var i = 0;
     for (let c in text) {
-        if (c < ' ' || c > '~' || c == '"' || c == '\\') {
+        if (c < ' ' || c > '~' || c is '"' or '\\') {
             if (i > start) { parts.push(text.substring(start, i)); }
             start = i + 1;
             parts.push(escaped(c));
@@ -114,7 +114,7 @@ private class JsonReader {
     method(char) peek() { return if (pos < text.length) text[pos] else '\0'; }
 
     method skipBlanks() {
-        while (peek() == ' ' || peek() == '\n' || peek() == '\r' || peek() == '\t') { pos++; }
+        while (peek() is ' ' or '\n' or '\r' or '\t') { pos++; }
     }
 
     // Lit ce mot ou ce signe s'il vient maintenant.
@@ -253,7 +253,7 @@ private class JsonReader {
 }
 
 private method(bool) isInNumber(c: char) {
-    return c >= '0' && c <= '9' || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
+    return c >= '0' && c <= '9' || c is '-' or '+' or '.' or 'e' or 'E';
 }
 
 test "écrit et relit du JSON" {

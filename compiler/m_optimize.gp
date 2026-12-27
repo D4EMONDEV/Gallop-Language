@@ -24,7 +24,7 @@ private let ITSELF = 2000;          // la longueur d'une fonction recopiée en e
 private let NESTED = 26;            // au plus, pour une fonction dont chaque copie est une boucle dans l'autre
 private let NESTED_LONG = 400;      // et sa longueur, une fois recopiée
 // Les méthodes du moteur qui servent rarement : les appels qui y mènent sont mis à l'écart, et ne gênent plus le reste.
-private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "growList", "destroy", "panic", "farCase", "openRoom",
+private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "appendSlowly", "growList", "destroy", "panic", "farCase", "openRoom",
     "runDestructor", "wait"];
 private let LEAST = -0x80000000;
 private let MOST = 0x7FFFFFFF;
@@ -120,7 +120,7 @@ class Optimizer {
         let used = [false; f.slots.length];
         for (let x in f.code) {
             if (isSlot(x.a)) { used[slotOf(x.a)] = true; }
-            if ((x.step is CallC || x.step is Return) && x.n > 0) { used[x.n - 1] = true; }
+            if ((x.step is CallC or Return) && x.n > 0) { used[x.n - 1] = true; }
         }
         return used;
     }
@@ -170,7 +170,7 @@ class Optimizer {
                 let x = code[end];
                 if (x.step is Call && isRare[x.n]) { hasRare = true; }
                 end++;
-                if (ends(x.step) || x.step is Branch || x.step is BranchReal || x.step is CountDown) { break; }
+                if (ends(x.step) || x.step is Branch or BranchReal or CountDown) { break; }
             }
             if (hasRare && !isFirst && depth >= 0) {
                 r.depths.push(-1);
@@ -262,7 +262,7 @@ class Optimizer {
         while (i < r.coldAt && i < r.code.length) {
             let x = r.code[i];
             if (x.a == v || x.b == v) { break; }
-            if (x.step is Label || x.step is Branch || x.step is BranchReal || x.step is CountDown || ends(x.step)) { return -1; }
+            if (x.step is Label or Branch or BranchReal or CountDown || ends(x.step)) { return -1; }
             i++;
         }
         if (i >= r.coldAt || i >= r.code.length) { return -1; }
@@ -437,7 +437,7 @@ class Optimizer {
 
     private method(Ins) calculated(old: Ins) {
         var x = old;
-        let isEither = x.step is Add || x.step is Multiply || x.step is And || x.step is Or || x.step is Xor;
+        let isEither = x.step is Add or Multiply or And or Or or Xor;
         if (x.b >= 0 && isEither && numberIn(x.a) != null && numberIn(x.b) == null) {
             let a = x.a;
             x.a = x.b;
@@ -461,7 +461,7 @@ class Optimizer {
         }
         // (u + 3) + 4
         let from = origin[x.a];
-        if (from < 0 || !(x.step is Add || x.step is Subtract)) { return x; }
+        if (from < 0 || !(x.step is Add or Subtract)) { return x; }
         let before = code[from];
         if (before.step is Add && before.b == NONE && isFixed(before.a)) {
             let all = before.n + (if (x.step is Add) n else -n);
@@ -474,8 +474,8 @@ class Optimizer {
         return match (step) {
             Add => a + b; Subtract => a - b; Multiply => a * b; And => a & b; Or => a | b; Xor => a ^ b;
             ShiftLeft => a << (b & 63); ShiftRight => a >> (b & 63); ShiftZero => a >>> (b & 63);
-            Divide => if (b == 0 || b == -1) null else a / b;
-            Modulo => if (b == 0 || b == -1) null else a % b;
+            Divide => if (b is 0 or -1) null else a / b;
+            Modulo => if (b is 0 or -1) null else a % b;
             else => null;
         };
     }
@@ -530,7 +530,7 @@ class Optimizer {
             return if (isTrue) Ins { step: Step.Jump, n: x.c } else Ins { step: Step.Nothing };
         }
         // L'adresse d'un bloc de données ou d'un emplacement n'est jamais 0.
-        if (b == 0 && (x.test is Equal || x.test is NotEqual) && x.a >= 0 && origin[x.a] >= 0) {
+        if (b == 0 && x.test is Equal or NotEqual && x.a >= 0 && origin[x.a] >= 0) {
             let y = code[origin[x.a]];
             if (y.step is Address && y.a < NONE && y.b == NONE || y.step is Function) {
                 if (x.step is SetIf) { return known(x, if (x.test is Equal) 0 else 1); }
@@ -550,7 +550,7 @@ class Optimizer {
 
     // Un saut selon le résultat d'une comparaison : le saut compare lui-même.
     private method(Ins) tested(x: Ins, i: int) {
-        if (!(x.step is Branch) || x.b != NONE || x.n != 0 || !(x.test is Equal || x.test is NotEqual)) { return x; }
+        if (!(x.step is Branch) || x.b != NONE || x.n != 0 || !(x.test is Equal or NotEqual)) { return x; }
         var from = origin[x.a];
         let isNext = i > 0 && r.code[i - 1].to == x.a;      // juste avant : rien n'a pu changer
         if (from < 0) { if (!isNext) { return x; } from = i - 1; }
@@ -583,7 +583,7 @@ class Optimizer {
     // La première instruction que l'on fait en arrivant à cette étiquette.
     private method(int) firstAt(label: int) {
         var i = labels[label];
-        while (i < code.length && (code[i].step is Label || code[i].step is Nothing)) { i++; }
+        while (i < code.length && code[i].step is Label or Nothing) { i++; }
         return i;
     }
     // Là où l'on arrive vraiment en allant à cette étiquette.
@@ -597,7 +597,7 @@ class Optimizer {
         return l;
     }
 
-    private method(bool) ends(s: Step) { return s is Jump || s is Return || s is Stop; }
+    private method(bool) ends(s: Step) { return s is Jump or Return or Stop; }
 
     // Un saut vers un autre saut va droit au but. S'il mène à un test sur ce que l'on vient de calculer, ce test se fait ici.
     private method shorten() {
@@ -620,7 +620,7 @@ class Optimizer {
             let before = last;
             last = x;
             // Avant une étiquette, le programme y arrive de lui-même.
-            if (!(x.step is Jump || x.step is Label) || !(before.step is Number || before.step is SetIf || before.step is SetIfReal)) { continue; }
+            if (!(x.step is Jump or Label) || !(before.step is Number or SetIf or SetIfReal)) { continue; }
             let at = firstAt(if (x.step is Jump) follow(x.n) else x.n);
             if (at >= code.length) { continue; }
             let test = code[at];
@@ -667,9 +667,9 @@ class Optimizer {
             while (i < code.length && !isReached[i]) {
                 isReached[i] = true;
                 let x = code[i];
-                if (x.step is Return || x.step is Stop) { break; }
+                if (x.step is Return or Stop) { break; }
                 if (x.step is Jump) { uses[x.n]++; i = labels[x.n]; continue; }
-                if (x.step is Branch || x.step is BranchReal || x.step is CountDown) { uses[x.c]++; waiting.push(labels[x.c]); }
+                if (x.step is Branch or BranchReal or CountDown) { uses[x.c]++; waiting.push(labels[x.c]); }
                 i++;
             }
         }
@@ -699,12 +699,12 @@ class Optimizer {
         // Un reste par 2, 4, 8... que l'on compare seulement à 0 : ses derniers bits suffisent.
         let zeros = [0; r.reals.length];
         for (let x in code) {
-            if ((x.step is Branch || x.step is SetIf) && x.b == NONE && x.n == 0 && (x.test is Equal || x.test is NotEqual)) { zeros[x.a]++; }
+            if ((x.step is Branch or SetIf) && x.b == NONE && x.n == 0 && x.test is Equal or NotEqual) { zeros[x.a]++; }
         }
         let main: Ins[] = []; let cold: Ins[] = [];
         for (let i, x in code) {
             let out = if (i < r.coldAt) main else cold;
-            if (!(x.step is Divide || x.step is Modulo) || x.b != NONE || x.n == 0 || x.n == -1 || x.n == LEAST) { out.push(x); continue; }
+            if (!(x.step is Divide or Modulo) || x.b != NONE || x.n is 0 or -1 or LEAST) { out.push(x); continue; }
             let isRest = x.step is Modulo;
             let make = (step: Step, a: int, b: int, n: int) => {
                 let to = r.register();
@@ -767,7 +767,7 @@ class Optimizer {
         survey();
         uses = [0; r.depths.length];
         for (let x in code) {
-            if (x.step is Jump) { uses[x.n]++; } else if (x.step is Branch || x.step is BranchReal || x.step is CountDown) { uses[x.c]++; }
+            if (x.step is Jump) { uses[x.n]++; } else if (x.step is Branch or BranchReal or CountDown) { uses[x.c]++; }
         }
         let main: Ins[] = [];
         let end = min(r.coldAt, code.length);
@@ -797,7 +797,7 @@ class Optimizer {
         let second = if (i < end && code[i].step is Branch) code[i] else null;
         if (second != null) { i = skip(i + 1); }
         // Une égalité est presque toujours fausse, et le pari presque toujours gagné ; mais n % 2 == 0 est vrai une fois sur deux.
-        let isEqual = first.test is Equal || first.test is NotEqual;
+        let isEqual = first.test is Equal or NotEqual;
         if (second == null && isEqual && (first.b >= 0 || first.n != 0 || first.a < 0 || origin[first.a] < 0 || !(code[origin[first.a]].step is And))) { return null; }
         // L'addition ne peut être atteinte que par ces tests.
         var isEither = false;
@@ -864,7 +864,7 @@ class Optimizer {
             var at = labels[x.n] + 1;
             var length = 0;
             while (at < i && length < 7 && isPlain(code[at].step)) { at++; length++; }
-            if (!(code[at].step is Branch || code[at].step is BranchReal)) { continue; }
+            if (!(code[at].step is Branch or BranchReal)) { continue; }
             tests[i] = at;
             if (afters[at] == null) { r.depths.push(r.depths[x.n]); afters[at] = r.depths.length - 1; }
         }
@@ -908,7 +908,7 @@ class Optimizer {
     private method(bool) isLeaving(from: int, depth: int) {
         for (let i in from..min(from + 9, code.length - 1)) {
             let x = code[i];
-            if (x.step is Return || x.step is Stop) { return true; }
+            if (x.step is Return or Stop) { return true; }
             if (x.step is Jump) { return r.depths[x.n] >= 0 && r.depths[x.n] < depth; }
             if (x.step is Label && r.depths[x.n] >= 0 && r.depths[x.n] < depth) { return true; }
             if (!(x.step is Label) && !isPlain(x.step)) { return false; }
@@ -943,14 +943,14 @@ class Optimizer {
         for (let i in 0..<end) {
             let x = code[i];
             if (x.step is Label) { depth = r.depths[x.n]; }
-            if (!(x.step is Branch || x.step is BranchReal) || isMoved[i]) { continue; }
+            if (!(x.step is Branch or BranchReal) || isMoved[i]) { continue; }
             let to = labels[x.c];
             if (to <= i + 1 || to >= end) { continue; }
             let last = lastBefore(to);
             if (last <= i || !(code[last].step is Jump)) { continue; }
             var at = labels[code[last].n];
             if (at <= to || at >= end) { continue; }
-            while (code[at - 1].step is Label || code[at - 1].step is Nothing) { at--; }
+            while (code[at - 1].step is Label or Nothing) { at--; }
             // Deux morceaux ne se placent pas au même endroit, ni là où un autre, en partant, laisse maintenant passer.
             if (at <= to || !ends(code[at - 1].step) || moved[at] != null || moved[last + 1] != null) { continue; }
             moved[at] = i;
@@ -991,7 +991,7 @@ class Optimizer {
     private method dropLabels() {
         let isUsed = [false; r.depths.length];
         for (let x in r.code) {
-            if (x.step is Jump) { isUsed[x.n] = true; } else if (x.step is Branch || x.step is BranchReal || x.step is CountDown) { isUsed[x.c] = true; }
+            if (x.step is Jump) { isUsed[x.n] = true; } else if (x.step is Branch or BranchReal or CountDown) { isUsed[x.c] = true; }
         }
         var i = 0;
         while (i < r.code.length && i < 9 && !(r.code[i].step is Label && isUsed[r.code[i].n])) {
@@ -1011,7 +1011,7 @@ class Optimizer {
         for (let i, x in code) { if (x.step is Label) { labels[x.n] = i; } }
         var at = 0;
         while (at < code.length && at < 7 && isPlain(code[at].step) && !isSlot(code[at].a)) { at++; }
-        if (at >= code.length || !(code[at].step is Branch || code[at].step is BranchReal)) { return; }
+        if (at >= code.length || !(code[at].step is Branch or BranchReal)) { return; }
         let test = code[at];
         let start = code.slice(0, at);
         var out = answerAt(at + 1);             // ce qui répond aussitôt
@@ -1107,6 +1107,6 @@ class Optimizer {
 
     // Une instruction que l'on peut écrire à deux endroits sans rien changer.
     private method(bool) isPlain(s: Step) {
-        return !(s is Label || ends(s) || s is Branch || s is BranchReal || s is CountDown || hasList(s) || s is MoveBytes || s is FillBytes || s is Mark);
+        return !(s is Label || ends(s) || s is Branch or BranchReal or CountDown || hasList(s) || s is MoveBytes or FillBytes or Mark);
     }
 }

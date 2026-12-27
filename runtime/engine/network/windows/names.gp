@@ -27,7 +27,7 @@ private method(Place[]?) askNames(name: string) {
         var at = peek(about + 48);
         while (at != 0) {
             let family = peek4(at + 4);
-            if (family == 2 || family == V6_FAMILY) {
+            if (family is 2 or V6_FAMILY) {
                 let place = placeAt(peek(at + 32));
                 if (!found.contains(place)) { found.push(place); }
             }
@@ -36,5 +36,5 @@ private method(Place[]?) askNames(name: string) {
         ask("ws2_32.FreeAddrInfoW", [peek(about + 48)]);
     }
     give(about, 56);
-    return if (error == 0 || error == 11001 || error == 11004) found else null;
+    return if (error is 0 or 11001 or 11004) found else null;
 }

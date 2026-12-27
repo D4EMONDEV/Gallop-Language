@@ -42,7 +42,7 @@ method(Version?) latest(versions: Version[], like: Version?) {
 
 // L'adresse complète de ce dépôt, ou null si ce n'en est pas une. « github.com/zoe/couleurs » suffit.
 method(string?) addressOf(text: string) {
-    for (let c in text) { if (c <= ' ' || c == '"' || c == '\\') { return null; } }
+    for (let c in text) { if (c <= ' ' || c is '"' or '\\') { return null; } }
     let hasScheme = text.contains("://");
     if (!hasScheme) {
         let host = text.split('/')[0];

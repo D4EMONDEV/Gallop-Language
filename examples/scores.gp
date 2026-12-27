@@ -22,7 +22,7 @@ method main(args: string[]) {
             parties.push(Partie { nom: args[0], score: score, jour: now(), avis: if (args.length > 2) args[2] else null });
             writeFile(FICHIER, toJson(parties, 2));
         }
-        parties.sortBy(p => -p.score);
+        parties.sortDownBy(p => p.score);
         for (let i, p in parties) {
             println("${(i + 1).alignRight(3)}. ${p.nom.alignLeft(12)}${p.score.alignRight(6)}   ${p.avis ?? ""}");
         }

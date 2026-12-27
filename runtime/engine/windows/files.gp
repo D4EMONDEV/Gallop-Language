@@ -77,7 +77,7 @@ private method(bool) makePath(at: int, rights: int) {
     var i = 1;
     while (peek1(at + i) != 0) {
         let c = peek1(at + i);
-        if (c == 47 || c == 92) {
+        if (c is 47 or 92) {
             poke1(at + i, 0);
             createFolderAt(at);             // un échec se verra au dossier suivant
             poke1(at + i, c);
@@ -243,14 +243,14 @@ private method(bool) addArgument(s: int, isScript: bool) {
     var isQuoted = peek(s + 16) == 0;
     for (let i in 0..<peek(s + 16)) {
         let c = peek1(s + 40 + i);
-        if (c <= 34 && c != 33 || isScript && (c == 44 || c == 59 || c == 61)) { isQuoted = true; }
+        if (c <= 34 && c != 33 || isScript && c is 44 or 59 or 61) { isQuoted = true; }
     }
     if (isQuoted) { addChar(34); }
     var slashes = 0;
     for (let i in 0..<peek(s + 16)) {
         let c = peek1(s + 40 + i);
         // Dans un « .bat », Windows relirait ces signes : l'argument pourrait lancer autre chose.
-        if (isScript && (c == 34 || c == 37 || c == 38 || c == 60 || c == 62 || c == 94 || c == 124 || c == 33 || c < 32)) { return false; }
+        if (isScript && (c is 34 or 37 or 38 or 60 or 62 or 94 or 124 or 33 || c < 32)) { return false; }
         if (c == 34) { for (let j in 0..slashes) { addChar(92); } }
         slashes = if (c == 92) slashes + 1 else 0;
         addBytes(s + 40 + i, 1);

@@ -368,18 +368,18 @@ private method release(o: int) {
     if (count == 0) { destroy(o); }
 }
 
-// Libérer la tête d'une longue liste chaînée libère toute la liste. Pour ne pas épuiser la pile, au-delà d'une certaine profondeur les
+// Libérer un objet libère ce qu'il était seul à garder, et ainsi de suite. Pour ne pas épuiser la pile, au-delà d'une certaine profondeur les
 // objets attendent leur tour.
 private method destroy(o: int) {
     let type = peek(o + 8);
     if (isCounting()) { countObject(type, -1); }
     if (peek(type + 8) == 0 && peek(type + 32) == 0) { weakRelease(o); return; }
     if (Engine.depth >= MAX_DEPTH) { wait(o, Engine.waitingLength); return; }
-    dropNow(o);
+    dropFrom(o);
     if (Engine.depth == 0 && Engine.waitingLength > Engine.waitingBase) {
         while (Engine.waitingLength > Engine.waitingBase) {
             Engine.waitingLength--;
-            dropNow(peek(Engine.waiting + Engine.waitingLength * 8));
+            dropFrom(peek(Engine.waiting + Engine.waitingLength * 8));
         }
     }
 }
@@ -397,14 +397,28 @@ private method wait(o: int, place: int) {
     Engine.waitingLength++;
 }
 
-private method dropNow(o: int) {
-    let type = peek(o + 8);
+// La fonction d'un type relâche ce que contient un objet, sauf le dernier de ses champs, qu'elle renvoie : c'est ici que l'on s'en occupe. Une
+// longue liste chaînée se libère ainsi un objet après l'autre, et non l'un dans l'autre.
+private method dropFrom(first: int) {
+    var o = first;
     Engine.depth++;
-    let isDone = peek(type + 32) == 0 || runDestructor(o);
-    let drop = peek(peek(o + 8) + 8);
-    if (isDone && drop != 0) { callWith(drop, o); }
+    while (o != 0) {
+        if (peek(peek(o + 8) + 32) != 0 && !runDestructor(o)) { break; }
+        let drop = peek(peek(o + 8) + 8);
+        let next = if (drop != 0) callWith(drop, o) else 0;
+        if (peek(o + 8) != 0) { weakRelease(o); }
+        o = if (next != 0 && isLast(next)) next else 0;
+    }
     Engine.depth--;
-    if (isDone && peek(o + 8) != 0) { weakRelease(o); }
+}
+
+// Rend une référence à cet objet : était-ce la dernière ?
+private method(bool) isLast(o: int) {
+    if (hasTasks() && isUntouched(o)) { return false; }
+    let count = peek4(o) - 1;
+    poke4(o, count);
+    if (count == 0 && isCounting()) { countObject(peek(o + 8), -1); }
+    return count == 0;
 }
 
 private method(string) nameOfType(type: int) { return sharedText(peek(type)); }
@@ -455,19 +469,24 @@ private method abandon(o: int) {
     if (count != 0) { return; }
     let type = peek(o + 8);
     if (isCounting()) { countObject(type, -1); }
-    if (peek(type + 8) != 0) { callWith(peek(type + 8), o); }
+    if (peek(type + 8) != 0) { release(callWith(peek(type + 8), o)); }
     weakRelease(o);
 }
 
 // --- Héritage ---
 // La part de chaque classe, de la plus précise à la plus générale.
 
-private method dropParts(o: int) {
+private method(int) dropParts(o: int) {
     var type = peek(o + 8);
+    var last = 0;
     while (type != 0) {
-        if (peek(type + 56) != 0) { callWith(peek(type + 56), o); }
+        if (peek(type + 56) != 0) {
+            release(last);
+            last = callWith(peek(type + 56), o);
+        }
         type = peek(type + 48);
     }
+    return last;
 }
 
 private method finishParts(o: int) {
@@ -495,7 +514,7 @@ private method undo(o: int, full: int, done: int) {
     let kept = if (peek4(o) > 1) peek(o + 8) else done;
     var type = full;
     while (type != 0 && type != kept) {
-        if (peek(type + 56) != 0) { callWith(peek(type + 56), o); }
+        if (peek(type + 56) != 0) { release(callWith(peek(type + 56), o)); }
         type = peek(type + 48);
     }
     if (kept != 0) {

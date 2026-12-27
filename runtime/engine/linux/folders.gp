@@ -392,7 +392,7 @@ private method addThrown(top: int, size: int, folder: string, name: int, kept: i
 
 // Comme dans une adresse web : %20 pour un espace.
 private method addEncoded(c: int) {
-    let isLetter = c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 45 && c <= 57 || c == 95 || c == 126;      // de 45 à 57 : - . / et les chiffres
+    let isLetter = c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 45 && c <= 57 || c is 95 or 126;      // de 45 à 57 : - . / et les chiffres
     if (isLetter) { addChar(c); return; }
     addChar(37);
     for (let digit in [c >> 4, c & 15]) { addChar(if (digit < 10) 48 + digit else 55 + digit); }

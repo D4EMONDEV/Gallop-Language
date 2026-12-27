@@ -46,7 +46,7 @@ method(Exported[string]?) exportedBy(path: string) {
             let start = table.littleIntAt(at, 4);
             var end = start;
             while (end < texts.length && texts[end] != 0) { end++; }
-            if (end > start) { found[texts.slice(start, end).toText() ?? ""] = if (kind == 1 || kind == 6) Exported.Variable else Exported.Function; }
+            if (end > start) { found[texts.slice(start, end).toText() ?? ""] = if (kind is 1 or 6) Exported.Variable else Exported.Function; }
         }
         return found;
     }

@@ -5,7 +5,8 @@ import source;
 import token;
 
 private let MAX_DEPTH = 400;    // imbrication maximale, protège la pile du compilateur
-private let TALKS_TO_MACHINE = ["compiler/tracer.gp", "compiler/system.gp"];    // les fichiers du compilateur qui parlent eux-mêmes au système
+// Les fichiers du compilateur et de son installateur qui parlent eux-mêmes au système.
+private let TALKS_TO_MACHINE = ["compiler/tracer.gp", "compiler/system.gp", "installer/windows/system.gp"];
 
 class Parser {
     let source: Source;
@@ -696,11 +697,14 @@ class Parser {
 
     // « is », après une valeur et devant un motif ; ailleurs, c'est un nom comme un autre.
     method(bool) atIs() {
-        if (!atWord("is")) { return false; }
-        return match (peek(1)) {
-            Name, Integer, Decimal, Character, StringStart, True, False, Null, Minus, LeftParen, Bang => true;
-            else => false;
-        };
+        return atWord("is") && (startsPattern(peek(1)) || peek(1) is LeftParen or Bang);
+    }
+
+    // De même pour « or », après un motif et devant un autre.
+    private method(bool) atOr() { return atWord("or") && startsPattern(peek(1)); }
+
+    private method(bool) startsPattern(kind: Kind) {
+        return match (kind) { Name, Integer, Decimal, Character, StringStart, True, False, Null, Minus => true; else => false; };
     }
 
     // valeur is Rond(r) : le motif est celui d'un « match ».
@@ -712,10 +716,17 @@ class Parser {
         }
         let pattern = if (at(Kind.LeftParen)) null else parsePattern();
         if (pattern == null) {
-            error(here(), "« is » est suivi d'un seul cas, sans parenthèses ; pour plusieurs : x is Rond || x is Carre");
+            error(here(), "« is » est suivi d'un cas, sans parenthèses ; pour plusieurs : x is Rond or Carre");
             return value;
         }
-        return Expr { span: join(value.span, pattern.span), kind: ExprKind.Is(value, pattern) };
+        if (!atOr()) { return Expr { span: join(value.span, pattern.span), kind: ExprKind.Is(value, pattern) }; }
+        let patterns = [pattern];
+        while (!panic && atOr()) {
+            advance();
+            patterns.push(parsePattern());
+        }
+        let whole = Pattern { span: join(pattern.span, patterns.last().span), kind: PatternKind.OneOf(patterns) };
+        return Expr { span: join(value.span, whole.span), kind: ExprKind.Is(value, whole) };
     }
 
     // a ?? b ?? c se lit a ?? (b ?? c) : on essaie chaque valeur, de gauche à droite.
@@ -794,7 +805,7 @@ class Parser {
         if (peek(1) == Kind.RightParen) { return true; }
         if (isTypeWord(peek(1))) { return peek(2) == Kind.Name; } // (int x) : message utile
         if (peek(1) != Kind.Name) { return false; }
-        return peek(2) == Kind.Colon || peek(2) == Kind.Comma || (peek(2) == Kind.RightParen && peek(3) == Kind.Arrow);
+        return peek(2) is Colon or Comma || (peek(2) == Kind.RightParen && peek(3) == Kind.Arrow);
     }
 
     method(Expr) parseLambda() { // x => expression, (x: int, y: int) => { ... }
@@ -894,6 +905,7 @@ class Parser {
         expect(Kind.LeftParen, "après « ${keyword} »");
         let condition = parseTests();
         if (at(Kind.Assign)) { error(here(), "une comparaison s'écrit « == »"); }
+        if (at(Kind.Comma) && condition.kind is Is) { error(here(), "après « is », c'est « or » qui sépare les motifs : c is 'a' or 'b'"); }
         expect(Kind.RightParen, "après la condition");
         return condition;
     }
@@ -1022,6 +1034,7 @@ class Parser {
         if (!isElse) {
             patterns.push(parsePattern());
             while (!panic && accept(Kind.Comma)) { patterns.push(parsePattern()); }
+            if (!panic && atOr()) { error(here(), "dans un « match », une virgule sépare les motifs : Nord, Sud => ..."); }
         }
         expect(Kind.Arrow, "après le motif : motif => ...");
         var body: Stmt? = null;
@@ -1242,7 +1255,7 @@ class Parser {
     // Ce que précèdent « private », « protected », « public », « abstract » et « override ».
     method(Kind) declared() {
         var next = if (atVisibility()) 1 else 0;
-        while (peek(next) == Kind.Override || peek(next) == Kind.Abstract) { next++; }
+        while (peek(next) is Override or Abstract) { next++; }
         return peek(next);
     }
 
@@ -1917,7 +1930,7 @@ class Parser {
             let kind = advance().kind;
             if (kind == Kind.LeftBrace) { left++; }
             if (kind == Kind.RightBrace) { left--; }
-            if (left == 0 && (kind == Kind.RightBrace || kind == Kind.Semicolon)) { return; }
+            if (left == 0 && kind is RightBrace or Semicolon) { return; }
         }
     }
 

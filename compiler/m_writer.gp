@@ -537,7 +537,7 @@ class Writer {
     // L'adresse de cet élément. `list` : celle du premier.
     method(Spot) elementAt(list: int, i: int, size: int) {
         if (let n = r.small(i)) { return Spot { base: list, offset: n * size }; }
-        if (size == 1 || size == 2 || size == 4 || size == 8) { return Spot { base: list, index: i, scale: size }; }
+        if (size is 1 or 2 or 4 or 8) { return Spot { base: list, index: i, scale: size }; }
         return Spot { base: list, index: r.applyNumber(Step.Multiply, i, size) };
     }
 
@@ -620,7 +620,7 @@ class Writer {
                 if (isKnown) { return row.plus(constantOf(index)! * sizeOf(v.type)); }
                 panicIf(Test.AboveEqual, i, r.number(count), () => run("panicIndex", [i, r.number(count), where(v.span)]));
                 let size = sizeOf(v.type);
-                if (row.index == NONE && (size == 1 || size == 2 || size == 4 || size == 8)) { return row with { index: i, scale: size }; }
+                if (row.index == NONE && size is 1 or 2 or 4 or 8) { return row with { index: i, scale: size }; }
                 return elementAt(r.address(row), i, size, aboutPart(row.about));
             }
         };
@@ -762,8 +762,22 @@ class Writer {
                 return;
             }
             Unary(op, operand) => { if (op == Op.Not) { branchOn(operand, label, !when); return; } }
+            Is(value, pattern) => {
+                let mark = temps.length;
+                let got = write(value, true);
+                if (temps.length > mark) {      // à relâcher, quelle que soit la réponse
+                    let known = r.copyOf(valueOf(proofOf(pattern, value.type, got)));
+                    releaseTemps(mark);
+                    branchProof(Proof { a: known }, label, when);
+                    return;
+                }
+                let yes = if (when) label else r.label();
+                branchPattern(pattern, value.type, got, writeMatchKey(value.type, got), yes);
+                if (!when) { r.jump(label); r.place(yes); }
+                return;
+            }
             Binary(op, left, right) => {
-                if (op == Op.And || op == Op.Or) {
+                if (op is And or Or) {
                     if ((op == Op.And) != when) {       // le premier des deux peut suffire
                         branchOn(left, label, when);
                         branchOn(right, label, when);
@@ -804,7 +818,7 @@ class Writer {
     method(Got) writeTestValue(v: Value, isTransient: bool) {
         match (v.kind) {
             Binary(op, left, right) => {
-                if (op == Op.And || op == Op.Or) { return writeLogical(op, left, right, isTransient); }
+                if (op is And or Or) { return writeLogical(op, left, right, isTransient); }
             }
             else => {}
         }
@@ -833,7 +847,7 @@ class Writer {
                 }
             }
             Binary(op, left, right) => { if (isTest(op) && op != Op.And && op != Op.Or) { return writeComparison(op, left, right, isTransient); } }
-            Is(value, pattern) => return writeIs(value, pattern);
+            Is(value, pattern) => return proofOf(pattern, value.type, write(value, true));
             else => {}
         }
         return Proof { a: write(v, isTransient).r };
@@ -872,7 +886,7 @@ class Writer {
             return Proof { test: test, a: presence(tested.type, got) };
         }
         let type = left.type;
-        if ((op == Op.Equal || op == Op.NotEqual) && isNullable(type) && !isObject(underlying(type))) {
+        if ((op is Equal or NotEqual) && isNullable(type) && !isObject(underlying(type))) {
             return writeNullableTest(test, left, right, isTransient);
         }
         // Le contenu d'un tableau peut changer dès l'instruction suivante : il est comparé tout de suite.
@@ -1408,14 +1422,13 @@ class Writer {
                 let x = content(type, got);
                 branchProof(Proof { a: writeEqual(base, x, write(value, true)) }, label, true);
             });
+            OneOf(patterns) => { for (let one in patterns) { branchPattern(one, type, got, key, label); } }
             Invalid => {}
         }
     }
 
     // valeur is motif, sans rien nommer.
-    method(Proof) writeIs(value: Value, pattern: TypedPattern) {
-        let type = value.type;
-        let got = write(value, true);
+    private method(Proof) proofOf(pattern: TypedPattern, type: Type, got: Got) {
         let key = writeMatchKey(type, got);
         match (pattern.kind) {      // une seule comparaison suffit
             Case(which, _) => return Proof { test: Test.Equal, a: key, b: r.number(which.index) };

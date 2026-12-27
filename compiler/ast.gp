@@ -71,7 +71,7 @@ enum ExprKind {
     Unwrap(operand: Expr),                                  // x!
     Convert(target: Name, value: Expr),                     // int(x)
     Let(name: Name, value: Expr),                           // let x = valeur, seulement parmi les tests d'une condition
-    Is(value: Expr, pattern: Pattern),                      // valeur is Rond(r) : est-ce ce cas ?
+    Is(value: Expr, pattern: Pattern),                      // valeur is Rond(r) : est-ce ce cas ? c is ' ' or '\t' : l'un de ceux-là ?
     Range(range: Range),
 }
 
@@ -146,6 +146,7 @@ enum PatternKind {
     Case(owner: string?, name: string, bindings: Name[]?, types: TypeRef[]?),
     Value(value: Expr),
     Range(range: Range),
+    OneOf(patterns: Pattern[]),     // après « is » : ' ' or '\t'
 }
 
 let TEST_USAGE = "test \"ce qu'il vérifie\" { check(...); }";
@@ -154,7 +155,7 @@ let MISPLACED_LET = "« let » nomme une valeur au début de la condition d'un �
     + "if (let x = valeur && x > 0)";
 
 // Ces appels acceptent une suite entre leurs parenthèses.
-method(bool) takesRange(name: string) { return name == "random" || name == "pushAll" || name == "insertAll"; }
+method(bool) takesRange(name: string) { return name is "random" or "pushAll" or "insertAll"; }
 
 // Une suite de nombres ou de caractères : 1..10, 0..<10 ou 0..100 by 5. Un motif n'a pas de pas.
 class Range {

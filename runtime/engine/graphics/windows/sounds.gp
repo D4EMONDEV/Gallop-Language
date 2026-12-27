@@ -40,7 +40,7 @@ private method(string?) readWave(at: int, size: int, s: int) {
     let rate = peek4(form + 4);
     let bits = peek2(form + 14);
     let sort = if (peek2(form) == 0xFFFE && form + 26 <= at + size) peek2(form + 24) else peek2(form);
-    let isKnown = sort == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32) || sort == 3 && (bits == 32 || bits == 64);
+    let isKnown = sort == 1 && bits is 8 or 16 or 24 or 32 || sort == 3 && bits is 32 or 64;
     if (!isKnown || voices < 1 || voices > 32 || rate < 1000 || rate > 400000) { return "cette sorte de .wav n'est pas connue"; }
     let step = voices * bits / 8;
     let steps = count / step;
@@ -109,7 +109,7 @@ private method(string?) startPlay(play: int, volume: double) {
     let o = outputFor(peek(s + SOUND_KIND));
     if (o == 0) {
         let error = peek(room() + SCRATCH);
-        return if (error == 2 || error == 6) "cet ordinateur n'a pas de sortie de son" else "erreur ${error} de Windows";
+        return if (error is 2 or 6) "cet ordinateur n'a pas de sortie de son" else "erreur ${error} de Windows";
     }
     let size = peek(s + SOUND_BYTES);
     var data = peek(s + SOUND_DATA);

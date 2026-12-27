@@ -78,7 +78,7 @@ private method(int) readCommandLine(line: int) {
         addWide(part, n);
         addChar(0);
         count++;
-        while (at < end && (peek2(at) == 32 || peek2(at) == 9)) { at += 2; }
+        while (at < end && peek2(at) is 32 or 9) { at += 2; }
     }
     give(part, size * 2 + 2);
     let whole = take(8 + (count + 2) * 8 + Engine.textTop - start);

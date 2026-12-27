@@ -258,7 +258,7 @@ class Generator {
             if (!isDebug) { better.finish(r); }
             order.push(r);
             for (let x in r.code) {
-                if (x.step is Call || x.step is Function) { note(x.n); }
+                if (x.step is Call or Function) { note(x.n); }
                 let data = blockIn(x);
                 if (data != NONE && !isRead[data]) { isRead[data] = true; read.push(data); }
             }
@@ -1119,14 +1119,14 @@ class Generator {
         let object = receive(w, program.types.intType, false).r;
         let skipped = if (l.usesThis) 1 else 0;
         let order = l.captures.copy();
-        order.sortBy(c => -c.span.start);
+        order.sortDownBy(c => c.span.start);
         for (let c in order) {
             let at = Spot { base: object, offset: layout.offsets[l.captures.indexOf(c)! + skipped] };
             if (c.isShared) { w.releaseAddress(r.load(at)); }
             else if (hasRefs(c.type)) { w.release(c.type, w.loadFrom(at, c.type)); }
         }
         if (let selfType = info.selfType) { w.release(selfType, w.loadFrom(Spot { base: object, offset: layout.offsets[0] }, selfType)); }
-        r.leave(NONE);
+        r.leave(r.number(0));
     }
 
     // --- Lancer le programme ---

@@ -74,8 +74,7 @@ method(Rubrique[]) parMois(photos: Photo[]) {
     let groupes: Photo[][Mois] = [];
     let sansDate: Photo[] = [];
     let rangees = photos.copy();
-    rangees.sortBy(p => p.chemin);
-    rangees.reverse();          // parDate les remettra dans l'ordre
+    rangees.sortBy(p => p.chemin);      // l'ordre des photos prises au même instant, et de celles qui n'ont pas de date
     for (let p in rangees) {
         if (let d = p.date) {
             let m = Mois { annee: d.year, mois: d.month };
@@ -84,7 +83,7 @@ method(Rubrique[]) parMois(photos: Photo[]) {
         } else { sansDate.push(p); }
     }
     let connus = groupes.keys();
-    connus.sortBy(m => -(m.annee * 12 + m.mois));
+    connus.sortDownBy(m => m.annee * 12 + m.mois);
     let rubriques: Rubrique[] = [];
     for (let i, m in connus) {
         if (i == 0 || connus[i - 1].annee != m.annee) {
@@ -93,15 +92,13 @@ method(Rubrique[]) parMois(photos: Photo[]) {
         }
         rubriques.push(Rubrique { titre: capitalized(monthName(m.mois)), estMois: true, photos: parDate(groupes[m]!) });
     }
-    sansDate.reverse();
     if (sansDate.length > 0) { rubriques.push(Rubrique { titre: "Sans date", estMois: false, photos: sansDate }); }
     return rubriques;
 }
 
 private method(Photo[]) parDate(photos: Photo[]) {
     let t = photos.copy();
-    t.sortBy(p => p.date!);
-    t.reverse();
+    t.sortDownBy(p => p.date!);
     return t;
 }
 

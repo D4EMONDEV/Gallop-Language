@@ -35,8 +35,8 @@ class Budget {
         let mot = cherche.trim().toLower();
         let trouvees = operations.filter(o => o.jour.year == mois.year && o.jour.month == mois.month
             && (mot == "" || o.libelle.toLower().contains(mot) || o.categorie.toLower().contains(mot)));
-        trouvees.sortBy(o => o.jour);
-        trouvees.reverse();     // et le même jour, la dernière écrite d'abord
+        trouvees.reverse();     // le même jour, la dernière écrite d'abord
+        trouvees.sortDownBy(o => o.jour);
         return trouvees;
     }
 
@@ -52,13 +52,13 @@ class Budget {
     // Où est parti l'argent, de la plus grosse dépense à la plus petite. Les catégories qui ont une limite y sont toujours.
     method(Part[]) parts(parmi: Operation[]) {
         let sommes: int[string] = [];
-        for (let o in parmi) { if (o.centimes < 0) { sommes[o.categorie] = (sommes[o.categorie] ?? 0) - o.centimes; } }
+        for (let o in parmi) { if (o.centimes < 0) { (sommes[o.categorie] ?? 0) -= o.centimes; } }
         let parts: Part[] = [];
         for (let c in categories) {
             let somme = sommes[c.nom] ?? 0;
             if (somme > 0 || c.limite != null && !c.estRevenu) { parts.push(Part { categorie: c, centimes: somme }); }
         }
-        parts.sortBy(p => -p.centimes);
+        parts.sortDownBy(p => p.centimes);
         return parts;
     }
 

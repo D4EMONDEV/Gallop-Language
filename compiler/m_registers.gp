@@ -29,8 +29,8 @@ private class Zone {
     var after: int[] = [];      // et à la fin
 }
 
-method(bool) hasList(s: Step) { return s is Call || s is CallAt || s is CallC || s is System; }
-method(bool) readsThird(s: Step) { return s is Store || s is MoveBytes || s is FillBytes || s is Exchange || s is AddTogether; }
+method(bool) hasList(s: Step) { return s is Call or CallAt or CallC or System; }
+method(bool) readsThird(s: Step) { return s is Store or MoveBytes or FillBytes or Exchange or AddTogether; }
 
 // Ce que l'on peut retirer si le résultat ne sert pas.
 private method(bool) isPure(s: Step) {
@@ -104,14 +104,14 @@ class Allocator {
                 zoneAt[label] = zones.length - 1;
                 zones.last().weight = weightOf(r.depths[label]);
             } else if (i == zones.last().first && i > 0) { zones.last().weight = zones[zones.length - 2].weight; }
-            isNew = s is Jump || s is Branch || s is BranchReal || s is CountDown || s is Return || s is Stop;
+            isNew = s is Jump or Branch or BranchReal or CountDown or Return or Stop;
         }
         if (zones.length > 0) { zones.last().last = r.code.length - 1; }
         for (let i, z in zones) {
             let s = r.code[z.last].step;
             if (s is Jump) { z.next.push(zoneAt[r.code[z.last].n]); }
-            else if (s is Branch || s is BranchReal || s is CountDown) { z.next.push(zoneAt[r.code[z.last].c]); }
-            if (!(s is Jump || s is Return || s is Stop) && i + 1 < zones.length) { z.next.push(i + 1); }
+            else if (s is Branch or BranchReal or CountDown) { z.next.push(zoneAt[r.code[z.last].c]); }
+            if (!(s is Jump or Return or Stop) && i + 1 < zones.length) { z.next.push(i + 1); }
         }
     }
 
@@ -202,7 +202,7 @@ class Allocator {
                     if (x.to >= 0) { wishes[x.to] = 0; }
                     for (let k, v in r.lists[x.c]) { if (k < WINDOWS.length) { wishes[v] = WINDOWS[k]; } }
                 }
-                else if (x.step is Call || x.step is CallAt || x.step is CallC) {
+                else if (x.step is Call or CallAt or CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
                     var wholes = 0; var reals = 0;
                     let all = r.lists[x.c];
@@ -312,7 +312,7 @@ class Allocator {
     private method saveAround() {
         for (let i in r.coldAt..<r.code.length) {
             let s = r.code[i].step;
-            if (dead[i] || !(s is Call || s is CallAt || s is CallC)) { continue; }
+            if (dead[i] || !(s is Call or CallAt or CallC)) { continue; }
             let at = i * 3 + 1;
             let all: int[] = [];
             for (let q in 0..<32) { if (!(q < 16 && KEPT.contains(q)) && (busy[q * words + (at >> 6)] >> (at & 63) & 1) == 1) { all.push(q); } }

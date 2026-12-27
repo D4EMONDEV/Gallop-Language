@@ -401,7 +401,7 @@ method(string) quotedC(text: string) {
     var result = "\"";
     for (let c in text) {
         if (c == '\n') { result += "\\n"; }
-        else if (c < ' ' || c > '~' || c == '"' || c == '\\' || c == '?') {
+        else if (c < ' ' || c > '~' || c is '"' or '\\' or '?') {
             for (let b in "${c}".toBytes()) { result += "\\${b / 64}${b / 8 % 8}${b % 8}"; }
         } else { result += c; }
     }

@@ -102,7 +102,7 @@ private class Caller {
             Name, Greater => {
                 let start = typeStart(tokens, last);
                 if (kindAt(start) != Kind.Name) { return null; }
-                let isMember = kindAt(start - 1) == Kind.Dot || kindAt(start - 1) == Kind.QuestionDot;
+                let isMember = kindAt(start - 1) is Dot or QuestionDot;
                 if (isMember && start > 1) { addMember(start); } else { addName(start); }
                 if (found.length == 0) { addFunction(last, tokens[start].text); }
                 if (found.length == 0) { addKnown(start); }
@@ -259,7 +259,7 @@ private method(Span[]) paramsIn(text: string) {
     for (let i in from..<text.length) {
         let c = text[i];
         let isArrow = c == '>' && text[i - 1] == '=';
-        if (c == '(' || c == '[' || c == '<') { depth++; }
+        if (c is '(' or '[' or '<') { depth++; }
         if (c == ')' || c == ']' || c == '>' && !isArrow) { depth--; }
         if (depth == 0 || depth == 1 && c == ',') {
             while (start < i && text[start] == ' ') { start++; }

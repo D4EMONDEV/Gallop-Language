@@ -106,7 +106,7 @@ private method(bool) jsonBroken(r: int, at: int, expected: string) {
     var next = at + charSize(c);
     if (isWordPart(c) && !isDigit(c)) { while (next < at + 20 && isWordPart(peek1(next))) { next++; } }
     let given = if (at >= end) ", mais le texte s'arrête là"
-        else if (c == 47 || c == 35) " ; le JSON n'a pas de commentaires"
+        else if (c is 47 or 35) " ; le JSON n'a pas de commentaires"
         else if (c == 39) " ; un texte s'écrit entre guillemets « \" »"
         else if (c == 0) ", pas un caractère nul"
         else ", pas « ${pieceOf(at, next)} »${if (c == 60 && at == first) " ; c'est sans doute une page web" else ""}";
@@ -236,7 +236,7 @@ private method(bool) jsonQuoted(r: int, kept: int) {
             }
             addChar(if (code >= 0xD800 && code < 0xE000) 0xFFFD else code);      // l'autre moitié manque
         } else {
-            let meant = if (next == 34 || next == 92 || next == 47) next else if (next == 98) 8 else if (next == 102) 12
+            let meant = if (next is 34 or 92 or 47) next else if (next == 98) 8 else if (next == 102) 12
                 else if (next == 110) 10 else if (next == 114) 13 else if (next == 116) 9 else 0;
             if (meant == 0) {
                 Engine.textTop = start;
@@ -276,10 +276,10 @@ private method(int) jsonNumber(r: int) {
         if (!isDigit(peek1(at))) { jsonBroken(r, at, "un chiffre est attendu après « . »"); return 0; }
         at = afterDigits(at);
     }
-    if (peek1(at) == 101 || peek1(at) == 69) {
+    if (peek1(at) is 101 or 69) {
         kind = 2;
         at++;
-        if (peek1(at) == 43 || peek1(at) == 45) { at++; }
+        if (peek1(at) is 43 or 45) { at++; }
         if (!isDigit(peek1(at))) { jsonBroken(r, at, "un chiffre est attendu dans l'exposant"); return 0; }
         at = afterDigits(at);
     }
@@ -362,7 +362,7 @@ private method(bool) jsonSkip(r: int) {
     let c = nextSign(r);
     if (c == 34) { return jsonQuoted(r, CONTENT); }
     if (c == 45 || isDigit(c)) { return jsonNumber(r) != 0; }
-    if (c == 91 || c == 123) {
+    if (c is 91 or 123) {
         let here = take(STEP_SIZE);
         if (jsonEnter(r, here)) { while (if (c == 91) jsonNextItem(r, here) else jsonNextField(r, here)) { jsonSkip(r); } }
         give(here, STEP_SIZE);
@@ -529,7 +529,7 @@ private method(bool) dateBetween(s: int, end: int, to: int) {
     var time = days * 86400;
     var at = s + 10;
     if (at < end) {
-        if (peek1(at) != 84 && peek1(at) != 116 && peek1(at) != 32 || peek1(at + 3) != 58) { return false; }
+        if (!(peek1(at) is 84 or 116 or 32) || peek1(at + 3) != 58) { return false; }
         let hour = fixedDigits(at + 1, 2);
         let minute = fixedDigits(at + 4, 2);
         var second = 0;
@@ -547,10 +547,10 @@ private method(bool) dateBetween(s: int, end: int, to: int) {
         if (hour > 23 || minute > 59 || second > 59) { return false; }
         time += hour * 3600 + minute * 60 + second;
         let sign = peek1(at);
-        if (sign == 90 || sign == 122) {
+        if (sign is 90 or 122) {
             at++;
             time += zoneShift(time);
-        } else if (sign == 43 || sign == 45) {
+        } else if (sign is 43 or 45) {
             let hours = fixedDigits(at + 1, 2);
             at += 3;
             if (hours < 0 || hours > 23) { return false; }
@@ -695,7 +695,7 @@ private method addJsonBytes(start: int, count: int) {
         addBytes(from, at - from);
         from = at + 1;
         addChar(92);
-        let letter = if (c == 34 || c == 92) c else if (c == 10) 110 else if (c == 9) 116 else if (c == 13) 114 else if (c == 8) 98
+        let letter = if (c is 34 or 92) c else if (c == 10) 110 else if (c == 9) 116 else if (c == 13) 114 else if (c == 8) 98
             else if (c == 12) 102 else 0;
         if (letter != 0) { addChar(letter); continue; }
         addWords("u00");

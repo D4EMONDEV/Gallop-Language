@@ -644,7 +644,21 @@ private method channelClose(c: int) {
     unlock(TASKS);
 }
 
-// De même, et les messages déjà envoyés sont perdus.
+// Plus rien à recevoir, et plus personne pour envoyer ? Une tâche finie, ou arrêtée en route, a déjà rendu le canal.
+private method(bool) channelIsDone(c: int) {
+    if (peekFresh(c + IS_CLOSED) == 0) {
+        lock(TASKS);
+        let isShared = peek(c) > 1;
+        unlock(TASKS);
+        if (isShared) { return false; }
+    }
+    lockAt(c + RECEIVE_GATE);
+    let isEmpty = !hasMessage(c);
+    unlockAt(c + RECEIVE_GATE);
+    return isEmpty;
+}
+
+// Ferme le canal, et les messages déjà envoyés sont perdus.
 private method channelDrop(c: int) {
     channelClose(c);
     while (true) {

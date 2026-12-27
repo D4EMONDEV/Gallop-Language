@@ -11,6 +11,9 @@ import source;
 import type;
 import typed;
 
+// Un court texte, rangé dans un nombre.
+private struct Word { bits: int; count: int; }
+
 class StatementWriter {
     let w: Writer;
 
@@ -115,7 +118,7 @@ class StatementWriter {
     method writeAssign(s: TypedStmt, target: Value, op: Op?, value: Value) {
         if (op != null && op == Op.Otherwise) { writeFill(target, value); return; }
         if (target.kind is Index(base, index) && isMap(base.type)) {
-            if (writeTextInMap(target, base, index, value)) { return; }
+            if (writeTextInMap(target, base, index, value) || writeNumberInMap(target, base, index, value)) { return; }
             let map = w.write(base, isSimple(index) && isSimple(value)).r;
             let key = w.write(index, isSimple(value));
             w.storeInMap(base.type, map, key, w.writeOwned(value));
@@ -130,21 +133,37 @@ class StatementWriter {
         let place = w.placeOf(target, !isSimple(value));
         let isWeak = isWeakPlace(target);
         if (op == null) { store(place, type, isWeak, value); return; }
-        let got = w.write(value, true);
         if (isText(type)) {
-            let name = if (isChar(value.type)) "appendChar" else "appendText";
-            if (place.r != NONE) { w.r.copy(place.r, w.engine(name, [place.r, got.r])); return; }
+            let append = appendOf(value);
+            if (place.r != NONE) { w.r.copy(place.r, append(place.r)); return; }
             let at = keptSpot(place.spot());
-            w.r.store(at, w.engine(name, [w.r.load(at), got.r]));
+            w.r.store(at, append(w.r.load(at)));
             return;
         }
+        let got = w.write(value, true);
         if (place.r != NONE) { writeInto(place.r, op, type, got.r, s.span); return; }
         let at = place.spot();
         let n = w.r.small(got.r);
-        if (isInt(type) && n != null && (op == Op.Add || op == Op.Subtract)) { w.r.addNumber(at, if (op == Op.Add) n else -n, 8); return; }
+        if (isInt(type) && n != null && op is Add or Subtract) { w.r.addNumber(at, if (op == Op.Add) n else -n, 8); return; }
         let kept = keptSpot(at);
         let old = w.loadFrom(kept, type);
         w.storeTo(kept, Got { r: w.writeArithmetic(op, type, old.r, got.r, s.span) }, type);
+    }
+
+    // Calcule ce texte ou ce caractère, et renvoie ce qui l'ajoute à la fin d'un texte.
+    private method((int) => int) appendOf(added: Value) {
+        if (let word = wordOf(added)) { return s => w.engine("appendShort", [s, w.r.number(word.bits), w.r.number(word.count)]); }
+        let got = w.write(added, true);
+        return s => w.engine(if (isChar(added.type)) "appendChar" else "appendText", [s, got.r]);
+    }
+
+    // Un texte connu d'avance, d'au plus 7 octets tous simples, rangé dans un nombre.
+    private method(Word?) wordOf(v: Value) {
+        let text = knownText(v) ?? return null;
+        if (text.length > 7 || text == "" || !text.all(c => c < '\u{80}')) { return null; }
+        var bits = 0;
+        for (let i, c in text) { bits |= int(c) << 8 * i; }
+        return Word { bits: bits, count: text.length };
     }
 
     // d[k] = d[k]! + x, ou d[k] = (d[k] ?? "") + x : la clé est cherchée une fois, et x ajouté au texte qui est déjà là.
@@ -169,11 +188,56 @@ class StatementWriter {
             w.releaseTemps(mark);
             r.jump(end);
         });
-        let got = w.write(added, true);
+        let append = appendOf(added);
         let at = keptSpot(w.valueAt(base.type, map, i));
-        r.store(at, w.engine(if (isChar(added.type)) "appendChar" else "appendText", [r.load(at), got.r]));
+        r.store(at, append(r.load(at)));
         r.place(end);
         return true;
+    }
+
+    // d[k] = (d[k] ?? 0) + x, d[k] = d.get(k, 0) + x ou d[k] = d[k]! + x : là encore, la clé n'est cherchée qu'une fois.
+    private method(bool) writeNumberInMap(target: Value, base: Value, index: Value, value: Value) {
+        let type = elementOf(base.type);
+        if (!isNumeric(type) || value.type != type || !isSimple(index)) { return false; }
+        if (value.kind is Binary(op, old, by)) {
+            if (op == Op.Otherwise || old.type != type || by.type != type || !isSimple(by)) { return false; }
+            let start: Value? = match (old.kind) {
+                Unwrap => null;
+                Otherwise(_, _, values) => values[1];
+                Builtin(_, name, args) => if (name == "get" && args.length == 2) args[1] else null;
+                else => null;
+            };
+            let isRead = match (old.kind) {
+                Unwrap(operand) => isSameReading(target, operand);
+                Otherwise(_, known, _) => isSameReading(target, known);
+                Builtin(receiver, name, args) => name == "get" && isSameReading(base, receiver!) && isSameReading(index, args[0]);
+                else => false;
+            };
+            if (!isRead || start != null && !isAlone(start)) { return false; }
+            let r = w.r;
+            let map = w.write(base, true).r;
+            let key = w.write(index, true);
+            let i = w.findInMap(base.type, map, key);
+            let absent = r.label();
+            let end = r.label();
+            r.branchNumber(Test.Less, i, 0, absent);
+            r.away(absent, () => {
+                let first = if (start != null) Value { span: value.span, type: type, kind: ValueKind.Binary(op, start, by) } else value;
+                w.storeInMap(base.type, map, key, w.write(first, true));
+                r.jump(end);
+            });
+            let got = w.write(by, true);
+            let at = w.valueAt(base.type, map, i);
+            let n = r.small(got.r);
+            if (isInt(type) && n != null && op is Add or Subtract) { r.addNumber(at, if (op == Op.Add) n else -n, 8); }
+            else {
+                let kept = keptSpot(at);
+                w.storeTo(kept, Got { r: w.writeArithmetic(op, type, w.loadFrom(kept, type).r, got.r, value.span) }, type);
+            }
+            r.place(end);
+            return true;
+        }
+        return false;
     }
 
     // variable += valeur, sans passer par un autre registre.
@@ -366,7 +430,7 @@ class StatementWriter {
             else => null;
         };
         if (given == null || w.gen.isDebug) { return false; }
-        let path = if (given.kind is Builtin(_, name, args) && (name == "readLines" || name == "readBytes") && args.length == 1) args[0] else null;
+        let path = if (given.kind is Builtin(_, name, args) && name is "readLines" or "readBytes" && args.length == 1) args[0] else null;
         if (path == null || path.kind is Builtin(_, name, _) && name == "inside") { return false; }
         let type = values.type;
         let element = elementOf(type);

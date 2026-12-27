@@ -138,6 +138,7 @@
                 { "name": "keyword.control.gallop", "match": "\\bgive(?=\\s+(?!(?:is|with|by|in)\\b)(?:[\\p{L}\\p{N}_\"'(\\[~]|!(?!=)|-\\S))" },
                 { "name": "keyword.other.as.gallop", "match": "(?<=\\S\\s)as(?=\\s+\")" },
                 { "name": "keyword.other.is.gallop", "match": "(?<=\\S\\s)is(?=\\s+[-\\p{L}\\p{N}_\"'])" },
+                { "name": "keyword.other.is.gallop", "match": "(?<=\\S\\s)or(?=\\s+[-\\p{L}\\p{N}_\"'])" },
                 { "name": "keyword.other.with.gallop", "match": "(?<=\\S\\s)with(?=\\s*\\{)" },
                 { "name": "constant.language.boolean.gallop", "match": "\\b(true|false)\\b" },
                 { "name": "constant.language.null.gallop", "match": "\\bnull\\b" },

@@ -161,7 +161,7 @@ private method(bool) shakeHands(s: int, wide: int) {
             ask("secur32.FreeContextBuffer", [partAt(output, 0)]);
         }
         if (result == NO_OWN_NAME) { continue; }
-        if (!isFirst && (result == DONE || result == CONTINUE)) { keepExtra(t + RAW, input); }
+        if (!isFirst && result is DONE or CONTINUE) { keepExtra(t + RAW, input); }
         isFirst = false;
         if (!isGood || result != CONTINUE && result != NEEDS_MORE) { break; }
         if (result == CONTINUE && peek(t + RAW + 8) > 0) { continue; }

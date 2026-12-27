@@ -193,7 +193,7 @@ method(string) commentOf(text: string, at: int) {
 
     var last = ' ';     // le dernier caractère qui n'est pas un espace
     for (var i = at; i + 1 < text.length && text[i] != '\n'; i++) {
-        let isEnd = last == ';' || last == ',' || last == '{' || last == '}';
+        let isEnd = last is ';' or ',' or '{' or '}';
         if (text[i] == '/' && text[i + 1] == '/' && isEnd) {
             lines.push(text.substring(i + 2, endOfLine(text, i)).trim());
             break;

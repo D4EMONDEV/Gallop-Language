@@ -206,7 +206,7 @@ class EcranCategories {
         let z = area(MARGE, HAUT, 560, w.height - HAUT - 24);
         page.card(z);
         let usages: int[string] = [];
-        for (let o in b.operations) { usages[o.categorie] = (usages[o.categorie] ?? 0) + 1; }
+        for (let o in b.operations) { (usages[o.categorie] ?? 0) += 1; }
         liste.draw(page, z.shrunk(6), b.categories.length, 46, (c, i, place) => {
             let k = b.categories[i];
             c.circle(24, place.y + place.height / 2, 7, chartColor(k.couleur));

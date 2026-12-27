@@ -36,7 +36,7 @@ private method(string?) readMessage() {
     while (true) {
         let line = readLine() ?? return null;
         let parts = line.trim().split(':');
-        if (parts.length > 1 && (parts[0] == "Content-Length" || parts[0] == "content-length")) {
+        if (parts.length > 1 && parts[0] is "Content-Length" or "content-length") {
             size = parts[1].trim().toInt() ?? -1;
         }
         if (parts[0] == "" && size >= 0) { return readInput(size); }
@@ -263,7 +263,7 @@ private class Server {
         for (let i, m in a.messages) {
             if (m.severity == Severity.Note) { continue; }
             if (m.path != d.path) {
-                if (m.severity == Severity.Error) { broken[m.path] = broken.get(m.path, 0) + 1; }
+                if (m.severity == Severity.Error) { (broken[m.path] ?? 0) += 1; }
                 continue;
             }
             let related: Json[] = [];

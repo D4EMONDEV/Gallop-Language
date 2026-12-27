@@ -22,10 +22,10 @@ method main(args: string[]) {
     let counts: int[string] = [];
     for (let name in contentOf(folder)) {
         let kind = if (folderExists("${folder}/${name}")) "dossiers" else kindOf(name);
-        counts[kind] = (counts[kind] ?? 0) + 1;
+        (counts[kind] ?? 0) += 1;
     }
     let kinds = counts.keys();
-    kinds.sortBy(k => -counts[k]!);
+    kinds.sortDownBy(k => counts[k]!);
     println("CONTENU DE ${folder.toUpper()}");
     for (let kind in kinds) { println("${kind.alignLeft(12, '.')}${counts[kind]!.alignRight(5, '.')}"); }
 }

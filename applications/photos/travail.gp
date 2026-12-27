@@ -33,7 +33,6 @@ class Travail {
                 if (isCancelled()) { break; }
                 canal.send(fais(i));
             }
-            canal.close();
         });
     }
 
@@ -43,12 +42,11 @@ class Travail {
     // Prend connaissance de ce qui est fait, sans attendre. Vrai quand tout vient de se terminer.
     method(bool) avance() {
         if (estFini) { return false; }
-        let etaitDone = tache.isDone();         // avant de vider le canal : plus rien n'y arrivera ensuite
         while (let p = nouvelles.receive(0)) {
             match (p.sort) { Fait => { faits++; } DejaLa => { dejaLa++; } Rate => { rates++; } }
             if (let t = p.trajet) { trajets.push(t); }
         }
-        estFini = etaitDone;
+        estFini = nouvelles.isDone();
         return estFini;
     }
 

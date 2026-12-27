@@ -1091,28 +1091,30 @@ class Checker {
     }
 
     method(Value) checkBinary(span: Span, op: Op, left: Value, second: Expr) {
-        if (op == Op.And || op == Op.Or) {
+        if (op is And or Or) {
             // L'opérande droit n'est évalué que si le gauche est vrai (&&) ou faux (||).
             let before = flow.save();
             flow.assume(left, op == Op.And);
             let right = checkValue(second);
             flow.interrupt(before);
             coerceOrError(left, types.boolType, "opérande de « ${opText(op)} »");
-            coerceOrError(right, types.boolType, "opérande de « ${opText(op)} »");
+            if (op == Op.Or && left.kind is Is && !isError(right.type) && right.type != types.boolType) {
+                error(right.span, "« || » réunit deux conditions ; pour un autre motif, écrivez « or » : c is 'a' or 'b'");
+            } else { coerceOrError(right, types.boolType, "opérande de « ${opText(op)} »"); }
             return newValue(span, types.boolType, ValueKind.Binary(op, left, right));
         }
         let right = checkValue(second);
         let compares = isComparison(op);
         let result = newValue(span, if (compares) types.boolType else types.error,
             ValueKind.Binary(op, left, right));
-        if (op == Op.Equal || op == Op.NotEqual) {
+        if (op is Equal or NotEqual) {
             alignLists(left, right);
             if (!alignGuesses(left, right)) { return result; }
         } else if (!checkGuessed(left) || !checkGuessed(right)) { return result; }
         let a = left.type;
         let b = right.type;
         if (isError(a) || isError(b)) { return result; }
-        if ((op == Op.Equal || op == Op.NotEqual) && (isNullable(a) || isNullable(b)) && alignNullable(span, op, left, right)) { return result; }
+        if ((op is Equal or NotEqual) && (isNullable(a) || isNullable(b)) && alignNullable(span, op, left, right)) { return result; }
 
         if (isBitwise(op) && (a == types.intType && b == a || a == types.boolType && b == a && !isShift(op))) {
             if (isShift(op)) { checkShift(op, right); }
@@ -1125,7 +1127,7 @@ class Checker {
                 error(span, "« % » ne s'applique qu'aux int");
                 return result;
             }
-            if ((op == Op.Divide || op == Op.Modulo) && left.type == types.intType) { checkDivision(right); }
+            if ((op is Divide or Modulo) && left.type == types.intType) { checkDivision(right); }
             if (!compares) { result.type = left.type; }
             return result;
         }
@@ -1145,7 +1147,7 @@ class Checker {
             return newValue(span, types.stringType, ValueKind.Insert(parts));
         }
         if (op == Op.Add && isArray(left) && isArray(right)) { return joinLists(span, left, right); }
-        if ((op == Op.Equal || op == Op.NotEqual) && checkEquality(span, op, left, right)) { return result; }
+        if ((op is Equal or NotEqual) && checkEquality(span, op, left, right)) { return result; }
 
         let mayBeNull = (isNullable(a) || isNullable(b)) && op != Op.Equal && op != Op.NotEqual;
         if (underlying(a) == underlying(b) && !isObject(a) && mayBeNull) {
@@ -1156,12 +1158,12 @@ class Checker {
         }
         let isMixed = op == Op.Add && (a == types.stringType || b == types.stringType) && isPrintable(a)
             && isPrintable(b);
-        let isShift = isDate(a) && b == types.intType && (op == Op.Add || op == Op.Subtract)
+        let isShift = isDate(a) && b == types.intType && op is Add or Subtract
             || op == Op.Add && a == types.intType && isDate(b);
         let isGap = op == Op.Subtract && isDate(a) && isDate(b);
         let joint = if (op == Op.Add) joinHint(left, right) else "";
         let hint = if (joint != "") joint else if (isGap) " ; écrivez début.daysUntil(fin)" else if (isShift) " ; écrivez date.addDays(nombre)"
-            else if ((op == Op.Equal || op == Op.NotEqual) && isRange(b) && stepOf(b, types) == a) " ; pour savoir si cette valeur en fait partie : (0..9).contains(x), ou x is 0..9"
+            else if ((op is Equal or NotEqual) && isRange(b) && stepOf(b, types) == a) " ; pour savoir si cette valeur en fait partie : (0..9).contains(x), ou x is 0..9"
             else if (isMixed) " ; utilisez l'interpolation \"\${...}\"" else if (callHint(left) != "") callHint(left)
             else if (callHint(right) != "") callHint(right) else bitsHint(op, left, right);
         error(span, "« ${opText(op)} » ne s'applique pas à « ${typeName(a)} » et « ${typeName(b)} »${hint}");
@@ -1324,7 +1326,7 @@ class Checker {
             let isTest = left.type == types.boolType || right.type == types.boolType || isNullLiteral(left);
             return " ; il faut deux int" + (if (isShift(op)) "" else ", ou deux bool")
                 + (if (left.type == types.charType || right.type == types.charType) " ; int(c) donne le code d'un caractère"
-                else if (isTest && (op == Op.BitAnd || op == Op.BitOr)) " ; entre deux conditions, écrivez ${opText(op)}${opText(op)}" else "");
+                else if (isTest && op is BitAnd or BitOr) " ; entre deux conditions, écrivez ${opText(op)}${opText(op)}" else "");
         }
         let inner = if (left.kind is Binary(outer, _, second) && isComparison(outer) && second.kind is Binary(inner, _, _)) inner else null;
         return if (inner == null || inner != Op.BitAnd && inner != Op.BitOr) "" else " ; « ${opText(inner)} » se calcule avant "
@@ -2303,7 +2305,7 @@ class Checker {
             return " ; « ${typeName(given)} » n'implémente pas « ${typeName(wanted)} »";
         }
         let name = typeName(wanted);        // Image("chat.png") : voir runtime/graphics.gp
-        if (given == types.stringType && (name == "GpImage" || name == "GpSound")) {
+        if (given == types.stringType && name is "GpImage" or "GpSound") {
             return " ; pour lire un fichier, écrivez ${if (name == "GpImage") "loadImage" else "loadSound"}(...)";
         }
         if (isA(wanted, given) || isInterface(given) && isInterface(wanted)) {

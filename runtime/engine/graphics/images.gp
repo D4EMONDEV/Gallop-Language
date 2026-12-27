@@ -130,7 +130,7 @@ private method(int) mixColor(c: int) { return shade(0xFF000000 | c >>> 8 & 0xFFF
 // L'inverse : la couleur sans son opacité, 0xAARRGGBB.
 private method(int) plainColor(c: int) {
     let a = c >>> 24;
-    if (a == 0 || a == 255) { return if (a == 0) 0 else c; }
+    if (a is 0 or 255) { return if (a == 0) 0 else c; }
     let part = (shift: int) => ((c >>> shift & 255) * 255 + a / 2) / a << shift;
     return a << 24 | part(16) | part(8) | part(0);
 }

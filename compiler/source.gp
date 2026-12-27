@@ -146,7 +146,7 @@ method(string?) otherCase(folder: string, written: string) {
     var place = folder;
     for (let part in written.split('/')) {
         let files = listFolder(if (place == "") "." else place) ?? return null;
-        let isSo = part == "." || part == ".." || files.contains(part);
+        let isSo = part is "." or ".." || files.contains(part);
         let real = if (isSo) part else files.find(f => f.toLower() == part.toLower()) ?? return null;
         found.push(real);
         place += real + "/";

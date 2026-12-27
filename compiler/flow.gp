@@ -185,8 +185,7 @@ class Flow {
             }
             Let(_, value) => { if (truth) { assumeNonnull(value, end); } }
             Is(value, pattern) => {     // aucun autre motif que null ne reconnaît null
-                let isNull = pattern.kind is Null;
-                if (truth != isNull) { assumeNonnull(value, end); }
+                if (truth != takesNull(pattern)) { assumeNonnull(value, end); }
             }
             else => {}
         }

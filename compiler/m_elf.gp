@@ -138,7 +138,7 @@ private method addSections(file: int[], sections: Section[], codeAt: int, codeAd
     let entry = (name: string, numbers: int[]) => {     // sorte, droits, adresse, place, taille, liens, alignement, taille d'un élément
         table.pushLittleInt(names.length, 4);
         names.pushAll(name.toBytes() + [0]);
-        for (let i, n in numbers) { table.pushLittleInt(n, if (i == 0 || i == 5 || i == 6) 4 else 8); }
+        for (let i, n in numbers) { table.pushLittleInt(n, if (i is 0 or 5 or 6) 4 else 8); }
     };
     entry(".text", [1, 6, codeAddress, codeAt, codeSize, 0, 0, 16, 0]);
     let count = sections.length + 3;

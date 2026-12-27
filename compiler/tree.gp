@@ -288,6 +288,10 @@ class TreePrinter {
                 node("motif suite", pattern.span);
                 inside(() => show(range));
             }
+            OneOf(patterns) => {
+                node("motifs", pattern.span);
+                inside(() => { for (let p in patterns) { show(p); } });
+            }
             Case(owner, name, bindings, types) => {
                 let text = if (owner != null) "${owner}.${name}" else name;
                 node("motif ${text}${if (bindings != null) "()" else ""}", pattern.span);

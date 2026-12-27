@@ -42,7 +42,7 @@ method main(args: string[]) {
     for (let i, z in zoe) {
         let l = luc[i];
         let gagnant = if (z.force == l.force) null else if (z.force > l.force) "Zoé" else "Luc";
-        if (gagnant != null) { points[gagnant] = (points[gagnant] ?? 0) + 1; }
+        if (gagnant != null) { (points[gagnant] ?? 0) += 1; }
         println(Tour { numero: i + 1, cartes: ["Zoé": z, "Luc": l], gagnant: gagnant });
     }
     println("Points : ${points}");

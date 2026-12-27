@@ -419,7 +419,7 @@ class ValueReader {
     private method(double) realOf(f: Found) { return match (f) { Whole(n) => double(n); Real(x) => x; else => { throw noWay(); } }; }
 
     private method(Found) wholes(op: Op, a: int, b: int) {
-        if ((op == Op.Divide || op == Op.Modulo) && b == 0) { throw Unknown { reason: "division par zéro" }; }
+        if ((op is Divide or Modulo) && b == 0) { throw Unknown { reason: "division par zéro" }; }
         if (match (op) { ShiftLeft, ShiftRight, ShiftRightZero => b < 0; else => false; }) { throw noWay(); }
         return match (op) {
             Add => Found.Whole(a + b);

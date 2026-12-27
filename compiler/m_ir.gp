@@ -167,7 +167,7 @@ class Routine {
     method(int) label() { depths.push(depth); return depths.length - 1; }
 
     method mark(kind: int, n: int, a: int) {
-        if (!isDebug || file == NONE && (kind == MARK_LINE || kind == MARK_ASIDE || kind == MARK_SHOWN)) { return; }
+        if (!isDebug || file == NONE && kind is MARK_LINE or MARK_ASIDE or MARK_SHOWN) { return; }
         if (a >= 0) { pinned.push(a); }
         code.push(Ins { step: Step.Mark, a: a, c: kind, n: n, size: column });
     }
@@ -181,7 +181,7 @@ class Routine {
 
     method emit(i: Ins) {
         if (isLeft && !(i.step is Label)) { return; }
-        isLeft = i.step is Jump || i.step is Return || i.step is Stop;
+        isLeft = i.step is Jump or Return or Stop;
         code.push(i);
     }
 
@@ -223,7 +223,7 @@ class Routine {
     method applyTo(to: int, step: Step, a: int, b: int) {
         let n = small(b);
         if (n != null && !(step is MultiplyHigh)) { emit(Ins { step: step, to: to, a: a, n: n }); return; }
-        let isEither = step is Add || step is Multiply || step is And || step is Or || step is Xor;
+        let isEither = step is Add or Multiply or And or Or or Xor;
         let first = if (isEither) small(a) else null;
         if (first != null) { emit(Ins { step: step, to: to, a: b, n: first }); return; }
         emit(Ins { step: step, to: to, a: a, b: b });
@@ -400,8 +400,8 @@ class Routine {
             if (x.a != NONE) { t += " " + place(x.a); }
             if (x.b != NONE) { t += " r${x.b} × ${x.scale}"; }
             t += " n ${x.n} ${x.size}";
-            if (x.step is Branch || x.step is SetIf || x.step is BranchReal || x.step is SetIfReal) { t += " ${x.test}"; }
-            if (x.step is Call || x.step is CallAt || x.step is CallC || x.step is System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
+            if (x.step is Branch or SetIf or BranchReal or SetIfReal) { t += " ${x.test}"; }
+            if (x.step is Call or CallAt or CallC or System) { t += " (${lists[x.c].map(r => "r${r}").join(", ")})"; }
             else if (x.c != NONE) { t += " c ${x.c}"; }
             if (!(x.about is Any)) { t += " ${x.about}"; }
             lines.push(t);

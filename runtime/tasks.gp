@@ -24,6 +24,7 @@ extern "engine" {
     private method gp_channel_free(c: GpChannel);
     private method gp_channel_close(c: GpChannel);
     private method gp_channel_drop(c: GpChannel);
+    private method(bool) gp_channel_is_done(c: GpChannel);
     private method(GpShare) gp_share_new(items: GpObject);
     private method gp_share_free(s: GpShare);
     private method(int) gp_share_workers(s: GpShare);
@@ -181,6 +182,9 @@ class Channel<T> {
 
     // Plus rien ne sera envoyé. Les messages déjà envoyés arrivent encore.
     method close() { gp_channel_close(channel); }
+
+    // N'y a-t-il plus rien à en attendre ? Il est vide, et fermé ou abandonné par toutes les autres tâches. Répond tout de suite.
+    method(bool) isDone() { return gp_channel_is_done(channel); }
 
     destructor() { gp_channel_free(channel); }
 }

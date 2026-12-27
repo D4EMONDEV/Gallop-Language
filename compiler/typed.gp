@@ -267,6 +267,7 @@ enum TypedPatternKind {
     Type(symbol: TypeSymbol, name: BoundName?),             // l'objet est-il de cette classe, ou de l'une de ses héritières ?
     Value(value: Value),
     Range(first: int, last: int),                           // compris tous les deux ; pour des caractères, leurs codes
+    OneOf(patterns: TypedPattern[]),                        // après « is » : aucun ne nomme rien
 }
 
 struct BoundName {
@@ -281,6 +282,11 @@ method(bool) givesNames(p: TypedPattern) {
         Type(_, name) => name?.variable != null;
         else => false;
     };
+}
+
+// Reconnaît-il null ?
+method(bool) takesNull(p: TypedPattern) {
+    return match (p.kind) { Null => true; OneOf(patterns) => patterns.any(one => takesNull(one)); else => false; };
 }
 
 // --- Programme ----------------------------------------------------------------------

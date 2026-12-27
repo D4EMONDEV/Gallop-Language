@@ -50,7 +50,7 @@ gallop build --windows jeu.gp    # jeu.exe, pour Windows
 
 ## L'essayer
 
-La commande `gallop` marche sous Linux, et [sous Windows](decisions.md#la-commande-gallop-sous-windows), où elle est encore toute neuve. Pour la construire sous Linux, il faut un processeur x86-64, `git` et `make` :
+La commande `gallop` marche sous Linux, et [sous Windows](decisions.md#installer-sous-windows), où elle est encore toute neuve. Pour la construire sous Linux, il faut un processeur x86-64, `git` et `make` :
 
 ```bash
 git clone https://github.com/D4EMONDEV/Gallop-Language.git

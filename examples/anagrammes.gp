@@ -10,7 +10,7 @@ struct Famille {
 
 method(int[char]) compte(mot: string) {
     let lettres: int[char] = [];
-    for (let c in mot) { lettres[c] = lettres.get(c, 0) + 1; }
+    for (let c in mot) { (lettres[c] ?? 0) += 1; }
     return lettres;
 }
 

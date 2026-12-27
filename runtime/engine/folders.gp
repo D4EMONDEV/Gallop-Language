@@ -28,7 +28,7 @@ private method(int) folderNames(path: int, type: int) {
     }
     Engine.textTop = start;
     if (!isRead) { release(list); return 0; }
-    sortTexts(list, 8);
+    sortTexts(list, 8, false);
     return list;
 }
 
@@ -44,7 +44,7 @@ private method(int) allFiles(path: int, type: int) {
     closeFolder(file);
     Engine.textTop = start;
     if (!isRead) { release(list); return 0; }
-    sortTexts(list, 8);
+    sortTexts(list, 8, false);
     return list;
 }
 

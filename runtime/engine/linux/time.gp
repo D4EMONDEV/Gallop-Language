@@ -101,7 +101,7 @@ private method(int) ruleNumber() {
 
 private method(int) ruleTime() {            // [+-]h[:mm[:ss]]
     let sign = peek1(Engine.rule);
-    if (sign == 45 || sign == 43) { Engine.rule++; }
+    if (sign is 45 or 43) { Engine.rule++; }
     var total = ruleNumber() * 3600;
     for (let unit in [60, 1]) {
         if (peek1(Engine.rule) == 58) { Engine.rule++; total += ruleNumber() * unit; }
@@ -113,7 +113,7 @@ private method(int) ruleTime() {            // [+-]h[:mm[:ss]]
 private method(int) ruleDate(year: int) {
     Engine.rule++;                          // la virgule
     let kind = peek1(Engine.rule);
-    if (kind == 77 || kind == 74) { Engine.rule++; }
+    if (kind is 77 or 74) { Engine.rule++; }
     var day = ruleNumber();
     if (kind == 77) {
         let month = day;

@@ -105,7 +105,7 @@ class Constants {
         let what = if (isVar) "champ" else "constante";
         if (type != null) { return if (checker.coerceOrError(v, type, "${what} « ${decl.name.text} »")) v else null; }
         // Une ligne d'une autre constante, ou l'un de deux tableaux : la longueur ne se voit pas dans ce qui est écrit.
-        if ((v.kind is Index || v.kind is If) && isList(v.type)) {
+        if ((v.kind is Index or If) && isList(v.type)) {
             if (report.found > errors) { return null; }
             v = moved(compute(v), v.span) ?? return null;
         }
@@ -342,7 +342,7 @@ class Constants {
             Unary(op, operand) => return unary(v, op, compute(operand));
             Binary(op, left, right) => {
                 let a = compute(left) ?? return null;
-                if (op == Op.And || op == Op.Or) { // le second opérande n'est calculé que s'il compte
+                if (op is And or Or) { // le second opérande n'est calculé que s'il compte
                     return if (isTrue(a) == (op == Op.And)) compute(right) else a;
                 }
                 return binary(v, op, a, compute(right));
@@ -479,7 +479,7 @@ class Constants {
             let isBool = left.kind is Boolean;     // true ^ false
             return literal(v, if (isBool) ValueKind.Boolean(number == 1) else ValueKind.Integer(number));
         }
-        if (op == Op.Divide || op == Op.Modulo) {
+        if (op is Divide or Modulo) {
             error(v.span, if (op == Op.Divide) "division par zéro" else "modulo par zéro");
             return null;
         }

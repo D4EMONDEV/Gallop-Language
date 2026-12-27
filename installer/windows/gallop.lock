@@ -1,0 +1,7 @@
+# Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
+# Gardez-le dans git, pour que tout le monde ait les mêmes.
+
+[zip]
+git = "https://github.com/D4EMONDEV/gallop-zip"
+version = "1.1.0"
+commit = "bf9c6824f078306b2e7a979439f248306fd00572"

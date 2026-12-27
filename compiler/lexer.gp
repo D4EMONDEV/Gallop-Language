@@ -60,7 +60,7 @@ class Lexer {
     method(Token[]) run() {
         while (!atEnd()) {
             let c = peek(0);
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { pos++; }
+            if (c is ' ' or '\t' or '\r' or '\n') { pos++; }
             else if (c == '/' && peek(1) == '/') { skipLine(); }
             else if (c == '/' && peek(1) == '*') { skipBlock(); }
             else if (atQuotes()) { openBlock(); }
@@ -115,8 +115,8 @@ class Lexer {
         let start = pos;
         var base = 10;
         if (peek(0) == '0') {
-            if (peek(1) == 'x' || peek(1) == 'X') { base = 16; }
-            if (peek(1) == 'b' || peek(1) == 'B') { base = 2; }
+            if (peek(1) is 'x' or 'X') { base = 16; }
+            if (peek(1) is 'b' or 'B') { base = 2; }
         }
         if (base != 10) { pos += 2; }
 
@@ -148,8 +148,8 @@ class Lexer {
                     pos++;
                 }
             }
-            let signed = peek(1) == '+' || peek(1) == '-';
-            if ((peek(0) == 'e' || peek(0) == 'E') && (isDigit(peek(1)) || (signed && isDigit(peek(2))))) {
+            let signed = peek(1) is '+' or '-';
+            if ((peek(0) is 'e' or 'E') && (isDigit(peek(1)) || (signed && isDigit(peek(2))))) {
                 isDecimal = true;
                 digits += 'e';
                 pos++;
@@ -187,7 +187,7 @@ class Lexer {
         let start = pos;
         pos++; // saute « \ »
         let c = peek(0);
-        if (c == '\n' || c == '\0') { return null; } // l'appelant signalera la fin
+        if (c is '\n' or '\0') { return null; } // l'appelant signalera la fin
         pos++;
         match (c) {
             'n' => return '\n';
@@ -282,7 +282,7 @@ class Lexer {
     }
 
     method skipBlanks() {
-        while (peek(0) == ' ' || peek(0) == '\t') { pos++; }
+        while (peek(0) is ' ' or '\t') { pos++; }
     }
 
     method blockError(block: Block, start: int, length: int, message: string) {
@@ -530,6 +530,6 @@ method(bool) isInName(c: char) { return isLetter(c) || isDigit(c); }
 // ponctuation typographique (guillemets courbes...) ne le sont pas.
 private method(bool) isLetter(c: char) {
     if (c < '\u{80}') { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
-    return (c >= '\u{C0}' && c < '\u{2000}' && c != '×' && c != '÷' && c != '\u{37E}')
+    return (c >= '\u{C0}' && c < '\u{2000}' && !(c is '×' or '÷' or '\u{37E}'))
         || (c >= '\u{3040}' && c < '\u{E000}');
 }

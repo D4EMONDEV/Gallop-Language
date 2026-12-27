@@ -288,7 +288,7 @@ private method(double?) realBetween(from: int, end: int, size: int) {
         timesBig(a, 10, c - 48);
     }
     if (count == 0) { return null; }
-    if (at < end && (peek1(at) == 101 || peek1(at) == 69)) {
+    if (at < end && peek1(at) is 101 or 69) {
         at++;
         let isLess = peek1(at) == 45;
         if (isLess || peek1(at) == 43) { at++; }

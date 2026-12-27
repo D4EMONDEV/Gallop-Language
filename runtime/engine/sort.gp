@@ -181,40 +181,52 @@ private method sortNumbers(a: int, count: int, size: int) {
     give(places, 2048);
 }
 
-private method sortInts(list: int) { sortNumbers(peek(list + 32), peek(list + 16), 8); }
-private method sortByWhole(ranks: int, count: int) { sortNumbers(ranks, count, 16); }
-private method sortByChars(ranks: int, count: int) { sortNumbers(ranks, count, 16); }
+// `isDown` : du plus grand au plus petit. ~x range les nombres à l'envers, et ceux qui sont égaux gardent leur ordre d'origine.
+private method sortInts(list: int, isDown: bool) {
+    sortNumbers(peek(list + 32), peek(list + 16), 8);
+    if (isDown) { reverseList(list, 8); }
+}
+private method sortByWhole(ranks: int, count: int, isDown: bool) {
+    if (isDown) { for (let i in 0..<count) { poke(ranks + i * 16, ~peek(ranks + i * 16)); } }
+    sortNumbers(ranks, count, 16);
+}
+private method sortByChars(ranks: int, count: int, isDown: bool) { sortByWhole(ranks, count, isDown); }
 
-// Un nombre à virgule garde sa place parmi les autres si l'on compare ses bits, une fois ceux des négatifs retournés. nan passe en dernier.
-private method(int) orderOf(x: double) {
+// Un nombre à virgule garde sa place parmi les autres si l'on compare ses bits, une fois ceux des négatifs retournés. nan passe toujours en
+// dernier.
+private method(int) orderOf(x: double, isDown: bool) {
     if (x != x) { return ~(1 << 63); }
     let bits = bitsOf(x);
-    return if (bits < 0) (1 << 63) - bits else bits;        // -0.0 devient 0, comme 0.0
+    let order = if (bits < 0) (1 << 63) - bits else bits;       // -0.0 devient 0, comme 0.0
+    return if (isDown) ~order else order;
 }
-private method sortByDoubles(ranks: int, count: int) {
-    for (let i in 0..<count) { poke(ranks + i * 16, orderOf(realOf(peek(ranks + i * 16)))); }
+private method sortByDoubles(ranks: int, count: int, isDown: bool) {
+    for (let i in 0..<count) { poke(ranks + i * 16, orderOf(realOf(peek(ranks + i * 16)), isDown)); }
     sortNumbers(ranks, count, 16);
 }
-private method sortByFloats(ranks: int, count: int) {
-    for (let i in 0..<count) { poke(ranks + i * 16, orderOf(shortRealOf(peek4(ranks + i * 16)))); }
+private method sortByFloats(ranks: int, count: int, isDown: bool) {
+    for (let i in 0..<count) { poke(ranks + i * 16, orderOf(shortRealOf(peek4(ranks + i * 16)), isDown)); }
     sortNumbers(ranks, count, 16);
 }
 
-private method sortByTexts(ranks: int, count: int) {
+// À l'envers, les textes sont pris du dernier au premier, triés, puis rendus de même : ceux qui sont égaux gardent leur ordre d'origine.
+private method sortByTexts(ranks: int, count: int, isDown: bool) {
     if (count < 2) { return; }
+    let first = if (isDown) ranks + (count - 1) * 16 else ranks;
+    let step = if (isDown) -16 else 16;
     let triples = take(count * 24);
     for (let i in 0..<count) {
-        let s = peek(ranks + i * 16);
+        let s = peek(first + i * step);
         var start = 0;
         for (let k in 0..7) { start = start << 8 | (if (k < peek(s + 16)) peek1(s + 40 + k) else 0); }
         poke(triples + i * 24, start ^ 1 << 63);
         poke(triples + i * 24 + 8, s);
-        poke(triples + i * 24 + 16, peek(ranks + i * 16 + 8));
+        poke(triples + i * 24 + 16, peek(first + i * step + 8));
     }
     mergeRanks(triples, count, 24);
     for (let i in 0..<count) {
-        poke(ranks + i * 16, peek(triples + i * 24 + 8));
-        poke(ranks + i * 16 + 8, peek(triples + i * 24 + 16));
+        poke(first + i * step, peek(triples + i * 24 + 8));
+        poke(first + i * step + 8, peek(triples + i * 24 + 16));
     }
     give(triples, count * 24);
 }
@@ -232,24 +244,24 @@ private method finishSort(list: int, ranks: int, size: int) {
     arrange(list, ranks, peek(list + 16), size, "");
     dropRanks(ranks, peek(list + 16), 0, false);
 }
-private method sortChars(list: int, size: int) {
+private method sortChars(list: int, size: int, isDown: bool) {
     let ranks = ranksOf(list, size);
-    sortByChars(ranks, peek(list + 16));
+    sortByChars(ranks, peek(list + 16), isDown);
     finishSort(list, ranks, size);
 }
-private method sortDoubles(list: int, size: int) {
+private method sortDoubles(list: int, size: int, isDown: bool) {
     let ranks = ranksOf(list, size);
-    sortByDoubles(ranks, peek(list + 16));
+    sortByDoubles(ranks, peek(list + 16), isDown);
     finishSort(list, ranks, size);
 }
-private method sortFloats(list: int, size: int) {
+private method sortFloats(list: int, size: int, isDown: bool) {
     let ranks = ranksOf(list, size);
-    sortByFloats(ranks, peek(list + 16));
+    sortByFloats(ranks, peek(list + 16), isDown);
     finishSort(list, ranks, size);
 }
-private method sortTexts(list: int, size: int) {
+private method sortTexts(list: int, size: int, isDown: bool) {
     let ranks = ranksOf(list, size);
-    sortByTexts(ranks, peek(list + 16));
+    sortByTexts(ranks, peek(list + 16), isDown);
     finishSort(list, ranks, size);
 }
 

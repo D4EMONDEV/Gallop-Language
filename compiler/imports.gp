@@ -94,7 +94,7 @@ method(Edit) importEdit(path: string, text: string, name: string) {
     // Après ce que dit le fichier de lui-même, mais avant le commentaire de sa première déclaration.
     var at = 0;
     while (at < text.length && text[at] == '/') { at = min(endOfLine(text, at) + newline.length, text.length); }
-    let isBlank = at < text.length && (text[at] == '\n' || text[at] == '\r');
+    let isBlank = at < text.length && text[at] is '\n' or '\r';
     return if (at > 0 && isBlank) put(at, line + newline) else put(0, line + newline + newline);
 }
 

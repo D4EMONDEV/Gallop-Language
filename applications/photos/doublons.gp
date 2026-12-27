@@ -37,7 +37,7 @@ method(Groupe[]) doublons(photos: Photo[]) {
         }
     }
     let groupes = memes.values().filter(g => g.length > 1).map(g => Groupe(g));
-    groupes.sortBy(g => -g.photos[0].taille * (g.photos.length - 1));
+    groupes.sortDownBy(g => g.photos[0].taille * (g.photos.length - 1));
     return groupes;
 }
 

@@ -1,6 +1,6 @@
 // « is » n'est suivi que d'un seul cas.
 enum Forme { Rond(r: int), Vide }
-method f(x: Forme) { println(x is (Rond, Vide)); } //! « is » est suivi d'un seul cas, sans parenthèses ; pour plusieurs :
+method f(x: Forme) { println(x is (Rond, Vide)); } //! « is » est suivi d'un cas, sans parenthèses ; pour plusieurs :
 method g(x: Forme) { println(x is Rond, Vide); }
 method h(x: Forme) { println(x is); } //! « ) » attendu après les arguments
 method i(x: Forme) { println(x is Rond(3)); } //! nom attendu pour cette donnée du cas

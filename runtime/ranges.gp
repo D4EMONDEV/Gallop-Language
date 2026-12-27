@@ -12,7 +12,7 @@ struct int.. {
     // Ce nombre en fait-il partie ? Dans 0..10 by 5, il n'y a que 0, 5 et 10.
     method(bool) contains(n: int) {
         if (length == 0 || n < min(from, to) || n > max(from, to)) { return false; }
-        return stride == 1 || stride == -1 || from + stride * gp_steps(from, n, stride) == n;
+        return stride is 1 or -1 || from + stride * gp_steps(from, n, stride) == n;
     }
 
     // Le dernier nombre ; arrête le programme si la suite est vide.

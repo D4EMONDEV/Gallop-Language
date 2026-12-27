@@ -251,7 +251,7 @@ class Writer {
     method typedStep() {
         let canWrite = !isReader;
         var kind = random(1..15);
-        if ((kind == 5 || kind == 6) && isPlainLoop && random(1..5) != 1) { kind = random(7..15); }     // presque toujours les mêmes objets
+        if ((kind is 5 or 6) && isPlainLoop && random(1..5) != 1) { kind = random(7..15); }     // presque toujours les mêmes objets
         match (kind) {
             1, 2, 3, 4 => useField(pick(objects));
             5 => r.copy(pick(objects), if (random(1..2) == 1) pick(objects) else pointer(pick(OBJECTS.copy())));
@@ -663,7 +663,7 @@ class Interpreter {
             let b = if (x.b >= 0) ints[x.b] else x.n;
             let a = if (x.a >= 0) ints[x.a] else 0;
             let isWhole = x.a >= 0 && x.b >= 0;
-            let at = if (x.step is Load || x.step is Store || x.step is StoreNumber || x.step is AddNumber || x.step is Address || x.step is CountDown)
+            let at = if (x.step is Load or Store or StoreNumber or AddNumber or Address or CountDown)
                 base(x.a) + (if (x.b >= 0) ints[x.b] * x.scale else 0) + x.n else 0;
             let p = if (x.a >= 0) reals[x.a] else 0.0; let q = if (x.b >= 0) reals[x.b] else 0.0;
             match (x.step) {
@@ -831,7 +831,7 @@ method(int[]) translate(t: Trial, isFast: bool) {
     // Une partie de chaque fonction, tirée au hasard, passe pour rarement utile : elle est traduite autrement, avec le même résultat.
     for (let r in t.routines) {
         let ends: int[] = [r.code.length];
-        for (let i, x in r.code) { if (x.step is Jump || x.step is Return || x.step is Stop) { ends.push(i + 1); } }
+        for (let i, x in r.code) { if (x.step is Jump or Return or Stop) { ends.push(i + 1); } }
         if (random(1..2) == 1) { r.coldAt = ends.pick(); }
     }
     let all: Routine?[] = [];

@@ -11,7 +11,7 @@ method main() {
         for (let brut in ligne.split(' ')) {
             let mot = brut.nettoie();
             if (mot != "") {
-                comptes[mot] = comptes.get(mot, 0) + 1;
+                (comptes[mot] ?? 0) += 1;
             }
         }
     }
@@ -19,9 +19,9 @@ method main() {
     // Les plus fréquents d'abord ; à égalité, dans l'ordre alphabétique.
     let mots = comptes.keys();
     mots.sort();
-    mots.sortBy(m => -comptes.get(m, 0));
+    mots.sortDownBy(m => comptes[m]!);
     for (let mot in mots) {
-        println("${mot} : ${comptes.get(mot, 0)}");
+        println("${mot} : ${comptes[mot]!}");
     }
     println("${mots.length} ${if (mots.length > 1) "mots différents" else "seul mot"}");
 

@@ -37,7 +37,7 @@ class Selector {
         var size = 0;
         for (let x in r.code) {     // les arguments qui n'ont pas trouvé de registre
             if (x.step is CallC) { size = max(size, if (r.isWindows) max(r.lists[x.c].length, 4) * 8 else x.scale * 8); }
-            if (!(x.step is Call || x.step is CallAt)) { continue; }
+            if (!(x.step is Call or CallAt)) { continue; }
             var wholes = 0; var reals = 0;
             for (let v in r.lists[x.c]) { if (r.reals[v]) { reals++; } else { wholes++; } }
             size = max(size, (max(wholes - 6, 0) + max(reals - 8, 0)) * 8);
@@ -291,9 +291,9 @@ class Selector {
             Divide, Modulo, DivideWhole, ModuloWhole => {
                 if (x.b >= 0) { m.move(R11, whole(x.b, R11)); } else { m.set(R11, x.n); }
                 m.move(RAX, whole(x.a, RAX));
-                if (x.step is Divide || x.step is Modulo) { m.extendSign(); m.alone(7, R11); }
+                if (x.step is Divide or Modulo) { m.extendSign(); m.alone(7, R11); }
                 else { m.set(RDX, 0); m.alone(6, R11); }
-                keep(x.to, if (x.step is Divide || x.step is DivideWhole) RAX else RDX);
+                keep(x.to, if (x.step is Divide or DivideWhole) RAX else RDX);
             }
             MultiplyHigh => {
                 m.move(R11, whole(x.b, R11));
@@ -471,7 +471,7 @@ class Selector {
         if (x.b < 0) {
             let a = whole(x.a, to);
             let n = if (x.step is Subtract) -x.n else x.n;
-            if (a != to && (x.step is Add || x.step is Subtract) && n <= 0x7FFFFFFF) { m.address(to, Memory { base: a, offset: n }); }
+            if (a != to && x.step is Add or Subtract && n <= 0x7FFFFFFF) { m.address(to, Memory { base: a, offset: n }); }
             else { m.move(to, a); m.applyNumber(op, to, x.n); tested = x.to; }
             keep(x.to, to);
             return;
@@ -498,7 +498,7 @@ class Selector {
         if (x.b < 0) {
             let a = whole(x.a, to);
             if (x.n > 0 && (x.n & (x.n - 1)) == 0) { m.move(to, a); if (x.n > 1) { m.shift(4, to, x.n.lowestBit()!); } }
-            else if (x.n == 3 || x.n == 5 || x.n == 9) { m.address(to, Memory { base: a, index: a, scale: x.n - 1 }); }
+            else if (x.n is 3 or 5 or 9) { m.address(to, Memory { base: a, index: a, scale: x.n - 1 }); }
             else { m.multiplyNumber(to, a, x.n); }
         } else {
             let first = if (homeOf(x.b) == to) x.b else x.a;
@@ -562,7 +562,7 @@ class Selector {
 
     // Compare, et renvoie la condition à tester. « < » s'écrit à l'envers : nan ne le vérifie alors jamais.
     private method(int) compareReals(x: Ins) {
-        let isBack = x.test is Less || x.test is LessEqual;
+        let isBack = x.test is Less or LessEqual;
         let a = real(x.a, 14); let b = real(x.b, 15);
         m.compareReal(if (isBack) b else a, if (isBack) a else b, x.size);
         return match (x.test) { Less, Greater => 7; LessEqual, GreaterEqual => 3; NotEqual => 5; else => 4; };
@@ -575,7 +575,7 @@ class Selector {
         var label = x.c;
         let other = detour(i, x.c);
         if (other != null) { isNot = !isNot; label = other; }
-        if (condition == 4 || condition == 5) {
+        if (condition is 4 or 5) {
             if ((condition == 4) != isNot) {        // égaux : ZF, mais pas avec nan
                 let skip = m.label();
                 m.jumpIf(10, skip);

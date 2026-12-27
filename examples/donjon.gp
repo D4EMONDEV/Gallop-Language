@@ -67,7 +67,7 @@ class Heros {
     method(bool) combat(monstre: Monstre) {
         println("\n${monstre.cri()}");
         while (monstre.debout() && vie > 0) {
-            coups[monstre] = coups.get(monstre, 0) + 1;
+            (coups[monstre] ?? 0) += 1;
             monstre.subit(5);
             if (monstre.debout()) { vie -= monstre.frappe(); }
         }

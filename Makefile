@@ -9,6 +9,7 @@
 # make site       fait le site de la documentation dans build/site ; GitHub le refait à chaque envoi
 # make windows-command    fabrique build/windows/gallop.exe, la commande gallop pour Windows
 # make windows-archive    met cette commande, l'extension, le guide et les exemples dans une archive, dans dist/
+# make windows-installer  en fait un programme qui les installe, dans dist/ aussi
 # make installer  fabrique le fichier qui installe Gallop sur un autre ordinateur, dans dist/
 
 PREFIX  ?= $(HOME)/.local
@@ -130,6 +131,8 @@ windows: gallop build/windows/gallop.exe
 	python3 tests/reseau.py ./gallop --windows
 	python3 tests/fenetre.py ./gallop --windows
 	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe
+	$(MAKE) windows-installer
+	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe
 
 site: gallop
 	cd applications/site && ../../gallop run faire ../../docs ../../build/site
@@ -182,6 +185,15 @@ windows-archive: build/windows/gallop.exe
 	rm -f dist/gallop-0.1.0-windows-x86_64.zip
 	cd build/windows && find gallop | LC_ALL=C sort | TZ=UTC zip -Xq ../../dist/gallop-0.1.0-windows-x86_64.zip -@
 
+# La même chose en un seul programme, à lancer d'un double-clic : il installe Gallop, le fait connaître des terminaux et sait le retirer.
+windows-installer: windows-archive
+	mkdir -p build/installer/windows
+	cp installer/windows/*.gp installer/windows/gallop.* build/installer/windows
+	cp dist/gallop-0.1.0-windows-x86_64.zip build/installer/windows/gallop.zip
+	./gallop --version > build/installer/windows/version
+	cd build && ../gallop build --windows installer/windows/uninstall.gp -o installer/windows/uninstall.exe
+	cd build && ../gallop build --windows installer/windows/main.gp -o ../dist/gallop-0.1.0-windows-x86_64-setup.exe
+
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer
 	$(SEED) run tests/installer.gp dist/gallop-*-linux-x86_64.sh
@@ -191,4 +203,4 @@ clean:
 	rm -rf dist gallop
 	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine windows windows-command windows-archive site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean

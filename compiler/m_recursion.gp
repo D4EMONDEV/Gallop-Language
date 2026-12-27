@@ -33,7 +33,7 @@ class Repeater {
     private var hasLoop: bool = false;
 
     method(bool) run() {
-        if (r.stacked > 0 || r.code.any(x => isSlot(x.a) || (x.step is Return || x.step is CallC) && x.n > 0)) { return false; }
+        if (r.stacked > 0 || r.code.any(x => isSlot(x.a) || x.step is Return or CallC && x.n > 0)) { return false; }
         code = r.code;
         labels = [-1; r.depths.length];
         for (let i, x in code) { if (x.step is Label) { labels[x.n] = i; if (r.depths[x.n] > 0) { hasLoop = true; } } }
@@ -144,8 +144,8 @@ class Repeater {
             isMore = false;
             for (let i in code.length - 1..0 by -1) {
                 let x = code[i];
-                let isIn = rests[i] != null || !(x.step is Jump || x.step is Return || x.step is Stop) && isInside[i + 1] || x.step is Jump && isInside[labels[x.n]]
-                    || (x.step is Branch || x.step is BranchReal || x.step is CountDown) && isInside[labels[x.c]];
+                let isIn = rests[i] != null || !(x.step is Jump or Return or Stop) && isInside[i + 1] || x.step is Jump && isInside[labels[x.n]]
+                    || x.step is Branch or BranchReal or CountDown && isInside[labels[x.c]];
                 if (isIn != isInside[i]) { isInside[i] = isIn; isMore = true; }
             }
         }
@@ -181,7 +181,7 @@ class Repeater {
         for (let i in call + 1..<code.length) {
             let x = code[i];
             if (x.a == v || x.b == v) { return true; }
-            if (x.step is Label || x.step is Jump) { return false; }
+            if (x.step is Label or Jump) { return false; }
         }
         return false;
     }

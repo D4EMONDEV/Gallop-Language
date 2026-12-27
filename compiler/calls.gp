@@ -597,7 +597,7 @@ class Calls {
     method(Value) callMath(span: Span, name: Name, params: string[], args: Value[]) {
         let types = checker.types;
         let result = newValue(span, types.error, ValueKind.Builtin(null, name.text, args));
-        let isChoice = name.text == "min" || name.text == "max";
+        let isChoice = name.text is "min" or "max";
         if (isChoice && args.length == 1 && isList(underlying(args[0].type))) {
             error(name.span, "« ${name.text} » compare deux nombres ; pour un tableau, écrivez tableau.${name.text}()");
             return result;
@@ -781,7 +781,7 @@ class Calls {
     // date(2026, 12, 25), avec l'heure ensuite si l'on veut. Une date impossible, si elle est connue, est une erreur.
     method(Value) checkDate(span: Span, name: Name, args: Value[]) {
         let result = newValue(span, checker.program.provided("DateTime").type, ValueKind.Builtin(null, name.text, args));
-        if (args.length != 3 && args.length != 5 && args.length != 6) {
+        if (!(args.length is 3 or 5 or 6)) {
             error(name.span, "« date » attend une année, un mois et un jour, puis au besoin l'heure : ${DATE_USAGE}");
             return result;
         }
@@ -985,8 +985,7 @@ class Calls {
         }
         let what = "argument de « ${name.text} »";
         let size = sizeOf(type);
-        let isInPlace = name.text == "sort" || name.text == "sortBy" || name.text == "reverse"
-            || name.text == "shuffle";
+        let isInPlace = match (name.text) { "sort", "sortDown", "sortBy", "sortDownBy", "reverse", "shuffle" => true; else => false; };
         if (size != null && m.isResizing) {
             error(name.span, "« ${name.text} » change la longueur, mais un « ${typeName(type)} » a toujours "
                 + "${count(size, "élément")} ; utilisez un tableau extensible, écrit avec []");
@@ -1086,17 +1085,17 @@ class Calls {
                 if (args[0].type == types.charType) { checker.makeString(args[0]); }
                 checker.coerceOrError(args[0], types.stringType, "séparateur de « join »");
             }
-            else => { // sort
+            else => { // sort ou sortDown
                 call.type = types.voidType;
                 if (isDate(element)) { // comme sortBy, avec orderOf comme critère
                     let x = Variable { name: "x", span: name.span, type: element, isParam: true, owner: checker.flow.lambda };
                     let each = Lambda { span: name.span, source: null, variables: [x] };
                     each.value = orderOf(checker.flow.read(x, name.span));
                     let criterion = newValue(name.span, types.intType, ValueKind.Lambda(each));
-                    call.kind = ValueKind.Builtin(receiver, "sortBy", [criterion]);
+                    call.kind = ValueKind.Builtin(receiver, name.text + "By", [criterion]);
                 } else if (!isSortable(element)) {
-                    error(name.span, "« sort » ne sait pas classer des « ${typeName(element)} » ; donnez un critère : "
-                        + "sortBy(x => ...)");
+                    error(name.span, "« ${name.text} » ne sait pas classer des « ${typeName(element)} » ; donnez un critère : "
+                        + "${name.text}By(x => ...)");
                 }
             }
         }
@@ -1105,12 +1104,12 @@ class Calls {
     // filter, map... : les méthodes qui appellent une fonction pour chaque élément.
     method callEach(call: Value, type: Type, element: Type, m: ListMethod, args: Value[]) {
         let types = checker.types;
-        let isFree = m.name == "sortBy" || m.name == "map"; // les autres attendent une condition
+        let isFree = m.name is "sortBy" or "sortDownBy" or "map"; // les autres attendent une condition
         let result = checkEach(args, element, if (isFree) null else types.boolType, m, isText(type));
         if (result == types.error) { return; }
         let value = lambdaOf(args[0])!.value!;
         match (m.name) {
-            "sortBy" => {
+            "sortBy", "sortDownBy" => {
                 call.type = types.voidType;
                 if (isDate(result)) {
                     lambdaOf(args[0])!.value = orderOf(value);
@@ -1356,11 +1355,11 @@ class Calls {
 }
 
 // nom.alignLeft(10) et les autres : la même valeur, complétée jusqu'à cette largeur.
-method(bool) isAligning(name: string) { return name == "alignLeft" || name == "alignRight" || name == "alignCenter"; }
+method(bool) isAligning(name: string) { return name is "alignLeft" or "alignRight" or "alignCenter"; }
 
 // Les bits d'un int, en base 2 ou 16, puis ce que l'on peut demander d'autre sur eux.
-method(bool) isBitText(name: string) { return name == "toBinary" || name == "toHex"; }
-method(bool) isBitMethod(name: string) { return isBitText(name) || name == "countBits" || name == "lowestBit"; }
+method(bool) isBitText(name: string) { return name is "toBinary" or "toHex"; }
+method(bool) isBitMethod(name: string) { return isBitText(name) || name is "countBits" or "lowestBit"; }
 
 // Leur nom, pour qui les connaît d'un autre langage.
 private method(string) bitsName(name: string) {
@@ -1383,7 +1382,7 @@ private method(bool) isDecimalBytes(name: string) {
 }
 
 // "Zoé".toUpper() et 'é'.toUpper()
-method(bool) isCasing(name: string) { return name == "toUpper" || name == "toLower"; }
+method(bool) isCasing(name: string) { return name is "toUpper" or "toLower"; }
 
 // Fin de message pour un nom venu d'un autre langage.
 private method(string) casingHint(name: string) {
@@ -1394,7 +1393,7 @@ private method(string) casingHint(name: string) {
     };
 }
 
-method(bool) isReplacing(name: string) { return name == "replace" || name == "replaceFirst"; }
+method(bool) isReplacing(name: string) { return name is "replace" or "replaceFirst"; }
 
 // Les types, en plus de string, dont les valeurs s'alignent sans être d'abord changées en texte.
 // Les arguments de date(...), et la plus grande valeur de chacun.
@@ -1429,7 +1428,7 @@ class ListMethod {
 method(ListMethod?) listMethod(name: string) {
     return match (name) {
         "pop", "last", "clear", "copy", "reverse", "shuffle", "pick", "sum", "min", "max", "flatten" => listMethod(name, 0, 0, "", false);
-        "sort" => listMethod(name, 0, 0, "pour choisir le critère, utilisez sortBy(x => ...)", false);
+        "sort", "sortDown" => listMethod(name, 0, 0, "pour choisir le critère, utilisez ${name}By(x => ...)", false);
         "push" => listMethod(name, 1, 1, "push(valeur), ou pushAll(tableau) pour plusieurs", false);
         "insert" => listMethod(name, 2, 2, "insert(position, valeur)", false);
         "pushAll" => listMethod(name, 1, 1, "pushAll(tableau)", false);
@@ -1438,7 +1437,7 @@ method(ListMethod?) listMethod(name: string) {
         "slice" => listMethod(name, 1, 2, "slice(début, fin exclue)", false);
         "indexOf", "lastIndexOf", "contains" => listMethod(name, 1, 1, "${name}(valeur)", false);
         "join" => listMethod(name, 1, 1, "join(séparateur)", false);
-        "sortBy" => listMethod(name, 1, 1, "sortBy(x => critère)", true);
+        "sortBy", "sortDownBy" => listMethod(name, 1, 1, "${name}(x => critère)", true);
         "map", "parallelMap" => listMethod(name, 1, 1, "${name}(x => valeur)", true);
         "find", "filter", "any", "all" => listMethod(name, 1, 1, "${name}(x => condition)", true);
         "toText" => listMethod(name, 0, 0, "", false);
@@ -1546,7 +1545,7 @@ private method(string) memberHint(owner: string, name: string) {
         else => "";
     };
     let isMember = match (known) {
-        "wait", "cancel", "isDone" => owner == "Task" || owner == "VoidTask";
+        "wait", "cancel", "isDone" => owner is "Task" or "VoidTask";
         "send", "receive" => owner == "Channel";
         else => false;
     };

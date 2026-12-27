@@ -84,7 +84,7 @@ class CommandLine {
         for (var i = 0; i < args.length; i++) {
             let a = args[i];
             if (isForProgram) { programArgs.push(a); continue; }
-            if (a == "-h" || a == "--help" || a == "help") { println(usage()); return 0; }
+            if (a is "-h" or "--help" or "help") { println(usage()); return 0; }
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
@@ -114,7 +114,7 @@ class CommandLine {
     }
 }
 
-private method(bool) isLaunched(command: string) { return command == "run" || command == "debug"; }
+private method(bool) isLaunched(command: string) { return command is "run" or "debug"; }
 
 // Le nombre de mots qui suivent cette commande, au plus ; null si elle n'existe pas.
 private method(int?) mostWords(command: string) {
@@ -156,7 +156,7 @@ method(int) main(args: string[]) {
     if (!path.endsWith(".gp") || path == ".gp" || path.endsWith("/.gp")) { return fail("« ${path} » n'est pas un fichier .gp"); }
     let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text };
-    if (command == "tokens" || command == "tree") { return showFile(source, command == "tree"); }
+    if (command is "tokens" or "tree") { return showFile(source, command == "tree"); }
     let folder = projectAround(path);
     if (folder == null) { return compile(request, Loader(source, plainProject(folderOf(path), source.report), [], false), defaultOutput(path)); }
     let project = Project { folder: folder, report: source.report };
@@ -205,7 +205,7 @@ method(int) runProject(request: CommandLine) {
         return fail("fichier manquant : gallop ${command} fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »");
     }
     let project = openHere() ?? return 1;
-    let isWhole = command == "test" || command == "check";
+    let isWhole = command is "test" or "check";
     let files = if (isWhole) project.files() else [];
     let path = project.mainFile() ?? (if (files.length > 0) files[0] else null);
     if (path == null) {
@@ -214,7 +214,7 @@ method(int) runProject(request: CommandLine) {
     }
     let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text, report: project.report };
-    if (command == "tokens" || command == "tree") { return showFile(source, command == "tree"); }
+    if (command is "tokens" or "tree") { return showFile(source, command == "tree"); }
     let loader = Loader(source, project, [], false);
     for (let file in files) { loader.include(file); }
     return compile(request, loader, if (command == "build") project.folder + nameOf(project) else "");
@@ -233,7 +233,7 @@ method(int) showFile(source: Source, isTree: bool) {
     return if (report.errors > 0) 1 else 0;
 }
 
-method(bool) isBuilt(command: string) { return isLaunched(command) || command == "build" || command == "test"; }
+method(bool) isBuilt(command: string) { return isLaunched(command) || command is "build" or "test"; }
 
 // Vérifie ce programme et fait ce que demande la commande. `exe` : l'exécutable de « gallop build », sauf avec -o.
 method(int) compile(request: CommandLine, loader: Loader, exe: string) {

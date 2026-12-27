@@ -1,7 +1,7 @@
 // Le code d'une page, en couleurs : Gallop, et les commandes d'un terminal. Le reste est montré tel quel.
 
 private let MOTS = ["let", "var", "if", "else", "for", "while", "match", "return", "give", "break", "continue", "try", "catch", "finally", "throw", "in", "by", "with",
-    "is", "as", "method", "class", "struct", "enum", "interface", "exception", "extends", "implements", "constructor", "destructor", "private", "protected",
+    "is", "or", "as", "method", "class", "struct", "enum", "interface", "exception", "extends", "implements", "constructor", "destructor", "private", "protected",
     "public", "static", "abstract", "override", "weak", "import", "test", "extern", "this", "super"];
 private let VALEURS = ["true", "false", "null"];
 private let TYPES = ["int", "double", "float", "string", "char", "bool", "void", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32"];
@@ -39,7 +39,7 @@ private class Peintre {
             if (c == '/' && suit("//")) {
                 while (i < texte.length && texte[i] != '\n') { i++; }
                 sortie += marque("note", texte.substring(debut, i));
-            } else if (c == '"' || c == '\'') {
+            } else if (c is '"' or '\'') {
                 chaine(c);
                 sortie += marque("texte", texte.substring(debut, i));
             } else if (c >= '0' && c <= '9') {
@@ -82,7 +82,7 @@ private class Peintre {
         var profondeur = 1;
         while (i < texte.length && profondeur > 0) {
             let c = texte[i];
-            if (c == '"' || c == '\'') { chaine(c); continue; }
+            if (c is '"' or '\'') { chaine(c); continue; }
             if (c == '{') { profondeur++; }
             if (c == '}') { profondeur--; }
             i++;

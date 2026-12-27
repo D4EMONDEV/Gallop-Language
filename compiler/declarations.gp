@@ -893,7 +893,7 @@ class Declarations {
 
     // false après un message.
     method(bool) checkWeak(at: Span, binding: Binding, type: Type) {
-        let isWeak = binding == Binding.WeakLet || binding == Binding.WeakVar;
+        let isWeak = binding is WeakLet or WeakVar;
         if (!isWeak || type == types.error) { return true; }
         if (binding == Binding.WeakLet) {
             error(at, "une référence faible doit être « var » : elle devient null toute seule");
@@ -1446,7 +1446,7 @@ class Declarations {
 }
 
 method(bool) isBuiltinName(name: string) {
-    return isPrintName(name) || name == "readLine" || name == "random" || systemParams(name) != null && !isLent(name);
+    return isPrintName(name) || name is "readLine" or "random" || systemParams(name) != null && !isLent(name);
 }
 
 // Des noms ajoutés alors que des programmes existaient déjà, qui ont pu les donner à leurs propres méthodes : celles-ci passent devant.
@@ -1456,7 +1456,7 @@ method(bool) isLent(name: string) {
 
 // printf et println affichent ; eprintf et eprintln font de même sur la sortie d'erreur.
 method(bool) isPrintName(name: string) {
-    return name == "println" || name == "printf" || name == "eprintln" || name == "eprintf";
+    return name is "println" or "printf" or "eprintln" or "eprintf";
 }
 
 // Ce que désignent les arguments d'une méthode intégrée pour les fichiers, le système, le hasard et le temps ; null si ce n'en est pas une.

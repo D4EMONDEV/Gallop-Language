@@ -149,7 +149,7 @@ private method(bool) addEntry(path: int) {
     addChar(0);
     return isNamed;
 }
-private method(bool) isSeparator(c: int) { return c == 47 || c == 92; }
+private method(bool) isSeparator(c: int) { return c is 47 or 92; }
 
 // Efface tout ce que contient le dossier dont le chemin finit le texte en construction, depuis `start`, ou ce qui peut l'être.
 private method emptyFolder(start: int) {

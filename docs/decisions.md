@@ -53,7 +53,7 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | Choisir son texte | `method(string) toString() { ... }`, dans une struct, un enum ou une classe |
 | Afficher d'autres valeurs composées | aussi : `[1, 2, 3]`, `["Zoé": 12]`, `Rond(2.0)` |
 | Afficher un objet | si sa classe écrit `toString()` ; sinon c'est refusé, et l'erreur nomme le champ |
-| Tri | `t.sort()` et `t.sortBy(x => critère)` modifient le tableau lui-même |
+| Tri | `t.sort()` et `t.sortBy(x => critère)` modifient le tableau lui-même ; `t.sortDown()` et `t.sortDownBy(...)` trient à l'envers |
 | Retirer au milieu | `t.removeAt(position)` |
 | Le dernier élément | `t.last()`, sans le retirer, et `texte.last()`, son dernier caractère ; s'il n'y en a pas, le programme s'arrête, comme avec `pop()` |
 | Ajouter tout un tableau | `t.pushAll(autre)` à la fin, `t.insertAll(1, autre)` au milieu ; aussi `t.pushAll(1..5)`, et `lettres.pushAll("abc")` |
@@ -183,10 +183,12 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | Nom d'un cas | `Direction.North` ; dans un `match`, `North` suffit |
 | `match` | `North => ...;`, un seul cas exécuté, sans `break` |
 | Un seul cas | `let vide = f is Vide;`, `if (f is Rond(r) && r > 10) { ... }` : après `is`, un cas de `match`, avec ses noms |
+| Un cas parmi plusieurs | `if (c is ' ' or '\t') { ... }`, `f is Rond or Carre` : la valeur n'est écrite qu'une fois |
 | Dictionnaires | `int[string]`, écrits `["Zoé": 12]`, partagés comme un tableau |
 | Struct comme clé | `visites[Point { x: 1, y: 2 }] = 5;`, si tous ses champs peuvent eux-mêmes servir de clé |
 | Objet comme clé | `let points: int[Joueur] = []; points[zoe] = 3;` : deux joueurs du même nom sont deux clés, comme le dit `==` |
 | Clé absente | `ages["Max"]` est un `int?`, donc `null` |
+| Compter | `(coups[monstre] ?? 0) += 1;` : la valeur de départ est écrite, jamais devinée |
 | Parcours d'un dictionnaire | `for (let name, age in ages)`, clé puis valeur |
 | `match` comme valeur | permis : `let text = match (d) { ... };` |
 | Un cas sur plusieurs lignes | `Liste(points) => { ...; give texte; }` : `give` donne la valeur du cas |
@@ -741,7 +743,7 @@ class Runner {
 
 method(string) podium(runners: Runner[]) {
     let ranked = runners.filter(r => r.score > 0);  // un nouveau tableau
-    ranked.sortBy(r => -r.score);                   // du plus grand au plus petit
+    ranked.sortDownBy(r => r.score);                // du plus grand au plus petit
     return ranked.map(r => r.name).join(", ");
 }
 ```
@@ -756,6 +758,7 @@ method(string) podium(runners: Runner[]) {
 | `a + b`, `t.flatten()` | un nouveau tableau, où se suivent les éléments de plusieurs |
 | `t.clear()` | retire tout |
 | `t.sort()`, `t.sortBy(x => critère)`, `t.reverse()` | modifient `t`, ne renvoient rien |
+| `t.sortDown()`, `t.sortDownBy(x => critère)` | de même, du plus grand au plus petit |
 | `t.shuffle()`, `t.pick()` | mélange `t`, donne un élément [au hasard](#hasard) sans le retirer |
 | `t.sum()`, `t.min()`, `t.max()` | total, plus petit et plus grand d'un tableau de [nombres](#calcul) ; `null` pour `min` et `max` si `t` est vide |
 | `t.indexOf(x)`, `t.lastIndexOf(x)`, `t.contains(x)` | `int?`, la première et la dernière position, `null` si `x` est absent ; `bool` |
@@ -772,6 +775,8 @@ method(string) podium(runners: Runner[]) {
 - `sort` classe les nombres, les `char`, les `string` et les [dates](#calculer-avec-des-dates) ; `sortBy` attend un critère de l'un de ces types.
 - Le tri est stable : à critère égal, l'ordre de départ est conservé. Pour trier par nom puis par score,
   on trie donc d'abord par nom, puis par score.
+- `sortDown` et `sortDownBy` trient à l'envers, en gardant eux aussi l'ordre de départ à critère égal : `t.sortBy(...)` puis `t.reverse()` le retournerait. Un critère peut
+  alors être un texte ou une date, qu'un `-` devant ne sait pas inverser : `notes.sortDownBy(n => n.date)`. Un réel qui n'est pas un nombre (`nan`) va toujours à la fin.
 - Le critère est calculé une seule fois par élément.
 - Les `string` se classent par code Unicode : les majuscules avant les minuscules, et les lettres
   accentuées après `z`. Un classement alphabétique français reste à faire.
@@ -839,7 +844,7 @@ grid[2][3] = 7;         // dernière case ; grid.length vaut 3, grid[0].length v
 
 - Les éléments sont rangés sur place, dans la variable, la struct ou l'objet, sans allocation. Un `int[3]` se copie donc
   comme une struct : à l'affectation, au passage en paramètre, au renvoi.
-- `a[0] = 1;`, `a.sort()`, `a.sortBy(...)` et `a.reverse()` s'écrivent là où l'on pourrait changer un champ de
+- `a[0] = 1;`, `a.sort()`, `a.sortDown()`, `a.sortBy(...)` et `a.reverse()` s'écrivent là où l'on pourrait changer un champ de
   struct : sur une `var`, un champ `var` ou un élément de tableau. Ils sont refusés sur une valeur `let`, un paramètre ou le
   résultat d'un appel. Dans une struct, ils font de la méthode une méthode qui modifie la struct.
 - La taille est un nombre ou une [constante](#constantes), et vaut au moins 1. Un littéral doit donner exactement ce
@@ -907,7 +912,7 @@ method play(key: char) {
 method(int[string]) countWords(text: string) {
     let counts: int[string] = [];       // vide : le type est nécessaire
     for (let word in text.split(' ')) {
-        counts[word] = counts.get(word, 0) + 1;
+        (counts[word] ?? 0) += 1;       // part de 0 la première fois
     }
     return counts;
 }
@@ -954,7 +959,9 @@ method mapDemo() {
   la met à la fin. `for (let k in d)` parcourt seulement les clés.
 - Le corps d'un `for` peut modifier le dictionnaire : une entrée supprimée n'est plus visitée, une entrée
   ajoutée le sera.
-- `d[k] += 1` est refusé, car la clé peut être absente : écrire `d[k] = d.get(k, 0) + 1`.
+- `(d[k] ?? 0) += 1` compte : si la clé est absente, on part de 0. Toutes les affectations de ce genre s'écrivent ainsi, `(d[k] ?? "") += mot`, `(d[k] ?? 1) *= 2`, `(d[k] ?? 0)++`.
+  C'est `d[k] = (d[k] ?? 0) + 1`, où `d` et `k` ne sont écrits, et calculés, qu'une fois. Une variable ou un champ `int?` conviennent aussi : `(partie.record ?? 0) += 10;`.
+- `d[k] += 1` tout court est refusé, car la clé peut être absente, et le message donne l'écriture qui convient : Gallop ne choisit pas la valeur de départ à votre place.
 - `d[k]!` arrête le programme si la clé est absente. Pour une struct, il donne une copie : il faut la
   modifier puis la réaffecter.
 - Le défaut de `get` est toujours évalué, même si la clé est présente ; celui de `d[k] ?? defaut`, seulement si elle
@@ -1985,10 +1992,24 @@ for (let l in lignes) { println(l); }       // s'arrête quand le canal est ferm
 | `lignes.receive()` | attend le prochain message ; `null` si le canal est fermé et vide |
 | `lignes.receive(0.5)` | de même, en attendant au plus une demi-seconde |
 | `lignes.close()` | plus rien ne sera envoyé ; les messages déjà envoyés arrivent encore |
+| `lignes.isDone()` | tout de suite : `true` si plus aucun message ne viendra |
 | `Channel<string>(100)` | un canal qui garde au plus 100 messages : quand il est plein, `send` attend |
 
 Plusieurs tâches peuvent envoyer dans le même canal, et plusieurs y recevoir : chaque message n'arrive qu'à une seule. Un canal peut lui-même voyager dans un
 message, pour indiquer où répondre.
+
+`isDone()` sert à un programme qui ne peut pas attendre, comme une fenêtre qui se redessine : à chaque image, il prend ce qui est arrivé avec `receive(0)`, et demande si c'est
+fini. Ça l'est quand le canal est vide, et qu'il est fermé ou que plus aucune autre tâche ne le connaît. Une tâche arrêtée en route, ou avant d'avoir commencé, n'a donc pas besoin de
+le fermer.
+
+```
+while (w.isOpen()) {
+    while (let p = photos.receive(0)) { trouvees.push(p); }
+    w.clear(Color.White);
+    if (!photos.isDone()) { w.text(20, 20, "${trouvees.length} photos..."); }
+    w.show();
+}
+```
 
 Si plus aucune tâche ne peut avancer, le programme s'arrête et dit pourquoi, au lieu d'attendre toujours :
 
@@ -2584,7 +2605,7 @@ method montre(f: Forme, a: Animal, note: int?) {
     if (a is Chien(c) && c.os > 0) { println("${c.nom()} a ${c.os} os"); }
     if (note is 10..20) { println("reçu"); }
     if (!(note is null)) { println(note); }                     // ici, note est un int
-    println([f, Forme.Vide].filter(x => x is Rond || x is Carre).length);
+    println([f, Forme.Vide].filter(x => x is Rond or Carre).length);
 }
 ```
 
@@ -2595,11 +2616,14 @@ method montre(f: Forme, a: Animal, note: int?) {
   après. C'est la règle de [`let` dans une condition](#nommer-ce-que-lon-teste), et les deux se mélangent.
 - Ailleurs, ils ne servent que juste après, dans le même calcul : `let grand = f is Rond(r) && r > 10;`. Un nom qui ne servirait à rien est refusé, comme dans `let b = f is Rond(r);`
   ou derrière un `!`. `Rond` ou `Rond(_)` suffit alors.
-- Un seul cas suit `is`. Pour plusieurs : `f is Rond || f is Carre`, ou un `match`. Le contraire s'écrit `!(f is Vide)`.
+- **`or` sépare plusieurs cas** : `f is Rond or Carre`, `c is ' ' or '\t'`, `code is 200..299 or 304`. Il suffit que l'un d'eux convienne, et la valeur n'est calculée qu'une fois.
+  Ces cas ne donnent pas de nom : on ne saurait pas lequel a été reconnu. `||` continue de réunir deux conditions, et `f is Rond || Carre` est refusé avec cette explication.
+  Dans un `match`, ce sont toujours des virgules qui séparent les cas : `Rond, Carre => ...`.
+- Le contraire s'écrit `!(f is Vide)`.
 - `is` se calcule comme `==` : après `+` et `??`, avant `&&`.
 - Si `x` peut être `null`, il ne l'est plus après `if (x is Rond)`, puisque seul `null` reconnaît `null`.
 - La valeur n'est calculée qu'une fois, et reste en vie tant que ses noms servent.
-- `is` reste un nom ordinaire partout ailleurs : `let is = 3;`.
+- `is` et `or` restent des noms ordinaires partout ailleurs : `let is = 3;`.
 
 ### Méthodes d'enum
 
@@ -3095,7 +3119,7 @@ method essai() {
 - `destructor` est donc un mot-clé, qui ne peut plus servir de nom.
 - Il ne se lance pas pour un objet pris dans un cycle de références fortes, qui ne disparaît jamais, ni quand le
   programme s'arrête sur une erreur ou par Ctrl-C.
-- Libérer une très longue chaîne d'objets n'épuise pas la pile : au-delà de 256 objets emboîtés, le reste attend son
+- Libérer une très longue chaîne d'objets n'épuise pas la pile : ils disparaissent l'un après l'autre. Pour un arbre très profond, au-delà de 256 objets emboîtés, le reste attend son
   tour. L'ordre entre objets sans lien peut alors changer. Et quand plus de 32 destructeurs se lancent l'un l'autre à cette
   profondeur, ce qu'ils relâchent disparaît après eux, et non aussitôt.
 
@@ -3150,7 +3174,7 @@ Ce qui y contribue, sans rien changer au langage :
 - **Le code machine est retouché** avant d'être écrit : les petites fonctions sont recopiées à la place de leur appel, ce qui est connu d'avance est calculé, une
   division par un nombre connu devient une multiplication, et ce qui sert rarement est mis à l'écart.
 - **Rien n'est refait pour rien.** Dans une boucle, ce qui donne la même chose à chaque tour (la longueur d'un tableau, une ligne de matrice, un champ, la vérification
-  d'un indice qui ne change pas) est fait une fois, avant elle. Dans `d[k] = d.get(k, 0) + 1`, une clé `int` ou `string` n'est cherchée qu'une fois. Une petite struct que la méthode garde
+  d'un indice qui ne change pas) est fait une fois, avant elle. Dans `(d[k] ?? 0) += 1`, une clé `int` ou `string` n'est cherchée qu'une fois. Une petite struct que la méthode garde
   pour elle vit dans des registres. Toutes les vérifications restent : un indice hors limites arrête le programme au même moment, après les mêmes affichages.
 - **Une méthode qui finit par s'appeler elle-même**, comme `return 1 + longueur(n.suite);`, recommence à son début au lieu de s'appeler. De temps en temps, l'appel se
   fait vraiment : une récursion sans fin remplit donc toujours la pile, et s'arrête avec son message. Une petite méthode qui s'appelle plusieurs fois, comme `fib`,
@@ -3197,6 +3221,27 @@ l'explique. Deux choses y ont mis fin. En microsecondes, pour la même boucle pl
   ajoute maintenant 1 ou 0. Il fait de même pour `n += x`, `n--` et deux conditions réunies par `&&` ou `||`.
 - **Ce n'est pas toujours mieux.** Si la réponse est presque toujours la même, le pari est gagné d'avance, et compter ainsi prend jusqu'à deux fois plus de temps. Si elle est
   imprévisible, c'est près de six fois moins. Une simple égalité, comme `x == 3`, est rarement vraie : elle garde son saut.
+
+### Objets, tableaux et textes
+
+En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de vingt essais :
+
+| | Avant | Maintenant | Rust |
+|---|---:|---:|---:|
+| cinquante fois, une chaîne de 100 000 objets : la créer, la lire, l'oublier | 144 | 32 | 124 |
+| 20 millions de `t.push(i)`, un million par tableau | 44 | 34 | 25 |
+| les mêmes, vingt par tableau | 77 | 58 | 130 |
+| 5 millions de `s += "x"` | 33 | 10 | 11 |
+| 5 millions de `s += 'x'` | 35 | 10 | 4 |
+| 5 millions de `s += "bonjour "` | 41 | 27 | 23 |
+| `texte.replace("texte", "mot")`, 100 000 fois dans 3 Mo, dix fois | 37 | 21 | 19 |
+
+- **Un objet qui disparaît emmène ce qu'il était seul à garder.** Il l'effaçait depuis l'intérieur de son propre effacement, et ainsi de suite, de plus en plus loin dans la pile. Le dernier de
+  ses champs est maintenant effacé après lui : une longue chaîne disparaît maillon par maillon, en 3 ns chacun au lieu de 27. L'ordre des [destructeurs](#destructeurs) n'a pas changé.
+- **Ajouter à la fin** d'un texte ou d'un tableau vérifie seulement qu'il reste de la place. Le reste, agrandir ou recopier un texte partagé, est mis à l'écart. Un court texte écrit dans le programme
+  s'ajoute en une seule fois, sans parcourir ses lettres.
+- **`replace`, `contains`, `indexOf` et `split`** cherchent à huit places à la fois, par la première et la dernière lettre du mot. `replace` connaît aussi la longueur de sa réponse sans la compter.
+- Rust reste devant pour ajouter une lettre seule ou remplir un très grand tableau, et pour écrire un réel (52 ms contre 82 pour 500 000).
 
 ### Les appels récursifs
 
@@ -3297,7 +3342,7 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 
 ## Pas encore disponible
 
-Gallop pour autre chose que Linux et Windows sur x86-64, installateur pour Windows, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop pour autre chose que Linux et Windows sur x86-64, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -3325,7 +3370,34 @@ Ce fichier est un script de quelques lignes, [start.sh](../installer/start.sh), 
 véritable installateur, écrit en Gallop. [pack.gp](../installer/pack.gp) assemble le tout ; les mêmes sources donnent le même fichier, à l'octet près.
 `make test-installer` l'installe dans des dossiers personnels vides, avec et sans VS Code, compilateur C ou droits d'écrire, puis le retire.
 
-Pour qui a les sources, `make install` et `make install-vscode` suffisent. Pour Windows, il n'y a pas encore d'installateur, mais [une archive à déballer](#la-commande-gallop-sous-windows).
+Pour qui a les sources, `make install` et `make install-vscode` suffisent.
+
+### Installer sous Windows
+
+`make windows-installer`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64-setup.exe`, un seul fichier de 2,5 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
+
+```text
+Installation de Gallop 0.1.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
+  ? Pour vous seul, sans droit particulier. Continuer ? [O/n]
+  ✓ la commande gallop, le guide et les exemples
+  ✓ « gallop » est connu des terminaux que vous ouvrirez
+  ✓ l'extension de VS Code ; relancez-le s'il est ouvert
+  ✓ un premier programme, compilé et lancé pour essayer
+```
+
+- **`gallop` marche dans tout nouveau terminal**, sans redémarrer : son dossier est ajouté au « Path » de l'utilisateur, dont le reste ne change pas, pas même les `%USERPROFILE%`.
+- **Il se retire comme les autres applications**, par les réglages de Windows, ou avec `uninstall.exe`, dans son dossier. Ce que vous avez vous-même mis dans ce dossier reste.
+- **L'installer de nouveau**, ou une version plus récente, remplace l'ancienne, même pendant que VS Code se sert de `gallop.exe`. Windows refuse d'effacer un programme en marche, mais
+  accepte de le déplacer : l'ancien attend dans le dossier provisoire, et l'installation suivante l'efface.
+- `--prefix DOSSIER` choisit un autre dossier, `--yes` ne pose pas de question, `--no-path` et `--no-vscode` laissent de côté « Path » et VS Code. Un dossier où se trouve déjà autre
+  chose est refusé.
+- La première fois, Windows affiche souvent « Windows a protégé votre ordinateur », car ce fichier n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+
+C'est un petit projet en Gallop, [installer/windows](../installer/windows/main.gp) : il [emporte](#emporter-des-fichiers) l'archive de `make windows-archive`, et l'ouvre avec la
+bibliothèque [zip](https://github.com/D4EMONDEV/gallop-zip). [tests/installateur_windows.py](../tests/installateur_windows.py) l'installe sous Wine, le met à jour et le retire, puis
+vérifie que les fichiers et les réglages sont comme avant. Il n'a pas encore été essayé sur un vrai Windows.
+
+Sans installer : [une archive à déballer](#la-commande-gallop-sous-windows).
 
 ## Dans un éditeur
 
@@ -3628,7 +3700,7 @@ Windows : si quelque chose y va mal sur un vrai, c'est utile de le signaler.
 
 ### La commande gallop sous Windows
 
-Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. `make windows-archive`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64.zip` : cette commande,
+Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. Le plus simple est [son installateur](#installer-sous-windows). `make windows-archive`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64.zip` : cette commande,
 l'extension de VS Code, le guide et les exemples. On déballe l'archive où l'on veut, puis [LISEZMOI.txt](../installer/windows.txt) dit comment ajouter ce dossier au `Path`.
 
 ```text

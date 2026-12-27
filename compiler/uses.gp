@@ -289,7 +289,7 @@ method(Renaming) rename(w: Workspace, a: Analysis, offset: int, name: string) {
     if (old == name) { return Renaming { edits: [] }; }
     let things = a.names().thingsAt(i);
     let isMethod = things[0] is Method(target) && !target.decl.isConstructor;
-    if (isMethod && (name == "main" || name == "toString")) {
+    if (isMethod && name is "main" or "toString") {
         return refused("« ${name} » a un sens particulier : c'est la méthode qui ${if (name == "main") "lance le programme" else "dit comment afficher un objet"}");
     }
     let hunt = huntFor(w, a, things, old, [name]);
@@ -342,7 +342,7 @@ private class Change {
 
     // Une variable ne s'écrit jamais après un point.
     private method(bool) isImpossible(names: Names, i: int) {
-        return i > 0 && hunt.isInFile && (names.tokens[i - 1].kind == Kind.Dot || names.tokens[i - 1].kind == Kind.QuestionDot);
+        return i > 0 && hunt.isInFile && names.tokens[i - 1].kind is Dot or QuestionDot;
     }
 
     // Ce que change le nouveau nom, en dehors des endroits où il est écrit.

@@ -388,7 +388,7 @@ class DebugWriter {
             };
             note(f.start, f.row, true);
             if (f.heights.length > 0) { o.push(10); }       // la suivante est la première où les paramètres ont leur place
-            for (let m in f.marks) { if (m.kind == MARK_LINE || m.kind == MARK_ASIDE) { note(m.at, m.value, m.kind == MARK_LINE); } }
+            for (let m in f.marks) { if (m.kind is MARK_LINE or MARK_ASIDE) { note(m.at, m.value, m.kind == MARK_LINE); } }
             o.push(2); pushSmall(o, f.end - at);
             o.pushAll([0, 1, 1]);
         }

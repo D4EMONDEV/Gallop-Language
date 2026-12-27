@@ -22,7 +22,7 @@ method(Hint[]) hintsIn(a: Analysis, area: Span) {
         if (tokens[i].start > area.end()) { break; }
         if (i == 0 || tokens[i].kind != Kind.Name) { continue; }
         let isSecond = i > 4 && tokens[i - 1].kind == Kind.Comma && tokens[i - 3].kind == Kind.Let && tokens[i - 5].kind == Kind.For;
-        let isDeclared = tokens[i - 1].kind == Kind.Let || tokens[i - 1].kind == Kind.Var;
+        let isDeclared = tokens[i - 1].kind is Let or Var;
         if (!isDeclared && !isSecond || !a.names().isSure(i)) { continue; }
         let isLoop = tokens[i + 1].kind != Kind.Assign;
         if (if (isLoop) !isUseful(tokens, i) else saysType(a.names(), i + 2)) { continue; }
@@ -49,7 +49,7 @@ method(Hint[]) hintsIn(a: Analysis, area: Span) {
 // if (let x = ...) : le nom d'une valeur testée. Son type ne s'écrit pas.
 private method(bool) isInCondition(tokens: Token[], i: int) {
     if (i < 1 || tokens[i].kind == Kind.And) { return i > 0; }
-    return tokens[i].kind == Kind.LeftParen && (tokens[i - 1].kind == Kind.If || tokens[i - 1].kind == Kind.While);
+    return tokens[i].kind == Kind.LeftParen && tokens[i - 1].kind is If or While;
 }
 
 private method(bool) isShown(type: Type) {
@@ -75,7 +75,7 @@ private method(bool) isUseful(tokens: Token[], i: int) {
 // La valeur qui commence là dit-elle déjà son type ? 12, "texte", Point { ... }, Joueur("Zoé"), Direction.Nord ou int(x).
 private method(bool) saysType(names: Names, first: int) {
     let tokens = names.tokens;
-    let ends = (i: int) => tokens[i + 1].kind == Kind.Semicolon || tokens[i + 1].kind == Kind.End;
+    let ends = (i: int) => tokens[i + 1].kind is Semicolon or End;
     let closes = (open: int) => {
         let close = closingOf(tokens, open);
         return close != null && ends(close);
@@ -102,7 +102,7 @@ private method(bool) saysType(names: Names, first: int) {
     if (tokens[next].kind == Kind.Less) {       // Pile<int>()
         while (next < tokens.length - 1 && tokens[next].kind != Kind.LeftParen && tokens[next].kind != Kind.LeftBrace) { next++; }
     }
-    let isOpen = tokens[next].kind == Kind.LeftParen || tokens[next].kind == Kind.LeftBrace;
+    let isOpen = tokens[next].kind is LeftParen or LeftBrace;
     return if (isOpen) closes(next) else ends(last);
 }
 

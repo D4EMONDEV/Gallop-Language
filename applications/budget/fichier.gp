@@ -97,7 +97,7 @@ struct Import {
 method(Import) importe(b: Budget, texte: string) {
     var bilan = Import { };
     let connues: int[string] = [];
-    for (let o in b.operations) { let cle = cleDe(o); connues[cle] = (connues[cle] ?? 0) + 1; }
+    for (let o in b.operations) { (connues[cleDe(o)] ?? 0) += 1; }
     for (let i, cases in parseCsv(texte)) {
         if (cases.all(c => c.trim() == "")) { continue; }
         let jour = parseDate(cases[0], aujourdhui());

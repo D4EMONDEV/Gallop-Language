@@ -38,7 +38,7 @@ struct Unsized {
 method(Unsized?) findUnsized(ref: TypeRef, way: Way) {
     match (ref.shape) {
         Named(name, _) => {
-            if (way == Way.Param || way == Way.GivenResult) { return null; }
+            if (way is Param or GivenResult) { return null; }
             if (name == "int") {
                 return Unsized { span: ref.span, message: "dites la taille de ce nombre, que la bibliothèque n'indique pas : int32, le plus courant, uint32 "
                     + "s'il n'est jamais négatif, int64..." };
@@ -85,7 +85,7 @@ method(string?) obstacleForC(type: Type, way: Way) {
     let isParam = way == Way.Param;
     match (type.shape) {
         Error, Bool, Char, Int, Float, Double, Foreign => return null;
-        Void => return if (way == Way.Result || way == Way.GivenResult) null else "rien n'est attendu";
+        Void => return if (way is Result or GivenResult) null else "rien n'est attendu";
         String => return if (way == Way.GivenResult) "le C ne saurait pas quand libérer ce texte" else null;
         Nullable(base) => match (base.shape) {
             String, Foreign, Function => return obstacleForC(base, way);

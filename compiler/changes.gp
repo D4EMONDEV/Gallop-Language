@@ -8,7 +8,7 @@ import source;
 import type;
 import typed;
 
-// Un appel d'une méthode de struct ; ou de sort, sortBy ou reverse sur un tableau de taille fixe, qui se copie lui aussi.
+// Un appel d'une méthode de struct ; ou de sort, sortDown, sortBy, sortDownBy ou reverse sur un tableau de taille fixe, qui se copie lui aussi.
 class StructCall {
     let name: Name;
     let here: Scope;                // fichier où il est écrit

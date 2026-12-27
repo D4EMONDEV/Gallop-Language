@@ -234,7 +234,7 @@ private method addBox(x: double, y: double, w: double, h: double, radius: double
         let k = if (isHole) 3 - i else i;
         let start = double(k) * PI / 2.0;
         let end = start + PI / 2.0;
-        addArc(if (k == 0 || k == 3) x + w - r else x + r, if (k < 2) y + h - r else y + r, r, r, if (isHole) end else start, if (isHole) start else end);
+        addArc(if (k is 0 or 3) x + w - r else x + r, if (k < 2) y + h - r else y + r, r, r, if (isHole) end else start, if (isHole) start else end);
     }
     let e = Drawing.edges + first * EDGE_SIZE;
     lineTo(realOf(peek(e)), realOf(peek(e + 8)));

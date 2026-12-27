@@ -117,7 +117,7 @@ class Debugger {
         var found = Location { file: f.note.file, line: f.note.row, column: 1 };
         for (let m in f.note.marks) {
             if (m.at > f.at) { break; }
-            if (m.kind == MARK_LINE || m.kind == MARK_ASIDE) { found.line = m.value; found.column = max(m.column, 1); }
+            if (m.kind is MARK_LINE or MARK_ASIDE) { found.line = m.value; found.column = max(m.column, 1); }
         }
         return found;
     }

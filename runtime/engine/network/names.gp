@@ -102,7 +102,7 @@ private method(Place[]) findPlaces(s: int, host: string, port: int, family: int)
     if (port < 0 || port > 65535) { netFail(s, "port impossible : ${port} ; il va de 1 à 65535"); return []; }
     let name = host.toLower();
     let here = parsePlace(name);
-    let isName = name != "" && name.all(c => c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.');
+    let isName = name != "" && name.all(c => c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c is '-' or '_' or '.');
     var found: Place[]? = if (here != null) [here] else if (isName) knownPlaces(name) else [];
     if (isName && found == []) { found = askNames(name); }
     let kept = (found ?? []).filter(isWanted);

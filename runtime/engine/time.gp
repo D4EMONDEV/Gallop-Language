@@ -34,7 +34,7 @@ private method(int) daysBefore(year: int) {     // du 1er janvier 1970 à celui 
 }
 private method(bool) isLeap(year: int) { return year % 4 == 0 && year % 100 != 0 || year % 400 == 0; }
 private method(int) daysOfMonth(year: int, month: int) {
-    return if (month == 2) (if (isLeap(year)) 29 else 28) else if (month == 4 || month == 6 || month == 9 || month == 11) 30 else 31;
+    return if (month == 2) (if (isLeap(year)) 29 else 28) else if (month is 4 or 6 or 9 or 11) 30 else 31;
 }
 
 // Vérifie ces année, mois, jour, heure, minute et seconde, et leur ajoute le jour de la semaine.

@@ -143,7 +143,7 @@ method(Site) lisSite(dossier: string) {
         let chemin = entier.substring(dossier.length + 1);
         // Ce qui est caché ne fait pas partie du site, ni le site déjà fait.
         if (chemin.split('/').any(nom => nom.startsWith(".")) || chemin.startsWith("${SORTIE}/")) { continue; }
-        if (chemin == REGLAGES || chemin == MODELE) { continue; }
+        if (chemin is REGLAGES or MODELE) { continue; }
         if (!chemin.endsWith(".md")) { fichiers[chemin] = true; continue; }
         let texte = readFile(entier) ?? continue;
         pages[chemin] = lisPage(chemin, texte, problemes);
@@ -255,7 +255,7 @@ private method(string) joint(dossier: string, chemin: string) { return if (dossi
 private method(string) simplifie(chemin: string) {
     let gardes: string[] = [];
     for (let nom in chemin.split('/')) {
-        if (nom == "" || nom == ".") { continue; }
+        if (nom is "" or ".") { continue; }
         if (nom == ".." && gardes.length > 0 && gardes.last() != "..") { gardes.pop(); } else { gardes.push(nom); }
     }
     return gardes.join("/");

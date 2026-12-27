@@ -30,14 +30,12 @@ class Lecture {
                 for (let p in morceau.parallelMap(photoDe)) { if (p != null) { lues.push(p); } }
                 canal.send(Nouvelle.Lues(lues, morceau.length));
             }
-            canal.close();
         });
     }
 
     // Prend connaissance de ce qui est arrivé, sans jamais attendre. Vrai s'il y a de nouvelles photos.
     method(bool) avance() {
         let combien = photos.length;
-        let etaitFinie = tache.isDone();        // avant de vider le canal : plus rien n'y arrivera ensuite
         while (let n = nouvelles.receive(0)) {
             match (n) {
                 Trouvees(nombre) => { trouvees = nombre; }
@@ -45,7 +43,7 @@ class Lecture {
                 Illisibles(nombre) => { illisibles += nombre; }
             }
         }
-        estFinie = etaitFinie;
+        estFinie = nouvelles.isDone();          // tout est lu, et la tâche est finie ou arrêtée
         return photos.length > combien;
     }
 

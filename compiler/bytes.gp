@@ -327,7 +327,7 @@ class BytePacker {
                 let a = visit(left);
                 let b = visit(right);
                 if (isNull(left) || isNull(right)) { return null; }
-                if (op == Op.Equal || op == Op.NotEqual) { join(a, b); } else { spoil(a); spoil(b); }
+                if (op is Equal or NotEqual) { join(a, b); } else { spoil(a); spoil(b); }
             }
             Unwrap(operand) => return visit(operand);
             Convert(value) => use(value);
@@ -428,7 +428,7 @@ class BytePacker {
             Constant(symbol) => symbol.value != null && isByte(symbol.value!, to);
             Local(x) => follow(bytes[x]);
             Index(base, _) => follow(known(base));
-            Builtin(receiver, name, _) => receiver != null && (name == "last" || name == "pop" || name == "pick" || name == "removeAt") && follow(known(receiver));
+            Builtin(receiver, name, _) => receiver != null && name is "last" or "pop" or "pick" or "removeAt" && follow(known(receiver));
             Binary(op, left, right) => op == Op.BitAnd && (isSmall(left) || isSmall(right));
             If(_, values) => values.all(x => isByte(x, to));
             else => false;

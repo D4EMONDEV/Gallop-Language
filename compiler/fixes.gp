@@ -57,7 +57,7 @@ private class Fixer {
     // --- Un nom que l'on ne trouve pas ---
 
     method addImports(m: Message, i: int) {
-        let isMember = kindAt(i - 1) == Kind.Dot || kindAt(i - 1) == Kind.QuestionDot;
+        let isMember = kindAt(i - 1) is Dot or QuestionDot;
         let isKnown = match (analysis.names().thingAt(i)) { null, File => false; else => true; };
         if (kindAt(i) != Kind.Name || isKnown) { return; }
         let files = importables(workspace, analysis.path, importsOf(tokens()));
@@ -150,7 +150,7 @@ private class Fixer {
     method(string) marginOf(at: int) {
         let start = lineOf(at);
         var end = start;
-        while (end < at && (analysis.text[end] == ' ' || analysis.text[end] == '\t')) { end++; }
+        while (end < at && analysis.text[end] is ' ' or '\t') { end++; }
         return analysis.text.substring(start, end);
     }
 
