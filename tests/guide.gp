@@ -11,7 +11,7 @@
 //   <!-- refusé -->          le compilateur doit le refuser, avec les messages du bloc ```text
 //   <!-- à lire -->          il est seulement vérifié : une fenêtre, un tirage au hasard ou le réseau n'affiche jamais la même chose
 //
-// Il vérifie aussi que chaque lien du guide, du README et des décisions mène quelque part.
+// Il vérifie aussi que chaque lien du guide, du README, de l'accueil du site et des décisions mène quelque part. Il sert de même pour docs/library.md.
 //
 // usage : gallop run tests/guide.gp COMPILATEUR [--ecrire] [GUIDE]
 //
@@ -227,7 +227,7 @@ method(int) main(args: string[]) {
 
     let chapters = together(parts, processors(), p => guide.check(p));
     if (args.contains("--ecrire")) { writeFile(path, chapters.map(c => c.text).join("\n")); }
-    let problems = chapters.map(c => c.problems).flatten() + [path, "README.md", "docs/decisions.md"].map(deadLinks).flatten();
+    let problems = chapters.map(c => c.problems).flatten() + [path, "README.md", "docs/index.md", "docs/decisions.md"].map(deadLinks).flatten();
     for (let p in problems) {
         let shown = indented(p);
         println("ÉCHEC ${if (shown.length > 1500) shown.substring(0, 1500) else shown}");

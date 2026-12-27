@@ -1,5 +1,9 @@
 // Ce que les méthodes intégrées font, pour les éditeurs. Un test compile chaque exemple.
 
+// Les chapitres de la bibliothèque standard, dans l'ordre de docs/library.md. Ces noms ne s'importent pas.
+let CHAPTERS = ["console", "text", "lists", "maps", "math", "random", "time", "files", "bytes", "json", "system", "tasks", "web", "network",
+    "window", "drawing", "sound", "test"];
+
 // À quoi une méthode intégrée s'applique ; Global pour println et les autres qui s'écrivent seules.
 enum Home { Global, Text, Letter, Number, List, Map }
 
@@ -119,7 +123,7 @@ method(Builtin[]) builtins() {
         entry(Home.Global, "exit", "method exit(code: int)",
             "Arrête aussitôt le programme avec ce code de fin, sans lancer les destructeurs ; 0 veut dire que tout va bien.",
             "exit(1);"),
-        entry(Home.Global, "random", "method random(suite)",
+        entry(Home.Global, "random", "method(élément) random(suite)",
             "Un élément au hasard dans une suite, ou un nombre de 0 à 1 sans rien entre les parenthèses.",
             "let de = random(1..6);"),
         entry(Home.Global, "seedRandom", "method seedRandom(nombre: int)",
@@ -227,13 +231,13 @@ method(Builtin[]) builtins() {
         entry(Home.Global, "atan2", "method(double) atan2(y: double, x: double)",
             "L'angle, en radians, vers le point (x, y).",
             "println(atan2(1, 1));"),
-        entry(Home.Global, "abs", "method abs(nombre)",
+        entry(Home.Global, "abs", "method(nombre) abs(nombre)",
             "La valeur absolue, du même type que le nombre.",
             "println(abs(-5));"),
-        entry(Home.Global, "min", "method min(a, b)",
+        entry(Home.Global, "min", "method(nombre) min(a, b)",
             "Le plus petit de deux nombres.",
             "println(min(3, 7));"),
-        entry(Home.Global, "max", "method max(a, b)",
+        entry(Home.Global, "max", "method(nombre) max(a, b)",
             "Le plus grand de deux nombres.",
             "println(max(3, 7));"),
         entry(Home.Global, "round", "method(int) round(nombre: double)",
@@ -245,7 +249,7 @@ method(Builtin[]) builtins() {
         entry(Home.Global, "ceil", "method(int) ceil(nombre: double)",
             "L'entier juste au-dessus.",
             "println(ceil(2.1));"),
-        entry(Home.Global, "pow", "method pow(nombre, exposant)",
+        entry(Home.Global, "pow", "method(nombre) pow(nombre, exposant)",
             "La puissance : un int pour deux int, sinon un double.",
             "println(pow(2, 10));"),
         entry(Home.Global, "PI", "let PI: double",
@@ -423,10 +427,10 @@ method(Builtin[]) builtins() {
         entry(Home.List, "filter", "method(T[]) filter(condition: (T) => bool)",
             "Un nouveau tableau des éléments qui conviennent.",
             "println([1, 2, 3].filter(x => x > 1));"),
-        entry(Home.List, "map", "method map(calcul: (T) => valeur)",
+        entry(Home.List, "map", "method(valeur[]) map(calcul: (T) => valeur)",
             "Un nouveau tableau des valeurs calculées.",
             "println([1, 2, 3].map(x => 2 * x));"),
-        entry(Home.List, "parallelMap", "method parallelMap(calcul: (T) => valeur)",
+        entry(Home.List, "parallelMap", "method(valeur[]) parallelMap(calcul: (T) => valeur)",
             "Comme map, en se servant de tous les processeurs à la fois. Utile quand chaque calcul est long.",
             "println([1, 2, 3].parallelMap(x => 2 * x));"),
         entry(Home.List, "any", "method(bool) any(condition: (T) => bool)",
@@ -438,7 +442,7 @@ method(Builtin[]) builtins() {
         entry(Home.List, "slice", "method(T[]) slice(début: int, fin: int)",
             "Une copie du début inclus à la fin exclue ; sans la fin, jusqu'au bout.",
             "println([1, 2, 3].slice(1));"),
-        entry(Home.List, "flatten", "method flatten()",
+        entry(Home.List, "flatten", "method(T) flatten()",
             "Un nouveau tableau, où les éléments de tous ces tableaux se suivent.",
             "println([[1, 2], [3]].flatten());"),
         entry(Home.List, "toText", "method(string?) toText()",
@@ -499,7 +503,7 @@ method(Builtin[]) builtins() {
         entry(Home.Map, "values", "method(T[]) values()",
             "Un nouveau tableau des valeurs.",
             "println([\"Zoé\": 12].values());"),
-        entry(Home.Map, "copy", "method copy()",
+        entry(Home.Map, "copy", "method(T[K]) copy()",
             "Une copie du dictionnaire.",
             "let copie = [\"Zoé\": 12].copy();")
     ];

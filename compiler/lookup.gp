@@ -321,7 +321,7 @@ test "dit ce que désigne chaque nom" {
     check(at("score: D") == "let DEPART: int = 10 | ");
     check(at("Joueur { ") == "let nom: string | Champ de `Joueur`.");
     check(at("j.") == "method ajoute(points: int) | Méthode de `Joueur`.");
-    check(at("[j.nom].").startsWith("method map(calcul: (string) => valeur) | "));
+    check(at("[j.nom].").startsWith("method(valeur[]) map(calcul: (string) => valeur) | "));
     check(at("map(x => x.").startsWith("length: int | Le nombre de caractères."));
     check(at("\${rien?.") == "let nom: string | Champ de `Joueur`.");
     check(at("{ rien") == "let rien: Joueur? | Ici, elle n'est pas null.");

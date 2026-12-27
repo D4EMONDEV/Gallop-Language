@@ -8,21 +8,30 @@ let EPOCH = 719468;             // du 1er mars de l'an 0 au 1er janvier 1970
 // Une date et une heure, comme celles que donnent now() et date(2026, 12, 25). Les calculs suivent le calendrier, sans
 // tenir compte des changements d'heure, et acceptent même un champ hors limites : le 32 janvier est le 1er février.
 struct DateTime {
-    year: int;
+    year: int;          // l'année
     month: int;         // de 1 à 12
-    day: int;
-    hour: int;
-    minute: int;
-    second: int;
+    day: int;           // de 1 à 31
+    hour: int;          // de 0 à 23
+    minute: int;        // de 0 à 59
+    second: int;        // de 0 à 59
     weekday: int;       // de 1, lundi, à 7, dimanche
 
+    // Autant de secondes plus tard ; plus tôt si le nombre est négatif.
     method(DateTime) addSeconds(n: int) { return at(order() + n); }
+
+    // Autant de minutes plus tard.
     method(DateTime) addMinutes(n: int) { return addSeconds(60 * n); }
+
+    // Autant d'heures plus tard.
     method(DateTime) addHours(n: int) { return addSeconds(3600 * n); }
+
+    // Autant de jours plus tard, à la même heure.
     method(DateTime) addDays(n: int) { return addSeconds(DAY * n); }
+
+    // Autant d'années plus tard ; le 29 février devient le 28 s'il n'existe pas.
     method(DateTime) addYears(n: int) { return addMonths(MONTHS * n); }
 
-    // Le même jour du mois, ou le dernier si le mois est trop court.
+    // Autant de mois plus tard : le même jour du mois, ou le dernier si le mois est trop court.
     method(DateTime) addMonths(n: int) {
         let first = firstOf(year, month + n);
         let last = firstOf(year, month + n + 1) - 1;
@@ -34,6 +43,8 @@ struct DateTime {
 
     // Les nuits à passer jusqu'au jour de cette date ; négatif s'il est passé.
     method(int) daysUntil(other: DateTime) { return floorDiv(other.order(), DAY) - floorDiv(order(), DAY); }
+
+    // Les secondes jusqu'à cette date ; négatif si elle est passée.
     method(int) secondsUntil(other: DateTime) { return other.order() - order(); }
 
     // 2026-12-23 20:05:41

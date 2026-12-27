@@ -1216,7 +1216,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
 | une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site) |
 
-Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [Les décisions](decisions.md) décrivent chaque
+Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque standard](library.md). Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [Les décisions](decisions.md) décrivent chaque
 partie du langage dans le détail.
 
 ## Si vous connaissez un autre langage
@@ -1233,6 +1233,8 @@ partie du langage dans le détail.
 - Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre. Avec `--windows`, il se lance sous Windows.
 
 ## Aide-mémoire
+
+L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque standard](library.md).
 
 | Pour | On écrit |
 |---|---|

@@ -64,10 +64,16 @@ enum Color {
     Green, LightGreen, DarkGreen, Cyan, LightBlue, Blue, DarkBlue, Purple, Magenta, Pink,
     Rgb(red: int, green: int, blue: int, alpha: int)
 
-    // Ses quatre parties, de 0 à 255. « alpha » est l'opacité : 0 pour une couleur invisible.
+    // Sa part de rouge, de 0 à 255.
     method(int) red() { return colorCode(this) >> 24; }
+
+    // Sa part de vert, de 0 à 255.
     method(int) green() { return colorCode(this) >> 16 & 0xFF; }
+
+    // Sa part de bleu, de 0 à 255.
     method(int) blue() { return colorCode(this) >> 8 & 0xFF; }
+
+    // Son opacité, de 0 à 255 : 0 pour une couleur invisible.
     method(int) alpha() { return colorCode(this) & 0xFF; }
 }
 
@@ -134,9 +140,9 @@ private method needText(good: bool) { if (!good) { throw MediaError { message: g
 // Une image lue par loadImage, ou faite par un programme.
 class Image {
     protected let raw: GpImage;
-    let width: int;
-    let height: int;
-    var isSmooth: bool = true;          // false : ses pixels restent des carrés bien nets quand on l'agrandit
+    let width: int;                     // sa largeur, en pixels
+    let height: int;                    // sa hauteur
+    var isSmooth: bool = true;          // adoucie quand on l'agrandit ; false : ses pixels restent des carrés bien nets
 
     constructor(raw: GpImage) {
         this.raw = raw;
@@ -173,6 +179,7 @@ method(Image) loadImage(path: string, width: int, height: int) { return Image(re
 class Canvas extends Image {
     var font: string? = null;           // un fichier .ttf ; null : la police habituelle
 
+    // Une surface de cette taille, en pixels.
     constructor(width: int, height: int) { super(readyImage(gp_image_new(width, height))); }
 
     // Remplit tout de cette couleur.
@@ -301,11 +308,11 @@ private let LAST = 1000000000;          // la fin d'un texte, quelle que soit sa
 // Une fenêtre où dessiner. L'utilisateur peut l'agrandir : le dessin s'agrandit avec elle, sans changer de coordonnées.
 class Window extends Canvas {
     private let window: GpWindow;
-    var title: string;
-    var isFullScreen: bool = false;
+    var title: string;                  // ce qu'affiche sa barre
+    var isFullScreen: bool = false;     // elle occupe tout l'écran
     var elapsed: double = 0;            // secondes depuis l'image d'avant, 0.1 au plus
-    var mouseX: int = -1;
-    var mouseY: int = -1;
+    var mouseX: int = -1;               // où est la souris, à partir du bord gauche du dessin
+    var mouseY: int = -1;               // et à partir du haut
     var wheel: double = 0;              // crans de la molette depuis l'image d'avant, négatifs vers le bas
     var typed: string = "";             // texte tapé depuis l'image d'avant, accents compris
 
@@ -325,6 +332,7 @@ class Window extends Canvas {
     private var pressX: int = -1;       // là où le bouton de la souris s'est enfoncé
     private var pressY: int = -1;
 
+    // Ouvre une fenêtre à ce nom, où dessiner sur cette largeur et cette hauteur.
     constructor(title: string, width: int, height: int) {
         super(width, height);
         this.title = title;
@@ -335,6 +343,7 @@ class Window extends Canvas {
     // Faux dès que l'utilisateur la ferme, ou après close().
     method(bool) isOpen() { return gp_window_is_open(window); }
 
+    // La ferme, comme le ferait l'utilisateur.
     method close() { gp_window_close(window); }
 
     // Montre ce qui vient d'être dessiné, et attend le moment de l'image suivante : il y en a 60 par seconde.
@@ -361,7 +370,7 @@ class Window extends Canvas {
     // La touche est-elle enfoncée ?
     method(bool) isDown(key: Key) { return gp_window_is_down(window, keyCode(key)); }
 
-    // Vient-elle de l'être ? Vrai pendant une seule image, même si on la garde enfoncée.
+    // Une touche vient-elle d'être enfoncée ? Vrai pendant une seule image, même si on la garde enfoncée.
     method(bool) wasPressed(key: Key) { return gp_window_was_pressed(window, keyCode(key)); }
 
     // Comme wasPressed, et encore vraie de temps en temps si la touche reste enfoncée : pour avancer dans une liste.
@@ -369,14 +378,20 @@ class Window extends Canvas {
 
     // Le bouton gauche de la souris est-il enfoncé ?
     method(bool) isMouseDown() { return isMouseDown(MouseButton.Left); }
+
+    // De même, pour ce bouton.
     method(bool) isMouseDown(button: MouseButton) { return gp_window_mouse(window, buttonCode(button), 0); }
 
-    // Vient-il de l'être ?
+    // Le bouton gauche vient-il d'être enfoncé ?
     method(bool) wasClicked() { return wasClicked(MouseButton.Left); }
+
+    // De même, pour ce bouton.
     method(bool) wasClicked(button: MouseButton) { return gp_window_mouse(window, buttonCode(button), 1); }
 
-    // Vient-il d'être relâché ?
+    // Le bouton gauche vient-il d'être relâché ?
     method(bool) wasReleased() { return wasReleased(MouseButton.Left); }
+
+    // De même, pour ce bouton.
     method(bool) wasReleased(button: MouseButton) { return gp_window_mouse(window, buttonCode(button), 2); }
 
     // --- Boutons et champs de texte ---
@@ -386,13 +401,13 @@ class Window extends Canvas {
         return button(x, y, textWidth(label, CONTROL_SIZE) + 3 * CONTROL_MARGIN, CONTROL_HEIGHT, label);
     }
 
+    // Un bouton de cette taille. Un texte trop large s'y écrit plus petit.
     method(bool) button(x: double, y: double, width: double, height: double, label: string) {
         let isOver = isInside(mouseX, mouseY, x, y, width, height);
         let isHeld = isInside(pressX, pressY, x, y, width, height);
         roundRect(x, y, width, height, 6, rgb(150, 155, 165));
         roundRect(x + 1, y + 1, width - 2, height - 2, 5, if (isOver && isHeld && isMouseDown()) rgb(200, 208, 222)
             else if (isOver) rgb(246, 248, 252) else rgb(232, 235, 241));
-        // Un texte trop large pour ce bouton s'écrit plus petit.
         let size = CONTROL_SIZE * min(1, max(0, width - CONTROL_MARGIN) / max(1, textWidth(label, CONTROL_SIZE)));
         text(x + (width - textWidth(label, size)) / 2, y + (height - textHeight(size)) / 2, label, size, rgb(30, 35, 45));
         return isOver && isHeld && wasReleased();
@@ -594,15 +609,16 @@ class Window extends Canvas {
     // --- Choisir un fichier ---
     // Le système ouvre sa propre fenêtre. Le programme attend la réponse : le chemin choisi, ou null si l'utilisateur y renonce.
 
-    // Un fichier qui existe.
+    // Demande à l'utilisateur un fichier qui existe ; null s'il y renonce.
     method(string?) chooseFile() { return chosen(0, "", []); }
 
     // De même, parmi ceux qui finissent ainsi : w.chooseFile(["json", "csv"]).
     method(string?) chooseFile(endings: string[]) { return chosen(0, "", endings); }
 
-    // Où enregistrer un fichier. `name` : le nom proposé, ou un chemin entier. Le système demande avant d'en remplacer un.
+    // Demande où enregistrer un fichier ; null si l'utilisateur y renonce. `name` : le nom proposé, ou un chemin entier. Le système demande avant d'en remplacer un.
     method(string?) chooseNewFile(name: string) { return chosen(1, name, []); }
 
+    // Demande un dossier ; null si l'utilisateur y renonce.
     method(string?) chooseFolder() { return chosen(2, "", []); }
 
     private method(string?) chosen(kind: int, name: string, endings: string[]) {
@@ -635,8 +651,10 @@ class Sound {
     // Le répète jusqu'à stop().
     method loop() { gp_sound_play(raw, volume, true); }
 
+    // Le fait taire.
     method stop() { gp_sound_stop(raw); }
 
+    // L'entend-on encore ?
     method(bool) isPlaying() { return gp_sound_is_playing(raw); }
 
     // Attend que play() ait fini, dans un programme qui n'a pas de fenêtre.

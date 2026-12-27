@@ -1,11 +1,12 @@
 # Décisions d'implémentation
 
 La [spécification 0.1](specification-0.1.md) laisse volontairement des points ouverts. Ce
-document décrit comment le compilateur les tranche. Pour apprendre le langage, mieux vaut commencer par [le guide](guide.md).
+document décrit comment le compilateur les tranche. Pour apprendre le langage, mieux vaut commencer par [le guide](guide.md) ; pour retrouver une méthode,
+par [la bibliothèque standard](library.md).
 
 ## Validé
 
-Choix confirmés par l'auteur du langage du 22 au 26 décembre 2026.
+Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 
 | Sujet | Décision |
 |---|---|
@@ -124,6 +125,7 @@ Choix confirmés par l'auteur du langage du 22 au 26 décembre 2026.
 | Utiliser un autre fichier | `import lexer;`, ou `import outils.texte;` pour `outils/texte.gp` |
 | Deux imports déclarent le même nom | le nom court est refusé ; `cartes.Point` ou `dessin.Point` précise lequel |
 | Projet | un dossier avec un `gallop.toml`, que crée `gallop new mon-jeu` ; `gallop run`, `test` et `build` s'y passent de fichier |
+| Bibliothèque standard | rien à importer : `sqrt(2)`, `readFile(chemin)` ; `math`, `files`... sont les noms des chapitres de [sa page](library.md) |
 | Utiliser le code de quelqu'un d'autre | `gallop add elements`, puis `import elements;` ; `gallop search bouton` cherche dans la [liste](#les-bibliothèques) |
 | D'où viennent les paquets | d'un dépôt git, dont une version est l'étiquette `v1.2.0`, ou d'un dossier : `gallop add https://github.com/zoe/couleurs`, `gallop add ../outils` |
 | Publier un paquet | `gallop publish 1.2.0` lance les tests et pose l'étiquette ; l'envoi en ligne reste à vous |
@@ -2338,8 +2340,9 @@ method main() {
 
 ### Les bibliothèques
 
-Ce qui est utile à presque tous les programmes est dans le langage, sans `import` : textes, fichiers, dates, JSON, réseau, fenêtres. Le reste est dans des paquets, que
-`gallop add` trouve par leur nom :
+Ce qui est utile à presque tous les programmes est dans le langage, sans `import` : textes, fichiers, dates, JSON, réseau, fenêtres. C'est la
+[bibliothèque standard](library.md). Ses noms, comme `math`, `files` ou `window`, sont les chapitres de cette page ; ils ne s'écrivent pas dans un programme, et
+`import math;` répond que c'est déjà là. Le reste est dans des paquets, que `gallop add` trouve par leur nom :
 
 | Paquet | Ce qu'il apporte |
 |---|---|
@@ -3163,6 +3166,7 @@ L'[installateur](#installer) ajoute l'extension à VS Code ; depuis les sources,
 | Fonction | Ce qu'elle fait |
 |---|---|
 | Couleurs | elles marchent même sans `gallop` ; s'y ajoutent des morceaux de code tout prêts : `main`, `method`, `match`, `for`... |
+| Icône | un fer à cheval devant chaque fichier `.gp`, si le thème d'icônes choisi n'en a pas d'autre pour lui |
 | Erreurs | soulignées pendant la frappe, avec les mêmes messages que `gallop check` |
 | Survol | le type d'un nom, et le commentaire écrit au-dessus de sa déclaration ou à la fin de sa ligne |
 | Corrections | l'ampoule, ou Ctrl+. sur une erreur : [ce qui manque](#corrections-proposées) s'écrit tout seul |
@@ -3303,6 +3307,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | `gallop lsp` échange des messages avec un éditeur | [lsp.gp](../compiler/lsp.gp), [json.gp](../compiler/json.gp) |
 | `gallop debug` suit un programme pas à pas | [dap.gp](../compiler/dap.gp) parle à l'éditeur, [debugger.gp](../compiler/debugger.gp) relie les adresses aux lignes et aux variables, [debug_values.gp](../compiler/debug_values.gp) montre les valeurs, [tracer.gp](../compiler/tracer.gp) tient le programme |
 | Il analyse un fichier, même incomplet | [analysis.gp](../compiler/analysis.gp) |
+| Il refait la page de la bibliothèque standard | [library_page.gp](../compiler/library_page.gp) |
 | Il cherche ce que désigne chaque nom, et l'explique | [names.gp](../compiler/names.gp), [lookup.gp](../compiler/lookup.gp), [builtins.gp](../compiler/builtins.gp) |
 | Il complète un nom, montre les paramètres et les types | [completion.gp](../compiler/completion.gp), [signatures.gp](../compiler/signatures.gp), [hints.gp](../compiler/hints.gp) |
 | Il trouve les utilisations d'un nom, et le renomme | [uses.gp](../compiler/uses.gp) |
@@ -3341,6 +3346,8 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
 - `make test` compte les résultats qui ont changé depuis la version de `bootstrap/` (exécutables, erreurs, arbres), et
   `make compare` les montre.
   Après une simple réorganisation du code, il ne doit rien trouver.
+- [library.md](library.md) se sert des mêmes descriptions que l'éditeur : `gallop run compiler/library_page.gp --ecrire` refait ses listes, et sans `--ecrire`, dit ce qui
+  n'est plus à jour. Une méthode ou un type que Gallop fournit et que la page oublie est une erreur.
 - `compiler/engine.gp` contient le texte des fichiers de `runtime/engine/`, le moteur, dont chaque programme embarque ce qui lui sert. `make` le
   réécrit quand le moteur change.
 - `compiler/library.gp` contient de même le texte de `runtime/library.gp`, la partie du langage écrite en Gallop : `DateTime`. Elle ne s'ajoute

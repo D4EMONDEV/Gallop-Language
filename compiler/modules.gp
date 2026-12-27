@@ -1,5 +1,6 @@
 // Les fichiers d'un programme : celui donné à gallop, et tous ceux qu'il importe.
 import ast;
+import builtins;
 import externs;
 import lexer;
 import engine;
@@ -180,6 +181,7 @@ class Loader {
             return if (files.length == 0) " ; ce paquet ne contient aucun fichier .gp"
                 else " ; importez l'un des fichiers de ce paquet : « import ${name}.${files[0]}; »";
         }
+        if (CHAPTERS.contains(name)) { return " ; « ${name} » fait déjà partie de Gallop : enlevez cette ligne, il n'y a rien à importer"; }
         if (name.length > 3 && name.endsWith(".gp")) {
             return " ; écrivez « import ${name.substring(0, name.length - 3)}; », sans « .gp »";
         }

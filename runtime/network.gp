@@ -155,9 +155,9 @@ method(Server) listen(host: string, port: int) {
 
 // Un message UDP reçu, et l'adresse à laquelle répondre.
 struct UdpMessage {
-    text: string;
-    host: string;
-    port: int;
+    text: string;       // ce qu'il dit
+    host: string;       // l'adresse de celui qui l'envoie
+    port: int;          // et son port
 }
 
 // Ce que donne openUdp : il envoie et reçoit de petits messages, sans connexion. Certains peuvent se perdre.
@@ -185,6 +185,7 @@ class UdpSocket {
         return UdpMessage { text: text, host: gp_net_peer(link.socket), port: gp_net_peer_port(link.socket) };
     }
 
+    // Ne reçoit plus rien, et libère son port.
     method close() { gp_net_close(link.socket); }
 }
 
@@ -203,8 +204,8 @@ method(UdpSocket) openUdp() { return openUdp(0); }
 // La réponse d'un site, ou celle d'un serveur web. Les noms des en-têtes reçus sont en minuscules.
 struct Response {
     status: int = 200;                  // 200 : tout va bien ; 404 : cette page n'existe pas
-    body: string = "";
-    headers: string[string] = [];
+    body: string = "";                  // le texte de la page
+    headers: string[string] = [];       // ses en-têtes
     file: string? = null;               // pour serve : envoie ce fichier au lieu de « body »
     private raw: int[]? = null;         // ce qui est arrivé, si « body » n'a pas pu le garder tel quel : une image, par exemple
 
@@ -221,7 +222,7 @@ struct Request {
     path: string = "/";                 // /photos/été.png
     query: string[string] = [];         // ce qui suit « ? » : ?mot=chat donne ["mot": "chat"]
     headers: string[string] = [];       // leurs noms sont en minuscules
-    body: string = "";
+    body: string = "";                  // ce qu'il envoie
     host: string = "";                  // l'adresse du visiteur
 
     // Les réponses d'un formulaire envoyé par POST.

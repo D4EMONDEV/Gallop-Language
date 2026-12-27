@@ -5,6 +5,7 @@
     "version": "0.1.0",
     "publisher": "gallop",
     "license": "MIT",
+    "icon": "icon.png",
     "private": true,
     "engines": { "vscode": "^1.80.0" },
     "categories": ["Programming Languages", "Snippets", "Debuggers"],
@@ -23,7 +24,8 @@
                 "id": "gallop",
                 "aliases": ["Gallop", "gallop"],
                 "extensions": [".gp"],
-                "configuration": "./language-configuration.json"
+                "configuration": "./language-configuration.json",
+                "icon": { "light": "./icon.png", "dark": "./icon.png" }
             }
         ],
         "grammars": [

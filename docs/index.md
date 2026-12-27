@@ -28,13 +28,14 @@ method main() {
 ```
 
 - **[Apprendre](guide.md)** : le guide, du premier programme à la première fenêtre
+- **[Bibliothèque standard](library.md)** : tout ce que l'on peut écrire sans rien importer, un chapitre par sujet
 - **[Référence](decisions.md)** : ce que fait chaque partie du langage, et pourquoi
 - **[Des exemples](../examples)** : une cinquantaine de petits programmes, à lire et à changer
 
 ## Ce qu'il sait faire
 
 Un programme Gallop lit et écrit des fichiers, parle à Internet, répond à un navigateur, dessine dans une fenêtre, joue des sons et fait plusieurs choses à la
-fois : tout cela fait partie du langage. Il devient un seul fichier, que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
+fois : tout cela fait partie du langage, et se trouve dans sa [bibliothèque standard](library.md). Il devient un seul fichier, que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
 
 ```bash
 gallop build jeu.gp              # jeu, pour Linux
@@ -47,7 +48,7 @@ gallop build --windows jeu.gp    # jeu.exe, pour Windows
 
 ## L'essayer
 
-La commande `gallop` elle-même marche sous Linux. Il faut un un processeur x86-64, `git` et `make` :
+La commande `gallop` elle-même marche sous Linux. Il faut un processeur x86-64, `git` et `make` :
 
 ```bash
 git clone https://github.com/D4EMONDEV/Gallop-Language.git

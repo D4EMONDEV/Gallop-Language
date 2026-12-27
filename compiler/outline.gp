@@ -49,8 +49,9 @@ private class Outline {
             else => name.text;
         };
         var from = at;
-        while (host != null && from > 0 && tokens[from].kind != Kind.Method) { from--; }     // le type devant son nom peut avoir des virgules
-        let start = tokens[startOf(from)].start;
+        let isMethod = entry is Method || entry is Function;
+        while (isMethod && from > 0 && tokens[from].kind != Kind.Method) { from--; }     // le type devant son nom peut avoir des virgules
+        let start = tokens[if (isMethod) firstWord(from) else startOf(from)].start;
         let last = tokens[endOf(at, entry)].span().end();
         let span = Span { start: start, length: max(last, name.span.end()) - start };
         let item = Item {
@@ -131,6 +132,13 @@ private class Outline {
         return 0;
     }
 
+    // De même pour une méthode, à partir du mot « method » : rien ne la sépare du dernier cas d'un enum.
+    method(int) firstWord(at: int) {
+        var first = at;
+        while (first > 0 && opensMethod(tokens[first - 1].kind)) { first--; }
+        return first;
+    }
+
     // Son dernier jeton : « } », « ; », ou ce qui précède la virgule d'un cas.
     method(int) endOf(at: int, entry: Entry) {
         let hasBody = match (entry) { Case, Field, Constant => false; else => true; };
@@ -138,11 +146,16 @@ private class Outline {
         for (let i in at..<tokens.length) {
             let kind = tokens[i].kind;
             depth += depthOf(kind);
-            if (depth < 0 || depth == 0 && kind == Kind.Comma) { return i - 1; }
+            if (depth < 0 || depth == 0 && kind == Kind.Comma || entry is Case && i > at && depth == 0 && opensMethod(kind)) { return i - 1; }
             if (depth == 0 && (kind == Kind.Semicolon || kind == Kind.RightBrace && hasBody)) { return i; }
         }
         return tokens.length - 1;
     }
+}
+
+// « method », ou un mot qui se met devant.
+private method(bool) opensMethod(kind: Kind) {
+    return match (kind) { Method, Private, Public, Protected, Static, Abstract, Override => true; else => false; };
 }
 
 // Ce que ce jeton ouvre ou ferme.
@@ -163,6 +176,7 @@ test "donne le plan d'un fichier" {
             method(int[string]) m(x: int, y: string) { return ["a": 1]; }
         }
         enum E { Vide, Rond(rayon: double) }
+        enum F { Un(n: int) private method(int) f() { return 1; } }
         interface I { method(int) i(); }
         struct S { p: P = P { x: 1 }; }
         method main() { println("\${1}"); }
@@ -187,6 +201,9 @@ test "donne le plan d'un fichier" {
         Enum E | enum E { Vide, Rond(rayon: double) }
         Case Vide | Vide
         Case Rond(rayon: double) | Rond(rayon: double)
+        Enum F | enum F { Un(n: int) private method(int) f() { return 1; } }
+        Case Un(n: int) | Un(n: int)
+        Method f() | private method(int) f() { return 1; }
         Interface I | interface I { method(int) i(); }
         Method i() | method(int) i();
         Struct S | struct S { p: P = P { x: 1 }; }

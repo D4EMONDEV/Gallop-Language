@@ -9,6 +9,7 @@ struct Package {
     displayName: string;
     description: string;
     categories: string[];
+    icon: string;
     engines: string[string];
 }
 
@@ -26,9 +27,8 @@ class Zip {
     private let entries: Entry[] = [];
     private let table: int[] = crcTable();
 
-    // Range ce texte dans l'archive, sans le compresser.
-    method add(name: string, text: string) {
-        let content = text.toBytes();
+    // Range ce contenu dans l'archive, sans le compresser.
+    method add(name: string, content: int[]) {
         let entry = Entry { name: name.toBytes(), crc: checksum(content), size: content.length, start: bytes.length };
         bytes.pushLittleInt(0x04034B50, 4);
         describe(entry);
@@ -107,6 +107,7 @@ method(string) manifestOf(p: Package) {
             <DisplayName>${escaped(p.displayName)}</DisplayName>
             <Description xml:space="preserve">${escaped(p.description)}</Description>
             <Categories>${escaped(p.categories.join(","))}</Categories>
+            <Icon>extension/${escaped(p.icon)}</Icon>
             <Properties>
               <Property Id="Microsoft.VisualStudio.Code.Engine" Value="${escaped(p.engines["vscode"] ?? "*")}"/>
             </Properties>
@@ -116,6 +117,7 @@ method(string) manifestOf(p: Package) {
           <Assets>
             <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
             <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
+            <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/${escaped(p.icon)}" Addressable="true"/>
           </Assets>
         </PackageManifest>
 
@@ -124,7 +126,7 @@ method(string) manifestOf(p: Package) {
 
 // Le type de chaque fichier qu'une extension peut contenir ici.
 method(string[string]) kinds() {
-    return ["json": "application/json", "js": "application/javascript", "md": "text/markdown", "vsixmanifest": "text/xml"];
+    return ["json": "application/json", "js": "application/javascript", "md": "text/markdown", "png": "image/png", "vsixmanifest": "text/xml"];
 }
 
 method(string) contentTypes() {
@@ -146,14 +148,14 @@ method(int) main(args: string[]) {
     let package = fromJson<Package>(readFile("${folder}/package.json") ?? "");
 
     let zip = Zip { };
-    zip.add("extension.vsixmanifest", manifestOf(package));
-    zip.add("[Content_Types].xml", contentTypes());
+    zip.add("extension.vsixmanifest", manifestOf(package).toBytes());
+    zip.add("[Content_Types].xml", contentTypes().toBytes());
     let files = listAllFiles(folder) ?? return fail("impossible de lire ${folder}");
     let known = kinds();
     for (let path in files) {
         if (!known.contains(path.split('.').pop())) { return fail("type de fichier inconnu : ${path}"); }
-        let text = readFile(path) ?? return fail("impossible de lire ${path}");
-        zip.add("extension/${path.substring(folder.length + 1, path.length)}", text);
+        let content = readBytes(path) ?? return fail("impossible de lire ${path}");
+        zip.add("extension/${path.substring(folder.length + 1, path.length)}", content);
     }
     createFolder(output.substring(0, output.length - output.split('/').pop().length) + ".");
     if (!zip.save(output)) { return fail("impossible d'écrire ${output}"); }

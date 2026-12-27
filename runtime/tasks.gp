@@ -99,7 +99,10 @@ private class VoidTask {
         return true;
     }
 
+    // Est-elle finie ? Répond tout de suite.
     method(bool) isDone() { return gp_task_is_done(task); }
+
+    // Lui demande de s'arrêter. Elle le fait à sa prochaine attente, ou d'elle-même en regardant isCancelled().
     method cancel() { gp_task_cancel(task); }
 
     destructor() { gp_task_free(task); }
@@ -144,6 +147,7 @@ private method stopHere() { gp_try_stop(); }
 class Channel<T> {
     let channel: GpChannel;
 
+    // Un canal qui garde autant de messages qu'il en arrive.
     constructor() { channel = gp_channel_new(0); }
 
     // Un canal qui garde au plus ce nombre de messages : quand il est plein, send attend.

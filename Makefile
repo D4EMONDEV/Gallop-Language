@@ -80,6 +80,8 @@ test: self unit machine
 	$(SEED) run tests/run.gp ./gallop
 	$(SEED) run tests/run.gp ./gallop --debug
 	$(SEED) run tests/guide.gp ./gallop
+	$(SEED) run tests/guide.gp ./gallop docs/library.md
+	./gallop run compiler/library_page.gp
 	python3 tests/compiler.py ./gallop --avant $(SEED)
 	python3 tests/editeur.py ./gallop
 	python3 tests/reseau.py ./gallop
