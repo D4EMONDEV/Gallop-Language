@@ -1274,7 +1274,29 @@ class Writer {
 
     method(int) allocate(size: int, type: int) { return engine("newOfKind", [r.number(kindOf(size)), type]); }
 
+    // `Noeud { gauche: arbre(n - 1), droite: arbre(n - 1) }` : la place de l'objet est prise avant celle des objets qu'il contiendra. Ils se suivent
+    // alors en mémoire dans l'ordre où on les parcourra, du premier au dernier. Donne NONE quand ses valeurs n'en créent pas de semblables.
+    private var early: int = 0;             // ce qu'il faut faire de cette place si une erreur survient avant qu'elle ne soit remplie
+    private method(int) reserve(symbol: TypeSymbol?, values: Value[], size: int, type: int) {
+        early = 0;
+        if (!values.any(v => makes(v, symbol))) { return NONE; }
+        let made = r.copyOf(allocate(size, type));
+        early = guard(() => run("dropRoom", [made]));
+        return made;
+    }
+    private method(bool) makes(v: Value, symbol: TypeSymbol?) {
+        return match (v.kind) {
+            Adapt(inner) => makes(inner, symbol);
+            Call(receiver, target, args) => symbol != null && underlying(v.type).symbol == symbol;
+            else => false;
+        };
+    }
+
     method(Got) writeObject(symbol: TypeSymbol, given: GivenField[]) {
+        let isObject = symbol.isClass();
+        let size = if (isObject) sizes().objectSize(symbol) else sizeOf(symbol.type);
+        let ready = if (isObject) reserve(symbol, given.map(g => g.value), size, typeBlock(symbol.type)) else NONE;
+        let isReady = early;
         let values: Got[int] = [];      // calculées dans l'ordre où elles sont écrites
         let keep = (f: FieldSymbol, got: Got) => { values[f.index] = hold(f.type, got, f.isWeak()); };
         for (let g in given) {
@@ -1283,9 +1305,8 @@ class Writer {
         }
         for (let f in symbol.fields) { if (!values.contains(f.index) && f.decl.value != null) { keep(f, writeDefault(f)); } }
         for (let f in symbol.fields) { if (let got = values[f.index]) { if (got.key != 0) { disown(got.key); } } }
-        let isObject = symbol.isClass();
-        let size = if (isObject) sizes().objectSize(symbol) else sizeOf(symbol.type);
-        let made = if (isObject) Got { r: allocate(size, typeBlock(symbol.type)) } else Got { at: slot(size) };
+        if (ready != NONE) { disown(isReady); }
+        let made = if (!isObject) Got { at: slot(size) } else Got { r: if (ready != NONE) ready else allocate(size, typeBlock(symbol.type)) };
         let start = if (isObject) Spot { base: made.r } else made.at;
         for (let f in symbol.fields) {
             let at = start.plus(sizes().offset(symbol, f));
@@ -1326,9 +1347,13 @@ class Writer {
     method(Got) writeCase(type: Type, which: CaseSymbol, args: Value[]) {
         if (!hasRefs(type)) { return Got { r: r.number(which.index) }; }
         if (args.length == 0) { return Got { r: block(gen.caseBlock(type, which)) }; }
-        let values = writeAllOwned(args);
         let layout = sizes().ofCase(which);
-        let made = allocate(roundUp(layout.size, 8), typeBlock(type));
+        let size = roundUp(layout.size, 8);
+        let ready = reserve(underlying(type).symbol, args, size, typeBlock(type));
+        let isReady = early;
+        let values = writeAllOwned(args);
+        if (ready != NONE) { disown(isReady); }
+        let made = if (ready != NONE) ready else allocate(size, typeBlock(type));
         r.storeNumber(Spot { base: made, offset: CASE_TAG }, which.index, 8);
         for (let i, value in values) { storeTo(Spot { base: made, offset: layout.offsets[i] }, value, which.fields[i].type); }
         return own(type, Got { r: made });

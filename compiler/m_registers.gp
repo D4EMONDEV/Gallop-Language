@@ -361,8 +361,10 @@ class Allocator {
         let isReal = r.reals[v];
         let wish = wishes[v];
         if (wish >= 0 && take(v, wish, isReal)) { return; }
+        // Ce qui répond avant que la fonction n'ait fait de la place se passe de ceux qu'il faudrait d'abord ranger.
+        let isEarly = heads[v] >= 0 && starts[heads[v]] < r.entry * 3;
         for (let friend in [friends[v], others[v]]) {
-            if (friend >= 0 && homes[friend] >= 0 && take(v, homes[friend], isReal)) { return; }
+            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && KEPT.contains(homes[friend])) && take(v, homes[friend], isReal)) { return; }
         }
         // Un ami qui n'a pas encore choisi aimerait peut-être un registre précis.
         if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return; }

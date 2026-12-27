@@ -59,8 +59,14 @@ class Selector {
         receive();
         var i = 0;
         while (i < r.code.length) {
-            if (isBare && i == r.entry) { isBare = false; settle(false); }
+            if (isBare && i == r.entry) { isBare = false; settle(false); tested = NONE; }
             if (!al.dead[i]) {
+                let before = tested;
+                tested = NONE;
+                if (before != NONE) {
+                    let count = writeSigned(i, r.code[i], before);
+                    if (count > 0) { i += count; continue; }
+                }
                 let kept = al.around[i];
                 if (kept != null) {
                     for (let k, q in kept) { if (q >= 16) { m.storeReal(aroundOf(k), q - 16, 8); } else { m.store(aroundOf(k), q, 8); } }
@@ -455,6 +461,7 @@ class Selector {
         if (home < 0 && home == homeOf(x.a) && home != NOWHERE) {
             if (x.b < 0) { m.applyNumberTo(op, spillOf(home), x.n, 8); }
             else { m.applyTo(op, spillOf(home), whole(x.b, R11)); }
+            tested = x.to;
             return;
         }
         let to = target(x.to, R11);
@@ -462,7 +469,7 @@ class Selector {
             let a = whole(x.a, to);
             let n = if (x.step is Subtract) -x.n else x.n;
             if (a != to && (x.step is Add || x.step is Subtract) && n <= 0x7FFFFFFF) { m.address(to, Memory { base: a, offset: n }); }
-            else { m.move(to, a); m.applyNumber(op, to, x.n); }
+            else { m.move(to, a); m.applyNumber(op, to, x.n); tested = x.to; }
             keep(x.to, to);
             return;
         }
@@ -529,6 +536,17 @@ class Selector {
     private method(int?) detour(i: int, label: int) {
         if (i + 1 >= r.code.length || !(r.code[i + 1].step is Jump) || !leadsTo(i + 2, label)) { return null; }
         return r.code[i + 1].n;
+    }
+
+    // Le calcul que l'on vient d'écrire dit déjà si son résultat est nul ou négatif : inutile de le comparer à 0.
+    private var tested: int = NONE;
+    private method(int) writeSigned(i: int, x: Ins, v: int) {
+        if (!(x.step is Branch) || x.a != v || x.b >= 0 || x.n != 0 || leadsTo(i + 1, x.c)) { return 0; }
+        let condition = match (x.test) { Equal => 4; NotEqual => 5; Less => 8; GreaterEqual => 9; else => -1; };
+        if (condition < 0) { return 0; }
+        if (let label = detour(i, x.c)) { m.jumpIf(condition ^ 1, label); return 2; }
+        m.jumpIf(condition, x.c);
+        return 1;
     }
 
     private method(int) writeBranch(i: int, x: Ins) {

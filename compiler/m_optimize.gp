@@ -5,12 +5,14 @@
 // 3. Une division par un nombre connu devient une multiplication, bien plus rapide.
 // 4. Une boucle vérifie à la fin de chaque tour si elle continue, et non au début : un saut de moins.
 // 5. Ce qui sert rarement, comme agrandir un tableau ou annoncer une erreur, est mis à l'écart, à la fin de la fonction : le reste garde ses registres.
-// 6. Une fonction qui finit par s'appeler elle-même recommence à son début. Une petite qui s'appelle plusieurs fois fait ces appels sur place.
+// 6. Une fonction qui finit par s'appeler elle-même recommence à son début (m_recursion.gp). Une petite qui s'appelle plusieurs fois fait ces appels sur place.
 // 7. Une fonction qui répond souvent dès ses premières lignes ne range rien avant de savoir s'il faut aller plus loin.
+// 8. Un morceau qui mène ailleurs se place juste avant là où il mène : un saut de moins.
 //
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
 import m_ir;
 import m_loops;
+import m_recursion;
 import m_registers;
 
 private let SMALL = 14;             // au plus, pour une fonction recopiée à chaque appel
@@ -18,8 +20,9 @@ private let SMALL_IN_LOOP = 30;     // de même, quand l'appel est dans une bouc
 private let ONCE = 120;             // et si elle n'est appelée qu'à cet endroit
 private let TOTAL = 60;             // avec ce qu'elle garde à l'écart
 private let TOO_LONG = 4000;
-private let ITSELF = 1000;          // la longueur d'une fonction recopiée en elle-même, fois le nombre de ses appels
-private let TURNS = 1000;           // combien de fois une fonction recommence avant de s'appeler vraiment
+private let ITSELF = 2000;          // la longueur d'une fonction recopiée en elle-même, fois le nombre de ses appels
+private let NESTED = 26;            // au plus, pour une fonction dont chaque copie est une boucle dans l'autre
+private let NESTED_LONG = 400;      // et sa longueur, une fois recopiée
 // Les méthodes du moteur qui servent rarement : les appels qui y mènent sont mis à l'écart, et ne gênent plus le reste.
 private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "growList", "destroy", "panic", "farCase", "openRoom",
     "runDestructor", "wait"];
@@ -73,7 +76,14 @@ class Optimizer {
         expand();
         simplify();
         if (Splitter { r: f }.run()) { simplify(); }
-        if (startAgain(id, f)) { simplify(); } else { unroll(id, f); }
+        let first = copyOf(f);
+        let cost = costOf(f);
+        let repeater = Repeater { r: f, id: id, isSmall: cost > 0 && cost <= SMALL + 4 };
+        if (repeater.run()) {
+            simplify();
+            turnsOf = repeater.turns;
+            nest(id, f, first, repeater.levels);
+        } else { unroll(id, f); }
         isReader[id] = !f.code.any(x => !(x.step is Call && x.n == id) && changes(x));
         costs[id] = costOf(f);
         states[id] = 2;
@@ -99,6 +109,7 @@ class Optimizer {
         reuse();
         if (Mover { r: f, isReader: isReader }.run()) { reuse(); }
         Keeper { r: f, isReader: isReader }.run();
+        arrange();
         clean();
         for (let s, isUsed in usedSlots(f)) { if (!isUsed) { f.slots[s] = 0; } }       // ce qui est maintenant dans des registres
         dropLabels();
@@ -182,8 +193,7 @@ class Optimizer {
     private method unroll(id: int, f: Routine) {
         let cost = costOf(f);
         if (cost == 0 || cost > SMALL + 4 || !f.code.any(x => x.step is Call && x.n == id)) { return; }
-        let first = f with { code: f.code.copy(), reals: f.reals.copy(), numbers: f.numbers.copy(), slots: f.slots.copy(),
-            depths: f.depths.copy(), lists: f.lists.map(l => l.copy()) };
+        let first = copyOf(f);
         for (let _ in 1..4) {
             if (f.coldAt * f.code.filter(x => x.step is Call && x.n == id).length > ITSELF) { return; }
             let main: Ins[] = []; let cold: Ins[] = [];
@@ -196,131 +206,81 @@ class Optimizer {
         }
     }
 
-    // `return somme(n - 1, total + n);` : la fonction n'a plus rien à faire après cet appel, alors elle recommence à son début avec ces valeurs-là.
-    // `return 1 + longueur(n.suite);` aussi : elle garde de côté ce qu'il faudra ajouter. Mais pas entre nombres à virgule, où l'ordre des
-    // additions change le résultat. Si elle fait encore d'autres appels à elle-même, comme `fib`, il n'y a rien à y gagner.
-    // Une récursion sans fin doit toujours s'arrêter avec son message : de temps en temps, l'appel se fait vraiment, et la pile se remplit.
-    private method(bool) startAgain(id: int, f: Routine) {
-        if (usedSlots(f).any(u => u) || f.stacked > 0) { return false; }
-        code = f.code;
-        labels = [-1; f.depths.length];
-        for (let i, x in code) { if (x.step is Label) { labels[x.n] = i; } }
-        let rests: Ins[]?[] = [null; code.length];
-        var hasLast = false; var hasRest = false;
-        for (let i, x in code) {
-            if (!(x.step is Call) || x.n != id) { continue; }
-            let rest = if (i < f.coldAt) afterCall(f, i) else null;
-            if (rest == null) { return false; }
-            rests[i] = rest;
-            hasLast = true;
-            if (rest.length > 0) { hasRest = true; }
+    // De même quand elle recommence déjà à son début au lieu de s'appeler une dernière fois : voir m_recursion.gp. Chaque copie n'ajoute alors qu'une
+    // boucle dans l'autre, et toutes comptent leurs tours et leurs additions au même endroit.
+    private method nest(id: int, f: Routine, first: Routine, levels: int) {
+        let cost = costOf(first);
+        if (cost == 0 || cost > NESTED || !isCalled(f, id)) { return; }
+        let own = Repeater { r: copyOf(first), id: id, kind: Inner.OwnSum };
+        let into = Repeater { r: copyOf(first), id: id, kind: Inner.SameSum };
+        if (!own.run() || !into.run()) { return; }
+        for (let x in [own.r, into.r]) { r = x; simplify(); }
+        r = f;
+        for (let _ in 1..levels) {
+            if (!isCalled(f, id) || f.coldAt > NESTED_LONG) { return; }
+            survey();
+            let main: Ins[] = []; let cold: Ins[] = [];
+            let isDone = [false; f.code.length];        // ces additions sont faites par les copies ; plusieurs appels peuvent attendre la leur
+            for (let i, x in f.code) {
+                if (isDone[i]) { continue; }
+                if (!(x.step is Call) || x.n != id || i >= f.coldAt) { (if (i < f.coldAt) main else cold).push(x); continue; }
+                let added = if (into.sum == NONE) -1 else whereAdded(i);
+                if (added >= 0) { isDone[added] = true; }
+                let copy = if (added < 0) own else into;
+                let firsts = [main.length, cold.length, f.reals.length, f.lists.length];
+                include(if (added < 0) x else x with { to: NONE }, copy.r, 0, main, cold);
+                share(copy.turns + firsts[2], turnsOf, main, cold, firsts);
+                if (added >= 0) { share(copy.sum + firsts[2], f.code[added].to, main, cold, firsts); }
+            }
+            f.setCode(main, cold);
+            simplify();
         }
-        if (!hasLast) { return false; }
-        // Seul ce qui mène à l'un de ces appels fait partie de la boucle.
-        let isInside = [false; code.length + 1];
-        var isMore = true;
-        while (isMore) {
-            isMore = false;
-            for (let i in code.length - 1..0 by -1) {
-                let x = code[i];
-                let isIn = rests[i] != null || !ends(x.step) && isInside[i + 1] || x.step is Jump && isInside[labels[x.n]]
-                    || (x.step is Branch || x.step is BranchReal || x.step is CountDown) && isInside[labels[x.c]];
-                if (isIn != isInside[i]) { isInside[i] = isIn; isMore = true; }
+    }
+    private var turnsOf: int = NONE;
+
+    // Ce registre d'une copie est celui de la fonction elle-même.
+    private method share(old: int, new_: int, main: Ins[], cold: Ins[], firsts: int[]) {
+        for (let k, out in [main, cold]) {
+            for (let i in firsts[k]..<out.length) {
+                var x = out[i];
+                if (x.to == old) { x.to = new_; }
+                if (x.a == old) { x.a = new_; }
+                if (x.b == old) { x.b = new_; }
+                if (readsThird(x.step) && x.c == old) { x.c = new_; }
+                out[i] = x;
             }
         }
-        for (let l, at in labels) { if (at >= 0 && isInside[at] && f.depths[l] >= 0) { f.depths[l]++; } }
-        f.depths.push(1);
-        let start = f.depths.length - 1;
-        let turns = f.register();
-        let sum = if (hasRest) f.register() else NONE;
-        let main = [Ins { step: Step.Number, to: turns, n: TURNS }]; let cold: Ins[] = [];
-        if (hasRest) { main.push(Ins { step: Step.Number, to: sum, n: 0 }); }
-        main.push(Ins { step: Step.Label, n: start });
-        for (let i, x in code) {
-            let out = if (i < f.coldAt) main else cold;
-            let rest = rests[i];
-            if (rest == null) {
-                if (hasRest && x.step is Return) {
-                    let all = f.register();
-                    out.push(Ins { step: Step.Add, to: all, a: x.a, b: sum });
-                    out.push(Ins { step: Step.Return, a: all });
-                } else { out.push(x); }
-                continue;
-            }
-            for (let y in rest) { if (y.step is Number) { out.push(y); } }
-            f.depths.push(-1);
-            let real = f.depths.length - 1;
-            out.push(Ins { step: Step.Subtract, to: turns, a: turns, n: 1 });
-            out.push(Ins { step: Step.Branch, a: turns, n: 0, c: real, test: Test.Equal });
-            cold.push(Ins { step: Step.Label, n: real });
-            var result = if (x.to >= 0) f.register(f.reals[x.to]) else NONE;
-            cold.push(x with { to: result });
-            let add = (y: Ins) => {
-                let all = f.register();
-                cold.push(y with { to: all, a: result });
-                result = all;
-            };
-            for (let y in rest) {
-                if (y.step is Number) { continue; }
-                add(y);
-                out.push(y with { to: sum, a: sum });
-            }
-            if (hasRest) { add(Ins { step: Step.Add, b: sum }); }
-            cold.push(Ins { step: Step.Return, a: result });
-            // Toutes les valeurs sont prêtes avant de changer la première.
-            let news = f.lists[x.c].map(v => f.register(f.reals[v]));
-            for (let k, v in f.lists[x.c]) { out.push(Ins { step: Step.Copy, to: news[k], a: v }); }
-            for (let k, p in f.params) { out.push(Ins { step: Step.Copy, to: p, a: news[k] }); }
-            out.push(Ins { step: Step.Jump, n: start });
-        }
-        f.setCode(main, cold);
-        return true;
+        for (let i in firsts[3]..<r.lists.length) { for (let k, v in r.lists[i]) { if (v == old) { r.lists[i][k] = new_; } } }
     }
 
-    // Les additions qui suivent cet appel, s'il ne reste ensuite qu'à renvoyer le résultat ; sinon null. a : le résultat de l'appel, ou ce que l'on en a fait.
-    private method(Ins[]?) afterCall(f: Routine, from: int) {
-        var value = code[from].to;
-        let all: Ins[] = [];
-        // Les additions vont se faire avant l'appel : rien de ce qu'elles ajoutent ne peut dépendre de lui. Un nombre rangé après lui est recopié avant.
-        let late = [value];
-        let numbers: Ins[int] = [];
-        var at = from + 1;
-        for (let _ in 1..30) {
-            if (at >= code.length) { return null; }
-            let x = code[at];
-            at++;
-            match (x.step) {
-                Nothing, Label => {}
-                Number => {
-                    if (x.to == value) { return null; }
-                    numbers[x.to] = x;
-                }
-                Jump => { at = labels[x.n]; }
-                Copy => {
-                    if (x.a != value || value < 0) { return null; }
-                    value = x.to;
-                    late.push(value);
-                    numbers.remove(value);
-                }
-                Add => {
-                    if (x.scale != 1 || x.a < 0 || x.a != value && x.b != value) { return null; }
-                    let other = if (x.a == value) x.b else x.a;
-                    if (late.contains(other)) { return null; }
-                    let number = numbers[other];
-                    if (number != null) {
-                        let ready = f.register();
-                        all.push(number with { to: ready });
-                        all.push(x with { a: value, b: ready });
-                    } else { all.push(if (x.a == value) x else x with { a: value, b: other }); }
-                    value = x.to;
-                    late.push(value);
-                    numbers.remove(value);
-                }
-                Return => { return if (x.n == 0 && x.a == value) all else null; }
-                else => { return null; }
-            }
+    // L'addition qui suit cet appel, `s = s + résultat`, si son résultat ne sert qu'à elle et que rien n'y regarde s entre-temps ; sinon -1.
+    private method(int) whereAdded(call: int) {
+        let v = r.code[call].to;
+        if (v < 0 || count[v] != 1 || reads[v] != 1) { return -1; }
+        var i = call + 1;
+        while (i < r.coldAt && i < r.code.length) {
+            let x = r.code[i];
+            if (x.a == v || x.b == v) { break; }
+            if (x.step is Label || x.step is Branch || x.step is BranchReal || x.step is CountDown || ends(x.step)) { return -1; }
+            i++;
         }
-        return null;
+        if (i >= r.coldAt || i >= r.code.length) { return -1; }
+        let y = r.code[i];
+        if (!(y.step is Add) || y.scale != 1 || y.a != y.to || y.b != v) { return -1; }
+        for (let k in call + 1..<i) {
+            let x = r.code[k];
+            if (x.to == y.to || x.a == y.to || x.b == y.to || readsThird(x.step) && x.c == y.to || hasList(x.step) && r.lists[x.c].contains(y.to)) { return -1; }
+        }
+        return i;
+    }
+
+    private method(bool) isCalled(f: Routine, id: int) {
+        for (let i in 0..<min(f.coldAt, f.code.length)) { if (f.code[i].step is Call && f.code[i].n == id) { return true; } }
+        return false;
+    }
+    private method(Routine) copyOf(f: Routine) {
+        return f with { params: f.params.copy(), code: f.code.copy(), reals: f.reals.copy(), numbers: f.numbers.copy(), slots: f.slots.copy(),
+            depths: f.depths.copy(), lists: f.lists.map(l => l.copy()) };
     }
 
     private method expand() {
@@ -351,7 +311,7 @@ class Optimizer {
         r.depths.push(depth);
         let end = r.depths.length - 1;
         let args = r.lists[call.c];
-        for (let k, p in f.params) { main.push(Ins { step: Step.Copy, to: p + first, a: args[k] }); }
+        for (let k, a in args) { main.push(Ins { step: Step.Copy, to: f.params[k] + first, a: a }); }
         for (let i, x in f.code) {
             let into = if (i < f.coldAt) main else cold;
             var y = x;
@@ -876,6 +836,65 @@ class Optimizer {
         return n;
     }
 
+    // `si c, va à X ; B ; va à L ; X: ... ; L:` : si rien n'arrive à L de soi-même, B se place juste avant. Le test s'inverse, et il y a un saut
+    // de moins à faire des deux côtés.
+    private method arrange() {
+        code = r.code;
+        labels = [-1; r.depths.length];
+        for (let i, x in code) { if (x.step is Label) { labels[x.n] = i; } }
+        let end = min(r.coldAt, code.length);
+        let moved: int[int] = [];           // pour une étiquette, le test dont la suite se place avant elle
+        let afters: int[int] = [];          // où reprend le code après ce test ; on y arrive maintenant de soi-même : rien d'autre ne peut s'y placer
+        let isMoved = [false; code.length];
+        var depth = 0;
+        let befores: int[int] = [];         // l'étiquette et la profondeur que reçoit cette suite
+        for (let i in 0..<end) {
+            let x = code[i];
+            if (x.step is Label) { depth = r.depths[x.n]; }
+            if (!(x.step is Branch || x.step is BranchReal) || isMoved[i]) { continue; }
+            let to = labels[x.c];
+            if (to <= i + 1 || to >= end) { continue; }
+            let last = lastBefore(to);
+            if (last <= i || !(code[last].step is Jump)) { continue; }
+            var at = labels[code[last].n];
+            if (at <= to || at >= end) { continue; }
+            while (code[at - 1].step is Label || code[at - 1].step is Nothing) { at--; }
+            // Deux morceaux ne se placent pas au même endroit, ni là où un autre, en partant, laisse maintenant passer.
+            if (at <= to || !ends(code[at - 1].step) || moved[at] != null || moved[last + 1] != null) { continue; }
+            moved[at] = i;
+            afters[i] = last + 1;
+            for (let k in i + 1..last) { isMoved[k] = true; }
+            r.depths.push(min(depth, r.depths[code[last].n]));
+            befores[i] = r.depths.length - 1;
+        }
+        if (moved.length == 0) { return; }
+        let main: Ins[] = [];
+        rearrange(main, 0, end, moved, befores, afters);
+        r.setCode(main, code.slice(end, code.length));
+    }
+    private method rearrange(out: Ins[], from: int, to: int, moved: int[int], befores: int[int], afters: int[int]) {
+        var i = from;
+        while (i < to) {
+            var x = code[i];
+            if (let test = moved[i]) {
+                out.push(Ins { step: Step.Label, n: befores[test]! });
+                rearrange(out, test + 1, afters[test]!, moved, befores, afters);
+            }
+            i++;
+            if (let label = befores[i - 1]) {
+                i = afters[i - 1]!;
+                if (x.step is Branch) { x.test = opposite(x.test); } else { x.n = 1 - x.n; }
+                x.c = label;
+            }
+            out.push(x);
+        }
+    }
+    private method(int) lastBefore(at: int) {
+        var i = at - 1;
+        while (i >= 0 && code[i].step is Nothing) { i--; }
+        return i;
+    }
+
     // Les étiquettes où personne ne va plus, qui ne disent alors que le nombre de boucles autour.
     private method dropLabels() {
         let isUsed = [false; r.depths.length];
@@ -917,6 +936,23 @@ class Optimizer {
         start[start.length - 1].c = join;
         start.pushAll(out);
         start.push(Ins { step: Step.Label, n: join });
+        // Un compteur et une somme qui commencent : voir m_recursion.gp. Ici, ce ne sont encore que des nombres.
+        let known: int[int] = [];
+        let first: int[int] = [];           // ce que l'on sait au moment du test, et que la réponse immédiate ne change pas
+        for (let i, x in start) {
+            if (x.step is Add && x.b >= 0 && x.scale == 1) {
+                let isLeft = known[x.b] == null;
+                if (let n = known[if (isLeft) x.a else x.b]) {
+                    let other = if (isLeft) x.b else x.a;
+                    if (n == 0) { start[i] = Ins { step: Step.Copy, to: x.to, a: other }; }
+                    else if (fits(n)) { start[i] = x with { a: other, b: NONE, n: n }; }
+                }
+            }
+            if (x.to < 0) { continue; }
+            if (x.step is Number) { known[x.to] = x.n; } else { known.remove(x.to); }
+            if (i >= at) { continue; }
+            if (x.step is Number) { first[x.to] = x.n; } else { first.remove(x.to); }
+        }
         // Le reste a ses propres registres, qui partent de ceux du début.
         let isHere = [false; r.reals.length];
         let isKept = [false; r.reals.length];       // sa valeur sert encore dans le reste
@@ -929,7 +965,10 @@ class Optimizer {
                 r.reals.push(r.reals[v]);
                 r.numbers.push(r.numbers[v]);
                 news[v] = r.reals.length - 1;
-                if (isKept[v]) { start.push(Ins { step: Step.Copy, to: news[v], a: v }); }
+                if (isKept[v]) {
+                    let n = first[v];
+                    start.push(if (n == null) Ins { step: Step.Copy, to: news[v], a: v } else Ins { step: Step.Number, to: news[v], n: n });
+                }
             }
             return news[v];
         };

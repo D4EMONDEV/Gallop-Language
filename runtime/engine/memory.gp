@@ -311,6 +311,12 @@ private method(int) newOfKind(kind: int, type: int) {
     return at;
 }
 
+// Rend la place d'un objet que rien n'a encore rempli.
+private method dropRoom(o: int) {
+    if (isCounting()) { countObject(peek(o + 8), -1); }
+    weakRelease(o);
+}
+
 // --leak-check : combien d'objets de ce type existent.
 private method countObject(type: int, n: int) {
     if (hasTasks()) { addTogether(type + 16, n); return; }

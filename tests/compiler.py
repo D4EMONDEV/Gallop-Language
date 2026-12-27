@@ -1443,6 +1443,12 @@ FILES = {
     "attention.gp": "import bon;\nimport bon;\nmethod main() {}",
     "pleins.gp": "method main() {" + "\n    absent();" * 30 + "\n}",
     "tombe.gp": "method(int) f(n: int) { return f(n + 1) + n; }\nmethod main() { println(f(1)); }",
+    # Sans fin, alors que le compilateur change certains de ces appels en boucles : la pile doit quand même finir par se remplir.
+    "tombent.gp": """method(int) premier(n: int) { if (n == 0) { return 1; } return premier(0) + premier(n + 1); }
+method(int) deux(n: int) { if (n == 0) { return 1; } return deux(n + 1) + deux(n + 2); }
+method(int) dedans(n: int) { if (n == 0) { return 1; } return dedans(dedans(n + 1)); }
+method main(args: string[]) { println(if (args[0] == "1") premier(1) else if (args[0] == "2") deux(1) else dedans(1)); }
+""",
     "tue.gp": 'method(int) main(a: string[]) { runProgram("sh", ["-c", "kill -${a[0]} $PPID"]); return 0; }',
     "reseau.gp": 'method main() {\n    println("avant");\n    println(httpGet("http://localhost:1").status);\n}',
     "panique.gp": "method main() { let t: int[] = []; println(t[0]); }",
@@ -1892,7 +1898,7 @@ LINES = [
     ["run", "faux.gp"], ["types", "faux.gp"], ["build", "faux.gp"], ["run", "attention.gp"], ["check", "attention.gp"], ["check", "pleins.gp"], ["check", "fige.gp"], ["check", "prive.gp"], ["check", "constantes.gp"], ["check", "static.gp"], ["check", "null.gp"], ["check", "suites.gp"], ["check", "egal.gp"], ["check", "affiche.gp"], ["check", "hasard.gp"], ["check", "calcul.gp"], ["check", "heure.gp"], ["types", "date.gp"], ["check", "dates.gp"], ["check", "aligner.gp"], ["check", "bloc.gp"], ["check", "bloc_ouvert.gp"], ["check", "bloc_fin.gp"], ["check", "bloc_double.gp"], ["check", "bloc_types.gp"], ["tokens", "bloc_arbre.gp"], ["tree", "bloc_arbre.gp"], ["check", "remplacer.gp"], ["check", "essais.gp"], ["check", "essais_types.gp"], ["check", "attrape.gp"], ["run", "lance.gp"], ["run", "--leak-check", "lance.gp", "x"], ["check", "versions.gp"], ["tree", "a_tester.gp"], ["types", "a_tester.gp"],
     ["test"], ["test", "a_tester.gp"], ["test", "teste.gp"], ["test", "a_tester.gp", "x"], ["test", "-o", "x", "a_tester.gp"], ["test", "bon.gp"], ["test", "essais.gp"], ["test", "absent.gp"],
     ["run", "a_tester.gp", "x"], ["run", "teste.gp"], ["test", "--debug", "teste.gp", "--leak-check"], ["types", "colonnes.gp"], ["check", "cache.gp"], ["types", "tri.gp"], ["check", "interfaces.gp"], ["check", "melanges.gp"], ["check", "corps.gp"], ["types", "tailles.gp"],
-    ["run", "--debug", "tombe.gp"], ["run", "tue.gp", "9"], ["run", "tue.gp", "15"], ["run", "tue.gp", "6"], ["run", "tue.gp", "2"], ["run", "tue.gp", "13"],
+    ["run", "--debug", "tombe.gp"], ["run", "tombent.gp", "1"], ["run", "tombent.gp", "2"], ["run", "tombent.gp", "3"], ["run", "tue.gp", "9"], ["run", "tue.gp", "15"], ["run", "tue.gp", "6"], ["run", "tue.gp", "2"], ["run", "tue.gp", "13"],
     ["run", "panique.gp"], *[["run", "--leak-check", "vivant.gp", mode] for mode in ("rien", "cycle", "panique", "survie")],
     ["lsp", "bon.gp"], ["check", "--stdio", "bon.gp"], ["lsp", "--stdio", "--absent"],
     ["run", "pont.gp"], ["test", "pont.gp"], ["run", "--debug", "sous/pont2.gp"], ["check", "sans_c.gp"],

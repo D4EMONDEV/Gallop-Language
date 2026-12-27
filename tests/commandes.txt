@@ -344,8 +344,8 @@ gallop run --leak-check fuite.gp
     ! fuite mémoire : 1 objet(s) « string » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Noeud » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Arbre[] » jamais libéré(s)
-    ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Arbre » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « int[string] » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
@@ -1841,6 +1841,18 @@ gallop types tailles.gp
     = 0
 
 gallop run --debug tombe.gp
+    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    = 139
+
+gallop run tombent.gp 1
+    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    = 139
+
+gallop run tombent.gp 2
+    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    = 139
+
+gallop run tombent.gp 3
     ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
     = 139
 

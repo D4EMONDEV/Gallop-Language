@@ -389,6 +389,78 @@ class Writer {
         r.finish();
     }
 
+    // Une petite fonction qui s'appelle plusieurs fois, sans boucle ni emplacement : celles que changent m_recursion.gp et m_optimize.gp.
+    method runShort() {
+        let given = r.params.filter(p => !r.reals[p]);
+        let count = given[0];
+        let n = r.applyNumber(Step.And, count, pick([7, 7, 15]));       // chaque appel en donne un plus petit
+        let more = r.label();
+        r.branchNumber(Test.GreaterEqual, n, 2, more);
+        if (random(1..3) == 1) { r.copy(pick(given), r.number(someNumber())); }
+        r.leave(if (random(1..2) == 1) r.number(someNumber()) else pick(given));
+        r.place(more);
+        for (let p in r.params) { if (p != count) { (if (r.reals[p]) reals else wholes).push(p); } }
+        wholes.push(n);
+        reals.push(r.real(0.5, 8));
+        for (let _ in 1..random(1..3)) { wholes.push(r.copyOf(whole())); }
+        let again = () => {
+            let args: int[] = [];
+            for (let p in r.params) {
+                args.push(if (p == count) (match (random(1..5)) { 1 => r.applyNumber(Step.ShiftZero, n, 1); 2, 3 => r.applyNumber(Step.Subtract, n, 2); else => r.applyNumber(Step.Subtract, n, 1); })
+                    else if (r.reals[p]) real() else whole());
+            }
+            let to = r.register();
+            r.call(to, r.id, args);
+            return to;
+        };
+        let between = () => {
+            match (random(1..(if (isReader) 4 else 6))) {
+                1 => { r.applyTo(pick(wholes.filter(v => v != n)), pick(WHOLES.copy()), whole(), pick(wholes)); }
+                2 => { wholes.push(r.apply(Step.Add, pick(wholes), whole())); }
+                3 => { wholes.push(r.address(Spot { base: pick(wholes), index: pick(wholes), scale: pick([2, 8]) })); }
+                5 => { r.store(Spot { base: blockBase(random(1..2)), offset: random(0..7) * 8 }, pick(wholes)); }
+                6 => { r.addNumber(Spot { base: blockBase(random(1..2)), offset: random(0..7) * 8 }, random(-3..3), 8); }
+                else => {}
+            }
+        };
+        let calls = random(1..3);
+        for (let k in 1..calls) {
+            if (random(1..3) == 1) { between(); }
+            let result = again();
+            let sum = pick(wholes.filter(v => v != n));
+            match (random(1..(if (k == calls) 8 else 6))) {
+                1, 2 => { r.applyTo(sum, Step.Add, sum, result); }
+                3 => { between(); r.applyTo(sum, Step.Add, sum, result); }
+                4 => {
+                    let skip = r.label();
+                    branch(skip);
+                    let known = wholes.length;
+                    if (random(1..2) == 1) { between(); }
+                    r.applyTo(sum, Step.Add, sum, result);
+                    while (wholes.length > known) { wholes.pop(); }       // calculé d'un seul côté
+                    r.place(skip);
+                }
+                5 => {
+                    let skip = r.label();
+                    branch(skip);
+                    r.leave(if (random(1..2) == 1) result else r.apply(Step.Add, result, pick(wholes)));
+                    r.place(skip);
+                    wholes.push(result);
+                }
+                6 => { wholes.push(result); }
+                else => {
+                    var all = result;
+                    for (let _ in 1..random(0..3)) { all = r.apply(Step.Add, if (random(1..2) == 1) all else pick(wholes), if (random(1..4) == 1) r.number(someNumber()) else all); }
+                    r.leave(all);
+                    r.finish();
+                    return;
+                }
+            }
+        }
+        r.leave(r.apply(Step.Add, pick(wholes), wholes.last()));
+        r.finish();
+    }
+
     method branch(label: int) {
         if (random(1..3) == 1) { r.branchReal(pick(REAL_TESTS.copy()), real(), real(), label, 8, random(1..2) == 1); return; }
         r.branch(pick(TESTS.copy()), whole(), pick(wholes), label);
@@ -489,6 +561,7 @@ class Writer {
         if (isLent(r.id)) { lent = 0; }
         let isAgain = r.id % 3 == 1 && !returnsReal(r.id) && r.params.any(p => !r.reals[p]);
         let isTwice = random(1..3) == 1;
+        if (isAgain && random(1..3) != 1) { runShort(); return; }
         let count = if (isAgain) r.params.find(p => !r.reals[p])! else NONE;
         if (isAgain) { startAgain(count, isTwice); }
         else if (random(1..3) == 1) { startWithLoop(); }

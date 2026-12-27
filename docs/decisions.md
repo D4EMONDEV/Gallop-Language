@@ -2989,8 +2989,8 @@ qui [passait par le C](#gallop-et-le-c).
 
 | Secondes | Gallop | Par GCC | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| appels de méthodes (`fib(40)`) | 0,25 | 0,16 | 0,15 | 0,26 | 0,42 | 0,45 | 1,08 | 5,19 | 10,37 |
-| arbres d'objets | 0,21 | 0,17 | 0,29 | 0,47 | 0,13 | 0,34 | 0,25 | 2,53 | 2,18 |
+| appels de méthodes (`fib(40)`) | 0,15 | 0,16 | 0,15 | 0,26 | 0,42 | 0,45 | 1,08 | 5,19 | 10,37 |
+| arbres d'objets | 0,15 | 0,17 | 0,29 | 0,47 | 0,13 | 0,34 | 0,25 | 2,53 | 2,18 |
 | dictionnaire, 5 millions d'accès | 0,33 | 0,36 | 0,20 | 0,31 | 0,66 | 0,42 | 0,82 | 0,59 | 1,89 |
 | lire et découper un fichier | 0,23 | 0,18 | – | 0,10 | 0,55 | 0,37 | 0,68 | – | 0,69 |
 | `map`, `filter`, `sum` | 0,09 | 0,08 | – | 0,05 | 0,11 | 0,16 | 0,70 | 1,77 | 2,11 |
@@ -2999,16 +2999,17 @@ qui [passait par le C](#gallop-et-le-c).
 | planètes, calcul en réels | 0,14 | 0,12 | 0,10 | 0,07 | 0,15 | 0,14 | 0,22 | 4,80 | 8,60 |
 | composer et découper un texte | 0,33 | 0,33 | – | 0,24 | 0,57 | 0,47 | 0,77 | – | 1,06 |
 | trier 3 millions d'entiers et 500 000 objets | 0,11 | 0,09 | 0,49 | 0,18 | 0,37 | 0,51 | 1,92 | 1,57 | 2,06 |
-| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,88 | 0,97 | 1,02 | 1,36 | 1,55 | 2,57 | 11,8 | 19,2 |
+| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,99 | 1,09 | 1,15 | 1,53 | 1,75 | 2,90 | 13,3 | 21,6 |
 | mémoire, en Mo, en moyenne sur ces sept | 9 | 8 | 9 | 11 | 75 | 44 | 94 | 57 | 32 |
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Pour les planètes, Python et PHP n'ont fait
 qu'un dixième du calcul, et leur temps est multiplié par dix. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
-`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte 13 %
-de temps en moyenne sur ces dix programmes, et jusqu'à deux fois le temps quand presque tout est dans une très petite méthode qui s'appelle plusieurs fois elle-même,
-comme `fib` ou les tours de Hanoï. C et Rust restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et C sur les dictionnaires ; Java l'est sur les
+`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte 4 %
+de temps en moyenne sur ces dix programmes. C et Rust restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et C sur les dictionnaires ; Java l'est sur les
 arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire : 86 Mo au
-lieu de 59 pour le tri. Ces programmes ne sont pas gardés dans le projet.
+lieu de 59 pour le tri. Les deux premières lignes de Gallop ont été refaites après le travail sur les [appels récursifs](#les-appels-récursifs), un jour où tout allait
+moins vite, car l'ordinateur était sur batterie : leurs 0,15 s viennent du rapport avec l'ancienne version, mesurée en même temps (1,7 et 1,4 fois plus vite). Ces programmes
+ne sont pas gardés dans le projet.
 
 Ce qui y contribue, sans rien changer au langage :
 
@@ -3028,8 +3029,33 @@ Ce qui y contribue, sans rien changer au langage :
   pour elle vit dans des registres. Toutes les vérifications restent : un indice hors limites arrête le programme au même moment, après les mêmes affichages.
 - **Une méthode qui finit par s'appeler elle-même**, comme `return 1 + longueur(n.suite);`, recommence à son début au lieu de s'appeler. De temps en temps, l'appel se
   fait vraiment : une récursion sans fin remplit donc toujours la pile, et s'arrête avec son message. Une petite méthode qui s'appelle plusieurs fois, comme `fib`,
-  est recopiée en elle-même.
+  fait en plus une partie de ces appels [sur place](#les-appels-récursifs).
 - Le compilateur retrouve les noms par des dictionnaires : le temps suit la taille du programme. Vérifier 16 000 méthodes prend un quart de seconde.
+
+### Les appels récursifs
+
+Une méthode qui s'appelle elle-même passe presque tout son temps à s'appeler. Le compilateur en évite le plus possible, sans rien changer à ce qu'elle fait. En millisecondes, sur
+le même ordinateur, sur batterie :
+
+| | Gallop, avant | Gallop | C | Rust | Java | JavaScript |
+|---|---:|---:|---:|---:|---:|---:|
+| `fib(38)` | 125 | 70 | 81 | 115 | 187 | 469 |
+| Ackermann, `ack(3, 10)` | 217 | 55 | 43 | 175 | 180 | 400 |
+| additionner dix fois un arbre d'un million d'objets | 107 | 34 | 27 | 77 | 41 | 133 |
+| Hanoï, 25 disques | 66 | 68 | 19 | 82 | 57 | 269 |
+
+- **Le dernier appel devient une boucle**, même s'il y en a d'autres avant lui : dans `return fib(n - 1) + fib(n - 2);`, seul le premier reste un appel. Il est fait sur place,
+  plusieurs fois : chaque copie est une boucle dans l'autre. Entre nombres à virgule, l'ordre des additions change le résultat : ces additions-là ne bougent pas.
+- **Ce n'est pas toujours mieux.** Chaque boucle garde pour elle ce qui sert encore après l'appel. S'il y a plus de deux valeurs, comme les piquets de Hanoï, ou si la méthode parcourt des
+  objets en mémoire, elle est seulement recopiée en elle-même, comme avant. Cette règle vient de mesures sur 34 récursions ; aucune n'est devenue nettement plus lente. À Hanoï, C fait mieux parce que
+  GCC remarque que les piquets ne servent à rien dans ce calcul, et les retire.
+- **Un objet prend sa place avant ceux qu'il contient.** Pour `Noeud { gauche: arbre(n - 1), droite: arbre(n - 1) }`, les objets se suivent alors en mémoire dans l'ordre où on les parcourt. Les
+  valeurs sont calculées dans le même ordre qu'avant, et personne ne voit l'objet avant qu'il soit rempli ; si une erreur survient, sa place est rendue. En échange, une longue chaîne construite
+  ainsi, un appel par maillon, remplit la pile vers 370 000 maillons au lieu de 650 000.
+- **Un morceau de code se place là où il mène**, et un calcul qui vient de donner 0 ou un nombre négatif n'est pas comparé à 0 une seconde fois. Cela sert à toutes les méthodes.
+
+`tests/ok/recursions.gp` compare ces réponses à celles de l'ancienne version ; `m_random.gp` invente de petites fonctions qui s'appellent une à trois fois, avec des additions, des tests et des
+écritures entre leurs appels.
 
 ## De vrais programmes
 
@@ -3471,6 +3497,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 |---|---|---|
 | instructions simples | [m_program.gp](../compiler/m_program.gp), `m_writer.gp`, `m_statements.gp`, `m_types.gp`, `m_builtins.gp` | partent de l'arbre vérifié ; [ownership.gp](../compiler/ownership.gp) dit qui garde chaque objet en vie, et [risks.gp](../compiler/risks.gp), quels appels peuvent lancer une erreur |
 | les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
+| les récursions | [m_recursion.gp](../compiler/m_recursion.gp) | change le dernier appel d'une fonction à elle-même en boucle, et choisit combien de fois faire les autres sur place |
 | ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
