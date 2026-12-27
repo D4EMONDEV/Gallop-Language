@@ -316,7 +316,7 @@ class Writer {
     method(Got) optionalOf(to: Type, from: Type, got: Got) {
         if (to == from || !isOptional(to)) { return got; }
         let at = slot(sizeOf(to));
-        storeTo(at, got, from);
+        storeTo(at, got, underlying(to));
         r.storeNumber(at.plus(sizes().presence(to)), 1, 1);
         return Got { at: at };
     }

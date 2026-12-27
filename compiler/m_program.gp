@@ -7,6 +7,7 @@ import bridge;
 import carried;
 import declarations;
 import display;
+import bytes;
 import m_copies;
 import m_debug;
 import m_elf;
@@ -122,6 +123,7 @@ class Generator {
         });
         classes = typed.types.map(t => t.symbol).filter(s => s.isClass());
         for (let c in classes) { markReplaced(c); }
+        if (!isDebug) { BytePacker { typed: typed, types: program.types }.run(); }      // gdb ne connaît que les tableaux ordinaires
         let risks = RiskFinder { typed: typed, hasTasks: program.hasTasks() };
         if (program.hasThrow) { risks.run(); }
         hasThrow = program.hasThrow;
@@ -855,7 +857,7 @@ class Generator {
                     let at = made(t => t.writeDropList(type));
                     if (hasTasks) {
                         put(blocks[at], TYPE_ITEM, layouts.size(element), 8);
-                        put(blocks[at], TYPE_DEEP, if (needsCopy(element)) 1 else 0, 8);
+                        put(blocks[at], TYPE_DEEP, if (!needsCopy(element)) 0 else if (isOneObject(element)) 2 else 1, 8);
                     }
                     return describeCopy(at, LIST_SIZE, "${type.id}", c => c.writeList(type));
                 }

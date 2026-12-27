@@ -12,7 +12,17 @@ private method lock(which: int) { lockAt(common() + which); }
 private method unlock(which: int) { unlockAt(common() + which); }
 
 private method lockAt(at: int) {
-    if (exchange(at, 1) == 0) { return; }
+    var old = exchange(at, 1);
+    if (old == 0) { return; }
+    // Il est presque toujours rendu aussitôt : inutile de s'endormir tout de suite. Mais écrire 1 à la place de 2 fait oublier ceux qui dorment :
+    // il faut alors le prendre en écrivant 2, pour que le rendre en réveille un.
+    var mark = old;
+    for (let i in 0..<Shared.watch) {
+        if (peekFresh(at) != 0) { linger(); continue; }
+        old = exchange(at, mark);
+        if (old == 0) { return; }
+        mark = max(mark, old);
+    }
     while (exchange(at, 2) != 0) { waitWhile(at, 2); }
 }
 
@@ -69,6 +79,8 @@ private let OWN_TASK = 24;                  // la première à faire
 private let OWN_NEXT = 32;                  // parmi les places libres
 
 private let KEPT_PLACES = 64;
+private let WATCH = 200;                    // à peu près deux millionièmes de seconde avec linger ; inutile avec un seul processeur
+private let LINGER = 32;
 
 private method(int) wholePages(size: int) { return size + 4095 & -4096; }
 
@@ -418,33 +430,40 @@ private method finishTasks() {
 // --- Canaux ---
 
 // Comme une tâche, un canal et un partage commencent par le nombre de ceux qui les désignent.
-private let IS_CLOSED = 8;
-private let MOST = 16;                      // messages en attente au plus ; 0 : sans limite
-private let MESSAGES = 24;                  // en rond : le premier à sortir est à la place FIRST
-private let FIRST = 32;
-private let COUNT = 40;
-private let ROOM = 48;
-private let RECEIVERS = 56;
-private let SENDERS = 72;
-private let CHANNEL_SIZE = 88;
+// Un canal a deux verrous à lui, pour que celui qui envoie et celui qui reçoit ne s'attendent pas l'un l'autre. Celui des tâches ne sert que si
+// quelqu'un dort. Qui en prend plusieurs prend d'abord celui des tâches, puis SEND_GATE, puis RECEIVE_GATE.
+private let MOST = 8;                       // messages en attente au plus ; 0 : sans limite
+private let LIST_TYPE = 16;                 // le type d'un tableau de tels messages
+private let MESSAGES = 24;                  // en rond, rangés comme dans un tableau ; change en tenant les deux verrous, comme les deux suivants
+private let ROOM = 32;
+private let IS_CLOSED = 40;
+private let HAS_RECEIVERS = 48;             // quelqu'un dort dans cette file ; change en tenant le verrou des tâches, comme les files
+private let HAS_SENDERS = 56;
+private let RECEIVERS = 64;
+private let SENDERS = 80;
+// Loin l'un de l'autre et du reste : deux processeurs se gênent dès qu'ils écrivent à moins de 64 octets.
+private let SEND_GATE = 160;
+private let SENT = 168;                     // le nombre de messages envoyés depuis le début : le prochain ira à la place SENT, en rond
+private let KNOWN_TAKEN = 176;              // TAKEN, la dernière fois que celui qui envoie l'a regardé
+private let RECEIVE_GATE = 248;
+private let TAKEN = 256;                    // le nombre de messages reçus
+private let KNOWN_SENT = 264;
+private let CHANNEL_SIZE = 336;
 
-private method(int) channelNew(most: int) {
+private method(int) channelNew(most: int, example: int) {
     let c = newBlock(CHANNEL_SIZE);
     poke(c, 1);
     poke(c + MOST, most);
+    poke(c + LIST_TYPE, peek(example + 8));
+    release(example);
     return c;
 }
 
-// La place du message de rang i.
-private method(int) placeOfMessage(c: int, i: int) { return peek(c + MESSAGES) + (peek(c + FIRST) + i & peek(c + ROOM) - 1) * 8; }
+private method(int) sizeOfMessage(c: int) { return peek(peek(c + LIST_TYPE) + 104); }
+private method(int) placeOfMessage(c: int, n: int, size: int) { return peek(c + MESSAGES) + (n & peek(c + ROOM) - 1) * size; }
 
-private method(int) takeMessage(c: int) {
-    if (peek(c + COUNT) == 0) { return 0; }
-    let message = peek(placeOfMessage(c, 0));
-    poke(c + FIRST, peek(c + FIRST) + 1 & peek(c + ROOM) - 1);
-    poke(c + COUNT, peek(c + COUNT) - 1);
-    return message;
-}
+// Un tableau où ranger un message dont personne ne veut plus : le relâcher relâche aussi le message.
+private method(int) basket(c: int) { return newList(peek(c + LIST_TYPE), 1, sizeOfMessage(c)); }
 
 private method channelFree(c: int) {
     lock(TASKS);
@@ -452,70 +471,174 @@ private method channelFree(c: int) {
     poke(c, left);
     unlock(TASKS);
     if (left > 0) { return; }
-    while (peek(c + COUNT) > 0) { release(takeMessage(c)); }
-    if (peek(c + ROOM) > 0) { give(peek(c + MESSAGES), peek(c + ROOM) * 8); }
+    let size = sizeOfMessage(c);
+    if (peek(peek(c + LIST_TYPE) + 112) != 0) {
+        for (let n in peek(c + TAKEN)..<peek(c + SENT)) {
+            let lost = basket(c);
+            copyWords(peek(lost + 32), placeOfMessage(c, n, size), size);
+            release(lost);
+        }
+    }
+    if (peek(c + ROOM) > 0) { give(peek(c + MESSAGES), peek(c + ROOM) * size); }
     give(c, CHANNEL_SIZE);
 }
 
-// Envoie une copie de ce message, un tableau d'un élément. Faux si le canal est fermé.
-private method(bool) trySend(c: int, message: int) {
-    let copy = twin(message);
-    release(message);
-    lock(TASKS);
-    let isFull = () => peek(c + IS_CLOSED) == 0 && peek(c + MOST) > 0 && peek(c + COUNT) >= peek(c + MOST);
-    while (isFull() && !isStopped()) { rest(c + SENDERS, -1.0, SEND, false); }
-    let isLeft = isFull();                  // on arrête cette tâche
-    let isGood = peek(c + IS_CLOSED) == 0 && !isLeft;
-    if (isGood) {
-        if (peek(c + COUNT) == peek(c + ROOM)) { widenChannel(c); }
-        poke(placeOfMessage(c, peek(c + COUNT)), copy);
-        poke(c + COUNT, peek(c + COUNT) + 1);
-        if (peek(c + RECEIVERS) != 0) { wake(peek(c + RECEIVERS), true); }
+// En tenant SEND_GATE. L'autre côté n'est regardé que si ce que l'on en sait ne suffit pas.
+private method(bool) isFull(c: int, most: int) {
+    if (peek(c + SENT) - peek(c + KNOWN_TAKEN) < most) { return false; }
+    poke(c + KNOWN_TAKEN, peek(c + TAKEN));
+    return peek(c + SENT) - peek(c + KNOWN_TAKEN) >= most;
+}
+private method(bool) mustWait(c: int) { return peek(c + MOST) > 0 && isFull(c, peek(c + MOST)) && peek(c + IS_CLOSED) == 0; }
+
+// En tenant RECEIVE_GATE.
+private method(bool) hasMessage(c: int) {
+    if (peek(c + KNOWN_SENT) != peek(c + TAKEN)) { return true; }
+    poke(c + KNOWN_SENT, peek(c + SENT));
+    return peek(c + KNOWN_SENT) != peek(c + TAKEN);
+}
+
+// Envoie une copie du message rangé à cette adresse, où l'on peut écrire. Faux si le canal est fermé, ou si l'on arrête cette tâche.
+private method(bool) sendMessage(c: int, at: int) {
+    let type = peek(c + LIST_TYPE);
+    let size = peek(type + 104);
+    let kind = peek(type + 112);
+    if (kind == ONE_OBJECT) { poke(at, twin(peek(at))); }
+    else if (kind != 0) {
+        let copy = twinOfPart(type, at, 1);
+        copyWords(at, peek(copy + 32), size);
+        poke(copy + 16, 0);                 // son contenu est maintenant ici
+        release(copy);
     }
-    unlock(TASKS);
-    if (!isGood) { release(copy); }
-    if (isLeft) { tryStop(); }
+    lockAt(c + SEND_GATE);
+    if (mustWait(c)) { waitForRoom(c); }
+    let isGood = peek(c + IS_CLOSED) == 0 && !mustWait(c);
+    if (isGood) {
+        if (isFull(c, peek(c + ROOM))) { widenChannel(c, size); }
+        copyWords(placeOfMessage(c, peek(c + SENT), size), at, size);
+        poke(c + SENT, peek(c + SENT) + 1);
+    }
+    unlockAt(c + SEND_GATE);
+    // Regarder après avoir rendu le verrou, et non avant : qui s'endort le dit d'abord, puis regarde une dernière fois s'il y a un message.
+    if (isGood && peek(c + HAS_RECEIVERS) != 0) { wakeFirst(c + RECEIVERS, c + HAS_RECEIVERS); }
+    if (!isGood && kind != 0) {
+        let lost = basket(c);
+        copyWords(peek(lost + 32), at, size);
+        release(lost);
+    }
     return isGood;
 }
 
-private method widenChannel(c: int) {
-    let count = peek(c + COUNT);
-    let wanted = max(2 * count, 16);
-    let messages = take(wanted * 8);
-    for (let i in 0..<count) { poke(messages + i * 8, peek(placeOfMessage(c, i))); }
-    if (count > 0) { give(peek(c + MESSAGES), count * 8); }
+private method widenChannel(c: int, size: int) {
+    lockAt(c + RECEIVE_GATE);
+    let room = peek(c + ROOM);
+    let first = peek(c + TAKEN);
+    let count = peek(c + SENT) - first;
+    let wanted = max(2 * room, 16);
+    let messages = take(timesSize(wanted, size));
+    for (let i in 0..<count) { copyWords(messages + i * size, placeOfMessage(c, first + i, size), size); }
+    if (room > 0) { give(peek(c + MESSAGES), room * size); }
     poke(c + MESSAGES, messages);
-    poke(c + FIRST, 0);
     poke(c + ROOM, wanted);
+    poke(c + TAKEN, 0);                     // on compte à nouveau depuis le début
+    poke(c + KNOWN_TAKEN, 0);
+    poke(c + SENT, count);
+    poke(c + KNOWN_SENT, count);
+    unlockAt(c + RECEIVE_GATE);
 }
 
-// Le prochain message, ou 0 si le canal est fermé et vide, ou si le délai est passé.
-private method(int) tryReceive(c: int, limit: double) {
-    if (tryStop()) { return 0; }
-    let wanted = if (limit != limit) 0.0 else limit;
-    let isEmpty = () => peek(c + COUNT) == 0 && peek(c + IS_CLOSED) == 0;
+// Range à cette adresse le prochain message. Faux si le canal est fermé et vide, si le délai est passé ou si l'on arrête cette tâche.
+private method(bool) receiveMessage(c: int, to: int, limit: double) {
+    if (isStopped()) { return false; }
+    lockAt(c + RECEIVE_GATE);
+    if (!hasMessage(c) && peek(c + IS_CLOSED) == 0 && limit != 0.0) { waitForMessage(c, if (limit != limit) 0.0 else limit); }
+    let isGood = takeMessage(c, to);
+    unlockAt(c + RECEIVE_GATE);
+    if (isGood && peek(c + HAS_SENDERS) != 0) { wakeFirst(c + SENDERS, c + HAS_SENDERS); }
+    return isGood;
+}
+private method(bool) takeMessage(c: int, to: int) {
+    if (!hasMessage(c)) { return false; }
+    let size = sizeOfMessage(c);
+    copyWords(to, placeOfMessage(c, peek(c + TAKEN), size), size);
+    poke(c + TAKEN, peek(c + TAKEN) + 1);
+    return true;
+}
+
+// De même pour un T?, rangé sur `room` octets qui valent 0 : s'il reste de la place après un T, elle dit qu'il y en a un.
+private method receiveValue(c: int, to: int, room: int, limit: double) {
+    let size = sizeOfMessage(c);
+    if (receiveMessage(c, to, limit) && size < room) { poke1(to + size, 1); }
+}
+
+// Le prochain message devient le seul élément de ce tableau vide.
+private method(bool) receiveNext(c: int, list: int) {
+    if (peek(list + 24) == 0) { widenList(list, 1, sizeOfMessage(c)); }
+    if (!receiveMessage(c, peek(list + 32), -1.0)) { return false; }
+    poke(list + 16, 1);
+    return true;
+}
+
+// Attend qu'il y ait de la place. Commence et finit en tenant SEND_GATE.
+private method waitForRoom(c: int) {
+    unlockAt(c + SEND_GATE);
     lock(TASKS);
-    if (isEmpty() && wanted != 0.0) {       // ce qui est déjà affiché doit se voir pendant l'attente
-        unlock(TASKS);
-        flushOutput();
-        lock(TASKS);
+    lockAt(c + SEND_GATE);
+    while (true) {
+        poke(c + HAS_SENDERS, 1);
+        addTogether(c + HAS_SENDERS, 0);    // les autres processeurs le voient, avant que l'on regarde
+        if (!mustWait(c) || isStopped()) { break; }
+        unlockAt(c + SEND_GATE);
+        rest(c + SENDERS, -1.0, SEND, false);
+        lockAt(c + SEND_GATE);
     }
-    let end = if (wanted > 0.0) seconds() + wanted else 0.0;
-    var left = wanted;
-    while (isEmpty() && !isStopped() && (wanted < 0.0 || left > 0.0)) {
-        rest(c + RECEIVERS, left, RECEIVE, false);
-        if (wanted >= 0.0) { left = end - seconds(); }
-    }
-    let message = takeMessage(c);
-    if (message != 0 && peek(c + SENDERS) != 0) { wake(peek(c + SENDERS), true); }
     unlock(TASKS);
-    if (message == 0) { tryStop(); }
-    return message;
+}
+
+// Attend un message. Commence et finit en tenant RECEIVE_GATE.
+private method waitForMessage(c: int, limit: double) {
+    unlockAt(c + RECEIVE_GATE);
+    flushOutput();                          // ce qui est déjà affiché doit se voir pendant l'attente
+    let end = if (limit > 0.0) seconds() + limit else 0.0;
+    var left = limit;
+    // Il arrive souvent aussitôt : s'endormir puis se réveiller prendrait plus de temps.
+    var turns = if (Shared.awake > 1) Shared.watch else 0;
+    while (turns > 0 && peekFresh(c + SENT) == peekFresh(c + TAKEN) && peekFresh(c + IS_CLOSED) == 0) {
+        linger();
+        turns--;
+    }
+    lock(TASKS);
+    lockAt(c + RECEIVE_GATE);
+    while (true) {
+        poke(c + HAS_RECEIVERS, 1);
+        addTogether(c + HAS_RECEIVERS, 0);
+        if (hasMessage(c) || peek(c + IS_CLOSED) != 0 || isStopped() || limit >= 0.0 && left <= 0.0) { break; }
+        unlockAt(c + RECEIVE_GATE);
+        rest(c + RECEIVERS, left, RECEIVE, false);
+        if (limit >= 0.0) { left = end - seconds(); }
+        lockAt(c + RECEIVE_GATE);
+    }
+    unlock(TASKS);
+}
+
+// Regarder sans cesse ce qu'un autre processeur écrit le ralentit : un instant sans rien demander à personne.
+private method linger() { for (let i in 0..<LINGER) { if (peekFresh(room()) == i - LINGER) { return; } } }
+
+// Il y a un message de plus, ou une place de plus : un seul de ceux qui dorment peut s'en servir.
+private method wakeFirst(queue: int, sign: int) {
+    lock(TASKS);
+    if (peek(queue) != 0) { wake(peek(queue), true); }
+    if (peek(queue) == 0) { poke(sign, 0); }
+    unlock(TASKS);
 }
 
 private method channelClose(c: int) {
     lock(TASKS);
+    lockAt(c + SEND_GATE);
+    lockAt(c + RECEIVE_GATE);
     poke(c + IS_CLOSED, 1);
+    unlockAt(c + RECEIVE_GATE);
+    unlockAt(c + SEND_GATE);
     wakeAll(c + RECEIVERS);
     wakeAll(c + SENDERS);
     unlock(TASKS);
@@ -525,11 +648,13 @@ private method channelClose(c: int) {
 private method channelDrop(c: int) {
     channelClose(c);
     while (true) {
-        lock(TASKS);
-        let message = takeMessage(c);
-        unlock(TASKS);
-        if (message == 0) { return; }
-        release(message);
+        let lost = basket(c);
+        lockAt(c + RECEIVE_GATE);
+        let isGood = takeMessage(c, peek(lost + 32));
+        unlockAt(c + RECEIVE_GATE);
+        if (!isGood) { poke(lost + 16, 0); }
+        release(lost);
+        if (!isGood) { return; }
     }
 }
 
@@ -598,14 +723,14 @@ private method(int) shareNext(s: int) {
 
 // Une copie de ces éléments, comme s'ils formaient un tableau.
 private method(int) twinOfPart(type: int, from: int, count: int) {
-    let part = newBlock(40);
-    poke(part, 1 | (ONE_WEAK + kindOf(40)) << 32);
+    let part = newBlock(48);
+    poke(part, 1 | (ONE_WEAK + kindOf(48)) << 32);
     poke(part + 8, type);
     poke(part + 16, count);
     poke(part + 24, count);
     poke(part + 32, from);
     let copy = twin(part);
-    give(part, 40);
+    give(part, 48);
     return copy;
 }
 private method(int) shareFirst() { return Engine.firstItem; }

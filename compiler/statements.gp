@@ -1024,21 +1024,16 @@ class Statements {
     }
 
     // for (let m in canal) { ... } devient :
-    //     { let canal = ...; for (var lot = canal.next(); lot.length > 0; lot = canal.next()) { let m = lot[0]; ... } }
+    //     { let canal = ...; let lot = []; while (canal.next(lot)) { let m = lot[0]; ... } }
     method(TypedStmt) checkForMessages(span: Span, name: Name, second: Name?, values: Value, body: Block) {
         let at = values.span;
         let element = values.type.symbol!.args[0];
         if (second != null) { error(second.span, "les messages d'un canal n'ont pas d'indice ; comptez-les avec une variable"); }
         let channel = Variable { name: "canal", span: at, type: values.type, owner: flow.lambda };
-        let batch = Variable { name: "lot", span: at, type: types.list(element), isVar: true, owner: flow.lambda };
+        let batch = Variable { name: "lot", span: at, type: types.list(element), owner: flow.lambda };
         let read = (x: Variable) => newValue(at, x.type, ValueKind.Local(x));
-        let next = () => Calls { checker: checker }.resolve(at, Name { text: "next", span: at }, read(channel),
-            values.type.symbol!.methods, [], null);
-        let number = (n: int) => newValue(at, types.intType, ValueKind.Integer(n));
-        let first = done(at, TypedStmtKind.Let(batch, next()));
-        let step = done(at, TypedStmtKind.Assign(read(batch), null, next()));
-        let length = newValue(at, types.intType, ValueKind.Length(read(batch)));
-        let test = newValue(at, types.boolType, ValueKind.Binary(Op.Greater, length, number(0)));
+        let test = Calls { checker: checker }.resolve(at, Name { text: "next", span: at }, read(channel),
+            values.type.symbol!.methods, [read(batch)], null);
 
         flow.forgetAssigned(body);
         let entry = flow.save();
@@ -1047,11 +1042,12 @@ class Statements {
         let message = flow.add(name, element, start);
         let block = checkEach(body, start, entry, firstRead);
         let whole = TypedBlock { close: block.close, ends: block.ends };
-        whole.statements.push(done(name.span, TypedStmtKind.Let(message, newValue(at, element, ValueKind.Index(read(batch), number(0))))));
+        whole.statements.push(done(name.span, TypedStmtKind.Let(message, newValue(at, element, ValueKind.Index(read(batch), newValue(at, types.intType, ValueKind.Integer(0)))))));
         whole.statements.pushAll(block.statements);
         let around = TypedBlock { close: block.close };
         around.statements.push(done(at, TypedStmtKind.Let(channel, values)));
-        around.statements.push(done(span, TypedStmtKind.For(first, test, step, whole)));
+        around.statements.push(done(at, TypedStmtKind.Let(batch, newValue(at, batch.type, ValueKind.List([])))));
+        around.statements.push(done(span, TypedStmtKind.For(null, test, null, whole)));
         return done(span, TypedStmtKind.Nested(around));
     }
 

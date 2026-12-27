@@ -14,6 +14,10 @@ import ownership;
 import type;
 import typed;
 
+// Ce qui peut changer un fichier qu'une boucle est en train de lire : voir runtime/engine/readers.gp.
+private let CHANGING = ["writeFile", "appendFile", "writeBytes", "appendBytes", "moveFile", "copyFile", "replaceFile", "deleteFile", "deleteFolder",
+    "deleteWholeFolder", "copyFolder", "moveFolder", "moveToTrash", "runProgram", "open"];
+
 class Builtins {
     let w: Writer;
 
@@ -124,6 +128,25 @@ class Builtins {
             "inside" => return call(v.type, "insidePath", [carried(args), w.where(v.span)]);
             "gp_give" => return w.writeOwned(args[0]);      // son nouveau propriétaire est le moteur
             "gp_take" => return w.own(v.type, w.write(args[0], false));
+            "gp_send" => {      // une copie du message, que le moteur peut changer
+                let c = w.write(args[0], isSimple(args[1])).r;
+                let at = w.slot(w.sizeOf(args[1].type));
+                w.storeTo(at, w.write(args[1], true), args[1].type);
+                return call(v.type, "sendMessage", [c, w.r.address(at)]);
+            }
+            "gp_receive" => {
+                let size = w.sizeOf(v.type);
+                let at = w.slot(size);
+                let c = w.write(args[0], true).r;
+                let limit = w.write(args[1], true).r;
+                w.clear(at, size);
+                w.run("receiveValue", [c, w.r.address(at), w.r.number(size), limit]);
+                return w.own(v.type, w.loadFrom(at, v.type));
+            }
+            "gp_next" => {
+                let c = w.write(args[0], true).r;
+                return call(v.type, "receiveNext", [c, w.write(args[1], true).r]);
+            }
             "gp_read_json" => return JsonCode { w: w }.readAll(v, args[0]);
             "gp_write_json" => return JsonCode { w: w }.writeAll(v, args);
             "gp_json_message" => return call(v.type, "jsonMessage", []);
@@ -144,15 +167,21 @@ class Builtins {
                 given.push(w.typeBlock(underlying(v.type)));
                 given.push(w.where(v.span));
             }
-            "writeBytes", "appendBytes" => { given.push(flag(name == "appendBytes")); given.push(w.where(v.span)); }
+            "writeBytes", "appendBytes" => {
+                given.push(flag(name == "appendBytes"));
+                if (!isPacked(args[1].type)) { given.push(w.where(v.span)); }
+            }
             "writeFile", "appendFile" => given.push(flag(name == "appendFile"));
             "readLines", "listFolder", "listAllFiles" => given.push(w.typeBlock(underlying(v.type)));
             else => {}
         }
+        if (CHANGING.contains(name)) { w.run("loadReaders", []); }
+        let isPacked = isPacked(underlying(v.type)) || args.length > 1 && isPacked(args[1].type);
         let helper = match (name) {
             "exit" => "exitNow"; "seedRandom" => "startRandom"; "sleep" => "waitFor"; "clock" => "seconds";
             "readFile" => if (file != null) "insideText" else "fileText"; "readInput" => "takeInput"; "readLines" => if (file != null) "insideLines" else "fileLines"; "listFolder" => "folderNames";
-            "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => if (file != null) "insideBytes" else "fileBytes"; "writeBytes", "appendBytes" => "saveBytes";
+            "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => if (file != null) (if (isPacked) "insidePacked" else "insideBytes") else if (isPacked) "filePacked" else "fileBytes";
+            "writeBytes", "appendBytes" => if (isPacked) "savePacked" else "saveBytes";
             "folderExists" => "isFolder"; "createFolder" => "makeFolder"; "makeExecutable" => "allowRunning"; "moveFile" => "move";
             "copyFile" => "copy"; "replaceFile" => "replace"; "deleteFile" => "removeFile"; "deleteFolder" => "removeFolder";
             "deleteWholeFolder" => "removeWhole"; "copyFolder" => "copyWhole"; "moveFolder" => "moveWhole"; "listAllFiles" => "allFiles";
@@ -294,7 +323,7 @@ class Builtins {
             "alignLeft", "alignCenter", "alignRight" => return call(v.type, "alignText", [s, a[0], if (a.length > 1) a[1] else r.number(32),
                 r.number(if (name == "alignLeft") 0 else if (name == "alignCenter") 1 else 2)]);
             "toInt" => return if (a.length > 0) call(v.type, "parseIntIn", [s, a[0], where()]) else call(v.type, "parseInt", [s]);
-            "toBytes" => return call(v.type, "bytesOf", [s, w.typeBlock(v.type)]);
+            "toBytes" => return call(v.type, if (isPacked(v.type)) "packedOf" else "bytesOf", [s, w.typeBlock(v.type)]);
             else => return call(v.type, "parseReal", [s]);
         }
     }
@@ -537,15 +566,18 @@ class Builtins {
             "intAt", "littleIntAt", "doubleAt", "littleDoubleAt" => {
                 let list = listOf(receiver, args.all(a => isSimple(a)));
                 let at = value(args[0], isSimple(args[1]));
-                return call(v.type, if (isReal(v.type)) "readReal" else "readInt", [list, at, value(args[1], true), flag(name.startsWith("little")), where()]);
+                let isPacked = isPacked(receiver.type);
+                return call(v.type, if (isReal(v.type)) (if (isPacked) "packedReal" else "readReal") else if (isPacked) "packedInt" else "readInt", [list, at, value(args[1], true), flag(name.startsWith("little")), where()]);
             }
             "pushInt", "pushLittleInt", "pushDouble", "pushLittleDouble" => {
                 let list = value(receiver, args.all(a => isSimple(a)));
                 let n = value(args[0], isSimple(args[1]));
-                w.run(if (name.endsWith("Int")) "addWhole" else "addRealBytes", [list, n, value(args[1], true), flag(name.contains("Little")), where()]);
+                let isPacked = isPacked(receiver.type);
+                w.run(if (name.endsWith("Int")) (if (isPacked) "addPacked" else "addWhole") else if (isPacked) "addPackedReal" else "addRealBytes", [list, n, value(args[1], true), flag(name.contains("Little")), where()]);
                 return nothing();
             }
-            "toText" => return call(v.type, "textOfBytes", [listOf(receiver, true), where()]);
+            "toText" => return if (isPacked(receiver.type)) call(v.type, "packedToText", [listOf(receiver, true)])
+                else call(v.type, "textOfBytes", [listOf(receiver, true), where()]);
             "pop" => {      // la référence du tableau passe à l'appelant
                 let list = value(receiver, true);
                 checkNotEmpty(list, name, v);
@@ -702,10 +734,13 @@ class Builtins {
         writeBound(lambda);
         let isMapped = name == "map" && w.sizeOfRow(from) != null;       // donne un tableau de même taille
         let isList = (name == "map" || name == "filter") && !isMapped;
+        // La longueur du résultat n'est écrite qu'à la fin, si rien n'en a besoin avant : une erreur en chemin doit relâcher ce qu'il contient.
+        let isCounted = isList && !hasRefs(elementOf(v.type));
+        let made = if (isCounted && name == "filter") r.copyOf(r.number(0)) else NONE;
+        var last = NONE;
         var result = Got { };
         if (isList) {
-            let count = if (name == "map") r.load(w.headOf(list, LIST_LENGTH)) else r.number(0);
-            result = call(v.type, "newRoomyList", [w.typeBlock(v.type), count, r.number(w.sizeOf(elementOf(v.type)))]);
+            result = call(v.type, "newRoomyList", [w.typeBlock(v.type), r.load(w.headOf(list, LIST_LENGTH)), r.number(w.sizeOf(elementOf(v.type)))]);
         } else {
             result = w.room(v.type);
             w.set(result, if (name == "all") Got { r: r.number(1) } else w.nothing(v.type), v.type);
@@ -713,6 +748,7 @@ class Builtins {
         }
         let body = lambda.value!;
         eachItem(list, 0, (i, end) => {
+            last = i;
             let slots = w.markSlots();
             let x = take(itemAt(list, i, w.sizeOf(element)), element);
             w.retain(element, x);
@@ -721,17 +757,21 @@ class Builtins {
             if (name == "map") {
                 let mark = w.temps.length;
                 let got = w.writeOwned(body);
-                let made = if (w.temps.length > mark) w.copied(got, body.type) else got;
+                let item = if (w.temps.length > mark) w.copied(got, body.type) else got;
                 w.releaseTemps(mark);
                 w.disown(kept.key);
                 w.release(element, x);
-                if (isMapped) { w.storeTo(w.elementAt(r.address(result.at), i, w.sizeOf(body.type)), made, body.type); }
-                else { append(result.r, body.type, made); }
+                if (isMapped) { w.storeTo(w.elementAt(r.address(result.at), i, w.sizeOf(body.type)), item, body.type); }
+                else if (isCounted) { writeAt(result.r, i, body.type, item); }
+                else { append(result.r, body.type, item); }
             } else {
                 let next = r.label();
                 w.branchOn(body, next, name == "all");
                 if (name == "filter") {     // la référence de x passe au résultat
-                    append(result.r, element, x);
+                    if (isCounted) {
+                        writeAt(result.r, made, element, x);
+                        r.applyTo(made, Step.Add, made, r.number(1));
+                    } else { append(result.r, element, x); }
                     if (hasRefs(element)) {
                         let after = r.label();
                         r.jump(after);
@@ -754,7 +794,25 @@ class Builtins {
             }
             w.freeSlots(slots);
         });
+        if (isCounted) { r.store(w.headOf(result.r, LIST_LENGTH), if (name == "map") last else made); }
+        if (isList && name == "filter") { w.run("trimList", [result.r, r.number(w.sizeOf(element))]); }
         return if (result.key != 0) result else w.own(v.type, result);
+    }
+
+    // Range cette valeur à la place `length` d'un tableau dont la longueur sera écrite plus tard : il en a déjà autant.
+    private method writeAt(list: int, length: int, type: Type, got: Got) {
+        let r = w.r;
+        let size = w.sizeOf(type);
+        let full = r.label();
+        let ready = r.label();
+        r.branch(Test.Equal, length, r.load(w.headOf(list, LIST_ROOM)), full);
+        r.away(full, () => {            // la fonction a agrandi le tableau de départ
+            r.store(w.headOf(list, LIST_LENGTH), length);
+            w.run("growList", [list, r.number(size)]);
+            r.jump(ready);
+        });
+        r.place(ready);
+        w.storeTo(itemAt(list, length, size), got, type);
     }
 
     // Chaque élément reçoit un critère, calculé une seule fois ; le moteur range ensuite les éléments d'après eux.

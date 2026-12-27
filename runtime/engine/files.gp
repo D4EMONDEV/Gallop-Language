@@ -50,6 +50,10 @@ private method(int) markSize(at: int, size: int) {
 }
 
 private method(int) fileText(path: int) {
+    if (isBigFile(path)) {
+        let s = bigText(path);
+        if (s != 0) { return s; }
+    }
     let start = Engine.textTop;
     let from = openFile(path);
     if (from < 0) { return 0; }
@@ -58,7 +62,28 @@ private method(int) fileText(path: int) {
     return s;
 }
 
+// Un gros fichier est lu là où il restera. 0 s'il faut s'y prendre autrement : ce n'est pas un texte valide, par exemple, ou il vient de changer.
+private method(int) bigText(path: int) {
+    let file = openToRead(path);
+    if (file < 0) { return 0; }
+    let size = max(regularSize(file), 0);
+    let s = newText(size);
+    var filled = 0;
+    var got = 1;
+    while (filled < size && got > 0) {
+        got = readPart(file, s + 40 + filled, size - filled);
+        filled += max(got, 0);
+    }
+    let isWhole = filled == size && readPart(file, room() + SCRATCH, 1) == 0;
+    closeFile(file);
+    let chars = if (isWhole && markSize(s + 40, size) == 0) charsIn(s + 40, size) else -1;
+    if (chars < 0) { release(s); return 0; }
+    poke(s + 24, chars);
+    return s;
+}
+
 private method(int) fileLines(path: int, type: int) {
+    if (isBigFile(path)) { return bigLines(path, type); }
     let start = Engine.textTop;
     let at = openFile(path);
     if (at < 0) { return 0; }
@@ -103,22 +128,30 @@ private method checkPart(from: int, count: int, where: string) {
     if (count < 0) { panic("« readBytes » ne peut pas lire un nombre négatif d'octets", where); }
 }
 
-// `count` octets de ce fichier au plus, à partir de la place `from`.
-private method(int) fileBytes(path: int, from: int, count: int, type: int, where: string) {
+// Ouvre ce fichier, et y va jusqu'à la place `from`. Négatif s'il est illisible.
+private method(int) openPart(path: int, from: int, count: int, where: string) {
     checkPart(from, count, where);
     let file = openToRead(path);
-    if (file < 0) { return 0; }
-    let size = sizeOfOpen(file);
-    if (size == -2) { closeFile(file); return 0; }
+    if (file < 0) { return -1; }
+    if (sizeOfOpen(file) == -2) { closeFile(file); return -1; }
     let part = openText(16384);
     var skipped = if (from > 0 && !skipTo(file, from)) from else 0;     // un tube ne sait pas sauter : on lit sans rien garder
     var got = 1;
     while (skipped > 0 && got != 0) {
         got = readPart(file, part, min(skipped, 16384));
-        if (got < 0) { break; }
+        if (got < 0) { closeFile(file); return -1; }
         skipped -= got;
     }
-    let list = newRoomyList(type, min(max(size - from, 0), count), 8);
+    return file;
+}
+
+// `count` octets de ce fichier au plus, à partir de la place `from`.
+private method(int) fileBytes(path: int, from: int, count: int, type: int, where: string) {
+    let file = openPart(path, from, count, where);
+    if (file < 0) { return 0; }
+    let list = newRoomyList(type, min(max(sizeOfOpen(file) - from, 0), count), 8);
+    let part = openText(16384);
+    var got = 1;
     var left = count;
     while (got != 0 && left > 0) {
         got = readPart(file, part, min(left, 16384));

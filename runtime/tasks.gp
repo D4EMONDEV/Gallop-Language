@@ -2,6 +2,7 @@
 // devient taskStart.
 //
 // Le compilateur donne à deux fonctions un sens qu'elles n'ont qu'ici : gp_give(x) passe un objet au moteur, qui en devient propriétaire, et gp_take<T>(objet) le reprend.
+// gp_send(canal, message) y range une copie du message ; gp_receive<T?>(canal, secondes) en sort un, ou null ; gp_next(canal, t) le met dans t.
 
 extern "engine" {
     private class GpObject;
@@ -19,10 +20,8 @@ extern "engine" {
     private method(bool) gp_is_stopped();
     private method(bool) gp_try_stop();
     private method gp_try_sleep(seconds: double);
-    private method(GpChannel) gp_channel_new(most: int);
+    private method(GpChannel) gp_channel_new(most: int, example: GpObject);
     private method gp_channel_free(c: GpChannel);
-    private method(bool) gp_try_send(c: GpChannel, message: GpObject);
-    private method(GpObject?) gp_try_receive(c: GpChannel, seconds: double);
     private method gp_channel_close(c: GpChannel);
     private method gp_channel_drop(c: GpChannel);
     private method(GpShare) gp_share_new(items: GpObject);
@@ -148,13 +147,17 @@ class Channel<T> {
     let channel: GpChannel;
 
     // Un canal qui garde autant de messages qu'il en arrive.
-    constructor() { channel = gp_channel_new(0); }
+    constructor() { let messages: T[] = []; channel = gp_channel_new(0, gp_give(messages)); }
 
     // Un canal qui garde au plus ce nombre de messages : quand il est plein, send attend.
-    constructor(size: int) { channel = gp_channel_new(max(size, 1)); }
+    constructor(size: int) { let messages: T[] = []; channel = gp_channel_new(max(size, 1), gp_give(messages)); }
 
     // Envoie une copie de ce message ; false si le canal est fermé.
-    method(bool) send(message: T) { return gp_try_send(channel, gp_give([message])); }
+    method(bool) send(message: T) {
+        if (gp_send(channel, message)) { return true; }
+        gp_try_stop();
+        return false;
+    }
 
     // Attend le prochain message ; null si le canal est fermé et vide.
     method(T?) receive() { return receiveIn(FOREVER); }
@@ -163,14 +166,17 @@ class Channel<T> {
     method(T?) receive(seconds: double) { return receiveIn(max(seconds, 0)); }
 
     private method(T?) receiveIn(seconds: double) {
-        let message = gp_try_receive(channel, seconds);
-        return if (message == null) null else gp_take<T[]>(message)[0];
+        let message = gp_receive<T?>(channel, seconds);
+        if (message == null) { gp_try_stop(); }
+        return message;
     }
 
-    // Le prochain message, dans un tableau qui est vide quand il n'y en aura plus : for (let m in canal).
-    private method(T[]) next() {
-        let message = gp_try_receive(channel, FOREVER);
-        return if (message == null) [] else gp_take<T[]>(message);
+    // Remplace le contenu de ce tableau par le prochain message ; false s'il n'y en aura plus : for (let m in canal).
+    private method(bool) next(found: T[]) {
+        if (found.length > 0) { found.pop(); }
+        if (gp_next(channel, found)) { return true; }
+        gp_try_stop();
+        return false;
     }
 
     // Plus rien ne sera envoyé. Les messages déjà envoyés arrivent encore.

@@ -1,11 +1,15 @@
 // --- Tableaux ---------------------------------------------------------------------------------------
-// 16, la longueur ; 24, la place ; 32, l'adresse du premier élément. `size` est toujours la taille d'un élément.
+// 16, la longueur ; 24, la place ; 32, l'adresse du premier élément ; 40, combien de places sont libres avant lui. `size` est toujours la
+// taille d'un élément.
+//
+// Retirer le premier élément ne déplace pas les autres : le tableau commence une place plus loin. En remettre un devant la reprend.
 
 private method(int) newList(type: int, count: int, size: int) {
-    let list = newObject(40, type);
+    let list = newObject(48, type);
     poke(list + 16, count);
     poke(list + 24, count);
     poke(list + 32, if (count != 0) take(timesSize(count, size)) else 0);
+    poke(list + 40, 0);
     return list;
 }
 
@@ -19,16 +23,50 @@ private method(int) newRoomyList(type: int, count: int, size: int) {
 private method clearList(list: int, size: int) { fillBytes(peek(list + 32), 0, peek(list + 16) * size); }
 
 private method freeList(list: int, size: int) {
-    if (peek(list + 32) != 0) { give(peek(list + 32), peek(list + 24) * size); }
+    if (peek(list + 32) != 0) { give(peek(list + 32) - peek(list + 40) * size, (peek(list + 24) + peek(list + 40)) * size); }
 }
 
 // De la place pour `more` éléments de plus. Double au moins ce qu'il y en a : ajouter les éléments un par un reste rapide.
 private method widenList(list: int, more: int, size: int) {
     let place = peek(list + 24);
     let wanted = max(peek(list + 16) + more, max(2 * place, 4));
+    if (peek(list + 40) != 0) { moveList(list, wanted, more, size); return; }
     let bytes = timesSize(wanted, size);
     poke(list + 32, if (peek(list + 32) == 0) take(bytes) else widen(peek(list + 32), place * size, peek(list + 16) * size, bytes));
     poke(list + 24, wanted);
+}
+// Rend la place inutile, si plus de la moitié ne sert pas.
+private method trimList(list: int, size: int) {
+    let length = peek(list + 16);
+    if (length > peek(list + 24) >> 1) { return; }
+    if (length > 0) { replaceList(list, 0, length, size); return; }
+    freeList(list, size);
+    poke(list + 24, 0);
+    poke(list + 32, 0);
+}
+private method moveList(list: int, wanted: int, more: int, size: int) {
+    let front = peek(list + 40);
+    let length = peek(list + 16);
+    if (front < length + more) { replaceList(list, front, wanted, size); return; }
+    // Une file d'attente, où l'on ajoute derrière et retire devant, revient au début de sa place au lieu de grandir.
+    let data = peek(list + 32) - front * size;
+    copyWords(data, peek(list + 32), length * size);
+    shiftList(list, data, -front);
+}
+// Range les éléments ailleurs, avec `front` places libres devant le premier et `room` à partir de lui.
+private method replaceList(list: int, front: int, room: int, size: int) {
+    let data = take(timesSize(front + room, size)) + front * size;
+    copyWords(data, peek(list + 32), peek(list + 16) * size);
+    freeList(list, size);
+    poke(list + 24, room);
+    poke(list + 32, data);
+    poke(list + 40, front);
+}
+// Le premier élément est maintenant là, `count` places plus loin.
+private method shiftList(list: int, data: int, count: int) {
+    poke(list + 32, data);
+    poke(list + 24, peek(list + 24) - count);
+    poke(list + 40, peek(list + 40) + count);
 }
 private method growList(list: int, size: int) { widenList(list, 1, size); }
 
@@ -77,17 +115,28 @@ private method(int) insertItems(list: int, at: int, other: int, size: int, where
 private method openList(list: int, i: int, size: int, where: string) {
     let length = peek(list + 16);
     if (i < 0 || i > length) { panicIndex(i, length, where); }
-    if (length == peek(list + 24)) { growList(list, size); }
-    let at = peek(list + 32) + i * size;
-    moveBytes(at + size, at, (length - i) * size);
+    if (i < length >> 1) {
+        // Assez de places devant : y ajouter des éléments un par un reste rapide.
+        if (peek(list + 40) == 0) { replaceList(list, max(length >> 1, 4), peek(list + 24), size); }
+        let data = peek(list + 32) - size;
+        moveBytes(data, data + size, i * size);
+        shiftList(list, data, -1);
+    } else {
+        if (length == peek(list + 24)) { growList(list, size); }
+        let at = peek(list + 32) + i * size;
+        moveBytes(at + size, at, (length - i) * size);
+    }
     poke(list + 16, length + 1);
 }
 
 // Referme une place, dont l'appelant a pris la valeur.
 private method closeList(list: int, i: int, size: int) {
-    let at = peek(list + 32) + i * size;
+    let data = peek(list + 32);
     let length = peek(list + 16) - 1;
-    copyBytes(at, at + size, (length - i) * size);
+    if (i < length - i) {                   // il y en a moins devant que derrière
+        moveBytes(data + size, data, i * size);
+        shiftList(list, data + size, 1);
+    } else { moveBytes(data + i * size, data + (i + 1) * size, (length - i) * size); }
     poke(list + 16, length);
 }
 
@@ -137,7 +186,7 @@ private method reverseList(list: int, size: int) {
 // Vide le tableau d'un coup, puis relâche ce qu'il contenait : un destructeur qui le regarde le trouve déjà vide.
 private method emptyList(list: int, size: int) {
     let old = newList(peek(list + 8), 0, size);
-    for (let i in [16, 24, 32]) {
+    for (let i in [16, 24, 32, 40]) {
         poke(old + i, peek(list + i));
         poke(list + i, 0);
     }
@@ -199,12 +248,20 @@ private method checkRealWidth(size: int, where: string) {
 
 private method(string) plural(n: int) { return if (n > 1) "s" else ""; }
 
-private method(int) readInt(list: int, at: int, size: int, isLittle: bool, where: string) {
-    checkWidth(size, where);
+private method checkSpan(list: int, at: int, size: int, where: string) {
     let length = peek(list + 16);
     if (at < 0 || at > length - size) {
         panic("pas de nombre de ${size} octet${plural(size)} à la place ${at} : le tableau en a ${length}", where);
     }
+}
+private method checkFits(n: int, size: int, where: string) {
+    checkWidth(size, where);
+    if (size < 8 && (if (n < 0) n < -(1 << 8 * size - 1) else n >> 8 * size != 0)) { panic("${n} ne tient pas sur ${size} octet${plural(size)}", where); }
+}
+
+private method(int) readInt(list: int, at: int, size: int, isLittle: bool, where: string) {
+    checkWidth(size, where);
+    checkSpan(list, at, size, where);
     let data = peek(list + 32) + at * 8;
     var n = 0;
     var all = 0;
@@ -218,8 +275,7 @@ private method(int) readInt(list: int, at: int, size: int, isLittle: bool, where
 }
 
 private method addWhole(list: int, n: int, size: int, isLittle: bool, where: string) {
-    checkWidth(size, where);
-    if (size < 8 && (if (n < 0) n < -(1 << 8 * size - 1) else n >> 8 * size != 0)) { panic("${n} ne tient pas sur ${size} octet${plural(size)}", where); }
+    checkFits(n, size, where);
     for (let i in 0..<size) { pushWord(list, n >> 8 * (if (isLittle) i else size - 1 - i) & 0xFF); }
 }
 
@@ -229,6 +285,15 @@ private method(int) textOfBytes(list: int, where: string) {
     checkBytes(list, 0, count, where);
     let s = newText(count);
     for (let i in 0..<count) { poke1(s + 40 + i, peek(peek(list + 32) + i * 8)); }
+    return checkedText(s);
+}
+private method(int) wholeText(from: int, count: int) {
+    let s = newText(count);
+    copyWords(s + 40, from, count);
+    return checkedText(s);
+}
+private method(int) checkedText(s: int) {
+    let count = peek(s + 16);
     var i = 0;
     while (i < count) {
         let n = checkChar(s + 40 + i, count - i);

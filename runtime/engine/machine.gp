@@ -72,6 +72,7 @@ private let STOPPING = 384;                 // un fil arrête le programme
 private let ENDING = 400;                   // le programme principal, qui attend ses tâches
 private let SECRETS = 416;                  // ce que l'on charge pour https
 private let CARRIED = 424;                  // les fichiers que le programme emporte, et qu'il sort dans un dossier provisoire
+private let READING = 432;                  // les fichiers que des boucles sont en train de lire
 private let THREADS = 448;                  // comment la bibliothèque du C doit lancer un fil
 private let POOLS = 512;                    // les places libres de chaque taille
 
@@ -149,6 +150,7 @@ private class Shared {
     static var temps: int = 0;              // les dossiers provisoires à effacer à la fin, et ce qui le fait : voir folders.gp
     static var tidy: int = 0;
     static var carried: int = 0;            // le chemin de celui où le programme sort les fichiers qu'il emporte : voir files.gp
+    static var readers: int = 0;            // les fichiers que des boucles lisent au fur et à mesure : voir readers.gp
     static var running: int = 0;            // les programmes que runProgram a lancés et attend
     static var chunks: int = 0;             // ce qui reste des morceaux de mémoire des fils disparus
     static var tls: int = 0;                // si une adresse https a servi, les fonctions d'OpenSSL ou les réglages de Windows : voir secure.gp
@@ -165,6 +167,7 @@ private class Shared {
     static var awake: int = 1;              // les fils qui travaillent, dont celui du programme principal
     static var alive: int = 1;              // de même, avec ceux qui n'attendent que pour un temps
     static var mostAwake: int = 0;          // on n'en lance pas d'autre au-delà
+    static var watch: int = 0;              // combien de fois regarder si ce que l'on attend est là, avant de s'endormir
     static var unfinished: int = 0;         // les tâches lancées et pas encore finies
     static var newest: int = 0;             // le dernier de tous ceux qui attendent
     static var places: int = 0;             // la mémoire des fils disparus, qui sert aux suivants

@@ -1164,7 +1164,10 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 - La marque invisible que certains logiciels Windows placent au début d'un fichier est retirée.
 - Toutes ces fonctions lisent et écrivent du texte en UTF-8. Relire puis réécrire ainsi une image ou un vieux fichier Latin-1 l'abîmerait,
   car ses octets invalides deviennent `�` : il faut [readBytes et writeBytes](#lire-et-écrire-des-octets).
-- Le fichier entier est en mémoire. Pour plusieurs Go, `readBytes` sait en lire un morceau à la fois.
+- **Un gros fichier ne remplit pas la mémoire** quand la boucle le lit directement : `for (let l in readLines(chemin)!)`, ou avec `?? []` ou `?? return`. Au-delà de 256 Ko,
+  il est lu au fur et à mesure, et seul le morceau en cours est gardé. La boucle voit pourtant le fichier tel qu'il était à son début : si le programme va y écrire,
+  l'effacer ou lancer un autre programme, ce qui reste est lu juste avant. Seule une bibliothèque en C qui le réécrirait, ou un autre logiciel, peut le changer sous ses yeux.
+- `readFile`, et `let lignes = readLines(chemin)`, gardent tout le fichier, puisque le programme peut s'en servir plus tard.
 - `listFolder` donne des noms, pas des chemins : écrire `"${dossier}/${nom}"` pour ouvrir l'un d'eux. Les fichiers cachés y sont,
   et ce que contiennent les sous-dossiers n'y est pas.
 - `copyFile` recopie chaque octet, donc aussi une image ou un programme, avec les mêmes droits et la même date. `moveFile` les garde aussi,
@@ -1271,7 +1274,10 @@ Un octet est un `int` de 0 à 255, dans un tableau ordinaire : tout ce qui march
 - Un nombre à virgule se range comme le fait le processeur, au format IEEE 754, que les autres programmes connaissent. Sur 8 octets, rien n'est perdu. Sur 4, il est
   arrondi : 0,1 se relit 0.10000000149011612. Un nombre trop grand pour 4 octets, comme `1e300`, arrête le programme.
 - `readBytes` garde la marque invisible de Windows, que `readFile` retire.
-- **En mémoire, un tableau prend 8 fois la taille du fichier** : 80 Mo pour une photo de 10 Mo. Pour un gros fichier, avancer par morceaux :
+- **En mémoire, ces tableaux prennent la taille du fichier** : 10 Mo pour une photo de 10 Mo. Un `int[]` ordinaire garde 8 octets par nombre, mais le compilateur reconnaît
+  ceux qui ne contiennent que des octets, et [les range serrés](#vitesse). S'il n'en est pas sûr, par exemple parce que le programme y range un nombre qui pourrait dépasser 255,
+  le tableau reste ordinaire et prend 8 fois la taille du fichier. Le programme fait la même chose dans les deux cas.
+- `for (let o in readBytes(chemin)!)` lit un gros fichier [au fur et à mesure](#fichiers-et-arguments), comme avec `readLines`. Pour avancer soi-même par morceaux :
 
   ```
   for (let place in 0..<(fileSize(chemin) ?? 0) by 65536) { let morceau = readBytes(chemin, place, 65536)!; }
@@ -3077,6 +3083,13 @@ Ce qui y contribue, sans rien changer au langage :
   premiers octets, déjà sous la main. Il reste stable.
 - **Un dictionnaire** garde le résumé de chaque clé à côté de sa place : la clé elle-même n'est presque jamais lue pour rien.
   Il sait aussi où commencent ses éléments : retirer toujours le premier, comme dans une file d'attente, reste immédiat.
+- **Un tableau** sait aussi où il commence : `removeAt(0)` et `insert(0, x)` sont immédiats, quelle que soit sa longueur. Au milieu, seul le côté le plus court se déplace.
+- **`s = s + "x"` et `s = "${s}x"`** ajoutent à la fin de `s`, comme `s += "x"`, sans recopier le début. De même pour un champ, un élément et `d[k] = (d[k] ?? "") + "x"`.
+- **Un `int[]` qui ne contient que des octets** est rangé sur un octet par nombre. Un tableau se partage : le compilateur suit donc tout ce qui peut mener au même, à travers
+  les variables, les champs, les paramètres et les résultats, et ne le fait que s'il est sûr de tout ce qu'on y met. Avec `--debug`, tous restent ordinaires.
+- **`map` et `filter`** réservent la place de leur résultat dès le départ. `filter` rend ce qui ne sert pas, si c'est plus de la moitié.
+- **Un message dans un canal** est rangé dans le canal lui-même. Celui qui envoie et celui qui reçoit ont chacun leur verrou, et ne se gênent donc pas ; une tâche qui n'a
+  rien à recevoir guette un court instant avant de s'endormir, car la réveiller prend bien plus de temps qu'un message.
 - **Les textes connus d'avance** sont collés pendant la compilation : `"${NOM} ${VERSION}"` n'est qu'un seul texte si les deux sont des constantes. Comparer avec un
   texte écrit dans le programme se fait sur place.
 - **Le code machine est retouché** avant d'être écrit : les petites fonctions sont recopiées à la place de leur appel, ce qui est connu d'avance est calculé, une
@@ -3088,6 +3101,26 @@ Ce qui y contribue, sans rien changer au langage :
   fait vraiment : une récursion sans fin remplit donc toujours la pile, et s'arrête avec son message. Une petite méthode qui s'appelle plusieurs fois, comme `fib`,
   fait en plus une partie de ces appels [sur place](#les-appels-récursifs).
 - Le compilateur retrouve les noms par des dictionnaires : le temps suit la taille du programme. Vérifier 16 000 méthodes prend un quart de seconde.
+
+### Cinq lenteurs corrigées
+
+Ces cinq façons d'écrire, toutes naturelles, prenaient bien plus de temps ou de mémoire qu'il n'en faut. Rien n'a changé dans le langage : les mêmes programmes vont plus vite. Sur le
+même ordinateur, au repos :
+
+| | Avant | Maintenant |
+|---|---:|---:|
+| vider un tableau de 80 000 éléments avec `t.removeAt(0)` | 6 277 ms | 0,8 ms |
+| `s = s + "x"`, 400 000 fois | 3 262 ms | 3 ms |
+| un million de messages dans un canal | 300 ms | 45 ms |
+| `t.map(...).filter(...).sum()`, 2 000 fois sur 10 000 nombres | 57 ms | 28 ms |
+| lire un fichier de 83 Mo avec `for (let l in readLines(chemin)!)` | 285 Mo, 241 ms | 3 Mo, 165 ms |
+| le même avec `for (let o in readBytes(chemin)!)` | 648 Mo, 253 ms | 1 Mo, 51 ms |
+| le même, gardé dans une variable avec `readBytes` | 729 Mo | 81 Mo |
+| le même avec `readFile` | 162 Mo, 127 ms | 81 Mo, 100 ms |
+| le même, gardé dans une variable avec `readLines` | 285 Mo, 211 ms | 204 Mo, 200 ms |
+
+Les deux premières prenaient quatre fois plus de temps quand la taille doublait. Les canaux restent environ deux fois plus lents que ceux de Rust, dont une seule
+tâche peut recevoir. Les règles sont [plus haut](#vitesse) et dans [Fichiers et arguments](#fichiers-et-arguments).
 
 ### Les appels récursifs
 
@@ -3357,6 +3390,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | Les appels d'où une erreur peut sortir sont repérés | [risks.gp](../compiler/risks.gp) |
 | Le programme devient du code machine, en [plusieurs étapes](#du-programme-au-processeur) | [m_program.gp](../compiler/m_program.gp), et les autres `m_*.gp` |
 | La recopie de chaque type, pour une autre tâche | [m_copies.gp](../compiler/m_copies.gp) |
+| Le rangement serré des tableaux d'octets | [bytes.gp](../compiler/bytes.gp) |
 | La lecture et l'écriture de chaque type en JSON | [json_types.gp](../compiler/json_types.gp), [m_json.gp](../compiler/m_json.gp) |
 | Les tests, pour `gallop test` | [m_tests.gp](../compiler/m_tests.gp) |
 | Ce qu'un programme échange avec une bibliothèque en C | [externs.gp](../compiler/externs.gp), [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp), [c_compiler.gp](../compiler/c_compiler.gp) |
@@ -3596,6 +3630,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   Gallop, une fois sur deux par un pont : chaque côté doit voir exactement ce que l'autre lui a donné.
 - [tests/hasard_taches.py](../tests/hasard_taches.py) invente des types et des objets qui se partagent, et les fait passer dans une tâche, un canal, `parallelMap`, un champ
   `static` ou une exception. Le programme doit afficher la même chose avec et sans `--debug`, et construit par la version de `bootstrap/`, sans rien oublier en mémoire.
+- [tests/hasard_octets.py](../tests/hasard_octets.py) fait passer des tableaux d'octets par des variables, des champs, des méthodes et des fichiers tirés au hasard. Rangés
+  serrés ou non, ils doivent donner la même chose, avec `--debug` et avec la version précédente de Gallop.
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions.

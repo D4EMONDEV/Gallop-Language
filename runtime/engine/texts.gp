@@ -100,6 +100,21 @@ private method(int) toChar(code: int, where: string) {
     return code;
 }
 
+// Le nombre de caractères que forment ces octets ; -1 si ce n'est pas de l'UTF-8.
+private method(int) charsIn(from: int, count: int) {
+    var chars = 0;
+    var i = 0;
+    while (i < count) {
+        while (count - i >= 8 && peek(from + i) & 0x80 * ONES == 0) { i += 8; chars += 8; }
+        if (i == count) { break; }
+        let n = checkChar(from + i, count - i);
+        if (n == 0) { return -1; }
+        i += n;
+        chars++;
+    }
+    return chars;
+}
+
 // Un texte venu de l'extérieur : un octet qui n'est pas de l'UTF-8 valide est remplacé par U+FFFD.
 private method(int) textFromBytes(from: int, count: int) {
     var size = 0;

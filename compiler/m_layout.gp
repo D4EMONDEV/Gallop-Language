@@ -8,7 +8,7 @@ import typed;
 let HEAD = 16;              // le compteur de références, puis l'adresse de la description du type
 let CASE_TAG = 16;          // le numéro du cas, dans un enum avec données
 let CASE_DATA = 24;
-let LIST_LENGTH = 16; let LIST_ROOM = 24; let LIST_DATA = 32; let LIST_SIZE = 40;
+let LIST_LENGTH = 16; let LIST_ROOM = 24; let LIST_DATA = 32; let LIST_SIZE = 48;
 let TEXT_LENGTH = 16; let TEXT_CHARS = 24; let TEXT_CURSOR = 32; let TEXT_DATA = 40;
 let CODE = 16; let CAPTURES = 24;       // d'une fonction rangée dans une valeur
 let ERROR_WHERE = 16; let ERROR_VALUE = 24;
@@ -19,6 +19,7 @@ let MAP_LENGTH = 16; let MAP_USED = 24; let MAP_ROOM = 32; let MAP_FIRST = 40; l
 let MAP_HASHES = 64; let MAP_TABLE = 72; let MAP_MASK = 80; let MAP_WALKERS = 88; let MAP_KEY_SIZE = 96; let MAP_VALUE_SIZE = 104; let MAP_SIZE = 112;
 
 // La description d'un type, vers laquelle pointe chaque objet.
+let READER_LIST = 24;       // le morceau de fichier qu'une boucle parcourt : voir runtime/engine/readers.gp
 let TYPE_NAME = 0; let TYPE_DROP = 8; let TYPE_LIVE = 16; let TYPE_NUMBER = 24; let TYPE_DESTRUCTOR = 32; let TYPE_WHERE = 40;
 let TYPE_PARENT = 48; let TYPE_DROP_PART = 56; let TYPE_FINISH_PART = 64; let TYPE_TWIN = 72; let TYPE_SHOW = 80; let TYPE_SIZE = 88;
 let TYPE_COPY = 96; let TYPE_ITEM = 104; let TYPE_DEEP = 112;     // seulement dans un programme qui lance des tâches : voir m_copies.gp
@@ -63,6 +64,7 @@ class Layouts {
     method(int) size(type: Type) {
         match (type.shape) {
             Bool => return 1;
+            Int => return if (type.id == BYTE) 1 else 8;
             Char, Float => return 4;
             Enum => return if (hasRefs(type)) 8 else 4;
             Struct => { let l = of(type.symbol!); return roundUp(max(l.size, 1), l.align); }

@@ -9,6 +9,11 @@ import m_writer;
 import type;
 import typed;
 
+// Cette valeur, qu'il faut recopier, est-elle l'adresse d'un seul objet, ou null ? Les autres en contiennent plusieurs, ou une adresse du C.
+method(bool) isOneObject(type: Type) {
+    return match (type.shape) { Struct, Fixed, Foreign => false; Nullable(base) => !isOptional(type) && isOneObject(base); else => true; };
+}
+
 class CopyCode {
     let w: Writer;
 

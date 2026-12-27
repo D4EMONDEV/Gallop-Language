@@ -14,7 +14,7 @@ import type;
 import typed;
 
 // Ces méthodes n'existent que dans ce que le langage fournit, qui les explique : runtime/tasks.gp et runtime/json.gp.
-private let RAW: string[5] = ["gp_give", "gp_take", "gp_read_json", "gp_write_json", "gp_json_message"];
+private let RAW: string[8] = ["gp_give", "gp_take", "gp_send", "gp_receive", "gp_next", "gp_read_json", "gp_write_json", "gp_json_message"];
 
 class Calls {
     let checker: Checker;
@@ -861,6 +861,7 @@ class Calls {
         let type = if (chosen != null) program.resolve(chosen[0], false) else match (name.text) {
             "gp_write_json" => types.nullable(types.stringType);
             "gp_json_message" => types.stringType;
+            "gp_send", "gp_next" => types.boolType;
             else => program.provided("GpObject").type;
         };
         if (name.text == "gp_read_json") { checkJson(elementOf(type), true); }

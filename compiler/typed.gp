@@ -131,7 +131,7 @@ class ConstantSymbol {
 class Variable {
     let name: string;
     let span: Span;
-    let type: Type;
+    var type: Type;
     weak var owner: Lambda?;            // fonction x => ... qui la déclare
     var isVar: bool = false;
     var isWeak: bool = false;

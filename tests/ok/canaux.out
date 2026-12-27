@@ -1,28 +1,31 @@
-ligne 1
-ligne 2
-ligne 3
-fermé
-false
-8
-5
-false
--1
-false
-true false 1 -1
-52
-true
--7
-4
--2
--3
-200 1 200 2686700
-1 9
-- fin
-fin
-- fin
-- fin
-total : 12
-plus rien
+int : [1, -2] [3, 4] true true false
+bool : [true, false] [true] true true false
+char : ['é', 'a'] ['🐎'] true true false
+double : [1.5, -0.0] [1e+300] true true false
+string : ["un", ""] ["trois", "quatre!"] true true false
+int? : [null, 0] [null, 7] true true false
+string? : [null, ""] ["x"] true true false
+Paire : [Paire { a: 1, b: true }, Paire { a: 2, b: false }] [Paire { a: 3, b: true }] true true false
+Vide : [Vide { }, Vide { }] [Vide { }] true true false
+Sens : [Sud, Nord] [Sud] true true false
+Forme : [Rond(3), Texte("t")] [Vide] true true false
+int[] : [[1, 2], []] [[3]] true true false
+int[string] : [["a": 1], ["b": 2, "c": 3]] [["d": 4]] true true false
+int[3] : [[7, 8, 9], [7, 8, 9]] [[7, 8, 9]] true true false
+true false true
+fin de un
+fin de deux
+reçu un
+fin de un
+reçu deux
+fin de deux
+après
 42
-0 10 1 11 
-- fin
+40
+[false, false, false]
+1 true
+arrêtée
+true
+true
+fin de boîte
+fin de boîte

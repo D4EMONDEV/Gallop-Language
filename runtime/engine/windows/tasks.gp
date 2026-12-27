@@ -49,7 +49,9 @@ private method(int) workInThread(place: int, b: int, c: int, d: int) {
 }
 
 private method prepareThreads() {           // une seule fois, avec la première tâche
-    if (Shared.mostAwake == 0) { Shared.mostAwake = max(4 * processors(), 32); }
+    if (Shared.mostAwake > 0) { return; }
+    Shared.mostAwake = max(4 * processors(), 32);
+    Shared.watch = if (processors() > 1) WATCH else 0;
 }
 
 // Ce qui réveille une tâche occupée à attendre le réseau.

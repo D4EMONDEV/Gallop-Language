@@ -273,7 +273,20 @@ private method copyWords(to: int, from: int, count: int) {
 
 // De même s'ils peuvent se recouvrir.
 private method moveBytes(to: int, from: int, count: int) {
-    if (to <= from || to >= from + count) { copyBytes(to, from, count); return; }
+    if (to >= from + count || from >= to + count) { copyWords(to, from, count); return; }
+    if (to <= from) {
+        if (from - to >= 64) { copyBytes(to, from, count); return; }            // il est très lent si les deux endroits sont plus proches
+        var i = 0;
+        while (i + 8 <= count) {
+            poke(to + i, peek(from + i));
+            i += 8;
+        }
+        while (i < count) {
+            poke1(to + i, peek1(from + i));
+            i++;
+        }
+        return;
+    }
     var i = count;
     while (i >= 8) {
         i -= 8;

@@ -115,6 +115,7 @@ class StatementWriter {
     method writeAssign(s: TypedStmt, target: Value, op: Op?, value: Value) {
         if (op != null && op == Op.Otherwise) { writeFill(target, value); return; }
         if (target.kind is Index(base, index) && isMap(base.type)) {
+            if (writeTextInMap(target, base, index, value)) { return; }
             let map = w.write(base, isSimple(index) && isSimple(value)).r;
             let key = w.write(index, isSimple(value));
             w.storeInMap(base.type, map, key, w.writeOwned(value));
@@ -122,6 +123,10 @@ class StatementWriter {
         }
         // Ordre : l'objet cible, puis la valeur, puis la lecture-modification-écriture.
         let type = target.type;
+        if (op == null && isText(type) && !isWeakPlace(target) && let added = addedTo(target, value, null)) {
+            writeAssign(s, target, Op.Add, added);
+            return;
+        }
         let place = w.placeOf(target, !isSimple(value));
         let isWeak = isWeakPlace(target);
         if (op == null) { store(place, type, isWeak, value); return; }
@@ -140,6 +145,35 @@ class StatementWriter {
         let kept = keptSpot(at);
         let old = w.loadFrom(kept, type);
         w.storeTo(kept, Got { r: w.writeArithmetic(op, type, old.r, got.r, s.span) }, type);
+    }
+
+    // d[k] = d[k]! + x, ou d[k] = (d[k] ?? "") + x : la clé est cherchée une fois, et x ajouté au texte qui est déjà là.
+    private method(bool) writeTextInMap(target: Value, base: Value, index: Value, value: Value) {
+        if (!isText(elementOf(base.type)) || !isSimple(index)) { return false; }
+        let added = addedTo(target, value, v => match (v.kind) {
+            Unwrap(operand) => isSameReading(target, operand);
+            Otherwise(_, known, _) => known.kind is Unwrap(operand) && isSameReading(target, operand) || isSameReading(target, known);
+            Builtin(receiver, name, args) => name == "get" && isSameReading(base, receiver!) && isSameReading(index, args[0]);
+            else => false;
+        });
+        if (added == null) { return false; }
+        let r = w.r;
+        let map = w.write(base, true).r;
+        let i = w.findInMap(base.type, map, w.write(index, true));
+        let absent = r.label();
+        let end = r.label();
+        r.branchNumber(Test.Less, i, 0, absent);
+        r.away(absent, () => {
+            let mark = w.temps.length;
+            w.storeInMap(base.type, map, w.write(index, true), w.writeOwned(value));
+            w.releaseTemps(mark);
+            r.jump(end);
+        });
+        let got = w.write(added, true);
+        let at = keptSpot(w.valueAt(base.type, map, i));
+        r.store(at, w.engine(if (isChar(added.type)) "appendChar" else "appendText", [r.load(at), got.r]));
+        r.place(end);
+        return true;
     }
 
     // variable += valeur, sans passer par un autre registre.
@@ -321,7 +355,67 @@ class StatementWriter {
     }
 
     // Deux variables : la clé et la valeur d'un dictionnaire, sinon l'indice et l'élément.
+    // Les lignes ou les octets d'un fichier, que rien d'autre que cette boucle ne verra : elle les lit au fur et à mesure. Voir
+    // runtime/engine/readers.gp.
+    private method(bool) writeFileLoop(x: Variable, second: Variable?, values: Value, body: TypedBlock) {
+        let r = w.r;
+        let given = match (values.kind) {
+            Unwrap(operand) => operand;
+            Otherwise(_, value, others) => if (others[1].kind is List(elements) && elements.length == 0) value else null;
+            OrLeave(_, value, _, _) => value;
+            else => null;
+        };
+        if (given == null || w.gen.isDebug) { return false; }
+        let path = if (given.kind is Builtin(_, name, args) && (name == "readLines" || name == "readBytes") && args.length == 1) args[0] else null;
+        if (path == null || path.kind is Builtin(_, name, _) && name == "inside") { return false; }
+        let type = values.type;
+        let element = elementOf(type);
+        w.enter();
+        let mark = w.temps.length;
+        let reader = w.engine("openReader", [w.write(path, true).r, w.typeBlock(type), r.number(if (isText(element)) 0 else w.sizeOf(element))]);
+        w.releaseTemps(mark);
+        let end = r.label();
+        match (values.kind) {
+            Unwrap => w.panicIf(Test.Equal, reader, r.number(0), () => w.run("panic", [w.literal("valeur null utilisée avec « ! »"), w.where(values.span)]));
+            OrLeave(_, _, _, exit) => {
+                let no = r.label();
+                r.branchNumber(Test.Equal, reader, 0, no);
+                r.away(no, () => writeExit(exit));
+            }
+            else => {}
+        }
+        w.locals.push(Kept { key: w.newKey(), got: Got { }, type: type, action: () => w.run("closeReader", [reader]) });
+        r.branchNumber(Test.Equal, reader, 0, end);
+        let list = r.copyOf(r.load(Spot { base: reader, offset: READER_LIST }));
+        let i = r.copyOf(r.number(0));
+        let at = if (second != null) r.copyOf(r.number(0)) else i;
+        for (let v in [list, i, at]) { w.vary(v); }
+        r.depth++;
+        let top = r.label();
+        let ready = r.label();
+        r.place(top);
+        w.enter(true, end, top);
+        r.branch(Test.Less, i, r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head }), ready);
+        r.copy(list, w.engine("nextPiece", [reader]));
+        r.copy(i, r.number(0));
+        r.branchNumber(Test.Equal, list, 0, end);
+        r.place(ready);
+        if (second != null) {
+            w.house(x, Home { got: Got { r: r.copyOf(at) } });
+            r.applyTo(at, Step.Add, at, r.number(1));
+        }
+        hold(second ?? x, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), About.Item), element));
+        r.applyTo(i, Step.Add, i, r.number(1));
+        writeAll(body);
+        r.jump(top);
+        r.depth--;
+        r.place(end);
+        w.leave(false);
+        return true;
+    }
+
     method writeForEach(x: Variable, second: Variable?, values: Value, body: TypedBlock) {
+        if (writeFileLoop(x, second, values, body)) { return; }
         let r = w.r;
         let type = values.type;
         w.enter();
@@ -373,7 +467,7 @@ class StatementWriter {
                 w.house(item, Home { got: Got { r: c } });
             } else {
                 let start = if (count != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA, about: About.Head });
-                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(item.type), if (count != null) About.Any else About.Item), item.type);
+                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(elementOf(type)), if (count != null) About.Any else About.Item), elementOf(type));
                 hold(item, got);
                 r.applyTo(i, Step.Add, i, r.number(1));
             }

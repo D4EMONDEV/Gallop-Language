@@ -5,6 +5,7 @@ import source;
 import typed;
 
 let MAX_CELLS = 16384;  // voir cellsOf
+let BYTE = 12;          // le numéro de Types.byteType
 
 // Chaque type n'existe qu'une fois : deux types sont égaux si c'est le même objet.
 class Type {
@@ -197,8 +198,9 @@ class Types {
     let doubleType: Type = Type { id: 9, shape: TypeShape.Double };
     let stringType: Type = Type { id: 10, shape: TypeShape.String };
     let anyException: Type = Type { id: 11, shape: TypeShape.AnyException };
+    let byteType: Type = Type { id: BYTE, shape: TypeShape.Int };       // un int qui va de 0 à 255, dans un tableau rangé serré : voir bytes.gp
     let builtins: Type[string] = [];    // ceux qui s'écrivent, par leur nom
-    var nextId: int = 12;
+    var nextId: int = 13;
     // Les types déjà créés à partir d'autres.
     let nullables: Type[Type] = [];
     let lists: Type[Type] = [];
@@ -355,6 +357,7 @@ method(bool) isA(type: Type, wanted: Type) {
 
 method(bool) isText(type: Type) { return type.shape is String; }
 method(bool) isInt(type: Type) { return type.shape is Int; }
+method(bool) isPacked(type: Type) { return type.shape is List(element) && element.id == BYTE; }     // un int[] rangé serré
 method(bool) isChar(type: Type) { return type.shape is Char; }
 method(bool) isVoid(type: Type) { return type.shape is Void; }
 method(bool) isMap(type: Type) { return type.shape is Map; }

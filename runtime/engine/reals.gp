@@ -359,7 +359,10 @@ private method(double) readReal(list: int, at: int, size: int, isLittle: bool, w
 }
 
 private method addRealBytes(list: int, x: double, size: int, isLittle: bool, where: string) {
+    addWhole(list, bitsFor(x, size, where), size, isLittle, where);
+}
+private method(int) bitsFor(x: double, size: int, where: string) {
     checkRealWidth(size, where);
     if (size == 4 && abs(x) <= MAX_REAL && abs(double(float(x))) > MAX_REAL) { panic("${x} ne tient pas sur 4 octets", where); }
-    addWhole(list, if (size == 8) bitsOf(x) else shortBitsOf(x), size, isLittle, where);
+    return if (size == 8) bitsOf(x) else shortBitsOf(x);
 }

@@ -72,6 +72,7 @@ private method(int) workInThread(place: int) {
 private method prepareThreads() {           // une seule fois, avec la première tâche
     if (Shared.mostAwake > 0) { return; }
     Shared.mostAwake = max(4 * processors(), 32);
+    Shared.watch = if (processors() > 1) WATCH else 0;
     if (Shared.libc == 0) { return; }
     callLibc(C_THREAD_START, common() + THREADS, 0, 0, 0);
     callLibc(C_THREAD_STACK, common() + THREADS, STACK, 0, 0);

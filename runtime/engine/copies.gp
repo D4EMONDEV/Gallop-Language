@@ -6,6 +6,9 @@
 // Un objet est d'abord recopié tel quel. La fonction que donne la description de son type, écrite par compiler/m_copies.gp, remplace ensuite
 // ce qu'il contient par d'autres copies. Elle attend finishCopies : une longue liste chaînée ne remplit donc pas la pile.
 
+// Ce que dit la description d'un tableau de ses éléments : 0 s'il suffit de les recopier tels quels, ONE_OBJECT si chacun est l'adresse d'un objet, ou 0.
+private let ONE_OBJECT = 2;
+
 private method(int) copyObject(o: int) {
     if (o == 0 || isUntouched(o)) { return o; }
     let type = peek(o + 8);
@@ -128,6 +131,7 @@ private method detachList(list: int) {
     let size = peek(list + 16) * peek(peek(list + 8) + 104);
     poke(list + 32, copyData(peek(list + 32), size, size));
     poke(list + 24, peek(list + 16));
+    poke(list + 40, 0);
 }
 
 private method detachMap(map: int) {

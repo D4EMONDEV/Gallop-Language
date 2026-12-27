@@ -151,6 +151,7 @@ private method(int) openToRead(path: int) {
 }
 private method(int) openToWrite(path: int, isAppend: bool) {
     if (isFolder(path)) { return -21; }
+    loadReaders();
     // 4 : en ajoutant à la fin, quoi que fassent les autres. Un fichier remplacé garde ses réglages.
     return openNamed(pathOf(path), if (isAppend) 0x100004 else 0x40000000, if (isAppend) 4 else 2, 0x80);
 }

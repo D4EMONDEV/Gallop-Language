@@ -48,7 +48,10 @@ private method(bool) isScreen(file: int) { return system(16, file, 0x5401, room(
 
 // -1 si ce fichier ne peut pas être ouvert.
 private method(int) openToRead(path: int) { return system(2, pathOf(path), 0x80000, 0); }
-private method(int) openToWrite(path: int, isAppend: bool) { return system(2, pathOf(path), if (isAppend) 0x80441 else 0x80241, 438); }
+private method(int) openToWrite(path: int, isAppend: bool) {
+    loadReaders();
+    return system(2, pathOf(path), if (isAppend) 0x80441 else 0x80241, 438);
+}
 
 // La taille de ce fichier ouvert ; -1 si l'on ne sait pas, et -2 si c'est un dossier, qui s'ouvre mais ne se lit pas.
 private method(int) sizeOfOpen(file: int) {

@@ -1,129 +1,143 @@
-// Des tâches qui se parlent.
-class Mot { let texte: string; var fois: int = 1; destructor() { if (texte == "fin") { println("- fin"); } } }
+// Des canaux de toutes sortes, et beaucoup d'envois et de réceptions mêlés : aucun message perdu, aucun en double, et chacun dans l'ordre.
+struct Paire { a: int; b: bool; }
+struct Lot { nom: string; n: int; t: int[]; }
+struct Vide { }
+class Boite { let nom: string; var suivante: Boite? = null; destructor() { println("fin de ${nom}"); } }
+class Simple { let n: int; }
+enum Forme { Rond(r: int), Texte(s: string), Vide }
+enum Sens { Nord, Sud }
 
-enum Ordre { Ajoute(n: int), Montre, Stop }
+method(bool) essai(senders: int, receivers: int, size: int, count: int, pause: bool) {
+    let c = if (size == 0) Channel<Lot>() else Channel<Lot>(size);
+    let fini = Channel<bool>();
+    let envois: Task<bool>[] = [];
+    for (let s in 0..<senders) {
+        envois.push(start(() => {
+            for (let i in 0..<count) {
+                if (pause && random(1..20) == 1) { sleep(0.0001); }
+                if (!c.send(Lot { nom: "e${s}", n: i, t: [s, i] })) { return false; }
+            }
+            return true;
+        }));
+    }
+    let recus: Task<Lot[]>[] = [];
+    for (let r in 0..<receivers) {
+        recus.push(start(() => {
+            let tout: Lot[] = [];
+            if (r % 3 == 0) { for (let m in c) { tout.push(m); } }
+            else if (r % 3 == 1) { while (let m = c.receive()) { tout.push(m); } }
+            else {
+                while (true) {
+                    let m = c.receive(0.0002);
+                    if (m != null) { tout.push(m); continue; }
+                    if (fini.receive(0) != null) { while (let x = c.receive()) { tout.push(x); } break; }
+                }
+            }
+            return tout;
+        }));
+    }
+    if (!envois.all(t => t.wait())) { return false; }
+    c.close();
+    fini.send(true);
+    let vus: int[string] = [];
+    var total = 0;
+    for (let i, r in recus) {
+        var tout: Lot[] = [];
+        tout = r.wait();
+        let derniers: int[string] = [];
+        for (let m in tout) {
+            if ((derniers[m.nom] ?? -1) >= m.n || m.t != [m.nom.substring(1).toInt()!, m.n]) { println("désordre ${m}"); return false; }
+            derniers[m.nom] = m.n;
+            let k = "${m.nom} ${m.n}";
+            if (vus[k] != null) { println("double ${k}"); return false; }
+            vus[k] = 1;
+            total++;
+        }
+    }
+    if (total != senders * count) { println("${total} au lieu de ${senders * count}"); }
+    return total == senders * count;
+}
 
-method(string[]) lignes(n: int) {
-    let t: string[] = [];
-    for (let i in 1..n) { t.push("ligne ${i}"); }
-    return t;
+// Les mêmes messages, sortis de trois façons.
+method passe<T>(nom: string, messages: T[]) {
+    let c = Channel<T>();
+    let relais = Channel<T>(2);
+    let t = start(() => { for (let m in c) { relais.send(m); } relais.close(); });
+    for (let m in messages) { c.send(m); }
+    c.close();
+    let premiers: T?[] = [relais.receive(), relais.receive(5)];
+    let reste: T[] = [];
+    for (let m in relais) { reste.push(m); }
+    println("${nom} : ${premiers} ${reste} ${relais.receive() == null} ${relais.receive(0) == null} ${c.send(messages[0])}");
 }
 
 method main() {
-    let canal = Channel<string>();
+    passe("int", [1, -2, 3, 4]);
+    passe("bool", [true, false, true]);
+    passe("char", ['é', 'a', '🐎']);
+    passe("double", [1.5, -0.0, 1e300]);
+    passe("string", ["un", "", "trois", "quatre" + "!"]);
+    let trous: int?[] = [null, 0, null, 7];
+    passe("int?", trous);
+    let absents: string?[] = [null, "", "x"];
+    passe("string?", absents);
+    passe("Paire", [Paire { a: 1, b: true }, Paire { a: 2, b: false }, Paire { a: 3, b: true }]);
+    passe("Vide", [Vide { }, Vide { }, Vide { }]);
+    passe("Sens", [Sens.Sud, Sens.Nord, Sens.Sud]);
+    passe("Forme", [Forme.Rond(3), Forme.Texte("t"), Forme.Vide]);
+    passe("int[]", [[1, 2], [], [3]]);
+    passe("int[string]", [["a": 1], ["b": 2, "c": 3], ["d": 4]]);
+    let fixe: int[3] = [7, 8, 9];
+    passe("int[3]", [fixe, fixe, fixe]);
+
+    // Un objet est recopié avec tout ce qu'il contient, même lui-même ; l'original ne change pas.
+    let boites = Channel<Boite>();
+    let b = Boite { nom: "boîte" };
+    b.suivante = b;
+    boites.send(b);
+    b.suivante = null;
+    let copie = boites.receive()!;
+    println("${copie.suivante == copie} ${copie == b} ${b.suivante == null}");
+    copie.suivante = null;
+    // Une boucle rend chaque message avant d'attendre le suivant.
+    boites.send(Boite { nom: "un" });
+    boites.send(Boite { nom: "deux" });
+    boites.close();
+    for (let x in boites) { println("reçu ${x.nom}"); }
+    println("après");
+
+    // Une fonction, et un canal, sont aussi des messages.
+    let travaux = Channel<(int) => int>();
+    let reponses = Channel<Channel<int>>();
     start(() => {
-        for (let l in lignes(3)) { canal.send(l); }
-        canal.close();
+        for (let f in travaux) { let r = Channel<int>(); r.send(f(20)); reponses.send(r); }
+        reponses.close();
     });
-    for (let l in canal) { println(l); }
-    println(canal.receive() ?? "fermé");
-    println(canal.send("trop tard"));
+    let k = 22;
+    travaux.send(x => x + k); travaux.send(x => x * 2); travaux.close();
+    for (let r in reponses) { println(r.receive()!); }
 
-    // Un canal limité fait attendre celui qui envoie.
-    let etroit = Channel<int>(2);
-    let envoi = start(() => {
-        for (let i in 1..5) { etroit.send(i); }
-        etroit.close();
-        return etroit.send(6);
-    });
-    var somme = 0;
-    for (let i in etroit) {
-        if (i == 2) { continue; }
-        somme += i;
-        if (i == 4) { break; }
-    }
-    println(somme);
-    println(etroit.receive(60) ?? -1);
-    println(envoi.wait());
-    println(etroit.receive(0.01) ?? -1);
+    // Fermer réveille ceux qui attendent, et arrêter une tâche aussi.
+    let plein = Channel<Simple>(1);
+    plein.send(Simple { n: 1 });
+    let bloques = [1, 2, 3].map(i => start(() => plein.send(Simple { n: i })));
+    sleep(0.02);
+    plein.close();
+    println(bloques.map(t => t.wait()));
+    println("${plein.receive()!.n} ${plein.receive() == null}");
+    let vide = Channel<int>();
+    let attentes = [1, 2, 3].map(i => start(() => vide.receive() ?? -i));
+    sleep(0.02);
+    attentes[1].cancel();
+    try { println(attentes[1].wait()); } catch (e: TaskCancelled) { println("arrêtée"); }
+    vide.send(5);
+    vide.close();
+    println(attentes[0].wait() + attentes[2].wait() > 1);       // l'un des deux a reçu 5
 
-    // Le fermer libère celle qui attend pour envoyer. Il garde toujours au moins un message.
-    let ferme = Channel<int>(0);
-    let bloquee = start(() => "${ferme.send(1)} ${ferme.send(2)}");
-    sleep(0.05);
-    println(bloquee.isDone());
-    ferme.close();
-    println("${bloquee.wait()} ${ferme.receive()!} ${ferme.receive() ?? -1}");
-
-    // Un canal s'agrandit sans mélanger ses messages, même quand on en a déjà lu.
-    let file = Channel<int>();
-    let lus: int[] = [];
-    for (let tour in 0..3) {
-        for (let i in 1..13) { file.send(tour * 13 + i); }
-        for (let i in 1..5) { lus.push(file.receive()!); }
-    }
-    file.close();
-    for (let m in file) { lus.push(m); }
-    println(lus.length);
-    var ordre = true;
-    for (let i, m in lus) { ordre = ordre && m == i + 1; }
-    println(ordre);
-
-    // Un message peut être null : la boucle ne s'y trompe pas.
-    let trous = Channel<int?>();
-    trous.send(null);
-    trous.send(4);
-    trous.close();
-    for (let q in trous) { println(q ?? -7); }
-
-    // Un délai sans message.
-    let calme = Channel<int>();
-    println(calme.receive(0.01) ?? -2);
-    println(calme.receive(0) ?? -3);
-
-    // Chaque message n'arrive qu'une fois, dans l'ordre où une même tâche les a envoyés.
-    let travaux = Channel<int>();
-    let resultats = Channel<int[2]>();
-    let equipe = lignes(4).map(l => start(() => { for (let n in travaux) { resultats.send([n, n * n]); } }));
-    for (let i in 1..200) { travaux.send(i); }
-    travaux.close();
-    for (let t in equipe) { t.wait(); }
-    resultats.close();
-    var recus: int[] = [];
-    var carres = 0;
-    for (let r in resultats) { recus.push(r[0]); carres += r[1]; }
-    recus.sort();
-    println("${recus.length} ${recus[0]} ${recus[199]} ${carres}");
-
-    // Un message est une copie.
-    let mots = Channel<Mot>();
-    let mot = Mot { texte: "un" };
-    mots.send(mot);
-    mot.fois = 9;
-    println("${mots.receive()!.fois} ${mot.fois}");
-    mots.send(Mot { texte: "fin" });
-    println(mots.receive()!.texte);
-    mots.send(Mot { texte: "fin" });    // jamais reçu : il disparaît avec le canal
-
-    // Une tâche qui obéit, et répond par le canal reçu dans le message.
-    let ordres = Channel<Ordre>();
-    let reponses = Channel<string>();
-    start(() => {
-        var total = 0;
-        for (let o in ordres) {
-            match (o) {
-                Ajoute(n) => { total += n; }
-                Montre => { reponses.send("total : ${total}"); }
-                Stop => { reponses.close(); return; }
-            }
-        }
-    });
-    ordres.send(Ordre.Ajoute(5));
-    ordres.send(Ordre.Ajoute(7));
-    ordres.send(Ordre.Montre);
-    println(reponses.receive() ?? "?");
-    ordres.send(Ordre.Stop);
-    println(reponses.receive() ?? "plus rien");
-
-    let retour = Channel<Channel<int>>();
-    start(() => { retour.receive()!.send(42); });
-    let ici = Channel<int>();
-    retour.send(ici);
-    println(ici.receive()!);
-
-    // La valeur parcourue n'est évaluée qu'une fois, et la boucle s'imbrique.
-    let deux = [Channel<int>(), Channel<int>()];
-    for (let i, c in deux) { c.send(i); c.send(i + 10); c.close(); }
-    for (let c in deux) { for (let v in c) { printf("${v} "); } }
-    println("");
+    var bon = 0; var fait = 0;
+    for (let s in [1, 2, 5]) { for (let r in [1, 2, 3]) { for (let size in [0, 1, 3, 100]) {
+        fait++;
+        if (essai(s, r, size, 200, fait % 2 == 0)) { bon++; } else { println("raté : ${s} ${r} ${size}"); }
+    } } }
+    println("${bon == fait}");
 }

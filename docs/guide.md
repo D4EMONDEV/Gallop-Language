@@ -935,6 +935,8 @@ println(readFile("absent.txt") ?? "ce fichier n'existe pas");
 ce fichier n'existe pas
 ```
 
+Un gros fichier ne remplit pas la mémoire : cette boucle le lit au fur et à mesure.
+
 Pour des données plus riches, `toJson` et `fromJson` font passer une struct, une classe ou un tableau d'un programme à un fichier, sans rien d'autre à écrire :
 
 ```gallop
