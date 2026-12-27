@@ -1,5 +1,4 @@
 // Montre le site pendant que l'on écrit. La page demande souvent si quelque chose a changé, et se recharge d'elle-même.
-import blocs;
 import couleurs;
 import modele;
 import pages;

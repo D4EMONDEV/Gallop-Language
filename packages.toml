@@ -14,6 +14,18 @@ description = "Boutons, onglets, champs, listes et graphiques pour les fenêtres
 git = "https://github.com/D4EMONDEV/gallop-french"
 description = "Écrire et lire les nombres, les montants et les dates en français"
 
+[markdown]
+git = "https://github.com/D4EMONDEV/gallop-markdown"
+description = "Lire des textes en Markdown et en faire du HTML"
+
 [paths]
 git = "https://github.com/D4EMONDEV/gallop-paths"
 description = "Nom, dossier et extension d'un fichier, et dossiers de l'utilisateur"
+
+[sqlite]
+git = "https://github.com/D4EMONDEV/gallop-sqlite"
+description = "Garder des données dans une base SQLite, et les retrouver vite"
+
+[toml]
+git = "https://github.com/D4EMONDEV/gallop-toml"
+description = "Lire, écrire et changer des réglages au format TOML"

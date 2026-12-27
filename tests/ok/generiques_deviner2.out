@@ -4,3 +4,14 @@
 8
 un : 10, deux : 10
 b b -1
+true
+7
+rien
+4
+rien
+1.0
+Rex
+9
+true
+Boite { p: Point { x: 2 }, d: 3.0 }
+[null, Point { x: 6 }, null]

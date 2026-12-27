@@ -1,8 +1,8 @@
 // Lit le dossier d'un site : ses réglages, ses pages, et ce que devient chaque lien.
-import blocs;
 import couleurs;
-import enligne;
+import ecrivain;
 import french;
+import markdown;
 import modele;
 import paths;
 
@@ -12,15 +12,23 @@ let STYLE = "style.css";
 let SORTIE = "site";                // le site fini, dans le dossier lui-même
 private let TROP = 20_000;          // au-delà, ce n'est sûrement pas le dossier d'un site, mais celui de toute une vie
 
+struct Probleme {
+    fichier: string;
+    ligne: int;         // 0 : le fichier entier
+    message: string;
+
+    method(string) toString() { return "${fichier}${if (ligne > 0) ":${ligne}" else ""} : ${message}"; }
+}
+
 class Page {
     let chemin: string;             // « voyage/rome.md », depuis le dossier du site
     let titre: string;
     let date: DateTime?;
     let resume: string;
-    let blocs: Bloc[];
-    let ancres: string[];           // celle de chaque titre, dans l'ordre
+    let texte: Markdown;
 
     method(string) sortie() { return "${withoutExtension(chemin)}.html"; }
+    method(bool) aLAncre(ancre: string) { return texte.headings.any(h => h.anchor == ancre); }
 }
 
 struct Entree { titre: string; chemin: string; }
@@ -41,12 +49,13 @@ class Site {
     // --- Une page entière ---
 
     method(string) montre(page: Page) {
-        let phrase = Phrase { estEnFrancais: langue == "fr", adresse: (adresse, ligne, estImage) => adresseDepuis(page, adresse, ligne) };
+        let ecrivain = Ecrivain {
+            allowsHtml: true, estEnFrancais: langue == "fr", voisines: () => voisines(page), adresse: (adresse, ligne, estImage) => adresseDepuis(page, adresse, ligne)
+        };
         let racine = retour(page.chemin);
-        let titres: Titre[] = [];
-        let contenu = Rendu { phrase: phrase, ancres: page.ancres, titres: titres, voisines: () => voisines(page) }.enHtml(page.blocs);
-        let grands = titres.filter(t => t.niveau == 2);
-        let sommaire = if (grands.length < 3) "" else grands.map(t => "<li><a href=\"#${propre(t.ancre)}\">${phrase.enHtml(sansLiens(t.texte), 0)}</a></li>").join("\n");
+        let contenu = ecrivain.write(page.texte);
+        let grands = page.texte.headings.filter(h => h.level == 2);
+        let sommaire = if (grands.length < 3) "" else grands.map(h => "<li><a href=\"#${propre(h.anchor)}\">${ecrivain.phrase(sansLiens(h.text), 0)}</a></li>").join("\n");
         let choix = menu.map(e => {
             let ici = if (e.chemin == page.chemin) " aria-current=\"page\"" else "";
             return "<a href=\"${lienVers(racine, e.chemin)}\"${ici}>${propre(e.titre)}</a>";
@@ -84,7 +93,7 @@ class Site {
         let suite = if (ancre == "") "" else "#${ancre}";
         let signale = (message: string) => { problemes.push(Probleme { fichier: page.chemin, ligne: ligne, message: message }); return adresse; };
         if (adresse == "") { return signale("ce lien est vide"); }
-        if (morceaux[0] == "") { return if (page.ancres.contains(ancre)) adresse else signale("aucun titre de cette page ne donne « ${adresse} »"); }
+        if (morceaux[0] == "") { return if (page.aLAncre(ancre)) adresse else signale("aucun titre de cette page ne donne « ${adresse} »"); }
         if (estAilleurs(adresse)) { return adresse; }
 
         let cherche = morceaux[0].replace("%20", " ");
@@ -104,7 +113,7 @@ class Site {
             if (fichiers.contains(chemin)) { return racine + enAdresse(chemin) + suite; }
             return signale("« ${adresse} » n'existe pas");
         }
-        if (ancre != "" && !voulue.ancres.contains(ancre)) { return signale("aucun titre de « ${voulue.chemin} » ne donne « #${ancre} »"); }
+        if (ancre != "" && !voulue.aLAncre(ancre)) { return signale("aucun titre de « ${voulue.chemin} » ne donne « #${ancre} »"); }
         return racine + enAdresse(voulue.sortie()) + suite;
     }
 
@@ -118,6 +127,8 @@ class Site {
 // --- Lire un site ---
 
 exception SiteAbsent { message: string; }
+
+private method(string[]) lignesDe(texte: string) { return texte.replace("\r\n", "\n").split('\n'); }
 
 method(Site) lisSite(dossier: string) {
     let tous = listAllFiles(dossier) ?? throw SiteAbsent { message: "${dossier} n'est pas un dossier." };
@@ -150,14 +161,14 @@ let CONNUS = ["titre", "menu", "dehors", "langue", "couleur"];
 // « titre : Mon voyage », une ligne par réglage.
 private method(string[string]) lisReglages(texte: string, problemes: Probleme[]) {
     let lus: string[string] = [];
-    for (let l in lignesDe(texte)) {
-        if (l.texte.trim() == "" || l.texte.startsWith("#")) { continue; }
-        let signale = (message: string) => { problemes.push(Probleme { fichier: REGLAGES, ligne: l.numero, message: message }); };
-        let milieu = l.texte.indexOf(":");
+    for (let i, l in lignesDe(texte)) {
+        if (l.trim() == "" || l.startsWith("#")) { continue; }
+        let signale = (message: string) => { problemes.push(Probleme { fichier: REGLAGES, ligne: i + 1, message: message }); };
+        let milieu = l.indexOf(":");
         if (milieu == null) { signale("il faut « nom : valeur »"); continue; }
-        let nom = l.texte.substring(0, milieu).trim().toLower();
+        let nom = l.substring(0, milieu).trim().toLower();
         if (!CONNUS.contains(nom)) { signale("« ${nom} » est inconnu ; les réglages sont ${CONNUS.join(", ")}"); continue; }
-        lus[nom] = l.texte.substring(milieu + 1).trim();
+        lus[nom] = l.substring(milieu + 1).trim();
     }
     return lus;
 }
@@ -185,112 +196,34 @@ private method(Entree[]) lisMenu(voulu: string?, pages: Page[string], problemes:
 
 // Une page peut commencer par ses propres réglages, entre deux lignes « --- ».
 private method(Page) lisPage(chemin: string, texte: string, problemes: Probleme[]) {
-    var lignes = lignesDe(texte);
+    let lignes = lignesDe(texte);
+    var debut = 0;
     let dits: string[string] = [];
-    if (lignes[0].texte.trim() == "---" && let fin = lignes.slice(1).map(l => l.texte.trim()).indexOf("---")) {
-        for (let l in lignes.slice(1, fin + 1)) {
-            let signale = (message: string) => { problemes.push(Probleme { fichier: chemin, ligne: l.numero, message: message }); };
-            if (l.texte.trim() == "") { continue; }
-            let milieu = l.texte.indexOf(":");
+    if (lignes[0].trim() == "---" && let fin = lignes.slice(1).map(l => l.trim()).indexOf("---")) {
+        for (let i, l in lignes.slice(1, fin + 1)) {
+            let signale = (message: string) => { problemes.push(Probleme { fichier: chemin, ligne: i + 2, message: message }); };
+            if (l.trim() == "") { continue; }
+            let milieu = l.indexOf(":");
             if (milieu == null) { signale("il faut « nom : valeur »"); continue; }
-            let nom = l.texte.substring(0, milieu).trim().toLower().replace("é", "e");
-            let valeur = l.texte.substring(milieu + 1).trim();
+            let nom = l.substring(0, milieu).trim().toLower().replace("é", "e");
+            let valeur = l.substring(milieu + 1).trim();
             if (!["titre", "date", "resume"].contains(nom)) { signale("« ${nom} » est inconnu ; une page a un titre, une date et un résumé"); continue; }
             if (nom == "date" && valeur.toDate() == null) { signale("« ${valeur} » n'est pas une date ; écrivez-la comme 2026-12-25"); }
             dits[nom] = valeur;
         }
-        lignes = lignes.slice(fin + 2);
+        debut = fin + 2;
     }
-    let blocs = Decoupe { fichier: chemin, problemes: problemes }.blocs(lignes);
-    let ancres: string[] = [];
-    var premier: string? = null;
-    for (let texte in titresDans(blocs)) {
-        premier ??= sansMarques(texte);
-        ancres.push(ancreDe(texte, ancres));
-    }
+    let lu = parseMarkdown(lignes.slice(debut).join("\n"), debut + 1);
+    for (let p in lu.problems) { problemes.push(Probleme { fichier: chemin, ligne: p.line, message: p.message }); }
+    let premier = if (lu.headings.length > 0) plainText(lu.headings[0].text) else null;
     return Page {
-        chemin: chemin, titre: dits["titre"] ?? premier ?? withoutExtension(fileName(chemin)), date: dits["date"]?.toDate(), resume: dits["resume"] ?? "",
-        blocs: blocs, ancres: ancres
+        chemin: chemin, titre: dits["titre"] ?? premier ?? withoutExtension(fileName(chemin)), date: dits["date"]?.toDate(), resume: dits["resume"] ?? "", texte: lu
     };
-}
-
-private method(string[]) titresDans(blocs: Bloc[]) {
-    return blocs.map(b => match (b) {
-        Titre(_, texte, _) => [texte];
-        Citation(dedans) => titresDans(dedans);
-        Liste(_, points, _) => points.map(p => titresDans(p)).flatten();
-        else => [];
-    }).flatten();
-}
-
-// La même que sur GitHub : « 7. Rien : null » donne « 7-rien--null ».
-private method(string) ancreDe(texte: string, prises: string[]) {
-    let base = sansMarques(texte).toLower().filter(c => c == ' ' || c == '-' || estDansUnMot(c)).replace(" ", "-");
-    var ancre = base;
-    var n = 0;
-    while (prises.contains(ancre)) { n++; ancre = "${base}-${n}"; }
-    return ancre;
 }
 
 // --- Mettre en page ---
 
-struct Titre { niveau: int; texte: string; ancre: string; }
-
-private class Rendu {
-    let phrase: Phrase;
-    let ancres: string[];
-    let titres: Titre[];
-    let voisines: () => string;
-
-    method(string) enHtml(blocs: Bloc[]) { return blocs.map(b => bloc(b)).join("\n"); }
-
-    private method(string) bloc(b: Bloc) {
-        return match (b) {
-            Titre(niveau, texte, ligne) => {
-                let ancre = ancres[titres.length];
-                titres.push(Titre { niveau: niveau, texte: texte, ancre: ancre });
-                let lien = "<a class=\"ancre\" href=\"#${propre(ancre)}\" aria-label=\"Lien vers ce titre\">#</a>";
-                give "<h${niveau} id=\"${propre(ancre)}\">${phrase.enHtml(texte, ligne)}${lien}</h${niveau}>";
-            }
-            Paragraphe(texte, ligne) => "<p>${phrase.enHtml(texte, ligne)}</p>";
-            Code(langue, texte) => "<pre><code>${enCouleurs(langue, texte)}</code></pre>";
-            Liste(depart, points, estAeree) => {
-                let balise = if (depart < 0) "ul" else "ol";
-                let debut = if (depart > 1 || depart == 0) " start=\"${depart}\"" else "";
-                let lignes = points.map(p => "<li>${if (estAeree) enHtml(p) else serre(p)}</li>").join("\n");
-                give "<${balise}${debut}>\n${lignes}\n</${balise}>";
-            }
-            Tableau(cotes, rangees, ligne) => tableau(cotes, rangees, ligne);
-            Citation(dedans) => "<blockquote>\n${enHtml(dedans)}\n</blockquote>";
-            Html(texte) => texte;
-            Trait => "<hr>";
-            Pages => voisines();
-        };
-    }
-
-    // Dans une liste serrée, un point n'est pas un paragraphe.
-    private method(string) serre(point: Bloc[]) {
-        return point.map(b => match (b) { Paragraphe(texte, ligne) => phrase.enHtml(texte, ligne); else => bloc(b); }).join("\n");
-    }
-
-    private method(string) tableau(cotes: Cote[], rangees: string[][], ligne: int) {
-        let rangee = (r: int, balise: string) => {
-            var html = "";
-            for (let i, cote in cotes) {
-                let style = match (cote) { Libre => ""; Gauche => " class=\"gauche\""; Centre => " class=\"centre\""; Droite => " class=\"droite\""; };
-                let texte = if (i < rangees[r].length) rangees[r][i] else "";
-                html += "<${balise}${style}>${phrase.enHtml(texte, if (r == 0) ligne else ligne + r + 1)}</${balise}>";
-            }
-            return "<tr>${html}</tr>";
-        };
-        var corps = "";
-        for (let r in 1..<rangees.length) { corps += rangee(r, "td") + "\n"; }
-        let tete = if (rangees[0].all(t => t == "")) "" else "<thead>${rangee(0, "th")}</thead>\n";
-        return "<div class=\"tableau\"><table>\n${tete}<tbody>\n${corps}</tbody>\n</table></div>";
-    }
-}
-
-private method(string) sansLiens(texte: string) { return if (texte.contains("](")) sansMarques(texte) else texte; }
+private method(string) sansLiens(texte: string) { return if (texte.contains("](")) plainText(texte) else texte; }
 
 // Remplace chaque {{nom}} du modèle, en une seule fois : un texte qui en contient un n'est pas touché.
 private method(string) rempli(modele: string, valeurs: string[string]) {
@@ -396,12 +329,6 @@ test "fait un menu et la liste des pages" {
     check(s.menu.map(e => e.titre) == ["Moi", "Avion", "Journal", "Zoo"] && s.pages.length == 7);
     let liste = corps(s, "j/index.md");
     check(liste.contains("<li><a href=\"../j/b.html\">Neuf</a><time>2 novembre 2026</time><p>a &lt; b</p></li>\n<li><a href=\"../j/a.html\">Vieux</a><time>2 janvier 2026</time></li>\n<li><a href=\"../j/c.html\">Sans date</a></li></ul>"));
-}
-
-test "donne à chaque titre l'ancre de GitHub" {
-    let prises: string[] = [];
-    for (let t in ["7. Quand il n'y a rien : null", "Membres `private`", "Été", "Été", "Été", "a_b — c"]) { prises.push(ancreDe(t, prises)); }
-    check(prises == ["7-quand-il-ny-a-rien--null", "membres-private", "été", "été-1", "été-2", "a_b--c"]);
 }
 
 test "se sert du modèle du site" {

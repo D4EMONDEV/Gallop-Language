@@ -5,7 +5,6 @@
 //     gallop run faire ~/voyage            écrit le site fini dans ~/voyage/site
 //     gallop run faire ~/voyage ~/public   ou dans un autre dossier
 import apercu;
-import blocs;
 import ecriture;
 import exemple;
 import french;

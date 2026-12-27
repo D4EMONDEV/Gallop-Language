@@ -1232,6 +1232,9 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques |
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français |
+| [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
+| [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
+| [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main |
 
 `gallop search` montre la liste du moment. Une bibliothèque écrite en C, installée sur l'ordinateur, [s'appelle directement](decisions.md#appeler-du-c).

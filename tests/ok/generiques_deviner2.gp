@@ -16,6 +16,13 @@ method(K?) cle<K, V>(d: V[K]) {
 }
 method(T[]) liste<T>(x: T?) { return if (x == null) [] else [x]; }
 method(T?) premier<T>(t: T[]) { return if (t.length > 0) t[0] else null; }
+struct Point { x: int; }
+struct Boite { p: Point?; d: double? = null; }
+class Animal { let nom: string; }
+class Chien extends Animal {}
+method(T?) lis<T>(texte: string) { return if (texte == "") null else fromJson<T>(texte); }
+method(Point?) relis() { return lis("{\"x\":4}"); }
+method montre(p: Point?) { println(if (let p = p) "${p.x}" else "rien"); }
 method(string) appel<T>(x: T, f: (T) => T) { return "un : ${f(x)}"; }
 method(string) appel<T>(x: T, f: (T, T) => T) { return "deux : ${f(x, x)}"; }
 method main() {
@@ -34,4 +41,22 @@ method main() {
     let l = Liste(["a", "b"]);
     let s: Suite<string> = l;
     println("${l.dernier() ?? "rien"} ${s.dernier() ?? "rien"} ${Liste<int>([]).dernier() ?? -1}");
+    // Le T d'un T? se devine au type attendu, et la valeur peut bien être null.
+    let vide: Point? = lis("");
+    println(vide == null);
+    montre(lis("{\"x\":7}"));
+    montre(lis(""));
+    montre(relis());
+    montre(premier([]));
+    let decimal: double? = premier([1, 2]);
+    println(decimal ?? 0.5);
+    let animal: Animal? = premier([Chien { nom: "Rex" }]);
+    println(animal!.nom);
+    var p: Point? = lis("{\"x\":9}");
+    println(p!.x);
+    p = lis("");
+    println(p == null);
+    println(Boite { p: if (p == null) lis("{\"x\":2}") else lis(""), d: premier([3]) });
+    let points: Point?[] = [lis(""), lis("{\"x\":6}"), null];
+    println(points);
 }

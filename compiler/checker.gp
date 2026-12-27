@@ -2092,7 +2092,7 @@ class Checker {
             v.type = type;
             return true;
         }
-        if (isNullable(type)) {
+        if (isNullable(type) && !guessesNullable(v)) {
             coerce(v, underlying(type));
             adapt(v, type);
             return true;

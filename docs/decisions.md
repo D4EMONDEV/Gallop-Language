@@ -579,7 +579,8 @@ method(Resultat<int>) lis(s: string) {
 - Une classe, une struct, un enum, une interface et une méthode peuvent être génériques. Une méthode de classe générique peut
   ajouter ses propres types : `method(Pile<U>) change<U>(f: (T) => U)`. Pas une méthode d'interface, ni `main`, ni `toString`.
 - Les types se devinent d'après les données, puis d'après le type attendu. Celui-ci l'emporte : `let p: Paire<double, string> =
-  Paire { a: 1, b: "x" };` convient. Si cela ne suffit pas, l'erreur montre ce qu'il faut écrire.
+  Paire { a: 1, b: "x" };` convient, de même que `let j: Joueur? = cherche("Zoé");` avec `method(T?) cherche<T>(nom: string)`. Si cela ne suffit pas, l'erreur montre
+  ce qu'il faut écrire.
 - `Pile<int>` et `Pile<string>` sont deux types sans rapport. Dans la classe, `Pile { }` et `Pile<T> { }` ne se valent pas : le premier
   se devine, comme ailleurs.
 - `T` peut être tout type : `Pile<int?>`, `Pile<Pile<int>>`, `Pile<(int) => bool>`. Une clé `V[K]` ou un `weak var x: T?` demandent un
@@ -1453,6 +1454,8 @@ method main() {
     sqlite3_close(vers[0]!);
 }
 ```
+
+Pour se servir vraiment d'une base SQLite, il y a le paquet [sqlite](https://github.com/D4EMONDEV/gallop-sqlite), écrit de cette façon.
 
 Le nom doit être celui d'un type C utilisable seul. Pour `struct tm`, un `typedef struct tm Tm;` dans un `.c` suffit.
 
@@ -2349,9 +2352,13 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
+| [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
+| [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
+| [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
 
-- Leurs noms sont en anglais, comme ceux du langage. Toutes viennent de code que les [vrais programmes](#de-vrais-programmes) avaient dû écrire eux-mêmes.
+- Leurs noms sont en anglais, comme ceux du langage. `csv`, `elements`, `french`, `markdown` et `paths` viennent de code que les [vrais programmes](#de-vrais-programmes)
+  avaient dû écrire eux-mêmes.
 - La liste est le fichier [packages.toml](../packages.toml) du dépôt de Gallop : un nom, une adresse et une description. Chacun peut y proposer son paquet, sur GitHub.
   `gallop add` et `gallop search` lisent toujours celle qui est en ligne, sans télécharger le reste du dépôt.
 - Elle ne sert qu'à trouver l'adresse, que `gallop.toml` retient : un projet n'a plus besoin d'elle ensuite, et un nom qui en change ne lui fait rien.
@@ -3110,15 +3117,16 @@ L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date g
 
 ### Mon site
 
-« Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 1 500 lignes de
+« Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 1 000 lignes de
 Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du texte, des dossiers et un serveur web.
 
 ![Le guide de Gallop dans Mon site](site.png)
 
 - **Cette documentation est un de ses sites**, [en ligne](https://d4emondev.github.io/Gallop-Language/) : `docs/index.md` et `docs/site.txt` suffisent. `make site` le fait sur
   son ordinateur ; à chaque envoi, GitHub construit Gallop, puis le site, avec [site.yml](../.github/workflows/site.yml). `tests/applications.gp` la refait à chaque fois, et refuse un lien cassé.
-- **Lire un texte** se fait en deux temps : `blocs.gp` en tire un `enum Bloc` (titre, liste, tableau...) dont certains cas contiennent d'autres blocs, puis `pages.gp` les
-  écrit avec `match`. Un cas oublié serait une erreur de compilation.
+- **Lire un texte** est le travail du paquet [markdown](https://github.com/D4EMONDEV/gallop-markdown), né de ce programme : il en tire un `enum Block` (titre, liste, tableau...) dont certains cas
+  contiennent d'autres blocs, puis l'écrit avec un `match`. `ecrivain.gp` hérite de sa classe `HtmlWriter` et n'en change que ce qui est propre au site : les adresses, les espaces du
+  français et les couleurs du code.
 - **L'aperçu** relit tout le dossier à chaque question du navigateur, plus de deux fois par seconde, et compare le contenu : deux dictionnaires avec `!=`. Rien n'est
   donc manqué, quel que soit l'éditeur.
 - **Un lien cassé est dit** avec son fichier et sa ligne : page, image, ou titre qui n'existe pas.

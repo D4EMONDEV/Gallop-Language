@@ -43,7 +43,7 @@ method(Value[]?) joinedParts(v: Value) {
 // Cette valeur peut-elle être null ? À demander avant de la convertir vers le type attendu.
 method(bool) mayBeNull(v: Value) {
     let choices = branches(v);
-    if (choices != null && choices.any(c => mayBeNull(c))) { return true; }
+    if (choices != null && choices.any(c => mayBeNull(c)) || guessesNullable(v)) { return true; }
     return match (v.type.shape) { Null, Nullable => true; else => false; };
 }
 
@@ -55,7 +55,7 @@ method(int) conversionCost(v: Value, to: Type) {
     if (choices != null) { return worstCost(choices, to); } // chaque valeur s'adapte au type attendu
     if (to.shape is Nullable(base)) {
         if (isNullLiteral(v)) { return 0; }
-        return if (isNullable(v.type)) typeCost(v.type, to) else oneMore(conversionCost(v, base));
+        if (!guessesNullable(v)) { return if (isNullable(v.type)) typeCost(v.type, to) else oneMore(conversionCost(v, base)); }
     }
     let guess = v.guess;
     if (guess != null && mustGuessAgain(v, to)) { return guessCost(guess, to); }
@@ -96,6 +96,12 @@ method(int) copyCost(v: Value, to: Type) {
 // Les types devinés pour cette valeur ne conviennent pas à celui-ci, ou il en manque : faut-il en chercher d'autres ?
 method(bool) mustGuessAgain(v: Value, to: Type) {
     return v.type.shape is Untyped || typeCost(v.type, to) < 0;
+}
+
+// Le « ? » attendu est-il celui d'un T? à deviner ? Pour `let s: Score? = first(...)`, T est alors Score.
+method(bool) guessesNullable(v: Value) {
+    let guess = v.guess;
+    return guess != null && isNullable(guess.result);
 }
 
 private method(int) guessCost(guess: Guess, to: Type) {
