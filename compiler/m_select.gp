@@ -415,10 +415,13 @@ class Selector {
             Branch => return writeBranch(i, x);
             BranchReal => return writeRealBranch(i, x);
             SetIf => {
-                compare(x);
                 let to = target(x.to, R11);
+                // Vider d'abord le registre vaut mieux que l'élargir ensuite : il n'attend alors plus rien de ce qu'il contenait.
+                let isFree = homeOf(x.a) >= 0 && homeOf(x.a) != to && (x.b < 0 || homeOf(x.b) >= 0 && homeOf(x.b) != to);
+                if (isFree) { m.set(to, 0); }
+                compare(x);
                 m.setIf(conditionOf(x.test), to);
-                m.widenByte(to, to);
+                if (!isFree) { m.widenByte(to, to); }
                 keep(x.to, to);
             }
             SetIfReal => writeRealTest(x);

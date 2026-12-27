@@ -1,5 +1,6 @@
 // Un fichier source, et les messages à son sujet.
 import display;
+import system;
 
 // Portion d'un fichier, en caractères.
 struct Span {
@@ -72,15 +73,13 @@ class Report {
         if (errors > 0) { eprintln("${errors} ${if (errors > 1) "erreurs" else "erreur"}"); }
     }
 
-    // Les messages sont en couleur sur un terminal. La commande « test -t 2 » dit si la sortie d'erreur en est un ; elle
-    // n'est lancée qu'au premier message.
+    // Les messages sont en couleur sur un terminal. On ne se le demande qu'au premier message.
     method(bool) isColored() {
         let known = colored;
         if (known != null) { return known; }
-        let exitCode = if (getEnv("NO_COLOR") == null) runProgram("test", ["-t", "2"]) else null;
-        let isTerminal = exitCode != null && exitCode == 0;
-        colored = isTerminal;
-        return isTerminal;
+        let isShown = getEnv("NO_COLOR") == null && areErrorsShown();
+        colored = isShown;
+        return isShown;
     }
 
     method(string) paint(text: string, styles: string[]) {
@@ -139,6 +138,24 @@ method(string) readProblem(path: string) {
     return if (fileExists(path)) "impossible de lire « ${path} » (droits d'accès ?)"
         else "fichier introuvable : « ${path} »";
 }
+
+// Le nom qu'a vraiment ce fichier de ce dossier, si seules les majuscules changent ; null s'il s'appelle bien ainsi, ou s'il n'existe pas.
+// Windows ne les distingue pas : un programme qui s'y trompe ne se construirait plus ailleurs.
+method(string?) otherCase(folder: string, written: string) {
+    let found: string[] = [];
+    var place = folder;
+    for (let part in written.split('/')) {
+        let files = listFolder(if (place == "") "." else place) ?? return null;
+        let isSo = part == "." || part == ".." || files.contains(part);
+        let real = if (isSo) part else files.find(f => f.toLower() == part.toLower()) ?? return null;
+        found.push(real);
+        place += real + "/";
+    }
+    let real = found.join("/");
+    return if (real == written) null else real;
+}
+
+method(string) caseHint(real: string) { return " ; il s'appelle « ${real} », et les majuscules comptent"; }
 
 private method(string) repeat(c: char, count: int) {
     var text = "";

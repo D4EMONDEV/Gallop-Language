@@ -14,6 +14,7 @@ import project;
 import search;
 import signatures;
 import source;
+import system;
 import uses;
 import workspace;
 
@@ -424,7 +425,7 @@ private class Server {
         let moves = params.get("files").items().map(f => Move {
             from: pathOf(f.get("oldUri").text() ?? ""), to: pathOf(f.get("newUri").text() ?? "")
         });
-        return changes(editsFor(workspace, moves.filter(m => m.from.startsWith("/") && m.to.startsWith("/"))));
+        return changes(editsFor(workspace, moves.filter(m => isWholePath(m.from) && isWholePath(m.to))));
     }
 
     // Des textes à changer dans plusieurs fichiers.
@@ -559,19 +560,22 @@ private method(string) pathOf(uri: string) {
         bytes.push(value);
         bytes.pushAll(part.substring(2).toBytes());
     }
-    return bytes.toText() ?? uri;
+    let path = bytes.toText() ?? return uri;
+    // file:///c%3A/jeux -> C:/jeux
+    return if (ON_WINDOWS && path.startsWith("/") && isWholePath(path.substring(1))) plainPath(path.substring(1)) else path;
 }
 
 // Avec son « / » final ; vide si ce n'est pas un dossier de cet ordinateur.
 private method(string) folderPath(uri: string) {
     let path = pathOf(uri);
-    return if (!path.startsWith("/")) "" else if (path.endsWith("/")) path else "${path}/";
+    return if (!isWholePath(path)) "" else if (path.endsWith("/")) path else "${path}/";
 }
 
 private method(string) fileUri(path: string) {
-    if (!path.startsWith("/")) { return path; }
+    if (!isWholePath(path)) { return path; }
     var uri = FILE;
-    for (let c in path) {
+    // Un éditeur écrit la lettre du disque en minuscule.
+    for (let c in if (path.startsWith("/")) path else "/${path.substring(0, 1).toLower()}${path.substring(1)}") {
         if (c < '\u{80}' && isInName(c) || UNCHANGED.contains(c)) { uri += c; continue; }
         for (let b in "${c}".toBytes()) { uri += "%${b.toHex(2).toUpper()}"; }
     }

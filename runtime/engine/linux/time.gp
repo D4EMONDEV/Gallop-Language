@@ -20,6 +20,16 @@ private method(bool) dateOfFile(path: int, to: int) {
     return true;
 }
 
+// Lui donne cette date, écrite en secondes depuis 1970 à l'heure d'ici.
+private method(bool) dateFile(path: int, local: int) {
+    let time = instantOf(local);
+    let dates = room() + SCRATCH;
+    poke(dates + 8, 0x3FFFFFFE);            // quand il a été lu : sans changement
+    poke(dates + 16, time);
+    poke(dates + 24, 0);
+    return pathOf(path) != 0 && systemLong(280, HERE, pathOf(path), dates, 0, 0, 0) == 0;
+}
+
 private method(int) zoneShift(now: int) {
     let zone = findEnvironment("TZ");
     let start = Engine.textTop;

@@ -26,6 +26,7 @@ import m_x64;
 import externs;
 import ownership;
 import risks;
+import rows;
 import source;
 import type;
 import typed;
@@ -69,6 +70,7 @@ class Generator {
     let program: Declarations;
     let typed: TypedProgram;
     let isLeakCheck: bool;
+    let hasRows: bool;                  // une constante contient des tableaux extensibles : voir rows.gp
     let isTest: bool;                   // lance les tests au lieu de « main »
     let isDebug: bool;                  // pour gdb : voir m_debug.gp
     let isWindows: bool;                // écrit un .exe : voir m_pe.gp
@@ -123,6 +125,7 @@ class Generator {
         });
         classes = typed.types.map(t => t.symbol).filter(s => s.isClass());
         for (let c in classes) { markReplaced(c); }
+        hasRows = RowKeeper { typed: typed, symbols: program.symbols }.run();
         if (!isDebug) { BytePacker { typed: typed, types: program.types }.run(); }      // gdb ne connaît que les tableaux ordinaires
         let risks = RiskFinder { typed: typed, hasTasks: program.hasTasks() };
         if (program.hasThrow) { risks.run(); }
@@ -740,8 +743,8 @@ class Generator {
                 else { put(block, at, which.index, size); }
             }
             List(elements) => {
-                let step = layouts.size(elementOf(type));
-                for (let i, e in elements) { putValue(block, at + i * step, elementOf(type), e); }
+                if (isList(type)) { block.links.push(Link { at: at, base: fixedList(type, elements) }); }
+                else { putAll(block, at, elementOf(type), elements); }
             }
             Repeat(value, count) => {
                 let step = layouts.size(elementOf(type));
@@ -753,6 +756,25 @@ class Generator {
             }
             else => {}      // null : tout reste à zéro
         }
+    }
+
+    private method putAll(block: DataBlock, at: int, element: Type, values: Value[]) {
+        let step = layouts.size(element);
+        for (let i, v in values) { putValue(block, at + i * step, element, v); }
+    }
+
+    // Un tableau qui fait partie de l'exécutable : une ligne d'une constante.
+    private method(int) fixedList(type: Type, elements: Value[]) {
+        let block = fixedObject(typeBlock(type), LIST_SIZE);
+        put(block, LIST_LENGTH, elements.length, 8);
+        put(block, LIST_ROOM, elements.length, 8);
+        if (elements.length > 0) {
+            let items = DataBlock { };
+            fill(items, elements.length * layouts.size(elementOf(type)), 0);
+            block.links.push(Link { at: LIST_DATA, base: add(items) });
+            putAll(items, 0, elementOf(type), elements);
+        }
+        return add(block);
     }
 
     // --- Blocs de données ---
@@ -1186,7 +1208,7 @@ class Generator {
         return used;
     }
 
-    // Avec « gallop test » : voir runtime/engine/linux/tests.gp.
+    // Avec « gallop test » : voir runtime/engine/tests.gp.
     private method writeTests(r: Routine) {
         let w = writer(r, 0);
         w.run("begin", [receive(w, program.types.intType, false).r]);

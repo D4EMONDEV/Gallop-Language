@@ -1,4 +1,5 @@
 // Fichiers et dossiers sous Windows : effacer, copier, déplacer, et la corbeille. Wine ne sait pas créer de lien : ils ne sont pas éprouvés ici.
+method(string) dit(x: DateTime?) { return if (x == null) "null" else "${x}"; }
 method(string) dit(x: int?) { return if (x == null) "null" else "${x}"; }
 method(string) dit(x: string?) { return x ?? "null"; }
 method(string) dit(x: int[]?) { return if (x == null) "null" else "${x}"; }
@@ -47,6 +48,12 @@ method main() {
     println("${moveFile(d + "/près.txt", d + "/a/un.txt")} ${moveFile(d + "/près.txt", d + "/a/cinq.txt")} ${dit(readFile(d + "/a/cinq.txt"))}");
     println("${appendFile(d + "/a/cinq.txt", " et vieux")} ${dit(readFile(d + "/a/cinq.txt"))} ${dit(readBytes(d + "/a/cinq.txt", 5, 3))}");
     println("${makeExecutable(d + "/a/cinq.txt")} ${makeExecutable(d + "/a")}");
+    writeFile(d + "/a/Lance.CMD", "@exit 3");
+    println("${isExecutable(d + "/a/Lance.CMD")} ${isExecutable(d + "/a/cinq.txt")} ${isExecutable(d + "/a")} ${isExecutable("x.exe")} ${isLink(d + "/a")} ${isLink(d + "/absent")}");
+    for (let quand in [date(2024, 7, 14, 15, 30, 12), date(2020, 1, 2, 3, 4, 5), date(1965, 8, 9)]) {
+        println("${setFileDate(d + "/a/cinq.txt", quand)} ${dit(fileDate(d + "/a/cinq.txt"))}");
+    }
+    println("${setFileDate(d + "/a", date(2019, 5, 6))} ${dit(fileDate(d + "/a"))} ${setFileDate(d + "/absent", now())} ${setFileDate(d + "/a", date(1500, 1, 1))}");
 
     println(deleteWholeFolder(d + "/a"));
 }

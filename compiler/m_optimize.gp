@@ -105,6 +105,7 @@ class Optimizer {
         r = f;
         lower();
         simplify();
+        addPlainly();
         turnLoops();
         reuse();
         if (Mover { r: f, isReader: isReader }.run()) { reuse(); }
@@ -756,6 +757,97 @@ class Optimizer {
             if (rest >= n) { rest -= n; got++; }
         }
         return got + 1;
+    }
+
+    // --- Ajouter sans sauter ---
+
+    // Dans une boucle, `if (x > 500) { n++; }` : le processeur parie sur chaque test, et un pari perdu lui coûte vingt fois plus que le test. Mieux
+    // vaut ajouter 0 ou 1, sans sauter. Il y a un ou deux tests, joints par && ou ||.
+    private method addPlainly() {
+        survey();
+        uses = [0; r.depths.length];
+        for (let x in code) {
+            if (x.step is Jump) { uses[x.n]++; } else if (x.step is Branch || x.step is BranchReal || x.step is CountDown) { uses[x.c]++; }
+        }
+        let main: Ins[] = [];
+        let end = min(r.coldAt, code.length);
+        var depth = 0;
+        var i = 0;
+        while (i < end) {
+            let x = code[i];
+            if (x.step is Label) { depth = r.depths[x.n]; }
+            let next = if (depth > 0 && x.step is Branch) addAt(i, end, main) else null;
+            if (next == null) { main.push(x); }
+            i = next ?? i + 1;
+        }
+        r.setCode(main, code.slice(end, code.length));
+    }
+    private var uses: int[] = [];
+
+    // Où continuer après ce test et l'addition qui en dépend ; null s'il s'agit d'autre chose.
+    private method(int?) addAt(from: int, end: int, out: Ins[]) {
+        let first = code[from];
+        let numbers: Ins[] = [];            // jamais changés : ils peuvent passer devant
+        let skip = (at: int) => {
+            var k = at;
+            while (k < end && (code[k].step is Nothing || code[k].step is Number && count[code[k].to] == 1)) { numbers.push(code[k]); k++; }
+            return k;
+        };
+        var i = skip(from + 1);
+        let second = if (i < end && code[i].step is Branch) code[i] else null;
+        if (second != null) { i = skip(i + 1); }
+        // Une égalité est presque toujours fausse, et le pari presque toujours gagné ; mais n % 2 == 0 est vrai une fois sur deux.
+        let isEqual = first.test is Equal || first.test is NotEqual;
+        if (second == null && isEqual && (first.b >= 0 || first.n != 0 || first.a < 0 || origin[first.a] < 0 || !(code[origin[first.a]].step is And))) { return null; }
+        // L'addition ne peut être atteinte que par ces tests.
+        var isEither = false;
+        while (i < end && code[i].step is Label) {
+            if (second == null || code[i].n != first.c || uses[first.c] != 1) { return null; }
+            isEither = true;
+            i = skip(i + 1);
+        }
+        if (i + 1 >= end) { return null; }
+        let sum = code[i];
+        let isPart = sum.b >= 0;
+        let isLess = sum.step is Subtract;
+        if (!(sum.step is Add) && !isLess || sum.a != sum.to || sum.to < 0 || sum.b == sum.to || isPart && sum.scale != 1 || !isPart && ![1, 2, 4, 8].contains(abs(sum.n)) || isPart && sum.n != 0) { return null; }
+        let after = skip(i + 1);
+        let isAfter = (label: int) => {
+            var k = after;
+            if (k < end && code[k].step is Jump) { return code[k].n == label; }
+            while (k < end && code[k].step is Label) { if (code[k].n == label) { return true; } k++; }
+            return false;
+        };
+        if (!isAfter((second ?? first).c) || !isEither && !isAfter(first.c)) { return null; }
+        let fresh = () => { r.reals.push(false); r.numbers.push(null); return r.reals.length - 1; };
+        let ask = (test: Ins, isSo: bool) => {
+            let to = fresh();
+            out.push(test with { step: Step.SetIf, test: if (isSo) test.test else opposite(test.test), to: to, c: NONE });
+            return to;
+        };
+        out.pushAll(numbers);
+        var found = ask(first, isEither);
+        if (second != null) {
+            let other = ask(second, false);
+            let both = fresh();
+            out.push(Ins { step: if (isEither) Step.Or else Step.And, to: both, a: found, b: other });
+            found = both;
+        }
+        if (isPart) {
+            let mask = fresh(); let part = fresh();
+            out.push(Ins { step: Step.Negate, to: mask, a: found });
+            out.push(Ins { step: Step.And, to: part, a: mask, b: sum.b });
+            out.push(sum with { b: part });
+        }
+        else {
+            if (abs(sum.n) > 1) {
+                let more = fresh();
+                out.push(Ins { step: Step.ShiftLeft, to: more, a: found, n: sum.n.lowestBit()! });
+                found = more;
+            }
+            out.push(sum with { step: if (isLess == (sum.n > 0)) Step.Subtract else Step.Add, b: found, n: 0 });
+        }
+        return after;
     }
 
     // --- Les boucles ---

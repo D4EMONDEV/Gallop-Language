@@ -7,6 +7,7 @@ import externs;
 import modules;
 import project;
 import source;
+import system;
 
 // Ce que contient un bloc de l'exécutable : voir m_ir.gp.
 struct Carried {
@@ -31,7 +32,7 @@ method(int) carriedRoom(size: int) { return (size + CARRIED_UNIT) / CARRIED_UNIT
 method(InsideFile) wantedFile(written: string, from: Module) {
     let refused = (problem: string) => InsideFile { problem: problem };
     if (written.trim() == "") { return refused("« inside » attend le chemin d'un fichier : inside(\"images/logo.png\")"); }
-    if (written.startsWith("/") || written.startsWith("~")) {
+    if (isWholePath(written) || written.startsWith("~")) {
         return refused("« ${written} » n'existe peut-être que sur cet ordinateur ; écrivez un chemin qui part du dossier de ce fichier .gp");
     }
     let folder = folderOf(from.source.path);
@@ -41,7 +42,8 @@ method(InsideFile) wantedFile(written: string, from: Module) {
         return refused("« ${written} » est en dehors du projet ; copiez ce fichier dans son dossier, pour que le programme se construise aussi ailleurs");
     }
     if (folderExists(path)) { return refused("« ${written} » est un dossier ; « inside » prend un fichier à la fois"); }
-    if (!fileExists(path)) { return refused("fichier introuvable : « ${path} »${hintFor(written, path, top, folder)}"); }
+    let isMisnamed = ON_WINDOWS && otherCase(folder, written) != null;
+    if (!fileExists(path) || isMisnamed) { return refused("fichier introuvable : « ${path} »${hintFor(written, top, folder)}"); }
     if (readBytes(path, 0, 1) == null) { return refused(readProblem(path)); }
     let name = path.substring(top.length);
     // Deux paquets peuvent avoir chacun leur « style.css ».
@@ -50,12 +52,9 @@ method(InsideFile) wantedFile(written: string, from: Module) {
 
 private method(string) folderText(path: string) { return if (path == "") "" else path + "/"; }
 
-private method(string) hintFor(written: string, path: string, top: string, folder: string) {
+private method(string) hintFor(written: string, top: string, folder: string) {
     if (written.contains("\\")) { return " ; séparez les dossiers par « / »"; }
-    let place = folderOf(path);
-    let wanted = path.substring(place.length).toLower();
-    let near = (listFolder(if (place == "") "." else place) ?? []).find(f => f.toLower() == wanted);
-    if (near != null) { return " ; il s'appelle « ${near} », et les majuscules comptent"; }
+    if (let real = otherCase(folder, written)) { return caseHint(real); }
     if (folder != "" && fileExists(top + written)) {
         let steps = shortPath(folder).substring(top.length).split('/').map(x => "..").join("/");
         return " ; le chemin part du dossier de ce fichier .gp : écrivez « ${steps}/${written} »";

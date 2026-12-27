@@ -1,5 +1,6 @@
 // Ce que le JSON sait représenter : la façon dont un type s'écrit, et ce qui l'en empêche.
 import ast;
+import conversions;
 import type;
 
 // Les types que fournit runtime/json.gp et runtime/library.gp, et qui ont leur propre écriture.
@@ -43,7 +44,7 @@ method(string?) whyNotJson(type: Type, isRead: bool, symbols: TypeSymbol[], seen
     }
     let s = type.symbol!;
     if (isJson(type) || isJsonDate(type) || !isNew(type, seen)) { return null; }
-    if (s.module.isLibrary && !isStructural(type)) { return ""; }
+    if (s.module.isLibrary && !isStructural(type) || isRange(type)) { return ""; }
     if (s.isInterface() || s.isClass()) {
         if (isRead && (s.isInterface() || s.decl.isAbstract)) { return "les objets sont de plusieurs classes possibles : le texte ne dit pas laquelle"; }
         if (isRead && s.constructors.length > 0) { return "les objets se créent avec un constructeur"; }

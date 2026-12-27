@@ -39,6 +39,7 @@ Choix confirmés par l'auteur du langage du 22 au 27 décembre 2026.
 | Parcours d'un tableau | `for (let x in t)` |
 | Numéroter les éléments | `for (let i, x in t)`, indice puis élément ; aussi pour un texte |
 | Compter | `for (let i in 1..10)` va jusqu'à 10 ; `for (let i in 0..<10)` s'arrête avant 10 |
+| Garder une suite | `let cases = 0..9;`, de type `int..` ; elle se donne à une méthode : `method f(permis: int..)` ; `cases.contains(12)`, `cases.map(i => i * 2)` |
 | Compter autrement que de 1 en 1 | `for (let i in 0..100 by 5)`, `for (let i in 10..1 by -1)` ; `by` reste un nom ailleurs |
 | Suite dans un `match` | `0..9 => ...;`, `'a'..'z' => ...;` ; deux cas qui se recouvrent sont refusés |
 | Comparer deux struct | `a == b`, sans rien écrire : tous les champs doivent être égaux ; `t.contains(a)` aussi |
@@ -757,7 +758,7 @@ method(string) podium(runners: Runner[]) {
 | `t.sort()`, `t.sortBy(x => critère)`, `t.reverse()` | modifient `t`, ne renvoient rien |
 | `t.shuffle()`, `t.pick()` | mélange `t`, donne un élément [au hasard](#hasard) sans le retirer |
 | `t.sum()`, `t.min()`, `t.max()` | total, plus petit et plus grand d'un tableau de [nombres](#calcul) ; `null` pour `min` et `max` si `t` est vide |
-| `t.indexOf(x)`, `t.contains(x)` | `int?`, `bool` |
+| `t.indexOf(x)`, `t.lastIndexOf(x)`, `t.contains(x)` | `int?`, la première et la dernière position, `null` si `x` est absent ; `bool` |
 | `t.find(x => condition)` | le premier qui convient, ou `null` |
 | `t.filter(x => condition)` | un nouveau tableau de ceux qui conviennent |
 | `t.map(x => valeur)` | un nouveau tableau des valeurs calculées |
@@ -775,7 +776,7 @@ method(string) podium(runners: Runner[]) {
 - Les `string` se classent par code Unicode : les majuscules avant les minuscules, et les lettres
   accentuées après `z`. Un classement alphabétique français reste à faire.
 - `nan` est classé en dernier.
-- `indexOf` et `contains` [comparent comme `==`](#comparer) : le contenu des `string`, des struct et des tableaux, l'identité
+- `indexOf`, `lastIndexOf` et `contains` [comparent comme `==`](#comparer) : le contenu des `string`, des struct et des tableaux, l'identité
   des objets. Pour des valeurs facultatives (`int?[]`), il faut `find` ou `any`.
 - `any`, `all` et `find` s'arrêtent dès que la réponse est connue.
 - Un critère de tri qui ajoute ou retire des éléments arrête le programme.
@@ -881,6 +882,9 @@ method play(key: char) {
 - Les valeurs d'un tableau constant sont comptées : `let MOIS = ["janvier", "février", "mars"];` est un `string[3]`, `[1.5, 2]` un `double[2]`,
   `[[1, 2], [3, 4]]` un `int[2][2]`. Partout ailleurs, `[1, 2]` reste un `int[]`, que l'on peut modifier ; `MOIS.copy()` en donne un. Écrire la taille,
   `let MOIS: string[12] = [...]`, reste possible, et la vérifie. Un tableau constant n'est jamais vide.
+- Des lignes de longueurs différentes restent des tableaux ordinaires : `let ESCALIER = [[1], [2, 3], []];` est un `int[][3]`. La constante ne
+  change quand même jamais : `ESCALIER[1].push(4)` est refusé, et `let ligne = ESCALIER[1];` en donne une copie, que l'on peut modifier. Si le programme ne
+  fait que la lire, rien n'est copié : cela va aussi vite qu'avec une grille.
 - Sa valeur est calculée par le compilateur, avec les mêmes résultats que pendant l'exécution. Elle peut utiliser les
   opérateurs, `if (c) a else b`, l'interpolation, les conversions, `.length`, `[indice]` et d'autres constantes ; pas de
   méthode, même intégrée, donc pas non plus le texte d'un cas d'enum qui écrit `toString`. Une division par zéro ou un
@@ -982,7 +986,7 @@ method askAge() {
 | `s.length`, `s[i]` | nombre de caractères, caractère à l'indice `i` |
 | `s.last()` | le dernier caractère ; arrête le programme si le texte est vide |
 | `s.substring(debut, fin)` | de `debut` inclus à `fin` exclu ; sans `fin`, jusqu'au bout |
-| `s.indexOf(x)` | `int?`, `null` si `x` est absent |
+| `s.indexOf(x)`, `s.lastIndexOf(x)` | `int?`, la première et la dernière position de `x`, `null` s'il est absent |
 | `s.contains(x)`, `s.startsWith(x)`, `s.endsWith(x)` | `bool` |
 | `s.any(c => condition)`, `s.all(c => condition)` | `bool` ; sur un texte vide, `false` et `true` |
 | `s.find(c => condition)` | `char?`, le premier caractère qui convient |
@@ -1139,6 +1143,7 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `fileExists(chemin)` | `bool` ; `false` pour un dossier |
 | `fileSize(chemin)` | `int?`, sa taille en octets ; `null` pour un dossier |
 | `fileDate(chemin)` | `DateTime?`, quand il a changé pour la dernière fois, à l'heure de l'ordinateur ; `null` s'il n'existe pas. Un dossier convient aussi |
+| `setFileDate(chemin, date)` | `bool` ; change cette date, pour un fichier ou un dossier, sans toucher à son contenu |
 | `deleteFile(chemin)` | `bool` ; efface un fichier, jamais un dossier |
 | `moveFile(ancien, nouveau)` | `bool` ; déplace ou renomme un fichier, sans jamais en **écraser** un autre |
 | `copyFile(ancien, nouveau)` | `bool` ; copie un fichier, avec sa date, sans jamais en écraser un autre |
@@ -1154,6 +1159,8 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `listAllFiles(chemin)` | `string[]?`, les chemins de tous les fichiers du dossier et de ses sous-dossiers, dans l'ordre de `sort()` |
 | `moveToTrash(chemin)` | `bool` ; met un fichier ou un dossier à la corbeille du bureau |
 | `makeExecutable(chemin)` | `bool` ; permet de lancer ce fichier comme un programme, à tous ceux qui peuvent le lire ; `false` pour un dossier |
+| `isExecutable(chemin)` | `bool` ; ce fichier peut-il se lancer comme un programme ? |
+| `isLink(chemin)` | `bool` ; ce chemin est-il un lien vers un autre, même si celui-ci n'existe plus ? |
 | `createTempFolder()` | `string?`, le chemin d'un dossier neuf et vide, dans `TMPDIR` ou `/tmp` ; il s'efface à la fin du programme |
 | `inside(fichier)` | `string`, un chemin vers ce fichier, que le programme [emporte](#emporter-des-fichiers) dans son exécutable |
 
@@ -1174,6 +1181,11 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 - `copyFile` recopie chaque octet, donc aussi une image ou un programme, avec les mêmes droits et la même date. `moveFile` les garde aussi,
   et passe d'un disque à l'autre.
 - `fullPath` donne le même texte pour deux chemins du même fichier. En parcourant des dossiers, c'est ce qui évite de tourner sans fin dans un lien qui revient en arrière.
+- `setFileDate` compte à l'heure de l'ordinateur, comme `fileDate`, et à la seconde près. Au printemps, une heure n'existe pas : 2 h 30 devient alors 3 h 30. Une archive qui rend leur
+  date aux fichiers qu'elle contient s'en sert : c'est la bibliothèque `zip` qui en a montré le besoin, comme celui d'`isExecutable`.
+- `isLink` regarde le chemin lui-même ; toutes les autres méthodes regardent ce que désigne le lien.
+- `isTerminal`, `isExecutable`, `isLink`, `fileDate` et `setFileDate` sont arrivés tard, et un programme peut avoir déjà une méthode de ce nom. La sienne passe alors devant, comme pour les
+  [fonctions de calcul](#calcul).
 - `writeFile` sur un fichier qui existe commence par le vider : une panne à ce moment perd tout. Pour ce qui compte, écrire à côté, puis remplacer.
   L'ancien contenu ou le nouveau est alors toujours là, même si l'ordinateur s'éteint :
 
@@ -2825,7 +2837,45 @@ method countDemo(names: string[]) {
 - La variable ne se modifie pas, et chaque tour a la sienne : une fonction `x => ...` créée dans le corps garde sa valeur.
 - Les bornes sont deux `int` ou deux `char`, et le pas un `int`. Entre deux `char`, on suit leurs codes Unicode.
 - Le plus grand `int` peut servir de borne : le compte ne déborde pas.
-- Une suite ne s'écrit que dans un `for`, un cas de `match`, `random(1..6)`, `t.pushAll(1..5)` ou `t.insertAll(0, 1..5)`. Ce n'est pas une valeur : `let r = 1..10;` est refusé.
+
+### Garder une suite
+
+```gallop
+let CASES = 0..9;                                   // aussi en dehors des méthodes
+
+method(int) demander(question: string, permis: int..) {
+    while (let ligne = readLine("${question}, de ${permis} : ")) {
+        let n = ligne.toInt() ?? continue;
+        if (permis.contains(n)) { return n; }
+    }
+    return permis[0];
+}
+
+method main() {
+    let ligne = demander("Ligne", CASES);
+    let pairs = 0..20 by 2;
+    for (let n in pairs) { printf("${n} "); }       // 0 2 4 ... 20
+    println("${pairs.length} nombres, le dernier est ${pairs.last()}");
+    println(CASES.map(i => i * i).sum());           // 285
+    println(pairs);                                 // 0..20 by 2
+}
+```
+
+La bibliothèque `terminal` posait la question : `askInt("Ligne : ", 0, 9)` ne dit pas si 9 est permis, et rien n'empêche d'écrire les deux nombres à l'envers. Le langage avait
+déjà les mots pour le dire, mais seulement dans un `for`. `askInt("Ligne : ", 0..9)` se lit tout seul.
+
+- **Son type est `int..`**, ou `char..` pour `'a'..'z'`, comme `int[]` est un tableau et `int?` un nombre qui manque peut-être.
+- **Elle a** `length`, `contains(n)`, `last()` et `toArray()`. Comme un tableau, elle a aussi `r[i]`, `map`, `filter`, `find`, `any`, `all`, `sum`, `min`, `max`, `indexOf`,
+  `lastIndexOf`, `slice`, `pick` et `parallelMap`. `random(r)`, `t.pushAll(r)` et `t.insertAll(0, r)` la prennent aussi.
+- **Elle ne change jamais**, et ne prend presque pas de place : `0..1000000000` ne range pas un milliard de nombres. `contains` ne les parcourt pas non plus. En revanche, `map`,
+  `filter` et les autres méthodes d'un tableau en font un le temps du calcul.
+- **La parcourir va aussi vite** que d'écrire ses bornes dans le `for`.
+- **Deux suites des mêmes nombres sont égales** : `0..<10 == 0..9`, et `0..10 by 4 == 0..8 by 4`. Elle s'affiche comme elle s'écrit, avec le nombre qu'elle atteint vraiment.
+- **Elle peut être vide**, si ses bornes viennent d'un calcul : `length` vaut 0, et un `for` ne fait aucun tour. `last()`, `pick()` et `random(r)` arrêtent alors le programme.
+- **`..` se lit avant `??`, `==`, `<` et `&&`**, mais après les additions : `0..n - 1` va jusqu'à `n - 1`, et `r == 0..9` compare deux suites. Une borne qui peut manquer
+  demande des parenthèses : `(n ?? 0)..5`.
+- Elle ne va pas dans du [JSON](#json), qui n'a pas de mot pour cela : `r.toArray()` donne un tableau.
+- Pour savoir si `n` en fait partie, `r.contains(n)` ; avec des bornes écrites sur place, `n is 0..9` existe déjà.
 
 ### Choisir une valeur
 
@@ -3127,6 +3177,27 @@ même ordinateur, au repos :
 Les deux premières prenaient quatre fois plus de temps quand la taille doublait. Les canaux restent environ deux fois plus lents que ceux de Rust, dont une seule
 tâche peut recevoir. Les règles sont [plus haut](#vitesse) et dans [Fichiers et arguments](#fichiers-et-arguments).
 
+### Des boucles plus régulières
+
+Une même petite boucle prenait de 13 à 20 ms, selon l'endroit de l'exécutable où elle tombait. Ajouter une ligne ailleurs dans le programme pouvait donc la ralentir, sans que rien ne
+l'explique. Deux choses y ont mis fin. En microsecondes, pour la même boucle placée à 32 endroits différents, la plus rapide et la plus lente :
+
+| | Avant | Maintenant |
+|---|---:|---:|
+| compter ceux qui conviennent, dans un tableau tiré au hasard : `if (x > 500) { n++; }` | 2 900 à 3 742 | 575 à 576 |
+| compter les voyelles d'un texte | 692 à 2 045 | 896 à 918 |
+| chercher le plus grand | 289 à 376 | 289 |
+| décaler les éléments d'un tableau | 599 à 774 | 599 à 626 |
+| la suite de Collatz | 842 à 944 | 849 à 892 |
+| le crible des nombres premiers | 458 à 535 | 461 à 522 |
+
+- **Une petite boucle commence à une adresse ronde.** Le processeur lit les instructions par paquets de 32 octets. Une boucle à cheval sur un paquet de trop en demande un de plus à
+  chaque tour. Le compilateur la décale alors de quelques octets, qui ne font rien. L'exécutable grossit de 1 à 3 %.
+- **Une addition sous condition se fait sans saut.** Pour `if (c) { n++; }`, le processeur parie sur la réponse avant de la connaître, et se tromper lui coûte cher. Le compilateur
+  ajoute maintenant 1 ou 0. Il fait de même pour `n += x`, `n--` et deux conditions réunies par `&&` ou `||`.
+- **Ce n'est pas toujours mieux.** Si la réponse est presque toujours la même, le pari est gagné d'avance, et compter ainsi prend jusqu'à deux fois plus de temps. Si elle est
+  imprévisible, c'est près de six fois moins. Une simple égalité, comme `x == 3`, est rarement vraie : elle garde son saut.
+
 ### Les appels récursifs
 
 Une méthode qui s'appelle elle-même passe presque tout son temps à s'appeler. Le compilateur en évite le plus possible, sans rien changer à ce qu'elle fait. En millisecondes, sur
@@ -3226,8 +3297,8 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 
 ## Pas encore disponible
 
-Installation toute faite pour autre chose que Linux sur x86-64, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé, date d'un fichier,
-fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, suite gardée dans une variable (`let r = 1..10;`) ou test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
+Gallop pour autre chose que Linux et Windows sur x86-64, installateur pour Windows, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, test `x in 1..10`, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
 
@@ -3254,7 +3325,7 @@ Ce fichier est un script de quelques lignes, [start.sh](../installer/start.sh), 
 véritable installateur, écrit en Gallop. [pack.gp](../installer/pack.gp) assemble le tout ; les mêmes sources donnent le même fichier, à l'octet près.
 `make test-installer` l'installe dans des dossiers personnels vides, avec et sans VS Code, compilateur C ou droits d'écrire, puis le retire.
 
-Pour qui a les sources, `make install` et `make install-vscode` suffisent.
+Pour qui a les sources, `make install` et `make install-vscode` suffisent. Pour Windows, il n'y a pas encore d'installateur, mais [une archive à déballer](#la-commande-gallop-sous-windows).
 
 ## Dans un éditeur
 
@@ -3387,6 +3458,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | Les déclarations reçoivent leurs types | [declarations.gp](../compiler/declarations.gp), [type.gp](../compiler/type.gp), [name_index.gp](../compiler/name_index.gp) |
 | Les types génériques sont suivis de vrais types, ou devinés | [generics.gp](../compiler/generics.gp) |
 | Les constantes sont calculées | [constants.gp](../compiler/constants.gp) |
+| Ce que l'on garde d'une constante est copié | [rows.gp](../compiler/rows.gp) |
 | Les expressions reçoivent leurs types | [checker.gp](../compiler/checker.gp), [conversions.gp](../compiler/conversions.gp), [typed.gp](../compiler/typed.gp) |
 | Les appels choisissent leur surcharge | [calls.gp](../compiler/calls.gp) |
 | Les instructions sont vérifiées | [statements.gp](../compiler/statements.gp) |
@@ -3538,11 +3610,12 @@ terminal n'attend pas sa fin : c'est la règle de Windows pour ces programmes.
 « Informations complémentaires », puis sur « Exécuter quand même ». Il le fait pour tout programme qui n'est pas signé avec un certificat, et un certificat s'achète.
 Certains Windows 11 récents ont un « Contrôle intelligent des applications », qui refuse tout programme non signé sans laisser le choix ; il se règle dans « Sécurité Windows ».
 
-Ce qui reste à Linux : la commande `gallop` elle-même, `--debug`, `gallop test`, et les programmes qui ont un bloc [`extern`](#appeler-du-c). Le compilateur le dit au lieu de
+Ce qui reste à Linux : `--debug`, [déboguer dans VS Code](#déboguer), et les programmes qui ont un bloc [`extern`](#appeler-du-c). Le compilateur le dit au lieu de
 faire un programme qui ne marcherait pas.
 
 - `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
-- `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance.
+- `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance. `isExecutable` répond donc `true` pour `.exe`, `.com`, `.bat` et `.cmd`.
+- `setFileDate` refuse une date d'avant 1601, que Windows ne sait pas noter.
 - `open` ouvre un fichier avec le programme que Windows associe à la fin de son nom ; s'il n'y en a pas, il répond `false`.
 - Pendant que l'utilisateur déplace ou agrandit une fenêtre, le programme attend ; son image, elle, suit la nouvelle taille.
 - Une police se cherche dans le dossier des polices de Windows. Sans `font`, c'est Segoe UI qui écrit, au lieu de DejaVu Sans : un texte n'a donc pas tout à fait la même largeur.
@@ -3552,6 +3625,32 @@ faire un programme qui ne marcherait pas.
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
 [tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
 Windows : si quelque chose y va mal sur un vrai, c'est utile de le signaler.
+
+### La commande gallop sous Windows
+
+Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. `make windows-archive`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64.zip` : cette commande,
+l'extension de VS Code, le guide et les exemples. On déballe l'archive où l'on veut, puis [LISEZMOI.txt](../installer/windows.txt) dit comment ajouter ce dossier au `Path`.
+
+```text
+C:\Users\Zoé> gallop new mon-jeu
+C:\Users\Zoé> cd mon-jeu
+C:\Users\Zoé\mon-jeu> gallop run
+Bonjour, tout le monde !
+```
+
+- **Tout y est**, sauf suivre un programme pas à pas : `run`, `build`, `test`, `check`, les projets et leurs paquets, et ce que demande un éditeur. Les programmes se construisent
+  pour Windows sans rien ajouter : `gallop build jeu.gp` donne `jeu.exe`. En faire un pour Linux demande Linux.
+- **Un chemin s'écrit comme on veut**, `jeux\pong.gp` ou `jeux/pong.gp`. Les messages le montrent avec des `/`, et `gallop.toml` en garde aussi : le même projet marche des deux côtés.
+- **Les majuscules comptent**, alors que Windows ne les distingue pas : `import Outils;` ne prend pas `outils.gp`, et le message donne le vrai nom. Sinon, le programme ne se
+  construirait plus chez quelqu'un qui a Linux.
+- `gallop add` a besoin de [git](https://git-scm.com), comme sous Linux.
+- `gallop test` lance chaque test dans un programme à part, pour qu'une erreur n'arrête que lui. Windows ne sait pas dédoubler un programme : il se lance donc lui-même une nouvelle
+  fois par test, ce qui est un peu plus lent.
+
+C'est le même compilateur, à deux fichiers près : [compiler/windows](../compiler/windows) remplace [system.gp](../compiler/system.gp), où se trouve tout ce qui change d'un système à
+l'autre, et `dap.gp`, le débogueur. Sous Wine, `gallop.exe` se construit lui-même, et le résultat est le même que celui que fait Linux, à l'octet près.
+[tests/commande_windows.py](../tests/commande_windows.py) compare aussi ses messages à ceux de `./gallop`, sur tous les programmes de `tests/erreurs/`, puis lui fait passer les essais des
+paquets et de l'éditeur. Il n'a pas encore été essayé sur un vrai Windows.
 
 ### Quand il faut un compilateur C
 
@@ -3616,7 +3715,7 @@ de références. Remplir un élément ne change ni une longueur ni un champ. Deu
 ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
-une adresse de la mémoire et d'appeler le système. Ces méthodes n'existent que là, et dans `tracer.gp`, le débogueur : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+une adresse de la mémoire et d'appeler le système. Ces méthodes n'existent que là, dans `tracer.gp`, le débogueur, et dans le `system.gp` de Windows : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
 vont dans son exécutable.
 
 Ce qui dépend du système est à part : `linux/` et `windows/`, dans [runtime/engine](../runtime/engine) et dans ses dossiers `network/` et `graphics/`, ont les mêmes méthodes, écrites de
@@ -3637,6 +3736,10 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   `static` ou une exception. Le programme doit afficher la même chose avec et sans `--debug`, et construit par la version de `bootstrap/`, sans rien oublier en mémoire.
 - [tests/hasard_octets.py](../tests/hasard_octets.py) fait passer des tableaux d'octets par des variables, des champs, des méthodes et des fichiers tirés au hasard. Rangés
   serrés ou non, ils doivent donner la même chose, avec `--debug` et avec la version précédente de Gallop.
+- [tests/hasard_sauts.py](../tests/hasard_sauts.py) invente des boucles qui comptent sous toutes sortes de conditions : écrites [sans saut](#des-boucles-plus-régulières) ou non, elles
+  doivent compter pareil.
+- [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher
+  la même chose que si une méthode refaisait le tableau à chaque fois : une constante ne change donc jamais.
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions.

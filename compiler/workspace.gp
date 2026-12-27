@@ -6,6 +6,7 @@ import outline;
 import parser;
 import project;
 import source;
+import system;
 
 private let MAX_FOLDERS = 5000;     // au-delà, on n'a pas ouvert le dossier d'un programme, mais tout un disque
 private let MAX_LEVELS = 40;
@@ -53,8 +54,8 @@ class Workspace {
         visited = 0;
         isCut = false;
         for (let folder in folders) { addFiles(folder, found, 0, true); }
-        if (path.startsWith("/")) { addFiles(homeOf(path), found, 0, true); }
-        for (let other, text in openFiles) { if (other.startsWith("/")) { found[other] = true; } }
+        if (isWholePath(path)) { addFiles(homeOf(path), found, 0, true); }
+        for (let other, text in openFiles) { if (isWholePath(other)) { found[other] = true; } }
         return found.keys();
     }
 
@@ -62,7 +63,7 @@ class Workspace {
     method(string[]) filesIn(folder: string) {
         let found: bool[string] = [];
         visited = 0;
-        if (folder.startsWith("/")) { addFiles(folder, found, 0, false); }
+        if (isWholePath(folder)) { addFiles(folder, found, 0, false); }
         for (let other, text in openFiles) { if (folder != "" && other.startsWith(folder) && other.endsWith(".gp")) { found[other] = true; } }
         return found.keys();
     }

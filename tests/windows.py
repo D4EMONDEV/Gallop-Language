@@ -17,7 +17,7 @@ ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR"}        # Wi
 # Ce qui n'existe que sous Linux, et dont ces programmes se servent.
 LINUX = {
     "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",
-    "heure": "date", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
+    "heure": "date", "liens_droits_dates": "ln", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
 }
 
 

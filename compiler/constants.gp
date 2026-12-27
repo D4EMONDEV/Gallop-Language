@@ -99,15 +99,22 @@ class Constants {
         else if (written != null && type != null && !checkType(type, written.span)) { return null; }
         if (!isKnown(decl.value)) { return null; }
         checker.flow.enter(null, false, []);
-        let v = checker.checkValue(decl.value);
+        let report = checker.program.here.module.source.report;
+        let errors = report.found;
+        var v = checker.checkValue(decl.value);
         let what = if (isVar) "champ" else "constante";
         if (type != null) { return if (checker.coerceOrError(v, type, "${what} « ${decl.name.text} »")) v else null; }
-        let empty = emptyIn(v);
+        // Une ligne d'une autre constante, ou l'un de deux tableaux : la longueur ne se voit pas dans ce qui est écrit.
+        if ((v.kind is Index || v.kind is If) && isList(v.type)) {
+            if (report.found > errors) { return null; }
+            v = moved(compute(v), v.span) ?? return null;
+        }
+        let empty = emptyIn([v]);
         if (empty != null) {
             error(empty.span, "un tableau constant contient au moins une valeur, car sa taille ne change jamais");
             return null;
         }
-        let counted = countedType(v, v.type);
+        let counted = countedType([v], v.type, true);
         if (counted != v.type) {
             let found = WrittenType { type: counted, span: v.span, source: checker.program.here.module.source };
             if (!checker.program.checkSize(found) || !checker.coerceOrError(v, counted, "constante « ${decl.name.text} »")) { return null; }
@@ -118,19 +125,31 @@ class Constants {
     // Une constante peut-elle être de ce type ?
     method(bool) checkType(type: Type, at: Span) {
         var inner = type;
-        while (sizeOf(inner) != null) { inner = elementOf(inner); }
+        while (sizeOf(inner) != null || inner != type && isList(inner)) { inner = elementOf(inner); }
         if (isNullable(inner)) {
             error(at, "une constante a toujours une valeur : son type ne peut pas être « ${typeName(type)} »");
             return false;
         }
         match (inner.shape) {
             Error, Int, Float, Double, Bool, Char, String, Enum => return true;
+            Struct => {
+                if (isRange(inner)) {
+                    if (inner == type) { return true; }
+                    error(at, "une constante est une seule suite, pas un tableau de suites");
+                    return false;
+                }
+                error(at, notConstant(inner));
+            }
             List => error(at, "« ${typeName(inner)} » est un tableau extensible ; dans une constante, sa taille est fixe : "
                 + "${typeName(elementOf(inner))}[3], ou sans type, let NOM = [...], et elle est comptée${changeHint()}");
-            else => error(at, "une constante est un nombre, un texte, un char, un bool, un cas d'enum sans données ou un "
-                + "tableau de taille fixe de ces valeurs, pas « ${typeName(inner)} »${changeHint()}");
+            else => error(at, notConstant(inner));
         }
         return false;
+    }
+
+    private method(string) notConstant(type: Type) {
+        return "une constante est un nombre, un texte, un char, un bool, une suite, un cas d'enum sans données ou un "
+            + "tableau de taille fixe de ces valeurs, pas « ${typeName(type)} »${changeHint()}";
     }
 
     // Fin de message pour ce qu'un « static var » pourrait contenir.
@@ -144,28 +163,41 @@ class Constants {
     }
 
     // Un tableau écrit sans son type, comme [[1, 2], [3, 4]], est de taille fixe : ici, int[2][2]. `type` est celui qu'il aurait ailleurs,
-    // int[][]. Les autres valeurs gardent le leur.
-    method(Type) countedType(v: Value, type: Type) {
+    // int[][]. Les lignes de [[1], [2, 3]] n'ont pas la même longueur : elles restent des int[], et l'ensemble est un int[][2].
+    // `rows` : toutes les valeurs écrites à cette profondeur.
+    private method(Type) countedType(rows: Value[], type: Type, isWhole: bool) {
         if (!isList(type)) { return type; }
-        return match (v.kind) {
-            List(elements) => if (elements.length == 0) type else counted(elements[0], type, elements.length);
-            Repeat(value, count) => counted(value, type, constantOf(count) ?? 0);
-            If(_, values) => countedType(values[0], type);
-            else => type;
-        };
+        let sizes = rows.map(v => writtenSize(v));
+        let first = sizes[0] ?? 0;
+        let inside = countedType(contentsOf(rows), elementOf(type), false);
+        let isCounted = first > 0 && (isWhole || sizes.all(n => n == first));
+        return if (isCounted) checker.types.fixed(inside, first) else checker.types.list(inside);
     }
 
-    // Le tableau sans valeurs de [] ou de [[], []], s'il y en a un.
-    private method(Value?) emptyIn(v: Value) {
+    private method(int?) writtenSize(v: Value) {
         return match (v.kind) {
-            List(elements) => if (elements.length == 0) v else emptyIn(elements[0]);
-            Repeat(value, count) => if (constantOf(count) ?? 1 == 0) v else emptyIn(value);
+            List(elements) => elements.length;
+            Repeat(_, count) => constantOf(count);
+            If(_, values) => if (writtenSize(values[0]) == writtenSize(values[1])) writtenSize(values[0]) else null;
             else => null;
         };
     }
 
-    private method(Type) counted(first: Value, type: Type, size: int) {
-        return if (size < 1) type else checker.types.fixed(countedType(first, elementOf(type)), size);
+    // Les valeurs écrites dans ces tableaux.
+    private method(Value[]) contentsOf(rows: Value[]) {
+        return rows.map(v => match (v.kind) {
+            List(elements) => elements;
+            Repeat(value, _) => [value];
+            If(_, values) => contentsOf(values);
+            else => [];
+        }).flatten();
+    }
+
+    // Un tableau sans valeurs, si tous ceux de cette profondeur sont ainsi : le type de [] ou de [[], []] ne se devine pas.
+    private method(Value?) emptyIn(rows: Value[]) {
+        let arrays = rows.filter(v => writtenSize(v) != null);
+        if (arrays.length == 0) { return null; }
+        return if (arrays.all(v => writtenSize(v) == 0)) arrays[0] else emptyIn(contentsOf(arrays));
     }
 
     // Refuse ce qui n'existe que pendant l'exécution. À demander avant d'analyser l'expression : les méthodes et les
@@ -189,7 +221,7 @@ class Constants {
                     return false;
                 }
                 if (constant != null) { return true; }
-                if (program.methodsNamed(name).length == 0 && !isBuiltinName(name) && mathParams(name) == null) { return true; }
+                if (program.methodsNamed(name).length == 0 && !isBuiltinName(name) && !isLent(name) && mathParams(name) == null) { return true; }
                 refuseMethod(name, e.span);
             }
             Field(base, name) => {
@@ -232,7 +264,7 @@ class Constants {
             }
             Unwrap(operand) => return isKnown(operand);
             Convert(_, value) => return isKnown(value);
-            Range(range) => return areKnown([range.first, range.last]); // toujours dans random(...), refusé avant
+            Range(range) => return areKnown([range.first, range.last]) && (range.step == null || isKnown(range.step!));
         }
         return false;
     }
@@ -317,6 +349,15 @@ class Constants {
             }
             Convert(value) => return convert(v, compute(value));
             Adapt(value) => return convert(v, compute(value));
+            Builtin(_, name, args) => {     // une suite : son début, sa fin et son pas sont connus, et elle se calcule là où elle sert
+                if (name != NEW_RANGE) { return null; }
+                let values: Value[] = [];
+                for (let a in args) {
+                    let value = if (a.kind is Builtin) a else compute(a);
+                    values.push(value ?? return null);
+                }
+                return literal(v, ValueKind.Builtin(null, name, values));
+            }
             else => return null;
         }
     }

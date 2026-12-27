@@ -16,5 +16,5 @@ method f(t: int[], fixe: int[3], d: int[string]) {
     let h = seedRandom; //! « seedRandom » n'est pas une valeur ; écrivez x => seedRandom(x)
     let random = (n: int) => n + 1;
     println(random(3));
-    println(random(1..3)); //! une suite s'écrit directement dans « for (let i in 1..10) », « random(1..10) », « t.pushAll(1..10) » ou un cas de « match »
+    println(random(1..3)); //! cette fonction n'attend pas une suite
 }

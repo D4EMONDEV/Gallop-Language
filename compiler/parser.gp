@@ -5,6 +5,7 @@ import source;
 import token;
 
 private let MAX_DEPTH = 400;    // imbrication maximale, protège la pile du compilateur
+private let TALKS_TO_MACHINE = ["compiler/tracer.gp", "compiler/system.gp"];    // les fichiers du compilateur qui parlent eux-mêmes au système
 
 class Parser {
     let source: Source;
@@ -118,7 +119,14 @@ class Parser {
             type = TypeRef { span: since(start), shape: params[0].shape, isNullable: params[0].isNullable };
         } else if (isTypeWord(current().kind) || at(Kind.Name)) {
             let isName = at(Kind.Name);
-            var name = advance().text;
+            if (peek(1) == Kind.To) {
+                if (current().kind != Kind.IntType && current().kind != Kind.CharType) {
+                    error(here(), "une suite va d'un int à un autre, ou d'un char à un autre : son type est « int.. » ou « char.. »");
+                }
+                program.ranges++;
+            }
+            let rangeName = if (!isName && peek(1) == Kind.To) parseRangeName().text else null;
+            var name = rangeName ?? advance().text;
             while (isName && pos != hostEnd && at(Kind.Dot) && peek(1) == Kind.Name) { // cartes.Point : celui du fichier importé
                 advance();
                 name += "." + advance().text;
@@ -195,6 +203,14 @@ class Parser {
         return params;
     }
 
+    // int.., le type d'une suite. Ce nom est aussi celui d'une struct de runtime/ranges.gp.
+    private method(Name) parseRangeName() {
+        let start = here();
+        let word = advance().text;
+        advance();
+        return Name { text: word + "..", span: since(start) };
+    }
+
     // Dans une expression, « < » ouvre-t-il une liste de types ? a < b reste une comparaison : une telle liste se ferme par
     // « > », et ce qui la suit ne peut pas être une valeur, sauf entre parenthèses.
     method(bool) atTypeArgs() {
@@ -230,6 +246,7 @@ class Parser {
             if (peek(i) == Kind.Arrow) { return skipType(i + 1, level + 1); }
         } else if (isTypeWord(peek(i))) {
             i++;
+            if (peek(i) == Kind.To) { i++; }        // int..
         } else if (peek(i) == Kind.Name) {
             var words = tokens[pos + i].text;
             i++;
@@ -325,15 +342,14 @@ class Parser {
 
     // --- Expressions ---
 
-    method(Expr) parseExpr() {
-        let result = parseBound();
-        if (atRange()) {
-            error(here(), MISPLACED_RANGE);
-        }
-        return result;
-    }
-
     method(bool) atRange() { return at(Kind.To) || at(Kind.Until); }
+
+    // Une suite entière, dont on a lu le début.
+    private method(Expr) parseSteps(first: Expr) {
+        let range = parseRange(first, true);
+        program.ranges++;
+        return Expr { span: range.span, kind: ExprKind.Range(range) };
+    }
 
     // La fin d'une suite dont on a lu le début, et son pas s'il peut y en avoir un.
     method(Range) parseRange(first: Expr, hasStep: bool) {
@@ -341,25 +357,34 @@ class Parser {
         if (at(Kind.Dot) || at(Kind.Assign)) {
             error(here(), "écrivez 1..10 pour aller jusqu'à 10, ou 0..<10 pour s'arrêter avant");
         }
-        let last = if (hasStep) parseExpr() else parseUnary();
+        let last = if (hasStep) parseEnd() else parseUnary();
         var step: Expr? = null;
         if (hasStep && at(Kind.Name) && current().text == "by") { // « by » reste un nom comme un autre ailleurs
             advance();
-            step = parseExpr();
+            step = parseEnd();
         }
+        if (hasStep && atRange()) { error(here(), "une suite n'a qu'un début et une fin ; pour avancer de plus de 1 : 1..9 by 2"); }
         return Range { span: since(first.span), first: first, last: last, isExclusive: isExclusive, step: step };
     }
 
-    // Ce que l'on écrit entre les parenthèses de random(1..6) ou de t.pushAll(1..6).
-    method(Expr) parseDraw() {
-        let first = parseBound();
-        if (!atRange()) { return first; }
-        let range = parseRange(first, true);
-        return Expr { span: range.span, kind: ExprKind.Range(range) };
+    // La fin ou le pas d'une suite : 0..n ?? 5 se lit 0..(n ?? 5), car une suite n'est pas null.
+    private method(Expr) parseEnd() {
+        if (at(Kind.If)) { return parseIfValue(); }
+        let end = parseBinary(priority(Op.Otherwise) + 1);
+        if (operator() != Op.Otherwise) { return end; }
+        skipOperator();
+        let other = parseOtherwise();
+        return Expr { span: join(end.span, other.span), kind: ExprKind.Binary(Op.Otherwise, end, other) };
     }
 
-    // Une expression, qui peut être le début d'une suite.
-    method(Expr) parseBound() {
+    // Ce que l'on parcourt, ou ce que l'on donne à random(1..6) et à t.pushAll(1..6) : une suite écrite là n'est rangée dans aucune valeur.
+    method(Expr) parseDraw() {
+        let drawn = parseExpr();
+        if (drawn.kind is Range) { program.ranges--; }
+        return drawn;
+    }
+
+    method(Expr) parseExpr() {
         var result = Expr { span: here(), kind: ExprKind.Null };
         if (enter() && !panic) {
             if (at(Kind.If)) { result = parseIfValue(); }
@@ -532,6 +557,7 @@ class Parser {
             else => {}
         }
         if (isTypeWord(token.kind)) { // conversion : int(x)
+            if (isLibrary && peek(1) == Kind.To) { return parseObject(parseRangeName()); }
             advance();
             expect(Kind.LeftParen, "après le type : une conversion s'écrit type(valeur)");
             let value = parseExpr();
@@ -653,6 +679,10 @@ class Parser {
             if (atIs() && priority(Op.Equal) >= minimum) {
                 advance();
                 left = parseIs(left);
+                continue;
+            }
+            if (atRange() && priority(Op.Otherwise) >= minimum) {      // a ?? 0..9 se lit a ?? (0..9), et x + 1..n se lit (x + 1)..n
+                left = parseSteps(left);
                 continue;
             }
             let op = operator();
@@ -888,7 +918,6 @@ class Parser {
                 error(here(), "avec « || », on ne saurait pas si la valeur nommée par « let » existe ; écrivez deux « if »");
             }
             if (!panic) { result = parseBinary(result, 1); }
-            if (atRange()) { error(here(), MISPLACED_RANGE); }
         }
         leave();
         return result;
@@ -1090,14 +1119,12 @@ class Parser {
             let name = expectName("nom de variable attendu");
             let second = if (accept(Kind.Comma)) expectName("nom de variable attendu") else null;
             expect(Kind.In, "dans l'en-tête du parcours : for (let clé, valeur in dictionnaire)");
-            let values = parseBound();
-            if (atRange()) {
-                let range = parseRange(values, true);
+            let values = parseDraw();
+            expect(Kind.RightParen, "après ce qu'il faut parcourir");
+            if (values.kind is Range(range)) {
                 if (second != null) { error(second.span, "une suite se parcourt avec une seule variable"); }
-                expect(Kind.RightParen, "après la suite à parcourir");
                 return Stmt { span: start, kind: StmtKind.ForRange(name, range, parseBlock()) };
             }
-            expect(Kind.RightParen, "après ce qu'il faut parcourir");
             return Stmt { span: start, kind: StmtKind.ForEach(name, second, values, parseBlock()) };
         }
         let first = if (at(Kind.Semicolon)) null else parseSimple();
@@ -1515,6 +1542,8 @@ class Parser {
                 error(here(), "« let », « var », « method », « constructor » ou « destructor » attendu dans une classe");
             }
             binding = bindingOf(isWeak, !isLet);
+        } else if (isLibrary && accept(Kind.Let)) {     // une suite ne change pas : voir runtime/ranges.gp
+            binding = Binding.Let;
         } else if (at(Kind.Let) || at(Kind.Var) || at(Kind.Weak)) {
             error(here(), "un champ d${if (type.kind == DeclKind.Struct) "e struct" else "'exception"} s'écrit « nom: type; », "
                 + "sans « ${current().text} »");
@@ -1553,7 +1582,7 @@ class Parser {
             else if (kind == DeclKind.Interface) "nom d'interface attendu"
             else "nom d'exception attendu";
         let type = TypeDecl {
-            name: expectName(missing), params: parseTypeParams(), kind: kind, isPrivate: isPrivate, isAbstract: isAbstract
+            name: if (isLibrary && peek(1) == Kind.To) parseRangeName() else expectName(missing), params: parseTypeParams(), kind: kind, isPrivate: isPrivate, isAbstract: isAbstract
         };
         parseParent(type);
         parseInterfaces(type);
@@ -1825,7 +1854,7 @@ class Parser {
     method(Name) parseFileName() {
         let name = parsePlainText("nom de fichier attendu : ${EXTERN_USAGE}") ?? return Name { text: MISSING_NAME, span: here() };
         let text = name.text;
-        if (text == MISSING_NAME || isLibrary || text == "machine" && source.path.endsWith("compiler/tracer.gp")) { return name; }
+        if (text == MISSING_NAME || isLibrary || text == "machine" && TALKS_TO_MACHINE.any(f => source.path.endsWith(f))) { return name; }
         if (text.startsWith("<")) {
             error(name.span, "le nom du fichier s'écrit seul : extern \"${text.replace("<", "").replace(">", "")}\"");
         } else if (text.endsWith(".gp")) {

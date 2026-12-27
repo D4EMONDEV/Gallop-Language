@@ -166,7 +166,7 @@ class Valid:
             lambda: f"{e()} {op} {e()}", lambda: self.chain(d), lambda: self.chain(d), lambda: f"({e()})", lambda: f"- {e()}",
             lambda: f"{self.pick('!', '~')}{e()}", lambda: self.text(d), lambda: f"{self.name()}({self.many(e)})",
             lambda: f"{self.name()}?.{self.name()}{self.pick('', f'({self.many(e)})', '.a', '?.b')}",
-            lambda: f"random({self.pick('', e())})", lambda: f"random({e()}{self.pick('..', ' ..< ')}{e()}{self.pick('', '', ' by ' + e())})",
+            lambda: f"random({self.pick('', e())})", lambda: f"random({self.range(d + 1, self.pick('', '', ' by ' + e()))})",
             lambda: f"{self.name()}.{self.name()}", lambda: f"{self.name()}!.{self.name()}({self.many(e)})[{e()}]",
             lambda: f"{self.name()}({e()})({self.many(e)})", lambda: f"super.{self.name()}({self.many(e)})", lambda: f"[{self.many(e)}]", lambda: f"[{e()}; {e()}]", lambda: f"[{e()}: {e()}, {e()}: {e()}]",
             lambda: f"{self.name()} {{ {self.many(lambda: f'{self.name()}: {e()}')} }}", lambda: f"int({e()})",
@@ -176,6 +176,10 @@ class Valid:
             lambda: f"(() => {self.block(d + 2)})", lambda: f"(if ({self.cond(d + 1)}) {e()} else {e()})",
             lambda: f"(if ({self.cond(d + 1)}) {e()} else if ({self.cond(d + 1)}) x => {e()} else {e()})", lambda: f"match ({e()}) {{ {self.many(lambda: f'{self.pattern()} => {e()};', 1, 3, ' ')} }}",
         )()
+
+    def range(self, d, step):  # « by » suit une suite, et a == 1..9 est une comparaison
+        side = lambda: f"({self.expr(d)})" if step else self.expr(d)
+        return side() + self.pick("..", " ..< ") + side() + step
 
     def cond(self, d):  # d'un « if » ou d'un « while » : ses tests peuvent nommer des valeurs
         if self.r.random() < 0.6:
@@ -214,7 +218,7 @@ class Valid:
             lambda: f"while ({self.cond(d + 2)}) {self.block(d)}", lambda: self.block(d), lambda: self.attempt(d),
             lambda: f"for ({self.pick('', self.simple(d))}; {self.pick('', cond)}; {self.pick('', self.simple(d))}) {self.block(d)}",
             lambda: f"for (let {self.name()}{self.pick('', ', v')} in {cond}) {self.block(d)}",
-            lambda: f"for (let {self.pick(self.name(), 'by')} in {cond}{self.pick('..', ' ..< ')}{self.expr(d + 2)}{self.pick('', ' by ' + self.expr(d + 2), ' by by')}) {self.block(d)}",
+            lambda: f"for (let {self.pick(self.name(), 'by')} in {self.range(d + 2, self.pick('', ' by ' + self.expr(d + 2), ' by by'))}) {self.block(d)}",
             lambda: f"match ({cond}) {{ {self.many(lambda: f'{self.pattern()} => {self.stmt(d + 1)}', 0, 3, ' ')} }}",
         )()
 

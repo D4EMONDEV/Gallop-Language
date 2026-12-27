@@ -6,6 +6,7 @@ import externs;
 import git;
 import lexer;
 import source;
+import system;
 import toml;
 
 let PROJECT_FILE = "gallop.toml";
@@ -81,7 +82,7 @@ method(string?) projectAround(path: string) {
     var folder = path.substring(0, path.length - path.split('/').pop().length);
     for (let i in 1..MAX_DEPTH) {
         if (fileExists(folder + PROJECT_FILE)) { return folder; }
-        if (folder == "/") { return null; }
+        if (isTopFolder(folder)) { return null; }
         folder = parentOf(folder);
     }
     return null;
@@ -277,7 +278,7 @@ class Project {
                 + "paquet git");
             return;
         }
-        let short = shortPath(if (n.path.startsWith("/")) n.path else from.folder + n.path);
+        let short = shortPath(if (isWholePath(n.path)) n.path else from.folder + n.path);
         let folder = if (short == "") "" else "${short}/";
         if (short != "" && !folderExists(short)) { error(from, n, "dossier introuvable : « ${n.path} »"); return; }
         for (let i, p in packages) { if (p.folder == folder) { n.rank = i; return; } }

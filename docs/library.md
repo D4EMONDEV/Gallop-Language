@@ -85,7 +85,7 @@ POMME.....   1.2 €
 061234
 ```
 
-<!-- texte: length last substring split trim contains startsWith endsWith indexOf replace replaceFirst toUpper toLower alignLeft alignRight alignCenter find filter any all toInt toDouble toDate toBytes -->
+<!-- texte: length last substring split trim contains startsWith endsWith indexOf lastIndexOf replace replaceFirst toUpper toLower alignLeft alignRight alignCenter find filter any all toInt toDouble toDate toBytes -->
 - `texte.length: int`  
   Le nombre de caractères.
 - `texte.last()` → `char`  
@@ -104,6 +104,8 @@ POMME.....   1.2 €
   Finit-il par ce texte ?
 - `texte.indexOf(texte: string)` → `int?`  
   La position de ce texte ; null s'il est absent.
+- `texte.lastIndexOf(texte: string)` → `int?`  
+  La dernière position de ce texte ; null s'il est absent.
 - `texte.replace(avant: string, après: string)` → `string`  
   Remplace partout un texte par un autre.
 - `texte.replaceFirst(avant: string, après: string)` → `string`  
@@ -175,7 +177,7 @@ println("moyenne : ${double(notes.sum()) / notes.length}");
 moyenne : 12.2
 ```
 
-<!-- tableau: length push pushAll pop last insert insertAll removeAt clear contains indexOf find filter map any all sort sortBy reverse slice copy flatten join sum min max -->
+<!-- tableau: length push pushAll pop last insert insertAll removeAt clear contains indexOf lastIndexOf find filter map any all sort sortBy reverse slice copy flatten join sum min max -->
 - `t.length: int`  
   Le nombre d'éléments.
 - `t.push(valeur: T)`  
@@ -198,6 +200,8 @@ moyenne : 12.2
   Contient-il cette valeur ?
 - `t.indexOf(valeur: T)` → `int?`  
   La position de cette valeur ; null si elle est absente.
+- `t.lastIndexOf(valeur: T)` → `int?`  
+  La dernière position de cette valeur ; null si elle est absente.
 - `t.find(condition: (T) => bool)` → `T?`  
   Le premier élément qui convient, ou null.
 - `t.filter(condition: (T) => bool)` → `T[]`  
@@ -232,6 +236,42 @@ moyenne : 12.2
 
 `t[0]` est le premier élément, `a + b` un nouveau tableau fait des deux, `a == b` compare leur contenu, et `[0; 100]` en crée un de cent zéros. `for (let x in t)` parcourt un
 tableau, `for (let i, x in t)` donne aussi la position. Pour en savoir plus : [Tableaux](decisions.md#tableaux).
+
+### int..
+
+```gallop
+let cases = 0..9;
+println(cases.contains(12));
+println(cases.map(i => i * i).sum());
+let centaines = 100..500 by 100;
+for (let c in centaines) { printf("${c} "); }
+println("\n${centaines} : ${centaines.length} nombres");
+```
+
+```text
+false
+285
+100 200 300 400 500 
+100..500 by 100 : 5 nombres
+```
+
+<!-- type: int.. -->
+Une suite de nombres, comme 0..9 ou 100..0 by -10. Elle ne change pas.
+
+- `length: int`  
+  Combien de nombres elle contient.
+- `contains(n: int)` → `bool`  
+  Ce nombre en fait-il partie ? Dans 0..10 by 5, il n'y a que 0, 5 et 10.
+- `last()` → `int`  
+  Le dernier nombre ; arrête le programme si la suite est vide.
+- `toArray()` → `int[]`  
+  Un tableau de ses nombres, que l'on peut ensuite changer.
+- `toString()` → `string`  
+  0..9, ou 100..0 by -10.
+<!-- fin -->
+
+Une suite a aussi `r[i]` et les méthodes d'un tableau qui ne le changent pas : `map`, `filter`, `find`, `any`, `all`, `sum`, `min`, `max`, `indexOf`, `slice`, `pick`. `'a'..'z'` est une suite de
+caractères, de type `char..`, avec les mêmes méthodes. Pour en savoir plus : [Garder une suite](decisions.md#garder-une-suite).
 
 Pour tirer au hasard, voir [random](#random) ; pour les octets d'un fichier, [bytes](#bytes) ; pour calculer sur tous les processeurs à la fois, [tasks](#tasks).
 
@@ -483,7 +523,7 @@ rien
 
 Les fichiers :
 
-<!-- méthodes: readFile readLines writeFile appendFile fileExists fileSize fileDate copyFile moveFile replaceFile deleteFile makeExecutable -->
+<!-- méthodes: readFile readLines writeFile appendFile fileExists fileSize fileDate setFileDate copyFile moveFile replaceFile deleteFile makeExecutable isExecutable isLink -->
 - `readFile(chemin: string)` → `string?`  
   Tout le contenu d'un fichier ; null s'il est illisible.
 - `readLines(chemin: string)` → `string[]?`  
@@ -498,6 +538,8 @@ Les fichiers :
   La taille d'un fichier, en octets ; null s'il n'existe pas, ou si c'est un dossier.
 - `fileDate(chemin: string)` → `DateTime?`  
   Quand ce fichier a changé pour la dernière fois ; null s'il n'existe pas.
+- `setFileDate(chemin: string, date: DateTime)` → `bool`  
+  Change la date d'un fichier ou d'un dossier, celle que donne fileDate. false en cas d'échec.
 - `copyFile(ancien: string, nouveau: string)` → `bool`  
   Copie un fichier, sans jamais en écraser un autre ; false en cas d'échec.
 - `moveFile(ancien: string, nouveau: string)` → `bool`  
@@ -508,6 +550,10 @@ Les fichiers :
   Efface un fichier, jamais un dossier ; false en cas d'échec.
 - `makeExecutable(chemin: string)` → `bool`  
   Permet de lancer ce fichier comme un programme, à tous ceux qui peuvent le lire. false en cas d'échec.
+- `isExecutable(chemin: string)` → `bool`  
+  Ce fichier peut-il se lancer comme un programme ? Sous Windows, c'est son nom qui le dit : .exe, .com, .bat ou .cmd.
+- `isLink(chemin: string)` → `bool`  
+  Est-ce un lien vers un autre fichier ou dossier ? Vrai même si ce qu'il désigne n'existe plus.
 <!-- fin -->
 
 Les dossiers :

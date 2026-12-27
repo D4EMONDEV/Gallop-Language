@@ -14,7 +14,9 @@
 
 Le serveur ne doit rien oublier de libérer : il est construit ici avec --leak-check.
 
-Usage : editeur.py GALLOP [nombre de programmes abîmés] [graine]
+Usage : editeur.py GALLOP [--windows] [nombre de programmes abîmés] [graine]
+
+--windows : cette commande est gallop.exe, lancée par Wine ; voir tests/commande_windows.py. Elle ne passe alors que 1, 6 et 7.
 """
 import difflib
 import json
@@ -33,7 +35,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-args = sys.argv[1:]
+IS_WINDOWS = "--windows" in sys.argv
+args = [a for a in sys.argv[1:] if a != "--windows"]
 gallop = str(Path(args[0]).resolve())
 count = int(args[1]) if len(args) > 1 else 400
 seed = int(args[2]) if len(args) > 2 else 1
@@ -43,8 +46,16 @@ WORKERS = min(8, os.cpu_count() or 1)
 WORD = re.compile(r"[^\W\d]\w*")
 
 
+FILE = "file:///z%3A" if IS_WINDOWS else "file://"      # le disque de Linux est Z: pour Wine
+
+
 def uri_of(path):
-    return "file://" + quote(str(path))
+    return FILE + quote(str(path))
+
+
+def path_of(uri):
+    assert uri.startswith(FILE), uri
+    return Path(unquote(uri[len(FILE):]))
 
 
 def units(text):
@@ -241,7 +252,7 @@ def conversation(server):
         equal(hover(game, "println("), "```gallop\nlet nom: string\n```\n\nChamp de `Joueur`.\n\njamais vide"
               if GAME.index("println(") + 8 == GAME.index("nom}") else None)
         equal(hover(game, "\n    println("), "```gallop\nmethod(string) crie(s: string)\n```\n\nAjoute un point d'exclamation.")
-        equal(hover(game, "import outils.te"), f"```gallop\nimport outils.texte;\n```\n\n{folder}/outils/texte.gp")
+        equal(hover(game, "import outils.te"), f"```gallop\nimport outils.texte;\n```\n\n{'Z:' if IS_WINDOWS else ''}{folder}/outils/texte.gp")
         equal(slice_of(GAME, e.about("hover", game, at("    zo"))["range"]), "zoé")
 
         # Définition
@@ -546,7 +557,7 @@ def listed_names(path):
 
 
 def text_at(uri):
-    return Path(unquote(uri[len("file://"):])).read_text()
+    return path_of(uri).read_text()
 
 
 def every_name(server, jobs):
@@ -837,7 +848,7 @@ def random_renames(server, first, amount):
             else:       # ce qui serait arrivé
                 for u in uses:
                     edits.setdefault(u["uri"], []).append({"range": u["range"], "newText": new})
-            texts = {Path(unquote(u[len("file://"):])): applied(text_at(u), x) for u, x in edits.items()}
+            texts = {path_of(u): applied(text_at(u), x) for u, x in edits.items()}
             for program in [main] + rnd.sample(mains, len(mains)):
                 if program == main or program in texts:
                     before, after = copy.before(program), copy.after(program, texts)
@@ -979,7 +990,7 @@ def corrected(e, copy, main, path, uri, cut, message, rnd):
 
 def moved_file(e, rnd, copy, main, path, uri, text):
     """Un fichier importé change de nom ou de dossier."""
-    if path == main or 'extern "' in text or "/compiler/" in str(path):
+    if path == main or 'extern "' in text or 'inside("' in text or "/compiler/" in str(path):      # inside("a.png") part du dossier du fichier
         return 0
     e.close(uri)
     root = main.parent
@@ -990,7 +1001,7 @@ def moved_file(e, rnd, copy, main, path, uri, text):
     if others and rnd.random() < 0.34:
         new = root / "rangement" / rnd.choice(others)
     edits = e.ask("workspace/willRenameFiles", {"files": [{"oldUri": uri, "newUri": uri_of(new)}]})["changes"]
-    texts = {Path(unquote(u[len("file://"):])): applied(text_at(u), x) for u, x in edits.items()}
+    texts = {path_of(u): applied(text_at(u), x) for u, x in edits.items()}
     assert main in texts or len(copy.files_of(main)) > 2, f"{main} n'a pas changé"
     before = copy.before(main)
     after = copy.after(main, texts, {path: new})
@@ -1085,6 +1096,12 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="gallop-editeur-") as folder, ProcessPoolExecutor(WORKERS) as pool:
         server = f"{folder}/gallop"
+        if IS_WINDOWS:
+            share = max(1, -(-count // 4))
+            report("conversations", [pool.submit(conversation, gallop), pool.submit(project_conversation, gallop)])
+            report("noms changés", [pool.submit(random_renames, gallop, i, min(share, count - i)) for i in range(0, count, share)])
+            report("textes écrits par l'éditeur", [pool.submit(every_edit, gallop, i, min(share, count - i)) for i in range(0, count, share)])
+            sys.exit(1 if failures else 0)
         subprocess.run([gallop, "build", "--debug", "--leak-check", str(ROOT / "compiler/gallop.gp"), "-o", server], env=env, check=True)
         paths = sorted(p for p in ROOT.glob("**/*.gp") if not {"build", "packages"} & set(p.relative_to(ROOT).parts) and is_text(p))
         correct = [p for p in paths if p.relative_to(ROOT).parts[0] in ("examples", "compiler") or p.parent.name == "ok"]

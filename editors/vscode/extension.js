@@ -13,6 +13,7 @@ const isOurs = (document) => document.languageId === LANGUAGE && SCHEMES.include
 const CHANGE_DELAY = 150;       // millisecondes sans frappe avant de vérifier
 const MAX_STOPS = 4;            // arrêts du serveur en STOP_PERIOD avant de renoncer
 const STOP_PERIOD = 60 * 1000;
+const IS_WINDOWS = process.platform === "win32";
 
 // --- Le programme gallop ---
 
@@ -22,7 +23,7 @@ function gallopPath() {
     const folders = (process.env.PATH || "").split(path.delimiter).filter((f) => path.isAbsolute(f));
     folders.push(path.join(os.homedir(), ".local/bin"));    // là où « make install » le place
     for (const folder of folders) {
-        const file = path.join(folder, "gallop");
+        const file = path.join(folder, IS_WINDOWS ? "gallop.exe" : "gallop");
         try {
             fs.accessSync(file, fs.constants.X_OK);
             if (fs.statSync(file).isFile()) return file;
@@ -37,7 +38,8 @@ async function showMissing(text) {
     if (answer === settings) vscode.commands.executeCommand("workbench.action.openSettings", "gallop.path");
 }
 
-const NOT_FOUND = "Le programme « gallop » est introuvable. Installez-le avec « make install », ou donnez son chemin.";
+const NOT_FOUND = "Le programme « gallop » est introuvable. Installez-le, ou donnez son chemin.";
+const NO_DEBUG = "Suivre un programme pas à pas n'existe pas encore sous Windows. « Lancer » et « Tester » y marchent.";
 
 // --- Les réponses de gallop lsp, pour VS Code ---
 
@@ -382,6 +384,7 @@ const addresses = new Map();    // les dossiers où gallop debug attend, par ses
 const adapters = {
     async createDebugAdapterDescriptor(session) {
         const { program: file, args = [], cwd = null } = session.configuration;
+        if (IS_WINDOWS) throw new Error(NO_DEBUG);
         const program = gallopPath();
         if (!program) throw new Error(NOT_FOUND);
         if (!file || !file.endsWith(".gp")) throw new Error(`« ${file || ""} » n'est pas un fichier .gp : ouvrez le programme à déboguer.`);

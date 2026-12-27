@@ -34,6 +34,8 @@ method(Value[]?) branches(v: Value) {
 let JOIN = "+";
 let RANGE = "gp_range";
 let LETTERS = "gp_letters";
+let NEW_RANGE = "gp_new_range"; // let r = 0..9;
+let PLACE = "gp_place";     // le fichier et la ligne où l'on est, pour runtime/ranges.gp
 
 // Les tableaux que réunit a + b + c, null pour le reste.
 method(Value[]?) joinedParts(v: Value) {
@@ -294,6 +296,15 @@ method(bool) isDate(type: Type) {
     let symbol = type.symbol;
     return symbol != null && symbol.module.isLibrary && symbol.name() == "DateTime";
 }
+
+// int.. ou char.. : voir runtime/ranges.gp.
+method(bool) isRange(type: Type) {
+    let symbol = type.symbol;
+    return symbol != null && symbol.module.isLibrary && symbol.name().endsWith("..");
+}
+
+// Le type des valeurs de cette suite.
+method(Type) stepOf(range: Type, types: Types) { return if (range.symbol!.name() == "int..") types.intType else types.charType; }
 
 method(bool) isFloat(type: Type) { return type.shape is Float; }
 private method(bool) isDouble(type: Type) { return type.shape is Double; }

@@ -181,6 +181,11 @@ class Token {
     method(Span) span() { return Span { start: start, length: length }; }
 }
 
+// Ici commence int.. ou char.., le type d'une suite, et non 1..9.
+method(bool) isRangeType(tokens: Token[], i: int) {
+    return (tokens[i].kind == Kind.IntType || tokens[i].kind == Kind.CharType) && tokens[i + 1].kind == Kind.To;
+}
+
 test "chaque mot-clé et chaque symbole a son nom" {
     for (let word, kind in keywordTable()) { check(kindName(kind) == "« ${word} »"); }
     for (let symbol, kind in symbolTable()) { check(kindName(kind) == "« ${symbol} »"); }

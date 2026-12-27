@@ -1,0 +1,51 @@
+GALLOP POUR WINDOWS
+
+Il faut Windows 10 ou 11, sur un processeur x86-64. Rien d'autre n'est à installer.
+
+
+1. Mettre Gallop en place
+
+Déplacez ce dossier là où il restera, par exemple dans votre dossier personnel :
+
+    C:\Users\Zoé\gallop
+
+Pour écrire « gallop » dans n'importe quel terminal, ajoutez ce dossier au « Path » :
+
+    - ouvrez le menu Démarrer et cherchez « variables d'environnement pour votre compte » ;
+    - choisissez « Path », puis « Modifier », puis « Nouveau » ;
+    - donnez l'adresse de ce dossier, et validez ;
+    - ouvrez un nouveau terminal, et écrivez : gallop --version
+
+
+2. Un premier programme
+
+    gallop new mon-jeu
+    cd mon-jeu
+    gallop run
+
+Le guide est dans docs\guide.md, et des programmes à lire sont dans examples.
+
+
+3. Dans VS Code
+
+    code --install-extension gallop.vsix
+
+
+4. Ce que Windows dira
+
+La première fois, il affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur de ce fichier. Cliquez sur « Informations
+complémentaires », puis sur « Exécuter quand même ».
+
+Un antivirus peut aussi vérifier chaque programme que Gallop construit : le premier départ est alors plus lent.
+
+
+5. Ce qui n'existe pas encore sous Windows
+
+    - suivre un programme pas à pas dans VS Code ;
+    - les programmes qui appellent une bibliothèque écrite en C, par un bloc « extern » ;
+    - construire un programme pour Linux.
+
+« gallop add » a besoin de git : https://git-scm.com
+
+
+Pour retirer Gallop, effacez ce dossier et sa ligne dans « Path ».

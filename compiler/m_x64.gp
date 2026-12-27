@@ -52,6 +52,9 @@ let MARK_GUARD = 6;                     // le bloc que l'on vient d'ouvrir est c
 // Sous Windows, dans un programme qui lance des tâches : ce registre donne le début de ce qui appartient à celle en cours.
 let OWNER = R15;
 
+let LOOP = 32;                          // là où commence une petite boucle
+let SMALL_LOOP = 200;                   // en octets, avant de raccourcir les sauts
+
 class Machine {
     let notes: FunctionNote[] = [];
     let code: int[] = [];               // un octet par case
@@ -62,6 +65,7 @@ class Machine {
     private var ranks: int[] = [];      // le nombre de sauts écrits avant elle
     private var jumps: Hole[] = [];
     private var firstHole: int = 0;
+    private var start: int = 0;
 
     method byte(b: int) { code.push(b); }
     method four(n: int) { code.pushLittleInt(n & 0xFFFFFFFF, 4); }
@@ -232,61 +236,126 @@ class Machine {
 
     // --- Sauts et appels ---
 
-    method begin(count: int) { labels = [-1; count]; ranks = [0; count]; jumps = []; firstHole = holes.length; }
+    method begin(count: int) { labels = [-1; count]; ranks = [0; count]; jumps = []; firstHole = holes.length; start = code.length; }
     method(int) label() { labels.push(-1); ranks.push(0); return labels.length - 1; }
     method place(label: int) { labels[label] = code.length; ranks[label] = jumps.length; }
     method jump(label: int) { code.push(0xE9); jumps.push(Hole { at: code.length, label: label }); four(0); }
     method jumpIf(condition: int, label: int) { code.push(0x0F); code.push(0x80 | condition); jumps.push(Hole { at: code.length, label: label }); four(0); }
-    // Écrit les distances. `isShorter` : un saut qui ne va pas loin tient sur deux octets, et la suite se rapproche.
+    // Écrit les distances. `isShorter` : un saut qui ne va pas loin tient sur deux octets, et la suite se rapproche. Les petites boucles, elles,
+    // commencent à une adresse multiple de LOOP : leur vitesse ne dépend alors plus de ce qui les précède dans l'exécutable.
     method finish(isShorter: bool) {
-        if (!isShorter || !shorten()) { for (let h in jumps) { fill(h.at, labels[h.label] - h.at - 4); } }
+        if (isShorter && jumps.length > 0) { settle(); return; }
+        for (let h in jumps) { fill(h.at, labels[h.label] - h.at - 4); }
     }
 
-    private method(bool) shorten() {
+    private method settle() {
         let count = jumps.length;
+        let heads = loopHeads();
+        let headsBefore = (at: int) => { var n = 0; while (n < heads.length && heads[n] <= at) { n++; } return n; };
+        let around = jumps.map(h => abs(headsBefore(labels[h.label]) - headsBefore(h.at)));       // les débuts de boucle que ce saut traverse
         let isShort = [false; count];
         let gone = [0; count + 1];          // les octets retirés avant chaque saut
-        var isChanged = true; var found = 0;
+        var isChanged = true;
         while (isChanged) {                 // chaque saut raccourci en rapproche d'autres
             isChanged = false;
             for (let i, h in jumps) {
                 gone[i + 1] = gone[i] + (if (isShort[i]) saving(h) else 0);
                 if (isShort[i]) { continue; }
                 let far = labels[h.label] - gone[ranks[h.label]] - (h.at + 4 - gone[i]);
-                if (far >= -120 && far <= 120) { isShort[i] = true; isChanged = true; found++; }
+                if (abs(far) <= 120 - around[i] * (LOOP - 1)) { isShort[i] = true; isChanged = true; }
             }
         }
-        if (found == 0) { return false; }
-        var next = firstHole; var removed = 0; var to = jumps[0].at - 2;
-        let move = (from: int, end: int) => {
-            while (next < holes.length && holes[next].at < end) { holes[next].at -= removed; next++; }
-            if (removed == 0) { to = end; return; }
-            for (let k in from..<end) { code[to] = code[k]; to++; }
+        // Ce qu'il faut ajouter devant chaque boucle, puis la nouvelle place de chaque étiquette.
+        let pads: int[] = [];
+        var added = 0;
+        var k = 0;
+        for (let at in heads) {
+            while (k < count && jumps[k].at < at) { k++; }
+            let place = at - gone[k] + added;
+            var size = 0;
+            for (let i in k..<count) { if (labels[jumps[i].label] == at) { size = jumps[i].at + 4 - gone[i + 1] - at + gone[k]; } }
+            // Déjà lue en aussi peu de morceaux que possible, ou trop longue pour que cela compte ? Ajouter quelque chose devant ne ferait que
+            // retarder chaque arrivée.
+            let isFine = size > 2 * LOOP || (place % LOOP + size + LOOP - 1) / LOOP == (size + LOOP - 1) / LOOP;
+            pads.push(if (isFine) 0 else -place & LOOP - 1);
+            added += pads.last();
+        }
+        for (let l, at in labels) {
+            if (at < 0) { continue; }
+            labels[l] = at - gone[ranks[l]];
+            for (let n in 0..<headsBefore(at)) { labels[l] += pads[n]; }
+        }
+        rewrite(isShort, heads, pads);
+    }
+
+    // Réécrit la fonction, avec ses sauts raccourcis et ses boucles à leur place.
+    private method rewrite(isShort: bool[], heads: int[], pads: int[]) {
+        let old = code.slice(start);
+        while (code.length > start) { code.pop(); }
+        var from = start;                   // ce qui est avant est déjà réécrit
+        var hole = firstHole;
+        var head = 0;
+        let copy = (end: int) => {
+            while (from < end || head < heads.length && heads[head] == from) {
+                if (head < heads.length && heads[head] == from) { idle(pads[head]); head++; continue; }
+                let stop = if (head < heads.length) min(heads[head], end) else end;
+                while (hole < holes.length && holes[hole].at < stop) { holes[hole].at += code.length - from; hole++; }
+                code.pushAll(old.slice(from - start, stop - start));
+                from = stop;
+            }
         };
-        var from = to;
         for (let i, h in jumps) {
-            let begin = h.at - (if (code[h.at - 1] == 0xE9) 1 else 2);
-            let isAlways = code[h.at - 1] == 0xE9;
-            let condition = code[h.at - 1] & 15;
-            move(from, begin);
-            let far = labels[h.label] - gone[ranks[h.label]] - (h.at + 4 - gone[i + 1]);
+            let last = old[h.at - 1 - start];
+            let isAlways = last == 0xE9;
+            copy(h.at - (if (isAlways) 1 else 2));
             if (isShort[i]) {
-                removed += if (isAlways) 3 else 4;
-                code[to] = if (isAlways) 0xEB else 0x70 | condition;
-                code[to + 1] = far & 0xFF;
-                to += 2;
+                code.push(if (isAlways) 0xEB else 0x70 | last & 15);
+                code.push(labels[h.label] - code.length - 1 & 0xFF);
             } else {
-                if (isAlways) { code[to] = 0xE9; to++; } else { code[to] = 0x0F; code[to + 1] = 0x80 | condition; to += 2; }
-                fill(to, far);
-                to += 4;
+                if (!isAlways) { code.push(0x0F); }
+                code.push(last);
+                four(labels[h.label] - code.length - 4);
             }
             from = h.at + 4;
         }
-        move(from, code.length);
-        for (let _ in 1..removed) { code.pop(); }
-        return true;
+        copy(start + old.length);
     }
     private method(int) saving(h: Hole) { return if (code[h.at - 1] == 0xE9) 3 else 4; }
+
+    // Où commencent les petites boucles qui n'en contiennent pas d'autre et n'appellent rien, dans l'ordre : un saut en arrière y ramène. Un morceau
+    // écrit à l'écart de sa boucle y revient aussi par un saut en arrière, mais au milieu.
+    private method(int[]) loopHeads() {
+        let back = jumps.filter(h => labels[h.label] <= h.at);
+        let found: int[] = [];
+        for (let h in back) {
+            let top = labels[h.label];
+            if (h.at - top > SMALL_LOOP || found.contains(top)) { continue; }
+            let isOther = (o: Hole) => {
+                let t = labels[o.label];
+                return o.at < h.at && o.at >= top && t != top;      // dans celle-ci, ou autour de l'endroit où l'on revient
+            };
+            if (!back.any(isOther) && !holes.any(c => c.function >= 0 && c.at > top && c.at < h.at)) { found.push(top); }
+        }
+        found.sort();
+        return found;
+    }
+
+    // Autant d'octets qui ne font rien, en aussi peu d'instructions que possible.
+    private method idle(size: int) {
+        for (var left = size; left > 0; left -= 9) {
+            code.pushAll(match (min(left, 9)) {
+                1 => [0x90];
+                2 => [0x66, 0x90];
+                3 => [0x0F, 0x1F, 0];
+                4 => [0x0F, 0x1F, 0x40, 0];
+                5 => [0x0F, 0x1F, 0x44, 0, 0];
+                6 => [0x66, 0x0F, 0x1F, 0x44, 0, 0];
+                7 => [0x0F, 0x1F, 0x80, 0, 0, 0, 0];
+                8 => [0x0F, 0x1F, 0x84, 0, 0, 0, 0, 0];
+                else => [0x66, 0x0F, 0x1F, 0x84, 0, 0, 0, 0, 0];
+            });
+        }
+    }
     method call(number: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, offset: 1 }); four(0); }
     method callAt(r: int) { pair(0, false, 0xFF, 2, r, false); }
     method leave() { code.push(0xC3); }

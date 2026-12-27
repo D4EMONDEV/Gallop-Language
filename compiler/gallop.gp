@@ -17,6 +17,7 @@ import modules;
 import parser;
 import project;
 import source;
+import system;
 import tokens;
 import tree;
 import typed;
@@ -25,7 +26,7 @@ import types;
 private let VERSION = "Gallop 0.1.0";
 
 method(string) usage() {
-    return [
+    let lines = [
         VERSION,
         "",
         "Usage :",
@@ -61,8 +62,10 @@ method(string) usage() {
         "Environnement, si un bloc « extern » nomme un fichier .h ou .c :",
         "  GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang",
         "  GALLOP_CFLAGS  options supplémentaires pour ce compilateur",
-    ].join("\n");
+    ];
+    return (if (ON_WINDOWS) lines.filter(l => !NOT_ON_WINDOWS.any(a => l.startsWith(a))) else lines).join("\n").trim();
 }
+private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "Environnement", "  GALLOP_"];
 
 // Ce que demande la ligne de commande.
 class CommandLine {
@@ -72,7 +75,7 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
-    var isWindows: bool = false;    // un programme pour Windows
+    var isWindows: bool = ON_WINDOWS;       // un programme pour Windows
     var editor: string? = null;     // où « gallop debug » attend l'éditeur
 
     // Le code de fin s'il n'y a rien de plus à faire.
@@ -90,7 +93,7 @@ class CommandLine {
             else if (a == "-o") {
                 i++;
                 if (i == args.length || args[i] == "") { return fail("« -o » doit être suivi d'un nom"); }
-                output = args[i];
+                output = plainPath(args[i]);
             }
             else if (a == "--editor" && command == "debug") {
                 i++;
@@ -103,7 +106,7 @@ class CommandLine {
             else if (command == "") { command = a; }
             else {
                 // Dans un projet, « gallop run zoé » lance main.gp.
-                if (isLaunched(command) && !a.endsWith(".gp") && projectAround("") != null) { programArgs.push(a); } else { words.push(a); }
+                if (isLaunched(command) && !a.endsWith(".gp") && projectAround("") != null) { programArgs.push(a); } else { words.push(plainPath(a)); }
                 isForProgram = isLaunched(command);
             }
         }
@@ -136,10 +139,11 @@ method(int) main(args: string[]) {
     if (command == "lsp") { return runServer(VERSION); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
     if (request.isWindows) {
-        if (command != "build") { return fail("« --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici"); }
+        if (command != "build" && !ON_WINDOWS) { return fail("« --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici"); }
         if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows"); }
     }
     if (command == "debug") {
+        if (ON_WINDOWS) { return fail("suivre un programme pas à pas n'existe pas encore sous Windows"); }
         if (request.editor == null) {
             return fail("c'est l'éditeur qui lance « gallop debug » : dans VS Code, cliquez dans la marge devant une ligne, puis sur « Déboguer »");
         }
@@ -237,7 +241,9 @@ method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let build = Build { };
     let bytes = translate(loader, request, build) ?? return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0;
     build.editor = request.editor;
-    return build.run(bytes, request.output ?? exe + (if (request.isWindows) ".exe" else ""), if (command == "build") null else request.programArgs);
+    var output = request.output ?? exe;
+    if (request.isWindows && !output.toLower().endsWith(".exe")) { output += ".exe"; }     // sans quoi il ne se lancerait pas
+    return build.run(bytes, output, if (command == "build") null else request.programArgs);
 }
 
 // Vérifie le programme et en fait un exécutable ; null s'il est refusé, ou si cette commande n'en demande pas plus.
@@ -280,6 +286,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
         for (let m in program.modules) {
             if (m.isLibrary) { continue; }
             for (let e in m.tree.externs) {
+                if (e.isMachine()) { continue; }
                 fail("${m.source.path} se sert de « ${e.file.text} » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C");
                 return null;
             }
@@ -322,10 +329,11 @@ class Build {
         if (args == null) { return write(bytes, output); }
         let folder = createTempFolder();
         if (folder == null) { return fail("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); }
-        let exe = "${folder}/programme";
+        let exe = "${folder}/programme${if (ON_WINDOWS) ".exe" else ""}";
         var exitCode = write(bytes, exe);
         if (exitCode == 0) { exitCode = if (let address = editor) follow(exe, args, address) else launch(exe, args); }
-        deleteWholeFolder(folder);
+        // Windows garde parfois un instant le fichier d'un programme qui vient de finir.
+        for (let i in 1..(if (ON_WINDOWS) 40 else 1)) { if (deleteWholeFolder(folder)) { break; } else if (ON_WINDOWS) { sleep(0.05); } }
         return exitCode;
     }
 
@@ -334,7 +342,7 @@ class Build {
         let folder = folderOf(exe);
         if (folder != "" && !folderExists(folder)) { return fail("impossible d'écrire « ${exe} » : le dossier « ${folder} » n'existe pas"); }
         deleteFile(exe);        // un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher
-        if (!writeBytes(exe, bytes)) { return fail("impossible d'écrire « ${exe} » (disque plein ?)"); }
+        if (!writeBytes(exe, bytes)) { return fail("impossible d'écrire « ${exe} » (${if (ON_WINDOWS) "est-il encore ouvert ?" else "disque plein ?"})"); }
         if (let problem = carry(carried, exe)) { deleteFile(exe); return fail(problem); }
         return if (makeExecutable(exe)) 0 else fail("impossible de rendre « ${exe} » exécutable");
     }
@@ -350,7 +358,7 @@ class Build {
             return 127;
         }
         if (exitCode == null) { fail("impossible de lancer « ${exe} » ; si ce dossier n'accepte pas les programmes, choisissez-en un autre avec TMPDIR"); return 127; }
-        let reason = stopReason(exitCode);
+        let reason = if (ON_WINDOWS) null else stopReason(exitCode);        // sous Windows, il l'a déjà dit lui-même
         if (reason != null) { eprintln("gallop: programme interrompu : ${reason}"); }
         return exitCode;
     }

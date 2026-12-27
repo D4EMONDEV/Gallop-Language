@@ -30,6 +30,17 @@ private method(bool) allowRunning(path: int) {
     return state >= 0 && (state & KIND_MASK) == 0x8000 && system(90, pathOf(path), state & 4095 | (state & 292) >> 2, 0) == 0;
 }
 
+// Peut-on le lancer ?
+private method(bool) canRun(path: int) {
+    let state = stateOf(pathOf(path));
+    return state >= 0 && (state & KIND_MASK) == 0x8000 && system(21, pathOf(path), 1, 0) == 0;
+}
+
+private method(bool) isLinkAt(path: int) {
+    let state = linkStateOf(pathOf(path));
+    return state >= 0 && (state & KIND_MASK) == 0xA000;
+}
+
 private method(bool) makePath(at: int, rights: int) {
     if (at == 0 || peek1(at) == 0) { return false; }
     var i = 1;

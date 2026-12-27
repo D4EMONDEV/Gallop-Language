@@ -368,7 +368,7 @@ class BytePacker {
         }
         match (name) {
             "copy", "slice", "filter" => { useAll(args); return g; }
-            "length", "last", "pick", "pop", "removeAt", "sum", "min", "max", "indexOf", "contains", "reverse", "shuffle", "clear", "toText",
+            "length", "last", "pick", "pop", "removeAt", "sum", "min", "max", "indexOf", "lastIndexOf", "contains", "reverse", "shuffle", "clear", "toText",
             "intAt", "littleIntAt", "doubleAt", "littleDoubleAt", "pushInt", "pushLittleInt", "pushDouble", "pushLittleDouble" => useAll(args);
             "find", "any", "all", "map" => {
                 if (args[0].kind is Lambda(l) && l.variables.length == 1 && !l.variables[0].isVar) { bytes[l.variables[0]] = g; }

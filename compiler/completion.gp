@@ -6,6 +6,7 @@ import ast;
 import builtins;
 import calls;
 import checker;
+import conversions;
 import declarations;
 import imports;
 import lexer;
@@ -229,6 +230,10 @@ private class Completer {
         }
         let known = homeOf(type);
         if (known != null) { for (let b in builtins()) { if (b.home == known && suits(b, type)) { addBuiltin(b, type, 1); } } }
+        if (isRange(type)) {
+            let row = analysis!.program.types.list(stepOf(type, analysis!.program.types));
+            for (let b in builtins()) { if (b.home == Home.List && readsRow(b.name) && suits(b, row)) { addBuiltin(b, row, 1); } }
+        }
         let extra = Added { program: analysis!.program };
         for (let m in scope().added) { if (extra.fits(m.host!, type)) { addMethod(m, Sort.Method, 1); } }
         for (let o in offers(workspace, importables(workspace, path, importsOf(tokens)))) { if (o.suits(type)) { addOffer(o, Sort.Method); } }
@@ -666,6 +671,13 @@ test "propose les méthodes ajoutées à un type" {
     w.openFiles["/a/jeu.gp"] = text;
     let found = complete(w, "/a/jeu.gp", text, text.indexOf(".)")! + 1).filter(s => s.needed != null);
     check(found.map(s => "${s.insert} ${s.needed!} ${s.help} ${s.detail}") == ["mois() dates Janvier, février... method(string) DateTime.mois()"]);
+}
+
+test "propose ce qu'une suite sait faire, et ce qu'elle partage avec les tableaux" {
+    let found = proposed("method f(r: int..) { r.| }");
+    check(found.slice(0, 5) == ["length", "contains($0)", "last()", "toArray()", "toString()"]);
+    check(found.contains("map($0)") && found.contains("sum()") && !found.contains("push($0)") && !found.contains("from"));
+    check(!proposed("method f(r: char..) { r.| }").contains("sum()"));
 }
 
 test "propose les champs d'une copie, et le nom d'une valeur testée" {

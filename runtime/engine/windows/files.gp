@@ -46,6 +46,32 @@ private method(bool) removeEmpty(path: int) {
 // Windows lance un fichier d'après son nom : il n'y a rien à permettre.
 private method(bool) allowRunning(path: int) { return isFile(path); }
 
+// Peut-on le lancer ?
+private method(bool) canRun(path: int) {
+    if (!isFile(path)) { return false; }
+    let end = path + 40 + peek(path + 16);
+    return peek(path + 16) > 4 && [".exe", ".com", ".bat", ".cmd"].any(kind => sameLetters(end - 4, addressOf(kind) + 40, 4));
+}
+// Sans tenir compte des majuscules.
+private method(bool) sameLetters(a: int, b: int, size: int) {
+    for (let i in 0..<size) {
+        let c = peek1(a + i);
+        if ((if (c >= 65 && c <= 90) c + 32 else c) != peek1(b + i)) { return false; }
+    }
+    return true;
+}
+
+// Un lien, et non une autre sorte de renvoi, comme un fichier que Windows garde ailleurs.
+private method(bool) isLinkAt(path: int) {
+    let state = stateOf(pathOf(path));
+    if (state == NO_FILE || (state & IS_LINK) == 0) { return false; }
+    let found = openSearch(pathOf(path));
+    if (found == -1) { return false; }
+    let isNamed = (peek4(found + 8 + 36) & 0x20000000) != 0;
+    closeFolder(found);
+    return isNamed;
+}
+
 private method(bool) makePath(at: int, rights: int) {
     if (at == 0 || peek1(at) == 0) { return false; }
     var i = 1;
@@ -135,6 +161,13 @@ private method(int?) launch(program: int, args: int) {
     let line = if (isReady) wideOf(Engine.text + start) else 0;
     Engine.textTop = start;
     if (line == 0) { return null; }
+    let code = startProgram(0, line);
+    dropWide(line);
+    return if (code < 0) null else code;
+}
+
+// `path` : le chemin complet du programme, ou 0 s'il est à chercher d'après le premier mot de cette ligne. Un nombre négatif s'il ne se lance pas.
+private method(int) startProgram(path: int, line: int) {
     let about = take(136);                  // 104 octets sur la façon de le lancer, puis 24 sur ce qui a été lancé
     fillBytes(about, 0, 136);
     poke4(about, 104);
@@ -149,8 +182,7 @@ private method(int?) launch(program: int, args: int) {
     let ignore = calledByWindows("ignoreStop");
     askShort("SetConsoleCtrlHandler", [ignore, 1]);
     let flags = if (askShort("GetConsoleCP", []) == 0) 0x08000000 else 0;        // sans terminal ici, il n'en ouvre pas un
-    let isStarted = askShort("CreateProcessW", [0, line, 0, 0, 1, flags, 0, 0, about, about + 104]) != 0;
-    dropWide(line);
+    let isStarted = askShort("CreateProcessW", [path, line, 0, 0, 1, flags, 0, 0, about, about + 104]) != 0;
     var code = 0;
     if (isStarted) {
         closeFile(peek(about + 112));
@@ -161,7 +193,7 @@ private method(int?) launch(program: int, args: int) {
     }
     askShort("SetConsoleCtrlHandler", [ignore, 0]);
     give(about, 136);
-    if (!isStarted) { return null; }
+    if (!isStarted) { return -1; }
     return match (code) {
         0xC0000005, 0xC00000FD => 139;      // accès interdit à la mémoire, ou pile pleine
         0xC000001D => 132;

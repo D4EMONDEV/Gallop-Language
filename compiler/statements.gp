@@ -8,6 +8,7 @@ import externs;
 import flow;
 import generics;
 import json_types;
+import rows;
 import source;
 import type;
 import typed;
@@ -48,7 +49,8 @@ class Statements {
     var loop: Loop? = null;     // la boucle qui entoure l'instruction, dans ce corps
     var isLast: bool = false;   // on est dans un « finally »
     var isTesting: bool = false; // on est dans la condition d'une boucle, ou dans son pas
-    private var giving: Giving? = null;     // le cas où l'on est, dans ce corps
+    private var giving: Giving? = null;     // le cas où l'on est, dans ce corps ; null dans un « finally », où « give » est interdit
+    private var midst: Giving? = null;      // de même, mais aussi dans un « finally » : ce qui y change était peut-être déjà lu
     private var protecting: int = 0;        // le nombre de « finally » qui restent à exécuter dans ce cas
 
     constructor(checker: Checker) {
@@ -86,6 +88,7 @@ class Statements {
     method checkUnused(v: Value) {
         match (v.kind) {
             Call(receiver, target, _) => {
+                if (receiver != null && isRange(receiver.type)) { error(v.span, "cette expression n'a aucun effet : une suite ne change pas"); }
                 if (receiver == null || !isDate(receiver.type)) { return; }
                 let name = target.decl.name.text;
                 error(v.span, if (isDate(target.result)) "« ${name} » ne change pas la date, elle en donne une nouvelle ; "
@@ -120,7 +123,7 @@ class Statements {
                 }
                 let v = checker.check(value);
                 checker.checkGuessed(v);
-                if (!isCall(v) && v.type != types.error && !(v.kind is OrLeave)) {
+                if ((!isCall(v) || v.kind is Builtin(_, name, _) && name == NEW_RANGE) && v.type != types.error && !(v.kind is OrLeave)) {
                     let hint = if (joinedParts(v) != null) " ; pour ajouter à la fin d'un tableau : a.pushAll(b)" else checker.callHint(v);
                     let isForgotten = hint == "" && giving != null;
                     error(v.span, "cette expression n'a aucun effet${if (isForgotten) " ; pour donner cette valeur : give ...;" else hint}");
@@ -375,7 +378,7 @@ class Statements {
         let lost = lostIn(flow, target);
         if (lost != null) { error(targetNameSpan(targetExpr), whyLost(lost, "")); }
         // Dans le bloc d'un cas, le reste de l'instruction a peut-être déjà lu cette variable.
-        if (homeOf(target).kind is Local(changed) && let g = giving) {
+        if (homeOf(target).kind is Local(changed) && let g = midst) {
             if (flow.scope.slice(0, min(g.start, flow.scope.length)).contains(changed)) {
                 changed.isChanged = true;
                 changed.midway.push(span.start);
@@ -413,6 +416,7 @@ class Statements {
                     if (isThis(base)) { return changeThis(target.span); }
                     return checkWritable(base, baseOf(source));
                 }
+                if (isList(base.type) && tableOf(base) != null) { return checkWritable(base, baseOf(source)); }     // une ligne d'une constante
                 if (base.type != types.stringType) { return true; }
                 error(target.span, "les chaînes ne sont pas modifiables ; construisez-en une nouvelle");
             }
@@ -453,6 +457,7 @@ class Statements {
                         + "puis réaffectez-la");
                     Call, Builtin, Random, Apply => error(target.span, if (readerOf(target) != null)
                         "« ${readerOf(target)!.name()} » vient du C, et se change par une fonction écrite en C"
+                        else if (target.kind is Call(receiver, _, _) && receiver != null && isRange(receiver.type)) "une suite ne change pas ; toArray() en fait un tableau"
                         else if (isJson(target.type)) "un Json lu avec « [ ] » ne se modifie pas ainsi ; passez par ses champs ou ses éléments : "
                             + "doc.fields()[\"nom\"] = valeur ou doc.items()[0] = valeur"
                         else "affectation dans une copie temporaire ; stockez d'abord le résultat dans une « var »");
@@ -606,11 +611,14 @@ class Statements {
     // Le bloc d'un cas qui donne sa valeur avec « give ». `before` : ce que l'on savait avant le match.
     private method(TypedStmt) checkGiving(source: Stmt, g: Giving, before: Snapshot) {
         let outer = giving;
+        let around = midst;
         let crossed = protecting;
         giving = g;
+        midst = g;
         protecting = 0;
         let body = check(source);
         giving = outer;
+        midst = around;
         protecting = crossed;
         if (!body.ends && source.kind is Nested(block)) {
             error(block.close, "ce ${if (g.isBlock) "bloc" else "cas"} peut finir sans donner de valeur ; terminez ce chemin par « give valeur; »");
@@ -1001,6 +1009,7 @@ class Statements {
         let values = checker.checkKnown(source);
         let type = values.type;
         if (isChannel(type)) { return checkForMessages(span, name, second, values, body); }
+        if (isRange(type)) { return checkForSteps(span, name, second, values, body); }
         let element = match (type.shape) {
             Map(value, _) => value;
             List(element) => element;
@@ -1021,6 +1030,34 @@ class Statements {
         let variable = flow.add(name, if (second != null || isMap(type)) key else element, start);
         let other = if (second != null) flow.add(second, element, start) else null;
         return done(span, TypedStmtKind.ForEach(variable, other, values, checkEach(body, start, entry, firstRead)));
+    }
+
+    // for (let x in r) { ... } devient :
+    //     { let suite = r; for (let x in suite.from..suite.to by suite.stride) { ... } }
+    method(TypedStmt) checkForSteps(span: Span, name: Name, second: Name?, values: Value, body: Block) {
+        let at = values.span;
+        if (second != null) { error(second.span, "une suite se parcourt avec une seule variable"); }
+        let whole = Variable { name: "suite", span: at, type: values.type, owner: flow.lambda };
+        let field = (base: Value, name: string) => {
+            let f = base.type.symbol!.findField(name)!;
+            return newValue(at, f.type, ValueKind.Field(base, f));
+        };
+        let element = stepOf(values.type, types);
+        let read = newValue(at, whole.type, ValueKind.Local(whole));
+        let codes = if (element == types.charType) field(read, "codes") else read;
+        let range = TypedRange {
+            span: at, first: field(codes, "from"), last: field(codes, "to"), isExclusive: false, step: field(codes, "stride"), type: element, isValid: true
+        };
+        flow.forgetAssigned(body);
+        let entry = flow.save();
+        let firstRead = flow.narrowed.length;
+        let start = flow.scope.length;
+        let variable = flow.add(name, element, start);
+        let block = checkEach(body, start, entry, firstRead);
+        let around = TypedBlock { close: block.close };
+        around.statements.push(done(at, TypedStmtKind.Let(whole, values)));
+        around.statements.push(done(span, TypedStmtKind.ForRange(variable, range, block)));
+        return done(span, TypedStmtKind.Nested(around));
     }
 
     // for (let m in canal) { ... } devient :

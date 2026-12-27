@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Les projets et leurs paquets : gallop new, add, remove, update, packages et publish, avec de vrais dépôts git.
 
-usage : tests/paquets.py ./gallop
+usage : tests/paquets.py ./gallop [--windows] [nombre de projets au hasard] [graine]
+
+--windows : cette commande est gallop.exe, lancée par Wine ; voir tests/commande_windows.py.
 
 Tout se passe sur cet ordinateur : les dépôts sont des dossiers, et rien ne sort vers Internet.
 """
@@ -17,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+IS_WINDOWS = "--windows" in sys.argv
 failures = []
 count = 0
 
@@ -34,6 +37,11 @@ def check(name, wanted, got):
 
 def has(text):
     return re.compile(re.escape(text))
+
+
+def uri_of(path):
+    """L'adresse d'un fichier dans un éditeur. Le disque de Linux est Z: pour Wine."""
+    return path.as_uri().replace("file://", "file:///z%3A" if IS_WINDOWS else "file://")
 
 
 class Lab:
@@ -108,15 +116,16 @@ def new_tests(lab):
     (lab.folder / "mon-jeu/src/a").mkdir(parents=True)
     check("sous-dossier : run", (0, "Bonjour, tout le monde !\n", ""), lab.gallop("mon-jeu/src/a", "run"))
     check("sous-dossier : build", (0, "", ""), lab.gallop("mon-jeu/src/a", "build"))
-    check("build : exécutable", "Bonjour, tout le monde !\n", subprocess.run([lab.folder / "mon-jeu/mon-jeu"], capture_output=True, text=True).stdout)
+    check("build : exécutable", "Bonjour, tout le monde !\n", subprocess.run(["wine", "mon-jeu.exe"] if IS_WINDOWS else ["./mon-jeu"], cwd=lab.folder / "mon-jeu", env=lab.env, capture_output=True, text=True).stdout)
     lab.git("mon-jeu", "init", "-q")
     check("new : git ignore l'exécutable", "?? .gitignore\n?? gallop.toml\n?? main.gp\n", lab.git("mon-jeu", "status", "--porcelain"))
     check("build --windows", (0, "", ""), lab.gallop("mon-jeu", "build", "--windows"))
     check("build --windows : exécutable", b"MZ", (lab.folder / "mon-jeu/mon-jeu.exe").read_bytes()[:2])
     check("new : git ignore aussi celui de Windows", "?? .gitignore\n?? gallop.toml\n?? main.gp\n", lab.git("mon-jeu", "status", "--porcelain"))
     check("build -o", (0, "", ""), lab.gallop("mon-jeu", "build", "-o", "src/b"))
-    check("build -o : fichier", True, (lab.folder / "mon-jeu/src/b").exists())
-    check("build : un dossier", (1, "", "gallop: « src » est déjà un dossier ; donnez un autre nom avec -o\n"), lab.gallop("mon-jeu", "build", "-o", "src"))
+    check("build -o : fichier", True, (lab.folder / ("mon-jeu/src/b.exe" if IS_WINDOWS else "mon-jeu/src/b")).exists())
+    (lab.folder / "mon-jeu/src/c.exe").mkdir()
+    check("build : un dossier", (1, "", "gallop: « src/c.exe » est déjà un dossier ; donnez un autre nom avec -o\n"), lab.gallop("mon-jeu", "build", "-o", "src/c.exe"))
     check("new : déjà là", (1, "", "gallop: « mon-jeu » existe déjà\n"), lab.gallop(".", "new", "mon-jeu"))
     check("new : nom refusé", (1, "", "gallop: « mon jeu » ne convient pas : un nom de projet s'écrit avec des lettres, des chiffres et « - »\n"), lab.gallop(".", "new", "mon jeu"))
     check("new : dans un dossier", (0, "été créé ; pour le lancer :\n  cd jeux/été\n  gallop run\n", ""), lab.gallop(".", "new", "jeux/été/"))
@@ -125,7 +134,7 @@ def new_tests(lab):
     # Ce qui suit « run » va au programme.
     lab.project("args", files={"args.gp": 'method main(args: string[]) { println("${args}"); }\n', "autre.gp": 'method main(args: string[]) { println("autre ${args}"); }\n'})
     check("run : arguments", (0, '["a", "b.gp"]\n', ""), lab.gallop("args", "run", "a", "b.gp"))
-    check("run : --", (0, '["-x", "--debug"]\n', ""), lab.gallop("args", "run", "--debug", "--", "-x", "--debug"))
+    check("run : --", (0, '["-x", "--debug"]\n', ""), lab.gallop("args", "run", "--leak-check" if IS_WINDOWS else "--debug", "--", "-x", "--debug"))
     check("run : un fichier", (0, 'autre ["a"]\n', ""), lab.gallop("args", "run", "autre.gp", "a"))
     check("run : un fichier absent", (1, "", "gallop: fichier introuvable : « absent.gp »\n"), lab.gallop("args", "run", "absent.gp"))
     check("test : aucun", (1, "", "gallop: ce projet : aucun test ; ajoutez « test \"ce qu'il vérifie\" { check(...); } »\n"), lab.gallop("args", "test"))
@@ -362,7 +371,8 @@ def graph_tests(lab):
     check("add : le nom qu'il se donne", (0, "mon_riche 1.0.0 ajouté\n"), lab.gallop("client", "add", lab.url("riche"))[:2])
     check("pas de fichier du nom du paquet", has("fichier introuvable : « packages/mon_riche/mon_riche.gp » ; importez l'un des fichiers de ce paquet : « import mon_riche.a; »"), lab.gallop("client", "run")[2])
     lab.write("client", {"main.gp": "import mon_riche.liens;\nimport mon_riche.a;\nmethod main() { println(\"${a()} ${lien()}\"); }\n"})
-    check("paquet avec du C, sans ses avertissements", (0, "1 1\n", ""), lab.gallop("client", "run"))
+    check("paquet avec du C, sans ses avertissements", (1, "", "gallop: packages/mon_riche/a.gp se sert de « outils/un.c » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C\n")
+          if IS_WINDOWS else (0, "1 1\n", ""), lab.gallop("client", "run"))
     lab.write("client", {"main.gp": "import mon_riche.faux;\nmethod main() { }\n"})
     check("faute dans un paquet", has("--> packages/mon_riche/faux.gp:1:14"), lab.gallop("client", "run")[2])
 
@@ -549,11 +559,11 @@ def editor_tests(lab):
     def ask(path, requests, changed=()):
         """Ouvre ce fichier, et renvoie ses erreurs puis la réponse à chaque question. `changed` : des fichiers qui changent ensuite."""
         text = lab.read(path)
-        uri = (lab.folder / path).as_uri()
+        uri = uri_of(lab.folder / path)
         messages = [{"id": 0, "method": "initialize", "params": {"capabilities": {}}}, {"method": "initialized", "params": {}},
                     {"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "gallop", "version": 1, "text": text}}}]
         for name in changed:
-            messages.append({"method": "workspace/didChangeWatchedFiles", "params": {"changes": [{"uri": (lab.folder / name).as_uri(), "type": 2}]}})
+            messages.append({"method": "workspace/didChangeWatchedFiles", "params": {"changes": [{"uri": uri_of(lab.folder / name), "type": 2}]}})
         for i, (method, mark) in enumerate(requests, 1):
             before = text[:text.index(mark) + len(mark)]
             at = {"line": before.count("\n"), "character": len(before) - before.rfind("\n") - 1}
@@ -573,10 +583,10 @@ def editor_tests(lab):
     errors, (hover, where, items) = ask("jeu/main.gp", [("hover", "cartes.Poi"), ("definition", "couleu"), ("completion", "= cartes.")])
     check("éditeur : sans erreur", [], errors)
     check("éditeur : survol", has("Un endroit."), hover["contents"]["value"])
-    check("éditeur : définition", (lab.folder / "jeu/packages/cartes/cartes.gp").as_uri(), where["uri"])
+    check("éditeur : définition", uri_of(lab.folder / "jeu/packages/cartes/cartes.gp"), where["uri"])
     check("éditeur : complétion", ["Point", "couleur"], sorted(i["label"] for i in items))
     errors, (hover, where) = ask("jeu/a/b.gp", [("hover", "{ tex"), ("definition", "texte.ai")])
-    check("éditeur : sous-dossier", ([], "```gallop\nimport cartes.aide.texte;\n```", (lab.folder / "jeu/packages/cartes/aide/texte.gp").as_uri()),
+    check("éditeur : sous-dossier", ([], "```gallop\nimport cartes.aide.texte;\n```", uri_of(lab.folder / "jeu/packages/cartes/aide/texte.gp")),
           (errors, hover["contents"]["value"].split("\n\n")[0], where["uri"]))
     check("éditeur : revérifie", (1, 2, 2), tuple(ask("jeu/main.gp", [], [name]) for name in ("jeu/a/b.gp", "jeu/gallop.toml", "jeu/gallop.lock")))
     check("éditeur : dans un paquet", [], ask("jeu/packages/cartes/cartes.gp", [])[0])
@@ -648,7 +658,7 @@ def random_graph(lab, seed):
 
 
 def main():
-    arguments = sys.argv[1:]
+    arguments = [a for a in sys.argv[1:] if a != "--windows"]
     gallop = str(Path(arguments[0]).resolve())
     env = dict(os.environ, NO_COLOR="1")
     with tempfile.TemporaryDirectory(prefix="gallop-paquets-") as name:

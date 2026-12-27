@@ -72,7 +72,7 @@ enum ExprKind {
     Convert(target: Name, value: Expr),                     // int(x)
     Let(name: Name, value: Expr),                           // let x = valeur, seulement parmi les tests d'une condition
     Is(value: Expr, pattern: Pattern),                      // valeur is Rond(r) : est-ce ce cas ?
-    Range(range: Range),                                    // seulement entre les parenthèses de random(1..6) et de t.pushAll(1..6)
+    Range(range: Range),
 }
 
 // Ce qui est écrit devant le dernier point ou le dernier crochet : a.b pour a.b.c, a.b[0] et a.b(x). null s'il n'y a rien.
@@ -152,9 +152,6 @@ let TEST_USAGE = "test \"ce qu'il vérifie\" { check(...); }";
 
 let MISPLACED_LET = "« let » nomme une valeur au début de la condition d'un « if » ou d'un « while », ou juste après « && » : "
     + "if (let x = valeur && x > 0)";
-
-let MISPLACED_RANGE = "une suite s'écrit directement dans « for (let i in 1..10) », « random(1..10) », « t.pushAll(1..10) » "
-    + "ou un cas de « match »";
 
 // Ces appels acceptent une suite entre leurs parenthèses.
 method(bool) takesRange(name: string) { return name == "random" || name == "pushAll" || name == "insertAll"; }
@@ -298,7 +295,7 @@ class Extern {
     var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
 
     method(bool) isShared() { return isSharedName(file.text); }
-    method(bool) isMachine() { return file.text == "machine"; }     // seulement dans le moteur et dans tracer.gp
+    method(bool) isMachine() { return file.text == "machine"; }     // seulement dans le moteur, et là où le compilateur parle au système
 }
 
 method(bool) isSharedName(name: string) {
@@ -313,6 +310,7 @@ class Program {
     let methods: Method[] = [];
     let added: Method[] = [];       // celles qui s'ajoutent à un type
     let tests: Method[] = [];
+    var ranges: int = 0;            // combien de suites y sont rangées dans une valeur : let r = 1..10;
 
     // « import outils.texte; » se désigne par « texte », son dernier mot, ou par « outils.texte ».
     method(bool) hasImport(words: string) { return imports.any(i => isCalled(i.text, words)); }

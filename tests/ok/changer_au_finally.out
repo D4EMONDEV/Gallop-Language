@@ -1,0 +1,11 @@
+["t1", "t3", "t4"] t4
+[1, 10, 2]
+["un", "deux", "trois"]
+[Point { x: 1, nom: "t2" }, Point { x: 1, nom: "t2" }, Point { x: 5, nom: "t5" }]
+compte ["t4", "t4", "t4ab"]
+3
+t4ab!
+fini
+fin de deux
+fin de un
+fin de trois

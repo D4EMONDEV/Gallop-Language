@@ -46,7 +46,7 @@ class Analysis {
     method(int?) nameAt(offset: int) {
         for (let i, t in tokens) {
             if (t.start > offset) { return null; }
-            if (offset <= t.start + t.length && t.kind == Kind.Name) { return i; }
+            if (offset <= t.start + t.length && (t.kind == Kind.Name || isRangeType(tokens, i))) { return i; }
         }
         return null;
     }

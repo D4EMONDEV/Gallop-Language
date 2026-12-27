@@ -3,6 +3,7 @@ build/
 /gallop
 /archive/compilateur-c/gallop
 /compiler/library.gp
+/compiler/ranges.gp
 /compiler/network.gp
 /compiler/graphics.gp
 /compiler/tasks.gp

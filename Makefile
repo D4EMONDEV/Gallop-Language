@@ -7,11 +7,13 @@
 # make install    installe dans $(PREFIX)/bin
 # make install-vscode    installe l'extension de VS Code
 # make site       fait le site de la documentation dans build/site ; GitHub le refait à chaque envoi
+# make windows-command    fabrique build/windows/gallop.exe, la commande gallop pour Windows
+# make windows-archive    met cette commande, l'extension, le guide et les exemples dans une archive, dans dist/
 # make installer  fabrique le fichier qui installe Gallop sur un autre ordinateur, dans dist/
 
 PREFIX  ?= $(HOME)/.local
 SEED    := bootstrap/gallop
-EMBEDDED := compiler/library.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
+EMBEDDED := compiler/library.gp compiler/ranges.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
             compiler/json_text.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
             compiler/engine_network_linux.gp compiler/engine_network_windows.gp compiler/engine_graphics.gp \
             compiler/engine_graphics_linux.gp compiler/engine_graphics_windows.gp
@@ -29,6 +31,11 @@ compiler/library.gp: runtime/library.gp tools/embed.gp
 	mkdir -p build
 	$(SEED) run tools/embed.gp $< libraryText > build/library.gp
 	mv build/library.gp $@
+
+compiler/ranges.gp: runtime/ranges.gp tools/embed.gp
+	mkdir -p build
+	$(SEED) run tools/embed.gp $< rangesText > build/ranges.gp
+	mv build/ranges.gp $@
 
 compiler/network.gp: runtime/network.gp tools/embed.gp
 	mkdir -p build
@@ -107,6 +114,8 @@ machine: gallop
 	python3 tests/hasard_bibliotheques.py ./gallop 100
 	python3 tests/hasard_taches.py ./gallop 100
 	python3 tests/hasard_octets.py ./gallop 100
+	python3 tests/hasard_sauts.py ./gallop 100
+	python3 tests/hasard_constantes.py ./gallop 200
 	python3 tests/hasard_programmes.py ./gallop 200
 	python3 tests/hasard_sorties.py ./gallop 60
 	python3 tests/hasard_match.py ./gallop 100
@@ -115,14 +124,24 @@ machine: gallop
 
 # Les programmes pour Windows, lancés par Wine ou par la commande $WINE. Les fenêtres demandent un écran où personne ne touche à rien, et le
 # réseau, un fichier de certificats que l'on puisse compléter : voir le début de chaque essai. Il faut aussi x86_64-w64-mingw32-gcc et xdotool.
-windows: gallop
+windows: gallop build/windows/gallop.exe
 	@set -- $${WINE:-wine}; command -v "$$1" > /dev/null || { echo "« make windows » demande Wine, qui lance les programmes de Windows"; exit 1; }
 	python3 tests/windows.py ./gallop
 	python3 tests/reseau.py ./gallop --windows
 	python3 tests/fenetre.py ./gallop --windows
+	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe
 
 site: gallop
 	cd applications/site && ../../gallop run faire ../../docs ../../build/site
+
+# La commande pour Windows : quelques fichiers de compiler/ y sont remplacés par ceux de compiler/windows/.
+windows-command: build/windows/gallop.exe
+build/windows/gallop.exe: gallop compiler/tests.gp $(wildcard compiler/windows/*.gp)
+	rm -rf build/windows
+	mkdir -p build/windows/compiler
+	cp compiler/*.gp build/windows/compiler
+	cp compiler/windows/*.gp build/windows/compiler
+	cd build/windows && ../../gallop build --windows compiler/gallop.gp -o gallop.exe
 
 compare: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED) --strict
@@ -149,6 +168,20 @@ installer: gallop
 	cd applications/site && ../../gallop packages > /dev/null
 	./gallop run installer/pack.gp build/installer dist
 
+# La commande pour Windows, l'extension, le guide et les exemples, dans une archive de dist/ à déballer où l'on veut. Les mêmes fichiers donnent
+# toujours la même archive.
+windows-archive: build/windows/gallop.exe
+	rm -rf build/windows/gallop
+	mkdir -p build/windows/gallop/docs dist
+	cp build/windows/gallop.exe LICENSE build/windows/gallop
+	cp installer/windows.txt build/windows/gallop/LISEZMOI.txt
+	cp -r examples build/windows/gallop
+	cp docs/*.md docs/*.png build/windows/gallop/docs
+	./gallop run tools/vsix.gp editors/vscode build/windows/gallop/gallop.vsix
+	find build/windows/gallop -exec touch -d 2026-01-01T00:00:00Z {} +
+	rm -f dist/gallop-0.1.0-windows-x86_64.zip
+	cd build/windows && find gallop | LC_ALL=C sort | TZ=UTC zip -Xq ../../dist/gallop-0.1.0-windows-x86_64.zip -@
+
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer
 	$(SEED) run tests/installer.gp dist/gallop-*-linux-x86_64.sh
@@ -158,4 +191,4 @@ clean:
 	rm -rf dist gallop
 	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine windows site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine windows windows-command windows-archive site compare bootstrap install install-vscode installer test-installer clean

@@ -226,7 +226,21 @@ private method(int) findBytes(s: int, x: int, from: int) {
 
 private method(int?) placeOfText(s: int, x: int) {
     let at = findBytes(s, x, 0);
-    if (at < 0) { return null; }
+    return if (at < 0) null else charsBefore(s, at);
+}
+
+private method(int?) lastPlaceOfText(s: int, x: int) {
+    let size = peek(x + 16);
+    if (size == 0) { return peek(s + 24); }
+    let first = peek1(x + 40);
+    for (let at in peek(s + 16) - size..0 by -1) {
+        if (peek1(s + 40 + at) == first && sameBytes(s + 40 + at, x + 40, size)) { return charsBefore(s, at); }
+    }
+    return null;
+}
+
+// Combien de caractères avant cet octet du texte ?
+private method(int) charsBefore(s: int, at: int) {
     if (peek(s + 24) == peek(s + 16)) { return at; }
     var n = 0;
     for (let i in 0..<at) { if (peek1(s + 40 + i) & 0xC0 != 0x80) { n++; } }

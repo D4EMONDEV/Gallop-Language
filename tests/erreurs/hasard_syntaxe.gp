@@ -1,7 +1,3 @@
-method f(t: int[], d: Sac) {
-    println(d.pioche(1..6)); //! une suite s'écrit directement
-    println(t.random(1..6)); //! une suite s'écrit directement
-    seedRandom(1..6); //! une suite s'écrit directement
-    println(random((1..6))); //! une suite s'écrit directement
-    println(random(1..6..9)); //! une suite s'écrit directement
+method f() {
+    println(random(1..6..9)); //! une suite n'a qu'un début et une fin ; pour avancer de plus de 1 : 1..9 by 2
 }

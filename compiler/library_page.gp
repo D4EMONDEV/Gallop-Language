@@ -19,7 +19,7 @@ import parser;
 import source;
 
 let PAGE = "docs/library.md";
-let SOURCES = ["library", "json", "graphics", "network", "server", "tasks"];
+let SOURCES = ["library", "ranges", "json", "graphics", "network", "server", "tasks"];
 let END = "<!-- fin -->";
 
 // Une méthode, ou un champ.
@@ -171,6 +171,7 @@ class Library {
             };
             if (!shown.contains("${word}: ${b.name}")) { problems.push("il manque « ${word}: ${b.name} »"); }
         }
+        types.remove("char..");         // la même que « int.. », pour des caractères : la page le dit
         for (let name in types.keys()) { if (!shown.contains("type: ${name}")) { problems.push("il manque « type: ${name} »"); } }
         for (let name in methods.keys()) { if (!shown.contains("méthodes: ${name}")) { problems.push("il manque « méthodes: ${name} »"); } }
         for (let i, s in shown) { if (shown.indexOf(s)! != i) { problems.push("« ${s} » y est deux fois"); } }

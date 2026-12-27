@@ -9,12 +9,13 @@ import declarations;
 import externs;
 import generics;
 import json_types;
+import rows;
 import source;
 import type;
 import typed;
 
 // Ces méthodes n'existent que dans ce que le langage fournit, qui les explique : runtime/tasks.gp et runtime/json.gp.
-private let RAW: string[8] = ["gp_give", "gp_take", "gp_send", "gp_receive", "gp_next", "gp_read_json", "gp_write_json", "gp_json_message"];
+private let RAW: string[9] = ["gp_give", "gp_take", "gp_send", "gp_receive", "gp_next", "gp_read_json", "gp_write_json", "gp_json_message", "gp_panic"];
 
 class Calls {
     let checker: Checker;
@@ -87,7 +88,11 @@ class Calls {
     method(Value) callOn(span: Span, receiver: Value?, name: Name, list: Expr[]) {
         let callee = functionValue(receiver, name);
         if (callee != null) { return apply(span, callee, checker.checkAll(list)); }
-        let object = if (receiver == null && checker.isOwnBuiltin(name.text, list.length)) checker.readThis(name.span) else receiver;
+        var object = if (receiver == null && checker.isOwnBuiltin(name.text, list.length)) checker.readThis(name.span) else receiver;
+        if (object != null && isRange(underlying(object.type)) && readsRow(name.text)) {     // suite.map(x => ...) lit un tableau de ses valeurs
+            if (!checker.checkOwner(object)) { return checker.invalid(span, checker.checkAll(list)); }
+            object = arrayOf(object);
+        }
         if (object == null && name.text == "random") { return checkRandom(span, name, list); }
         // La fonction donnée à liste.map(x => ...) ne s'analyse qu'avec le type des éléments : voir checkEach.
         let isEach = object != null && takesFunction(object.type, name.text);
@@ -226,10 +231,11 @@ class Calls {
                     return checker.invalid(span);
                 }
                 error(name.span, "« ${owner} » n'a pas de méthode « ${name.text} »"
-                    + "${classHint(symbol, name.text)}${textHint(type, name)}");
+                    + "${if (isRange(type)) rangeHint(name.text) else classHint(symbol, name.text)}${textHint(type, name)}");
                 return checker.invalid(span);
             }
             if (!checker.checkOwner(receiver)) { return checker.invalid(span); }
+            if (isRange(type) && name.text == "last" && args.length == 0) { return callRange(span, receiver, "lastAt", []); }
             return resolve(span, name, receiver, checker.visible(symbol, symbol.callable(), name), args, null);
         }
         let above = program.seenStatic(name.text);
@@ -255,6 +261,7 @@ class Calls {
         }
         let params = if (program.here.defines(name.text)) null else mathParams(name.text);
         if (params != null) { return callMath(span, name, params, args); }
+        if (isLent(name.text) && !program.here.defines(name.text)) { return callBuiltin(span, name, args); }
         if (name.text == "date" && !program.here.defines(name.text)) { return checkDate(span, name, args); }
         if (name.text == "check" && !program.here.defines(name.text)) { return checkTest(span, name, args); }
 
@@ -541,9 +548,14 @@ class Calls {
                     "nombre", "octets", "code", "début" => types.intType;
                     "tableau" => types.list(types.intType);
                     "secondes" => types.doubleType;
+                    "date" => checker.program.provided("DateTime").type;
                     else => types.stringType;
                 };
                 checker.coerceOrError(args[i], type, "${params[i]} de « ${name.text} »");
+            }
+            if (name.text == "setFileDate" && isDate(args[1].type)) {       // le moteur reçoit des secondes
+                let symbol = checker.program.provided("DateTime");
+                args[1] = resolve(args[1].span, Name { text: "order", span: name.span }, args[1], symbol.methods, [], null);
             }
             if (name.text == "inside" && args[0].type == types.stringType) { // ce fichier est pris dès maintenant
                 let wanted = match (args[0].kind) {
@@ -642,10 +654,58 @@ class Calls {
         return newValue(range.span, types.list(typed.type), ValueKind.Builtin(null, RANGE, [typed.first, typed.last, step, isExclusive]));
     }
 
+    // --- Suites rangées dans une valeur ---
+    // Voir runtime/ranges.gp.
+
+    // let r = 0..9;
+    method(Value) makeRange(range: Range) {
+        let types = checker.types;
+        let typed = checker.checkRange(range);
+        if (!typed.isValid) { return checker.invalid(range.span); }
+        let hint = checker.whyEmpty(typed, "pour reculer, ajoutez « by -1 »");
+        if (hint != null) { checker.program.here.module.source.warning(range.span, "cette suite ne contient rien${hint}"); }
+        let step = typed.step ?? newValue(range.span, types.intType, ValueKind.Integer(1));
+        let isExclusive = newValue(range.span, types.boolType, ValueKind.Boolean(typed.isExclusive));
+        let name = "${typeName(typed.type)}..";
+        let symbol = checker.program.symbols.find(s => s.module.isLibrary && s.name() == name);
+        if (symbol == null) { return checker.refuse(range.span, "cette fonction n'attend pas une suite"); }     // le fichier des suites n'a pas servi
+        // Une constante se calcule avant que les méthodes soient connues : m_builtins.gp trouvera celle-ci.
+        return newValue(range.span, symbol.type, ValueKind.Builtin(null, NEW_RANGE, [typed.first, typed.last, step, isExclusive, placeOf(step.span)]));
+    }
+
+    // L'endroit que montre un programme qui s'arrête ici.
+    private method(Value) placeOf(span: Span) { return newValue(span, checker.types.stringType, ValueKind.Builtin(null, PLACE, [])); }
+
+    // Une méthode que seul le compilateur appelle, et à qui il dit où il en est.
+    method(Value) callRange(span: Span, range: Value, name: string, args: Value[]) {
+        let target = range.type.symbol!.methods.find(m => m.name() == name)!;
+        return newValue(span, target.result, ValueKind.Call(range, target, args + [placeOf(span)]));
+    }
+
+    // Le tableau des valeurs de cette suite.
+    method(Value) arrayOf(range: Value) {
+        let target = range.type.symbol!.methods.find(m => m.name() == "toArray")!;
+        return newValue(range.span, target.result, ValueKind.Call(newValue(range.span, range.type, range.kind), target, []));
+    }
+
+    private method(string) rangeHint(name: string) {
+        return match (name) {
+            "first", "get" => " ; la première valeur d'une suite r est r[0], et la dernière r.last()";
+            "copy", "toList", "toValues", "values", "collect", "array" => " ; utilisez toArray()";
+            "includes", "has", "isIn" => " ; utilisez contains(valeur)";
+            else => if (listMethod(name) != null) " : elle ne change pas ; toArray() en fait un tableau" else "";
+        };
+    }
+
     // Ce que pushAll et insertAll ajoutent : un tableau, une suite ou, pour un char[], un texte.
     method checkAdded(v: Value, element: Type, name: string) {
         let types = checker.types;
         if (isError(v.type) || isError(element)) { return; }
+        if (isRange(v.type)) {
+            let all = arrayOf(v);
+            v.kind = all.kind;
+            v.type = all.type;
+        }
         if (v.type == types.stringType && element == types.charType) {
             let text = newValue(v.span, v.type, v.kind);
             v.kind = ValueKind.Builtin(text, LETTERS, []);
@@ -674,6 +734,11 @@ class Calls {
     method(Value) checkRandom(span: Span, name: Name, list: Expr[]) {
         if (list.length == 0) { return newValue(span, checker.types.doubleType, ValueKind.Random(null)); }
         let range = if (list.length == 1) rangeOf(list[0]) else null;
+        if (range == null && list.length == 1) {
+            let v = checker.checkValue(list[0]);
+            if (isError(v.type)) { return checker.invalid(span); }
+            if (isRange(underlying(v.type))) { return if (checker.checkNotNull(v)) callRange(span, v, "drawn", []) else checker.invalid(span); }
+        }
         if (range == null) {
             return checker.refuse(name.span, "« random » attend une suite, comme random(1..6), ou rien du tout pour un "
                 + "nombre à virgule entre 0 et 1");
@@ -862,6 +927,7 @@ class Calls {
         let type = if (chosen != null) program.resolve(chosen[0], false) else match (name.text) {
             "gp_write_json" => types.nullable(types.stringType);
             "gp_json_message" => types.stringType;
+            "gp_panic" => types.voidType;
             "gp_send", "gp_next" => types.boolType;
             else => program.provided("GpObject").type;
         };
@@ -932,6 +998,11 @@ class Calls {
                 lost: lostIn(checker.flow, receiver)
             });
         }
+        if (size == null && (m.isResizing || isInPlace) && let table = tableOf(receiver)) {
+            error(name.span, "« ${name.text} » modifie le tableau, mais « ${table.label()} » est une constante");
+            table.module.source.note(table.decl.name.span, "déclarée ici");
+            return;
+        }
         if (name.text == "parallelMap") {
             mapTogether(call, receiver, type, element, name, args);
             return;
@@ -995,7 +1066,7 @@ class Calls {
                 call.type = if (name.text == "slice") types.list(element) else element;
                 for (let a in args) { checker.coerceOrError(a, types.intType, what); }
             }
-            "indexOf", "contains" => {
+            "indexOf", "lastIndexOf", "contains" => {
                 call.type = if (name.text == "contains") types.boolType else types.nullable(types.intType);
                 let isValueNullable = isNullable(element) && !isObject(underlying(element));
                 let obstacle = if (isValueNullable) "" else obstacleIn(element, Use.Compare, []);
@@ -1230,7 +1301,7 @@ class Calls {
         }
         call.type = match (name.text) {
             "substring", "trim", "toUpper", "toLower", "replace", "replaceFirst" => types.stringType;
-            "indexOf", "toInt" => types.nullable(types.intType);
+            "indexOf", "lastIndexOf", "toInt" => types.nullable(types.intType);
             "toDouble" => types.nullable(types.doubleType);
             "split" => types.list(types.stringType);
             "toBytes" => types.list(types.intType);
@@ -1338,6 +1409,14 @@ private method(int) lengthOfMonth(year: int?, month: int) {
     };
 }
 
+// Une méthode des tableaux qui n'en change aucun, et qui sert donc aussi aux suites. Elles ont les leurs : contains et last.
+method(bool) readsRow(name: string) {
+    return match (name) {
+        "map", "parallelMap", "filter", "find", "any", "all", "sum", "min", "max", "pick", "indexOf", "lastIndexOf", "slice" => true;
+        else => false;
+    };
+}
+
 class ListMethod {
     let name: string;
     let min: int;               // nombre d'arguments
@@ -1357,7 +1436,7 @@ method(ListMethod?) listMethod(name: string) {
         "insertAll" => listMethod(name, 2, 2, "insertAll(position, tableau)", false);
         "removeAt" => listMethod(name, 1, 1, "removeAt(position)", false);
         "slice" => listMethod(name, 1, 2, "slice(début, fin exclue)", false);
-        "indexOf", "contains" => listMethod(name, 1, 1, "${name}(valeur)", false);
+        "indexOf", "lastIndexOf", "contains" => listMethod(name, 1, 1, "${name}(valeur)", false);
         "join" => listMethod(name, 1, 1, "join(séparateur)", false);
         "sortBy" => listMethod(name, 1, 1, "sortBy(x => critère)", true);
         "map", "parallelMap" => listMethod(name, 1, 1, "${name}(x => valeur)", true);
@@ -1396,7 +1475,7 @@ struct StringMethod {
 
 method(StringMethod?) stringMethod(name: string) {
     return match (name) {
-        "indexOf", "contains", "startsWith", "endsWith", "split" => StringMethod { min: 1, max: 1, takesText: true };
+        "indexOf", "lastIndexOf", "contains", "startsWith", "endsWith", "split" => StringMethod { min: 1, max: 1, takesText: true };
         "replace", "replaceFirst" => StringMethod { min: 2, max: 2, takesText: true };
         "substring" => StringMethod { min: 1, max: 2, takesText: false };
         "trim", "toUpper", "toLower", "toDouble", "toDate", "toBytes", "last" => StringMethod { min: 0, max: 0, takesText: false };

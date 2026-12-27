@@ -208,6 +208,7 @@ Tour 3
 ```
 
 - `1..3` va de 1 à 3 compris. `0..<3` s'arrête juste avant 3 : 0, 1, 2.
+- Une telle suite se garde aussi dans une variable : après `let notes = 0..20;`, `notes.contains(25)` vaut `false`. Son type s'écrit `int..`.
 - `break` sort de la boucle, et `continue` passe au tour suivant.
 
 Quand une valeur a plusieurs cas, `match` est plus clair qu'une suite de `if` :
@@ -1261,7 +1262,7 @@ partie du langage dans le détail.
 - `n & 1 == 0` se lit `(n & 1) == 0`, contrairement au C et à Java. `>>` garde le signe, `>>>` met des 0.
 - La mémoire est gérée par comptage de références : un objet disparaît aussitôt, à un moment prévisible, avec son `destructor`. Un cycle demande un `weak`.
 - Les exceptions ne s'annoncent pas dans l'en-tête d'une méthode. Les fautes d'exécution ne s'attrapent pas.
-- Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre. Avec `--windows`, il se lance sous Windows.
+- Le programme est compilé : `gallop build x.gp` en fait un exécutable qui se lance seul, sans rien installer d'autre. Avec `--windows`, il se lance sous Windows, où la commande `gallop` [marche aussi](decisions.md#la-commande-gallop-sous-windows).
 
 ## Aide-mémoire
 
@@ -1270,7 +1271,7 @@ L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque sta
 | Pour | On écrit |
 |---|---|
 | une valeur fixe, une variable | `let x = 1;`, `var y: double = 2;` |
-| une constante, en dehors des méthodes | `let TAILLE = 16;`, `let JOURS = ["lundi", "mardi"];` |
+| une constante, en dehors des méthodes | `let TAILLE = 16;`, `let JOURS = ["lundi", "mardi"];`, `let NIVEAUX = [[1], [2, 3]];` |
 | afficher | `println("${x} et ${y}");`, `printf(x);` sans aller à la ligne |
 | lire une ligne | `readLine("Ton nom : ")`, un `string?` |
 | choisir | `if (a) { } else if (b) { } else { }`, `if (a) x else y` comme valeur |
@@ -1278,6 +1279,7 @@ L'essentiel de l'écriture. Toutes les méthodes sont dans [la bibliothèque sta
 | la valeur d'un cas, en plusieurs lignes | `Liste(t) => { ...; give x; }` |
 | reconnaître un seul cas | `if (f is Rond(r) && r > 3) { }`, `a is Chien`, `n is 1..9`, `!(f is Vide)` |
 | compter | `for (let i in 1..10) { }`, `0..<n`, `10..0 by -2` |
+| garder une suite | `let r = 0..9;`, de type `int..` ; `r.contains(n)`, `r.length`, `r.map(i => i * 2)`, `random(r)` |
 | parcourir | `for (let x in t) { }`, `for (let i, x in t) { }`, `for (let cle, valeur in d) { }` |
 | répéter | `while (a) { }`, `break;`, `continue;` |
 | une méthode | `method(int) f(x: int, nom: string) { return x; }` |

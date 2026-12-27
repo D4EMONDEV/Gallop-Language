@@ -163,6 +163,7 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
         0xC000001D => "instruction inconnue du processeur";
         else => null;
     } ?? return 0;                          // Windows s'en occupe
+    if (isTesting() && Shared.test != 0) { ask("TerminateProcess", [-1, 139]); }       // « gallop test » dira pourquoi
     // Sans créer d'objet : la mémoire du programme est peut-être abîmée.
     showError("programme interrompu : ");
     showError(why);

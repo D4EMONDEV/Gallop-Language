@@ -366,6 +366,12 @@ test "dit ce que désigne un nom dans une méthode ajoutée" {
     check(at("if (let ").startsWith("let lieu: int | ") && at("{ println(").startsWith("let lieu: int | "));
     check(at("with { ").startsWith("let nom: int | Champ de `Lieu"));
 
+    let ranges = "method f(r: int..) { println(r.length); println(r.last()); for (let i in r) { println(i); } let t = r.map(x => x * 2); }";
+    check(shownAt(ranges, "f(r: ").contains("} | Une suite de nombres, comme 0..9 ou 100..0 by -10."));
+    check(shownAt(ranges, "f(").startsWith("r: int.."));
+    check(shownAt(ranges, "r.").startsWith("let length: int | Champ de `int..`."));
+    check(shownAt(ranges, "println(r.last()); for (let ").startsWith("let i: int"));
+
     // Près d'une erreur, l'arbre du programme ne dit plus tout.
     let broken = text.replace("return 1;", "return absent + day;").replace("now().enL", "absent().enL");
     check(shownAt(broken, "absent().").startsWith("method(string) DateTime.enLettres("));

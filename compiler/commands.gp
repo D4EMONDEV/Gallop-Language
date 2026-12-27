@@ -4,6 +4,7 @@ import externs;
 import git;
 import project;
 import source;
+import system;
 import toml;
 
 // Un message sans endroit précis dans le programme. Renvoie le code de fin de gallop.
@@ -37,7 +38,7 @@ method(string) nameOf(project: Project) {
 }
 
 private method(string) absolute(path: string) {
-    return shortPath(if (path.startsWith("/")) path else "${capture("pwd", ["-P"]).text.trim()}/${path}");
+    return shortPath(if (isWholePath(path)) path else "${fullPath(".") ?? "."}/${path}");
 }
 
 // Le chemin qui mène d'un dossier à l'autre : ../outils.
@@ -147,7 +148,7 @@ method(int) addPackage(place: string, versionText: string?) {
     let address = listed?.address ?? addressOf(place);
     let why = whyNotAddress(address ?? place);
     if (address == null || why != null) {
-        let isPath = place.startsWith(".") || place.startsWith("/") || !place.contains("/");
+        let isPath = place.startsWith(".") || isWholePath(place) || !place.contains("/");
         return fail(if (isPath) "« ${place} » n'est ni un dossier, ni l'adresse d'un dépôt git" else "« ${place} » : ${why ?? ""}");
     }
     let problems: string[] = [];
@@ -221,7 +222,8 @@ private method(int) addFolder(change: Change, place: string) {
     let target = absolute(place);
     let base = absolute(change.project.folder);
     if (target == base) { return fail("un projet ne s'ajoute pas à lui-même"); }
-    let path = if (place.startsWith("/")) target else pathBetween(base, target);
+    let isElsewhere = target.split('/')[0] != base.split('/')[0];      // un autre disque de Windows
+    let path = if (isWholePath(place) || isElsewhere) target else pathBetween(base, target);
     let given = nameIn("${target}/");
     let word = wordOf(if (given != "") given else target.split('/').pop());
     let old = change.entries().find(e => change.partOf(e, "path") == path);

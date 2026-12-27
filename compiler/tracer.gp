@@ -4,7 +4,7 @@
 // Un point d'arrêt est un octet du programme, remplacé par une instruction qui s'arrête (0xCC). Pour repartir de là, on remet l'octet, on
 // avance d'une seule instruction, et l'on remplace l'octet de nouveau. Pendant ce temps, tous les fils du programme sont arrêtés.
 //
-// Seul fichier du compilateur qui parle lui-même à Linux : les méthodes de ce bloc sont celles du moteur, voir runtime/engine/machine.gp.
+// Le compilateur ne parle lui-même à Linux que dans ce fichier : les méthodes de ce bloc sont celles du moteur, voir runtime/engine/machine.gp.
 extern "machine" {
     private method(int) peek(at: int);
     private method(int) peek4(at: int);

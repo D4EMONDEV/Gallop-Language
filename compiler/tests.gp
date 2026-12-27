@@ -375,7 +375,9 @@ test "compte les valeurs d'un tableau constant" {
     let typesOf = (text: string) => analyse(text + " method main() { }").program.constants.map(c => typeName(c.type));
     check(typesOf("let A = [1, 2, 3]; let B = [1, 2.5]; let C = [[1, 2], [3, 4]]; let D = [0; 4];") == ["int[3]", "double[2]", "int[2][2]", "int[4]"]);
     check(errorsOf("let A = []; method main() { }").length == 1);
-    check(errorsOf("let A = [[1, 2], [3]]; method main() { }").length == 1);
+    check(typesOf("let A = [[1, 2], [3]]; let B = [[], [1]]; let C = [[[1, 2]], [[3, 4], [5, 6]]]; let D = A[1];") == ["int[][2]", "int[][2]", "int[2][][2]", "int[1]"]);
+    check(errorsOf("let A = [[], []]; method main() { }").length == 1);
+    check(errorsOf("let A = [[1, 2], [3]]; method main() { A[1].push(4); A[1][0] = 5; let b = A[1]; b.push(6); }").length == 2);
     check(errorsOf("let A: int[2] = [1, 2, 3]; method main() { }").length == 1);
 }
 

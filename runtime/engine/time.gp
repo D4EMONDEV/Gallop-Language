@@ -53,5 +53,13 @@ private method checkPart(name: string, n: int, first: int, last: int, where: str
     if (n < first || n > last) { panic("date impossible : ${name} ${n} n'est pas entre ${first} et ${last}", where); }
 }
 
+// À quel instant cette date, comptée en secondes depuis 1970 à l'heure d'ici ? Le décalage est celui de cet instant, et non celui d'aujourd'hui.
+// La nuit où l'on avance d'une heure, 2 h 30 n'existe pas : c'est alors 3 h 30.
+private method(int) instantOf(local: int) {
+    let first = local - zoneShift(local);
+    let second = local - zoneShift(first);
+    return if (first == second || second + zoneShift(second) == local) second else max(first, second);
+}
+
 // --- L'heure d'ici ---
 // Le décalage avec l'heure universelle, en secondes, à cet instant. TZ, ou à défaut /etc/localtime, dit où l'on est.

@@ -30,5 +30,5 @@ class Struct implements P { } //! « P » n'est pas une interface
 class Faute implements B { method h(x: Absent) {} } //! type inconnu « Absent »
 let E = 3;
 class Constante implements E { } //! « E » est une constante, pas un type
-let G: B = Prive { }; //! une constante est un nombre, un texte, un char, un bool, un cas d'enum sans données ou un tableau de taille fixe de ces valeurs, pas « B »
+let G: B = Prive { }; //! une constante est un nombre, un texte, un char, un bool, une suite, un cas d'enum sans données ou un tableau de taille fixe de ces valeurs, pas « B »
 method main() { }

@@ -46,7 +46,7 @@ class Scope {
     }
 
     method(Wanted) want(name: string) {
-        if (!name.contains(".")) { return Wanted { name: name }; }
+        if (shortName(name) == name) { return Wanted { name: name }; }
         let short = shortName(name);
         let words = name.substring(0, name.length - short.length - 1);
         let ranks: int[] = [];
@@ -106,7 +106,8 @@ class Scope {
 private method(T?) first<T>(list: T[]) { return if (list.length > 0) list[0] else null; }
 
 // Point, pour cartes.Point.
-method(string) shortName(name: string) { return if (name.contains(".")) name.split('.').pop() else name; }
+// « int.. » est un nom entier : celui d'une suite.
+method(string) shortName(name: string) { return if (name.contains(".") && !name.endsWith("..")) name.split('.').pop() else name; }
 
 // Un nom déclaré dans un fichier.
 struct Declared {
@@ -421,6 +422,7 @@ class Declarations {
 
     // Fin de message pour un nom inconnu ici mais déclaré dans un autre fichier du programme.
     method(string) suggestImport(name: string) {
+        if (name.endsWith("..")) { return ""; }     // « Boite.. », déjà signalé : ce n'est pas une suite
         if (name.contains(".")) { return suggestIn(name); }
         if (here.isImport(name)) { return " ; c'est un fichier importé : écrivez ${name}.Nom pour ce qu'il déclare"; }
         var from: Module? = null;
@@ -1444,7 +1446,12 @@ class Declarations {
 }
 
 method(bool) isBuiltinName(name: string) {
-    return isPrintName(name) || name == "readLine" || name == "random" || systemParams(name) != null;
+    return isPrintName(name) || name == "readLine" || name == "random" || systemParams(name) != null && !isLent(name);
+}
+
+// Des noms ajoutés alors que des programmes existaient déjà, qui ont pu les donner à leurs propres méthodes : celles-ci passent devant.
+method(bool) isLent(name: string) {
+    return match (name) { "fileDate", "setFileDate", "isTerminal", "isExecutable", "isLink" => true; else => false; };
 }
 
 // printf et println affichent ; eprintf et eprintln font de même sur la sortie d'erreur.
@@ -1457,12 +1464,14 @@ method(bool) isPrintName(name: string) {
 method(string[]?) systemParams(name: string) {
     return match (name) {
         "readFile", "readLines", "readBytes", "fileSize", "fileDate", "fileExists", "deleteFile", "listFolder", "folderExists", "createFolder", "deleteFolder",
-        "deleteWholeFolder", "listAllFiles", "moveToTrash", "fullPath", "makeExecutable"
+        "deleteWholeFolder", "listAllFiles", "moveToTrash", "fullPath", "makeExecutable",
+        "isExecutable", "isLink"
             => ["chemin"];
         "open" => ["chemin ou adresse"];
         "inside" => ["fichier"];
         "writeFile", "appendFile" => ["chemin", "texte"];
         "writeBytes", "appendBytes" => ["chemin", "tableau"];
+        "setFileDate" => ["chemin", "date"];
         "moveFile", "copyFile", "replaceFile", "moveFolder", "copyFolder" => ["ancien", "nouveau"];
         "createTempFolder" => [];
         "getEnv" => ["nom"];

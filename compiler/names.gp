@@ -127,7 +127,7 @@ class Names {
     }
 
     private method put(i: int?, thing: Thing) {
-        if (i == null || tokens[i].kind != Kind.Name || found[i] != null) { return; }
+        if (i == null || tokens[i].kind != Kind.Name && !isRangeType(tokens, i) || found[i] != null) { return; }
         if (!isVersion) { found[i] = thing; return; }
         let seen = examples[i];
         if (seen == null) { examples[i] = [thing]; }
@@ -371,6 +371,7 @@ class Names {
     // Le jeton du dernier mot de cartes.Point, qui commence là.
     private method(int?) lastOf(start: int, name: string) {
         let first = rankAt(start) ?? return null;
+        if (name.endsWith("..")) { return first; }      // int.., le type d'une suite
         let last = first + 2 * (name.split('.').length - 1);
         return if (last < tokens.length && tokens[last].kind == Kind.Name && tokens[last].text == shortName(name)) last else null;
     }

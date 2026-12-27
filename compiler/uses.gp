@@ -7,6 +7,7 @@ import lexer;
 import modules;
 import names;
 import source;
+import system;
 import token;
 import type;
 import workspace;
@@ -53,7 +54,7 @@ private method(string) wordOf(thing: Thing, text: string) { return if (thing is 
 private method(Hunt) huntFor(w: Workspace, a: Analysis, things: Thing[], text: string, others: string[]) {
     let word = wordOf(things[0], text);
     let place = declarationOf(things[0], a.module());
-    if (place == null || place.module.isLibrary || isLocal(things[0]) || !a.path.startsWith("/")) {
+    if (place == null || place.module.isLibrary || isLocal(things[0]) || !isWholePath(a.path)) {
         let hunt = Hunt { word: word, programs: [a] };
         hunt.follow(things, a.module());
         return hunt;

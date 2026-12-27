@@ -349,6 +349,7 @@ class Checker {
     method(bool) sees(owner: TypeSymbol, isPrivate: bool, isProtected: bool) {
         let type = program.home;
         if (!isPrivate && !isProtected) { return true; }
+        if (owner.module.isLibrary && program.here.module.isLibrary) { return true; }   // ce que le langage fournit se tient ensemble
         if (type == null) { return false; }
         if (type.decl == owner.decl) { return true; }   // Pile<int> voit aussi dans une Pile<string>
         return isProtected && program.lineOf(type).any(c => c.decl == owner.decl);
@@ -663,7 +664,7 @@ class Checker {
             Unwrap(operand) => checkUnwrap(span, checkValue(operand));
             Convert(target, value) => checkConvert(span, target, checkValue(value));
             Let(name, value) => checkNamed(span, name, value);
-            Range => refuse(span, MISPLACED_RANGE); // « random » est ici une fonction du programme
+            Range(range) => Calls { checker: this }.makeRange(range);
         };
     }
 
@@ -874,6 +875,10 @@ class Checker {
             }
             else => {
                 if (isJson(type)) { return checkJsonIndex(result, base, index); }
+                if (isRange(type)) {
+                    if (!checkNotNull(base) || !coerceOrError(index, types.intType, "indice")) { return result; }
+                    return Calls { checker: this }.callRange(span, base, "at", [index]);
+                }
                 error(base.span, "« [ ] » s'applique aux tableaux, aux dictionnaires et aux chaînes, pas à « ${typeName(type)} »");
             }
         }
@@ -988,6 +993,9 @@ class Checker {
         if (isNullLiteral(other)) {
             error(other.span, "« ?? null » ne change rien : donnez une autre valeur que null");
             return invalid(span);
+        }
+        if (isRange(other.type) && (underlying(value.type) == types.intType || underlying(value.type) == types.charType)) {
+            return refuse(span, "a ?? b..c se lit a ?? (b..c) ; écrivez plutôt (a ?? b)..c");
         }
         let known = knownPart(value);
         known.isTaken = true;
@@ -1153,6 +1161,7 @@ class Checker {
         let isGap = op == Op.Subtract && isDate(a) && isDate(b);
         let joint = if (op == Op.Add) joinHint(left, right) else "";
         let hint = if (joint != "") joint else if (isGap) " ; écrivez début.daysUntil(fin)" else if (isShift) " ; écrivez date.addDays(nombre)"
+            else if ((op == Op.Equal || op == Op.NotEqual) && isRange(b) && stepOf(b, types) == a) " ; pour savoir si cette valeur en fait partie : (0..9).contains(x), ou x is 0..9"
             else if (isMixed) " ; utilisez l'interpolation \"\${...}\"" else if (callHint(left) != "") callHint(left)
             else if (callHint(right) != "") callHint(right) else bitsHint(op, left, right);
         error(span, "« ${opText(op)} » ne s'applique pas à « ${typeName(a)} » et « ${typeName(b)} »${hint}");
@@ -1400,7 +1409,7 @@ class Checker {
             error(span, "« date » n'est pas une valeur ; écrivez ${DATE_USAGE}");
         } else if (name == "check" && type == null) {
             error(span, "« check » n'est pas une valeur ; écrivez check(condition)");
-        } else if (isBuiltinName(name) || type == null && mathParams(name) != null) {
+        } else if (isBuiltinName(name) || type == null && (isLent(name) || mathParams(name) != null)) {
             let args = if (name == "random") 0 else (systemParams(name) ?? mathParams(name))?.length ?? 1;
             let params = if (args == 2) "x, y" else if (args == 1) "x" else "";
             error(span, "« ${name} » n'est pas une valeur ; écrivez ${if (args == 1) "x" else "(${params})"} => "
@@ -1610,7 +1619,7 @@ class Checker {
     method(Value) checkWith(span: Span, base: Value, given: FieldValue[]) {
         let values = given.map(f => checkValue(f.value));
         if (isError(base.type) || !checkNotNull(base)) { return invalid(span); }
-        let reason = whyNoCopy(base.type);
+        let reason = if (isRange(base.type)) "une suite ne se modifie pas ; écrivez-en une autre" else whyNoCopy(base.type);
         if (reason != null) { return refuse(base.span, reason); }
         let symbol = base.type.symbol!;
         symbol.isCopied = true;
@@ -2269,6 +2278,10 @@ class Checker {
         } else if (what.startsWith("tableau de") && v.type == types.stringType) {
             error(v.span, "${what} : « int[] » attendu, « string » reçu ; pour écrire du texte : "
                 + "${if (what.contains("append")) "appendFile" else "writeFile"}(chemin, texte)");
+        } else if (isRange(v.type) && isList(type)) {
+            error(v.span, "${what} : « ${to} » attendu, « ${from} » reçu ; toArray() donne un tableau de ses valeurs");
+        } else if (isRange(v.type) && type == types.intType && what == "indice") {
+            error(v.span, "un indice est un seul « int » ; pour plusieurs éléments à la suite : slice(début, fin exclue)");
         } else if (type == types.stringType && isPrintable(v.type) && !isJson(v.type)) {
             error(v.span, "${what} : « string » attendu, « ${from} » reçu ; utilisez string(...) ou \"\${...}\"");
         } else if (sizeOf(v.type) != null && isList(type) && elementOf(v.type) == elementOf(type)) {

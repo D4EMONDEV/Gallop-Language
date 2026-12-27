@@ -1,5 +1,6 @@
 // Les dépôts git d'où viennent les paquets, et leurs versions : la 1.2.0 porte l'étiquette v1.2.0.
 import lexer;
+import system;
 
 struct Version {
     major: int;
@@ -83,13 +84,11 @@ struct Output {
     problem: string;    // pourquoi la commande a échoué, en une ligne
 }
 
-// Lance un programme et garde ce qu'il affiche. Un « git commit » qui lancerait gallop lui donnerait son propre dépôt.
+// Lance un programme et garde ce qu'il affiche.
 method(Output) capture(program: string, args: string[]) {
     let folder = createTempFolder();
     if (folder == null) { return Output { isOk: false, text: "", problem: "impossible de créer un dossier temporaire ; vérifiez TMPDIR" }; }
-    let list = ["-c", "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX; export GIT_TERMINAL_PROMPT=0; "
-        + "folder=$1; shift; exec \"$@\" > \"$folder/out\" 2> \"$folder/err\" < /dev/null", "gallop", folder, program];
-    let code = runProgram("sh", list + args) ?? 127;
+    let code = runInto(folder, program, args);
     let text = readFile("${folder}/out") ?? "";
     let errors = (readFile("${folder}/err") ?? "").split('\n').map(l => l.trim()).filter(l => l != "");
     deleteWholeFolder(folder);
@@ -185,12 +184,14 @@ test "explique un dépôt introuvable" {
 }
 
 test "garde ce qu'affiche un programme" {
-    let ok = capture("printf", ["%s-%s", "a b", "$c"]);
+    if (!ON_WINDOWS) { check(capture("printf", ["%s-%s", "a b", "$c"]).text == "a b-$c"); }
+    let shell = (script: string) => if (ON_WINDOWS) capture("cmd", ["/c", script]) else capture("sh", ["-c", script]);
+    let ok = shell("echo a b");
     check(ok.isOk);
-    check(ok.text == "a b-$c");
-    let bad = capture("sh", ["-c", "echo avant >&2; echo 'fatal: pourquoi' >&2; echo après >&2; exit 3"]);
+    check(ok.text.trim() == "a b");
+    let bad = shell("echo avant >&2&& echo fatal: pourquoi >&2&& echo fin >&2&& exit 3");
     check(!bad.isOk);
     check(bad.problem == "pourquoi");
-    check(capture("sh", ["-c", "exit 3"]).problem == "code 3");
+    check(shell("exit 3").problem == "code 3");
     check(capture("gallop-absent", []).problem == "« gallop-absent » est introuvable ; installez-le");
 }

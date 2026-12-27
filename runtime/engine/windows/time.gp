@@ -26,6 +26,18 @@ private method(bool) dateOfFile(path: int, to: int) {
     return true;
 }
 
+// Lui donne cette date, écrite en secondes depuis 1970 à l'heure d'ici. Windows n'en connaît pas avant 1601.
+private method(bool) dateFile(path: int, local: int) {
+    let time = instantOf(local) + 11_644_473_600;
+    if (time <= 0 || time > 900_000_000_000) { return false; }
+    let file = openNamed(pathOf(path), 0x100, 3, ANY_KIND);
+    if (file < 0) { return false; }
+    poke(room() + SCRATCH, time * 10_000_000);
+    let isDone = askShort("SetFileTime", [file, 0, 0, room() + SCRATCH]) != 0;
+    closeFile(file);
+    return isDone;
+}
+
 // Le décalage avec l'heure universelle, en secondes, à cet instant ; 0 pour une année que Windows ne connaît pas, avant 1601.
 private method(int) zoneShift(now: int) {
     let at = room() + SCRATCH;              // en dix-millionièmes de seconde depuis 1601, puis la même chose par année, mois, jour...

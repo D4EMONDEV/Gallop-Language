@@ -337,6 +337,7 @@ class Writer {
     private method(bool) mayBeFixed(type: Type) {
         return gen.hasTasks && match (underlying(type).shape) {
             String, Function, Enum => true;
+            List => gen.hasRows;
             else => isAnyException(type);
         };
     }

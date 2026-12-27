@@ -18,9 +18,11 @@ import library;
 import network;
 import parser;
 import project;
+import ranges;
 import server;
 import shared;
 import source;
+import system;
 import tasks;
 import token;
 
@@ -91,7 +93,9 @@ class Loader {
         let usesGraphics = used.any(isGraphics);
         let isServer = used.contains("serve");      // un serveur web s'occupe de plusieurs visiteurs à la fois
         let usesTasks = isServer || used.any(isTasks);
-        let text = (if (needsLibrary) libraryText() else "") + (if (usesNetwork) networkText() else "")
+        // Une méthode du programme peut s'appeler random ou pushAll, et recevoir elle aussi une suite.
+        let usesRanges = modules.any(m => m.tree.ranges > 0 || m.tree.methods.any(f => takesRange(f.name.text)) || m.tree.types.any(t => t.methods.any(f => takesRange(f.name.text))));
+        let text = (if (needsLibrary) libraryText() else "") + (if (usesRanges) rangesText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
             + (if (isServer) serverText() else "") + (if (usesGraphics) graphicsText() else "")
             + (if (used.any(isJson)) jsonText() else "") + (if (needsEngine) engineText() + (if (isWindows) engineWindowsText() else engineLinuxText()) else "")
@@ -145,11 +149,13 @@ class Loader {
         }
 
         let text = openFiles[path] ?? readFile(path);
-        if (text != null) {
+        let isMisnamed = ON_WINDOWS && text != null && otherCase(place.home.folder, path.substring(place.home.folder.length)) != null;
+        if (text != null && !isMisnamed) {
             add(place.home, Source { path: path, text: text, report: report, isSilent: place.home.address != "" });
             return modules.length - 1;
         }
-        from.source.error(name.span, readProblem(path) + (if (exists(path)) "" else suggest(from, place.home, name.text)));
+        from.source.error(name.span, if (text == null && exists(path)) readProblem(path)
+            else "fichier introuvable : « ${path} »${suggest(from, place.home, name.text)}");
         return null;
     }
 
@@ -175,6 +181,7 @@ class Loader {
 
     // Fin de message pour un fichier introuvable, quand on devine ce qui était voulu.
     method(string) suggest(from: Module, home: Package, name: string) {
+        if (let real = otherCase(home.folder, fileOf(name))) { return caseHint(real); }
         if (home != from.home) {
             if (name.contains(".")) { return ""; }
             let files = (listFolder(home.folder) ?? []).filter(f => f.endsWith(".gp")).map(f => f.substring(0, f.length - 3));
@@ -219,7 +226,7 @@ private method(bool) usesLibrary(tokens: Token[]) {
     for (let i, t in tokens) {
         if (t.kind != Kind.Name) { continue; }
         match (t.text) {
-            "DateTime", "now", "toDate", "fileDate" => return true;
+            "DateTime", "now", "toDate", "fileDate", "setFileDate" => return true;
             "date" => { if (tokens[i + 1].kind == Kind.LeftParen) { return true; } } // souvent le nom d'une variable
             else => {}
         }

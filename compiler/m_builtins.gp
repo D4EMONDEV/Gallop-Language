@@ -125,6 +125,17 @@ class Builtins {
                 }
                 return call(v.type, if (name == "now") "currentDate" else "checkedDate", given);
             }
+            NEW_RANGE => {
+                let made = if (v.type.symbol!.name() == "int..") "gp_new_range" else "gp_new_letters";
+                let target = w.gen.program.methods.find(m => m.module.isLibrary && m.name() == made)!;
+                return w.write(newValue(v.span, v.type, ValueKind.Call(null, target, args)), false);
+            }
+            PLACE => return Got { r: w.where(v.span) };
+            "gp_panic" => {
+                let message = w.write(args[0], false).r;
+                w.run("panic", [message, w.write(args[1], false).r]);
+                return nothing();
+            }
             "inside" => return call(v.type, "insidePath", [carried(args), w.where(v.span)]);
             "gp_give" => return w.writeOwned(args[0]);      // son nouveau propriétaire est le moteur
             "gp_take" => return w.own(v.type, w.write(args[0], false));
@@ -188,7 +199,7 @@ class Builtins {
             "readFile" => if (file != null) "insideText" else "fileText"; "readInput" => "takeInput"; "readLines" => if (file != null) "insideLines" else "fileLines"; "listFolder" => "folderNames";
             "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => if (file != null) (if (isPacked) "insidePacked" else "insideBytes") else if (isPacked) "filePacked" else "fileBytes";
             "writeBytes", "appendBytes" => if (isPacked) "savePacked" else "saveBytes";
-            "folderExists" => "isFolder"; "createFolder" => "makeFolder"; "makeExecutable" => "allowRunning"; "moveFile" => "move";
+            "folderExists" => "isFolder"; "createFolder" => "makeFolder"; "makeExecutable" => "allowRunning"; "isExecutable" => "canRun"; "isLink" => "isLinkAt"; "setFileDate" => "dateFile"; "moveFile" => "move";
             "copyFile" => "copy"; "replaceFile" => "replace"; "deleteFile" => "removeFile"; "deleteFolder" => "removeFolder";
             "deleteWholeFolder" => "removeWhole"; "copyFolder" => "copyWhole"; "moveFolder" => "moveWhole"; "listAllFiles" => "allFiles";
             "moveToTrash" => "toTrash"; "open" => "openOutside";
@@ -320,6 +331,7 @@ class Builtins {
             "split" => return call(v.type, "splitText", [s, a[0], w.typeBlock(v.type), where()]);
             "replace", "replaceFirst" => return call(v.type, "replaceText", [s, a[0], a[1], flag(name == "replaceFirst"), where()]);
             "indexOf" => return call(v.type, "placeOfText", [s, a[0]]);
+            "lastIndexOf" => return call(v.type, "lastPlaceOfText", [s, a[0]]);
             "contains" => return call(v.type, "containsText", [s, a[0]]);
             "startsWith" => return call(v.type, "startsWithText", [s, a[0]]);
             "endsWith" => return call(v.type, "endsWithText", [s, a[0]]);
@@ -550,7 +562,7 @@ class Builtins {
                 if (hasRefs(element)) { retainItems(element, list, at, r.apply(Step.Add, at, count)); }
                 return nothing();
             }
-            "indexOf", "contains" => return writeSearch(v, receiver, args[0], name == "contains");
+            "indexOf", "lastIndexOf", "contains" => return writeSearch(v, receiver, args[0], name);
             "sort" => {
                 let list = listOf(receiver, true);
                 if (isInt(element)) { w.run("sortInts", [list]); } else { w.run(sortName(element, false), [list, size]); }
@@ -634,6 +646,22 @@ class Builtins {
         r.place(end);
     }
 
+    // De même, du dernier au premier, pour une action qui ne change pas le tableau.
+    private method eachItemBack(list: int, body: (int, int) => void) {
+        let r = w.r;
+        let i = r.copyOf(r.load(w.headOf(list, LIST_LENGTH)));
+        let end = r.label();
+        r.depth++;
+        let top = r.label();
+        r.place(top);
+        r.branchNumber(Test.LessEqual, i, 0, end);
+        r.applyTo(i, Step.Subtract, i, r.number(1));
+        r.inside(() => body(i, end));
+        r.jump(top);
+        r.depth--;
+        r.place(end);
+    }
+
     private method(Got) writeSum(list: int, element: Type) {
         let r = w.r;
         let size = w.sizeOf(element);
@@ -690,21 +718,22 @@ class Builtins {
         return part;
     }
 
-    private method(Got) writeSearch(v: Value, receiver: Value, searched: Value, isContains: bool) {
+    private method(Got) writeSearch(v: Value, receiver: Value, searched: Value, name: string) {
         let r = w.r;
         let element = elementOf(receiver.type);
         let list = listOf(receiver, isSimple(searched));
         let x = w.write(searched, false);
         let found = r.copyOf(r.number(-1));
-        eachItem(list, 0, (i, end) => {
+        let look = (i: int, end: int) => {
             let next = r.label();
             let item = w.loadFrom(itemAt(list, i, w.sizeOf(element)), element);
             r.branchNumber(Test.Equal, w.writeEqual(element, item, x), 0, next);
             r.copy(found, i);
             r.jump(end);
             r.place(next);
-        });
-        if (isContains) { return Got { r: r.setIf(Test.GreaterEqual, found, r.number(0)) }; }
+        };
+        if (name == "lastIndexOf") { eachItemBack(list, look); } else { eachItem(list, 0, look); }
+        if (name == "contains") { return Got { r: r.setIf(Test.GreaterEqual, found, r.number(0)) }; }
         let to = w.room(v.type);
         w.set(to, w.nothing(v.type), v.type);
         let none = r.label();
