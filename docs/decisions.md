@@ -1138,6 +1138,7 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 | `appendFile(chemin, texte)` | `bool` ; ajoute à la fin, crée le fichier au besoin |
 | `fileExists(chemin)` | `bool` ; `false` pour un dossier |
 | `fileSize(chemin)` | `int?`, sa taille en octets ; `null` pour un dossier |
+| `fileDate(chemin)` | `DateTime?`, quand il a changé pour la dernière fois, à l'heure de l'ordinateur ; `null` s'il n'existe pas. Un dossier convient aussi |
 | `deleteFile(chemin)` | `bool` ; efface un fichier, jamais un dossier |
 | `moveFile(ancien, nouveau)` | `bool` ; déplace ou renomme un fichier, sans jamais en **écraser** un autre |
 | `copyFile(ancien, nouveau)` | `bool` ; copie un fichier, avec sa date, sans jamais en écraser un autre |
@@ -2028,6 +2029,7 @@ method(int) main() {
 | Opération | Résultat |
 |---|---|
 | `eprintln(valeur)`, `eprintf(valeur)` | comme `println` et `printf`, sur la sortie d'erreur |
+| `isTerminal()` | `bool` ; vrai si `println` écrit sur un écran, et non dans un fichier ou un autre programme : c'est là que des couleurs ont un sens |
 | `exit(code)` | arrête aussitôt le programme avec ce code de fin |
 | `getEnv(nom)` | `string?`, un réglage du système (variable d'environnement) ; `null` s'il n'existe pas |
 | `runProgram(programme, arguments)` | `int?`, le code de fin ; `null` si le programme n'a pas pu être lancé |
@@ -2391,16 +2393,19 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 
 | Paquet | Ce qu'il apporte |
 |---|---|
+| [commands](https://github.com/D4EMONDEV/gallop-commands) | les commandes d'un programme, écrites une fois comme dans une aide : `app.command("ranger DOSSIER [--deplacer]", "range les photos", a => ...)` |
 | [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
+| [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
+| [zip](https://github.com/D4EMONDEV/gallop-zip) | faire, lire et ouvrir des archives ZIP : `zipFolder("photos", "photos.zip")`, `unzip("photos.zip", "copie")` ; la compression est écrite en Gallop |
 
-- Leurs noms sont en anglais, comme ceux du langage. `csv`, `elements`, `french`, `markdown` et `paths` viennent de code que les [vrais programmes](#de-vrais-programmes)
-  avaient dû écrire eux-mêmes.
+- Leurs noms sont en anglais, comme ceux du langage. `commands`, `csv`, `elements`, `french`, `markdown` et `paths` viennent de code que les [vrais programmes](#de-vrais-programmes)
+  avaient dû écrire eux-mêmes, `terminal` d'une bataille navale jouée au clavier, et `zip` de l'extension pour VS Code, qui est une archive.
 - La liste est le fichier [packages.toml](../packages.toml) du dépôt de Gallop : un nom, une adresse et une description. Chacun peut y proposer son paquet, sur GitHub.
   `gallop add` et `gallop search` lisent toujours celle qui est en ligne, sans télécharger le reste du dépôt.
 - Elle ne sert qu'à trouver l'adresse, que `gallop.toml` retient : un projet n'a plus besoin d'elle ensuite, et un nom qui en change ne lui fait rien.

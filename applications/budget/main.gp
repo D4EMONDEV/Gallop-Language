@@ -6,6 +6,7 @@
 //     gallop run exporter tout.csv        écrit toutes les opérations, pour un tableur
 //     gallop run autre.json               ouvre un autre fichier
 import app;
+import commands;
 import dates;
 import elements;
 import exemple;
@@ -13,21 +14,26 @@ import fichier;
 import modele;
 
 method(int) main(args: string[]) {
-    let commande = if (args.length > 0) args[0] else "";
-    if (commande == "importer" || commande == "exporter") {
-        if (args.length != 2) { eprintln("Il faut un fichier : ${commande} releve.csv"); return 1; }
-        return if (commande == "importer") importer(args[1]) else exporter(args[1]);
-    }
-    if (args.length > 1 || commande != "" && commande != "exemple" && !commande.endsWith(".json")) {
-        eprintln("Mon budget ne connaît pas « ${args.join(" ")} ». Essayez : exemple, importer releve.csv, exporter tout.csv ou un fichier .json");
-        return 1;
-    }
-    try { ouvrir(Fichier { chemin: if (commande == "exemple") null else if (commande != "") commande else fichierHabituel() }); }
+    let app = Commands("Mon budget");
+    app.command("[FICHIER]", "ouvre ce fichier .json, ou votre budget", a => {
+        let fichier = a.find("FICHIER") ?? fichierHabituel();
+        if (!fichier.endsWith(".json")) { throw CommandError { message: "« ${fichier} » n'est ni une commande, ni un fichier .json. « --help » montre les commandes." }; }
+        return ouvrir(fichier);
+    });
+    app.command("exemple", "une année inventée, pour essayer : rien n'est gardé", a => ouvrir(null));
+    app.command("importer RELEVE", "ajoute les lignes « date;libellé;montant » d'un relevé .csv", a => importer(a.text("RELEVE")));
+    app.command("exporter TABLEAU", "écrit toutes les opérations dans un .csv, pour un tableur", a => exporter(a.text("TABLEAU")));
+    return app.run(args);
+}
+
+// null : un budget inventé.
+private method(int) ouvrir(chemin: string?) {
+    try { montre(Fichier { chemin: chemin }); }
     catch (e: MediaError) { eprintln("Pas de fenêtre : ${e.message}"); return 1; }
     return 0;
 }
 
-method ouvrir(fichier: Fichier) {
+method montre(fichier: Fichier) {
     let page = Page(Window("Mon budget", 1000, 700));
     var budget = nouveauBudget();
     try { budget = if (fichier.chemin == null) budgetDExemple(aujourdhui()) else fichier.relis(); }

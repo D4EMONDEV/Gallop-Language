@@ -6,3 +6,4 @@ description = "Mon site : des textes simples deviennent un site web, que l'on vo
 french = { git = "https://github.com/D4EMONDEV/gallop-french", version = "1.0.0" }
 paths = { git = "https://github.com/D4EMONDEV/gallop-paths", version = "1.0.0" }
 markdown = { git = "https://github.com/D4EMONDEV/gallop-markdown", version = "1.0.0" }
+commands = { git = "https://github.com/D4EMONDEV/gallop-commands", version = "1.0.0" }

@@ -17,6 +17,15 @@ private method currentDate(to: int) {
     poke(to + 48, if (day == 0) 7 else day);
 }
 
+// Quand ce fichier a changé. Faux s'il n'existe pas.
+private method(bool) dateOfFile(path: int, to: int) {
+    if (stateOf(pathOf(path)) == NO_FILE) { return false; }
+    let since = peek4(room() + STATE + 20) & 0xFFFFFFFF | peek4(room() + STATE + 24) << 32;     // en dix-millionièmes de seconde depuis 1601
+    let changed = since / 10_000_000 - 11_644_473_600;
+    fillDate(to, changed + zoneShift(changed));
+    return true;
+}
+
 // Le décalage avec l'heure universelle, en secondes, à cet instant ; 0 pour une année que Windows ne connaît pas, avant 1601.
 private method(int) zoneShift(now: int) {
     let at = room() + SCRATCH;              // en dix-millionièmes de seconde depuis 1601, puis la même chose par année, mois, jour...

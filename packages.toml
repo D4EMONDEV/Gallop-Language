@@ -2,6 +2,10 @@
 #
 # Pour y ajouter le vôtre : publiez-le avec « gallop publish 1.0.0 », puis proposez ici ces trois lignes sur GitHub.
 
+[commands]
+git = "https://github.com/D4EMONDEV/gallop-commands"
+description = "Les commandes d'un programme, son aide et ses refus"
+
 [csv]
 git = "https://github.com/D4EMONDEV/gallop-csv"
 description = "Lire et écrire les tableaux CSV des tableurs et des banques"
@@ -26,6 +30,14 @@ description = "Nom, dossier et extension d'un fichier, et dossiers de l'utilisat
 git = "https://github.com/D4EMONDEV/gallop-sqlite"
 description = "Garder des données dans une base SQLite, et les retrouver vite"
 
+[terminal]
+git = "https://github.com/D4EMONDEV/gallop-terminal"
+description = "Des couleurs, des questions et des tableaux dans un terminal"
+
 [toml]
 git = "https://github.com/D4EMONDEV/gallop-toml"
 description = "Lire, écrire et changer des réglages au format TOML"
+
+[zip]
+git = "https://github.com/D4EMONDEV/gallop-zip"
+description = "Faire, lire et ouvrir des archives ZIP"

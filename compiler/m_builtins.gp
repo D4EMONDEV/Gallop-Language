@@ -134,6 +134,12 @@ class Builtins {
                 w.storeTo(at, w.write(args[1], true), args[1].type);
                 return call(v.type, "sendMessage", [c, w.r.address(at)]);
             }
+            "fileDate" => {
+                let at = w.slot(w.sizeOf(v.type));
+                let path = w.write(args[0], true).r;
+                w.r.store(at.plus(w.sizes().presence(v.type)), w.engine("dateOfFile", [path, w.r.address(at)]), 1);
+                return Got { at: at };
+            }
             "gp_receive" => {
                 let size = w.sizeOf(v.type);
                 let at = w.slot(size);
@@ -178,7 +184,7 @@ class Builtins {
         if (CHANGING.contains(name)) { w.run("loadReaders", []); }
         let isPacked = isPacked(underlying(v.type)) || args.length > 1 && isPacked(args[1].type);
         let helper = match (name) {
-            "exit" => "exitNow"; "seedRandom" => "startRandom"; "sleep" => "waitFor"; "clock" => "seconds";
+            "exit" => "exitNow"; "seedRandom" => "startRandom"; "sleep" => "waitFor"; "clock" => "seconds"; "isTerminal" => "isShown";
             "readFile" => if (file != null) "insideText" else "fileText"; "readInput" => "takeInput"; "readLines" => if (file != null) "insideLines" else "fileLines"; "listFolder" => "folderNames";
             "fileExists" => "isFile"; "fileSize" => "sizeOfFile"; "readBytes" => if (file != null) (if (isPacked) "insidePacked" else "insideBytes") else if (isPacked) "filePacked" else "fileBytes";
             "writeBytes", "appendBytes" => if (isPacked) "savePacked" else "saveBytes";

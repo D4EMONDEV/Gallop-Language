@@ -219,7 +219,7 @@ private method(bool) usesLibrary(tokens: Token[]) {
     for (let i, t in tokens) {
         if (t.kind != Kind.Name) { continue; }
         match (t.text) {
-            "DateTime", "now", "toDate" => return true;
+            "DateTime", "now", "toDate", "fileDate" => return true;
             "date" => { if (tokens[i + 1].kind == Kind.LeftParen) { return true; } } // souvent le nom d'une variable
             else => {}
         }

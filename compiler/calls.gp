@@ -520,6 +520,7 @@ class Calls {
             result.type = match (name.text) {
                 "readBytes" => types.nullable(types.list(types.intType));
                 "fileSize" => types.nullable(types.intType);
+                "fileDate" => types.nullable(checker.program.provided("DateTime").type);
                 "readFile", "readInput", "getEnv", "createTempFolder", "fullPath" => types.nullable(types.stringType);
                 "readLines", "listFolder", "listAllFiles" => types.nullable(types.list(types.stringType));
                 "runProgram" => types.nullable(types.intType);

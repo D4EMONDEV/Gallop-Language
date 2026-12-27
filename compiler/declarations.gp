@@ -1456,7 +1456,7 @@ method(bool) isPrintName(name: string) {
 // readBytes en accepte aussi trois : voir BYTES_PART.
 method(string[]?) systemParams(name: string) {
     return match (name) {
-        "readFile", "readLines", "readBytes", "fileSize", "fileExists", "deleteFile", "listFolder", "folderExists", "createFolder", "deleteFolder",
+        "readFile", "readLines", "readBytes", "fileSize", "fileDate", "fileExists", "deleteFile", "listFolder", "folderExists", "createFolder", "deleteFolder",
         "deleteWholeFolder", "listAllFiles", "moveToTrash", "fullPath", "makeExecutable"
             => ["chemin"];
         "open" => ["chemin ou adresse"];
@@ -1471,7 +1471,7 @@ method(string[]?) systemParams(name: string) {
         "readInput" => ["octets"];
         "sleep" => ["secondes"];
         "exit" => ["code"];
-        "clock", "now" => [];
+        "clock", "now", "isTerminal" => [];
         else => null;
     };
 }

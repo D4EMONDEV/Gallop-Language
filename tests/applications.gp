@@ -144,7 +144,7 @@ method(int) main(args: string[]) {
     settings.push("HOME=${home}");
     let ask = (words: string[]) => run([program] + words, home);
     let path = "${home}/.local/share/budget/budget.json";
-    checks.refused("sans relevé", "Il faut un fichier : importer releve.csv\n", ask(["importer"]));
+    checks.refused("sans relevé", "Il manque RELEVE.\nimporter RELEVE\n", ask(["importer"]));
     checks.refused("relevé absent", "Impossible de lire absent.csv\n", ask(["importer", "absent.csv"]));
     checks.ended("importer", "2 opérations ajoutées, 0 déjà là, lignes incomprises : 4\n", ask(["importer", "releve.csv"]));
     checks.ended("importer deux fois", "0 opération ajoutée, 2 déjà là, lignes incomprises : 4\n", ask(["importer", "releve.csv"]));
@@ -190,8 +190,8 @@ method(int) main(args: string[]) {
         ((listFolder("${home}/Album/2026/2026-12") ?? []).map(n => "2026-12/${n}") + (listFolder("${home}/Album/Sans date") ?? [])).join(" "));
     checks.check("rien n'a bougé", "20261225.jpg bis notes.txt sans.png", (listFolder("${home}/vrac") ?? []).join(" "));
     checks.refused("ni dossier ni commande", "bonjour n'est pas un dossier.\n", look(["bonjour"]));
-    checks.refused("ranger où ?", "Essayez : exemple, un dossier, doublons DOSSIER ou ranger DOSSIER DESTINATION\n", look(["ranger", "vrac"]));
-    checks.refused("ranger nulle part", "Essayez : exemple, un dossier, doublons DOSSIER ou ranger DOSSIER DESTINATION\n", look(["ranger", "vrac", ""]));
+    checks.refused("ranger où ?", "Il manque DESTINATION.\nranger DOSSIER DESTINATION\n", look(["ranger", "vrac"]));
+    checks.refused("ranger nulle part", "Il manque DESTINATION.\nranger DOSSIER DESTINATION\n", look(["ranger", "vrac", ""]));
     checks.refused("ranger dans un fichier", "Impossible de créer le dossier ${home}/vrac/sans.png\n", look(["ranger", "vrac", "vrac/sans.png"]));
     checks.ended("aucun doublon", "2 photos, aucune en double\n", look(["doublons", "Album/2026"]));
     checks.refused("dossier absent", "${home}/absent n'est pas un dossier.\n", look(["doublons", "${home}/absent"]));

@@ -12,6 +12,14 @@ private method currentDate(to: int) {
     fillDate(to, now + zoneShift(now));
 }
 
+// Quand ce fichier a changé. Faux s'il n'existe pas.
+private method(bool) dateOfFile(path: int, to: int) {
+    if (stateOf(pathOf(path)) < 0) { return false; }
+    let changed = peek(room() + STATE + 88);
+    fillDate(to, changed + zoneShift(changed));
+    return true;
+}
+
 private method(int) zoneShift(now: int) {
     let zone = findEnvironment("TZ");
     let start = Engine.textTop;

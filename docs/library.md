@@ -49,7 +49,7 @@ Ton nom : Zoé
 Bonjour Zoé !
 ```
 
-<!-- méthodes: println printf eprintln eprintf readLine readInput -->
+<!-- méthodes: println printf eprintln eprintf readLine readInput isTerminal -->
 - `println(valeur)`  
   Affiche cette valeur, puis passe à la ligne.
 - `printf(valeur)`  
@@ -62,6 +62,8 @@ Bonjour Zoé !
   Lit une ligne au clavier ; null à la fin de l'entrée. Le message, facultatif, s'affiche avant.
 - `readInput(octets: int)` → `string?`  
   Lit exactement ce nombre d'octets, sans attendre de fin de ligne ; null si l'entrée se termine avant.
+- `isTerminal()` → `bool`  
+  Vrai si println écrit sur un écran, et non dans un fichier ou un autre programme : c'est là que des couleurs ont un sens.
 <!-- fin -->
 
 `println` montre toutes les valeurs, même un tableau ou une struct : voir [Afficher](decisions.md#afficher).
@@ -481,7 +483,7 @@ rien
 
 Les fichiers :
 
-<!-- méthodes: readFile readLines writeFile appendFile fileExists fileSize copyFile moveFile replaceFile deleteFile makeExecutable -->
+<!-- méthodes: readFile readLines writeFile appendFile fileExists fileSize fileDate copyFile moveFile replaceFile deleteFile makeExecutable -->
 - `readFile(chemin: string)` → `string?`  
   Tout le contenu d'un fichier ; null s'il est illisible.
 - `readLines(chemin: string)` → `string[]?`  
@@ -494,6 +496,8 @@ Les fichiers :
   Ce fichier existe-t-il ? false pour un dossier.
 - `fileSize(chemin: string)` → `int?`  
   La taille d'un fichier, en octets ; null s'il n'existe pas, ou si c'est un dossier.
+- `fileDate(chemin: string)` → `DateTime?`  
+  Quand ce fichier a changé pour la dernière fois ; null s'il n'existe pas.
 - `copyFile(ancien: string, nouveau: string)` → `bool`  
   Copie un fichier, sans jamais en écraser un autre ; false en cas d'échec.
 - `moveFile(ancien: string, nouveau: string)` → `bool`  
@@ -1240,12 +1244,15 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 
 | Paquet | Pour |
 |---|---|
+| [commands](https://github.com/D4EMONDEV/gallop-commands) | les commandes d'un programme, son aide et ses refus |
 | [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques |
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
+| [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main |
+| [zip](https://github.com/D4EMONDEV/gallop-zip) | faire, lire et ouvrir des archives ZIP |
 
 `gallop search` montre la liste du moment. Une bibliothèque écrite en C, installée sur l'ordinateur, [s'appelle directement](decisions.md#appeler-du-c).

@@ -35,6 +35,9 @@ private method flushOutput() {
     if (hasTasks()) { endPrinting(); }
 }
 
+// Est-ce que l'on affiche sur un écran, et non dans un fichier ?
+private method(bool) isShown() { return isScreen(OUT); }
+
 private method printBytes(from: int, count: int) {
     if (isTesting() && count > 0) { Shared.isLineOpen = peek1(from + count - 1) != 10; }
     if (Shared.libc != 0) { printWithC(from, count); return; }

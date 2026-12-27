@@ -1,6 +1,11 @@
 # Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
+[commands]
+git = "https://github.com/D4EMONDEV/gallop-commands"
+version = "1.0.0"
+commit = "6e07456d6a10af2d75157034a7e2b5cd3fb5b2a7"
+
 [csv]
 git = "https://github.com/D4EMONDEV/gallop-csv"
 version = "1.0.0"
