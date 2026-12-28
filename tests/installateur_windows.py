@@ -126,7 +126,8 @@ def here(w, tools):
     check("sa taille", True, 5000 < int(w.setting(APPLICATION, "EstimatedSize")[1], 16) < 12000)
     check("l'extension", True, "--install-extension" in w.journal.read_text() and "gallop.vsix" in w.journal.read_text())
     check("gallop répond", (0, "Gallop 0.1.0\n"), w.run("cmd", "/c", "gallop --version", path=ours)[:2])
-    check("ses propres essais", (0, True), (lambda r: (r[0], "✗" not in r[1] and "✓" in r[1]))(w.run(folder / "gallop.exe", "test", "build/installer/windows/place.gp")))
+    code, out, err = w.run(folder / "gallop.exe", "test", "build/installer/windows/place.gp")
+    check("ses propres essais", "bien", "bien" if code == 0 and "✗" not in out and "✓" in out else (code, out, err))
 
     # À nouveau, pendant que gallop.exe sert à un éditeur ; un fichier de trop, et un autre écrit par l'utilisateur.
     (folder / "docs/mes notes.txt").write_text("à garder")

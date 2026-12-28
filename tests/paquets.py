@@ -308,7 +308,7 @@ def catalog_tests(lab):
     lab.release("en-ligne/gallop", "", {"packages.toml": "[couleurs"})
     check("liste abîmée", (1, "", f"gallop: {lost} : packages.toml est mal écrit\n"), lab.gallop(".", "search"))
     check("liste abîmée : par l'adresse", (0, "couleurs 1.0.0 → 1.2.0\n", "gallop: couleurs 1.2.0 téléchargé\n"), lab.gallop("jeu", "add", "https://exemple.fr/couleurs"))
-    check("rien ne traîne", [], [p.name for p in Path(lab.env.get("TMPDIR", "/tmp")).iterdir() if (p / "gallop/packages.toml").exists() or (p / "gallop/HEAD").exists()])
+    check("rien ne traîne", [], [p.name for p in Path(lab.env.get("TMPDIR") or tempfile.gettempdir()).iterdir() if (p / "gallop/packages.toml").exists() or (p / "gallop/HEAD").exists()])
 
 
 def list_tests(lab):

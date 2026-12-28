@@ -37,7 +37,7 @@ method main() {
     for (let m in c) { s += m.n + m.t[0].length; }
     println(s);
     let fin = memoire();
-    // AddressSanitizer garde exprès ce qui est rendu.
+    // AddressSanitizer garde exprès ce qui est rendu. Et un vrai Windows n'a pas de /proc pour le dire.
     let isWatched = getEnv("GALLOP_CFLAGS")?.contains("sanitize") ?? false;
-    if (isWatched || apres < avant * 2 && fin < avant * 2) { println("stable"); } else { println("${avant}, ${apres} puis ${fin} ko"); }
+    if (isWatched || avant == 0 || apres < avant * 2 && fin < avant * 2) { println("stable"); } else { println("${avant}, ${apres} puis ${fin} ko"); }
 }

@@ -58,6 +58,7 @@ jobs:
             build/windows
             build/installer/windows
             dist
+          include-hidden-files: true        # un paquet en contient un, qui dit d'où il vient
 
   windows:
     name: Windows, ${{ matrix.nom }}
