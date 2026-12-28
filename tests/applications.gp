@@ -1,4 +1,4 @@
-// Les vrais programmes du dossier applications/, sans écran.
+// Les vrais programmes du dossier applications/, sans écran. Le registre, qui demande un serveur, a ses propres essais : tests/registre.py.
 //
 // usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
@@ -17,9 +17,9 @@ let SCENE = """
     [packages]
     budget = { path = "../budget" }
     photos = { path = "../photos" }
-    elements = { git = "https://github.com/D4EMONDEV/gallop-elements", version = "1.0.0" }
-    french = { git = "https://github.com/D4EMONDEV/gallop-french", version = "1.0.0" }
-    paths = { git = "https://github.com/D4EMONDEV/gallop-paths", version = "1.0.0" }
+    elements = "1.0.0"
+    french = "1.0.0"
+    paths = "1.0.0"
 
     """;
 
@@ -102,7 +102,7 @@ method(int) main(args: string[]) {
     writeFile("${folder}/faux/xdg-open", "#!/bin/sh\necho \"$1\" > \"$ADRESSE\"\n");        // aucun navigateur ne doit s'ouvrir
     makeExecutable("${folder}/faux/xdg-open");
     createFolder("${folder}/foyer");
-    let projects = listFolder("applications")!.filter(p => fileExists("applications/${p}/gallop.toml"));
+    let projects = listFolder("applications")!.filter(p => p != "registre" && fileExists("applications/${p}/gallop.toml"));
     for (let p in projects) { copyFolder("applications/${p}", "${folder}/${p}"); }
     for (let p in projects) {
         run([gallop, "packages"], "${folder}/${p}");                         // la première fois, il dit ce qu'il télécharge

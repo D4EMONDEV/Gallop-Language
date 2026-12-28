@@ -116,10 +116,10 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop tree x.gp` | affiche l'arbre syntaxique du fichier |
 | `gallop types x.gp` | affiche le programme avec le type de chaque expression |
 | `gallop new mon-jeu` | crée un [projet](docs/decisions.md#projets-et-paquets), où `gallop run`, `test`, `build` et `check` se passent de fichier |
-| `gallop search [mot]` | montre les [bibliothèques](docs/decisions.md#les-bibliothèques) que l'on peut ajouter |
+| `gallop search [mot]` | montre les [bibliothèques](docs/decisions.md#les-bibliothèques) du [registre](https://gallop-packages.darklash.fr) |
 | `gallop add elements` | ajoute un paquet au projet, par son nom, son adresse git ou son dossier |
 | `gallop remove nom`, `gallop update`, `gallop packages` | retire un paquet, les met à jour, ou en donne la liste |
-| `gallop publish 1.2.0` | prépare une version de son propre paquet |
+| `gallop login`, `gallop publish 1.2.0` | [publie](docs/decisions.md#publier-un-paquet) une version de son propre paquet |
 | `gallop lsp`, `gallop debug` | répondent à un [éditeur de texte](#dans-vs-code), qui les lance lui-même |
 
 Avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou 11, sans rien à installer là-bas. La commande elle-même marche sous Linux et [sous Windows](docs/decisions.md#la-commande-gallop-sous-windows) :
@@ -171,8 +171,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [la référence](docs
 | `bootstrap/gallop` | une version précédente du compilateur, pour [construire celle-ci](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `examples/`, `tests/` | exemples et tests |
 | `benchmarks/` | [dix programmes en huit langages](benchmarks), pour mesurer la vitesse |
-| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos) et [Mon site](applications/site) |
-| `packages.toml` | la liste des [bibliothèques](docs/decisions.md#les-bibliothèques), que lit `gallop add` |
+| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), [Mon site](applications/site) et le [registre](applications/registre) des paquets |
 | `editors/vscode/` | l'extension VS Code |
 | `logo/` | les deux dessins du logo ; `gallop run tools/logos.gp` en refait l'image du README et l'icône de l'extension |
 | `installer/` | [l'installateur](docs/decisions.md#installer) |

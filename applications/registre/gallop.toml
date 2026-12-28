@@ -1,0 +1,11 @@
+name = "registre"
+version = "1.0.0"
+description = "Le registre des paquets de Gallop : les garde, les montre, et les donne à la commande gallop."
+
+[packages]
+gallop = { path = "../../compiler" }
+site = { path = "../site" }
+commands = "1.0.0"
+french = "1.0.0"
+markdown = "1.0.1"
+sqlite = "1.0.0"

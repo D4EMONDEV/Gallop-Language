@@ -693,6 +693,26 @@ private method(bool) netWrite(s: int, text: int) {
     return isGood;
 }
 
+// Les octets d'un int[].
+private method(bool) netWriteBytes(s: int, list: int) {
+    if (!netEnter(s, IS_WRITING)) { return false; }
+    let count = peek(list + 16);
+    let part = take(65536);
+    var isGood = true;
+    for (var from = 0; isGood && from < count; from += 65536) {
+        let size = min(count - from, 65536);
+        for (let i in 0..<size) {
+            let b = peek(peek(list + 32) + (from + i) * 8);
+            if (b < 0 || b > 255) { isGood = netFail(s, "un octet va de 0 à 255, et non ${b}"); break; }
+            poke1(part + i, b);
+        }
+        isGood = isGood && netSend(s, part, size);
+    }
+    give(part, 65536);
+    netLeave(s, IS_WRITING);
+    return isGood;
+}
+
 private method(int) netSize(text: int) { return peek(text + 16); }
 
 // La taille d'un fichier que l'on peut envoyer ; -1 s'il est introuvable, ou si c'est un dossier.

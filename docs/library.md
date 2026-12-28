@@ -422,11 +422,13 @@ println(random(1..6) <= 6);
 true
 ```
 
-<!-- méthodes: random seedRandom -->
+<!-- méthodes: random seedRandom randomKey -->
 - `random(suite)` → `élément`  
   Un élément au hasard dans une suite. Sans rien entre les parenthèses, un nombre à virgule, de 0 compris à 1 non compris.
 - `seedRandom(nombre: int)`  
   Les tirages qui suivent seront toujours les mêmes pour un même nombre.
+- `randomKey()` → `string`  
+  Une clé que personne ne peut deviner : 43 lettres et chiffres, tirés par le système. seedRandom n'y change rien.
 <!-- fin -->
 
 <!-- tableau: pick shuffle -->
@@ -436,7 +438,8 @@ true
   Mélange au hasard. Modifie le tableau.
 <!-- fin -->
 
-Sans `seedRandom`, chaque lancement donne d'autres tirages. Ils conviennent à un jeu, pas à un mot de passe. Pour en savoir plus : [Hasard](decisions.md#hasard).
+Sans `seedRandom`, chaque lancement donne d'autres tirages. Ils conviennent à un jeu, pas à un mot de passe : pour cela, il y a `randomKey()`. Pour en savoir plus : [Hasard](decisions.md#hasard) et
+[Clés et empreintes](decisions.md#clés-et-empreintes).
 
 ## time
 
@@ -596,7 +599,7 @@ Un programme peut emporter dans son exécutable les fichiers dont il a besoin, u
   Emporte ce fichier dans l'exécutable, et donne un chemin pour le lire. Il se cherche à partir du dossier du fichier .gp.
 <!-- fin -->
 
-Pour en savoir plus : [Fichiers et arguments](decisions.md#fichiers-et-arguments), [Emporter des fichiers](decisions.md#emporter-des-fichiers). Le paquet [paths](https://github.com/D4EMONDEV/gallop-paths) découpe un chemin en dossier, nom et extension.
+Pour en savoir plus : [Fichiers et arguments](decisions.md#fichiers-et-arguments), [Emporter des fichiers](decisions.md#emporter-des-fichiers). Le paquet [paths](https://gallop-packages.darklash.fr/paths) découpe un chemin en dossier, nom et extension.
 
 ## bytes
 
@@ -616,13 +619,17 @@ println(lu.intAt(2, 2));
 640
 ```
 
-<!-- méthodes: readBytes writeBytes appendBytes -->
+<!-- méthodes: readBytes writeBytes appendBytes sha256 -->
 - `readBytes(chemin: string)` → `int[]?`  
   Les octets d'un fichier, des nombres de 0 à 255 ; null s'il est illisible. readBytes(chemin, début, nombre) n'en lit qu'un morceau.
 - `writeBytes(chemin: string, tableau: int[])` → `bool`  
   Crée un fichier fait de ces octets, des nombres de 0 à 255, ou remplace tout son contenu ; false en cas d'échec.
 - `appendBytes(chemin: string, tableau: int[])` → `bool`  
   Ajoute ces octets à la fin d'un fichier, créé au besoin ; false en cas d'échec.
+- `sha256(bytes: int[])` → `string`  
+  L'empreinte SHA-256 de ces octets, en 64 chiffres hexadécimaux. Deux contenus différents n'ont jamais la même : elle dit si un fichier est bien celui que l'on attend.
+- `sha256(text: string)` → `string`  
+  Celle d'un texte.
 <!-- fin -->
 
 <!-- tableau: intAt littleIntAt doubleAt littleDoubleAt pushInt pushLittleInt pushDouble pushLittleDouble toText -->
@@ -851,6 +858,8 @@ serve(8080, r => match (r.path) {
   Envoie ce texte à cette adresse, et donne la réponse.
 - `httpRequest(verb: string, url: string, body: string, headers: string[string])` → `Response`  
   Une demande dont on choisit tout : httpRequest("PUT", url, texte, ["Accept": "application/json"]).
+- `httpRequest(verb: string, url: string, bytes: int[], headers: string[string])` → `Response`  
+  De même avec des octets, comme ceux d'une image : httpRequest("PUT", url, readBytes("photo.png")!, []).
 - `download(url: string, path: string)`  
   Range dans un fichier ce qui se trouve à cette adresse, même une image. Le fichier n'est écrit que si tout est arrivé.
 - `urlEncode(text: string)` → `string`  
@@ -895,6 +904,8 @@ Ce qu'un navigateur demande à un serveur web.
   Ce qu'il envoie.
 - `host: string`  
   L'adresse du visiteur.
+- `bytes()` → `int[]`  
+  Les octets qu'il envoie, tels quels : une image, une archive...
 - `form()` → `string[string]`  
   Les réponses d'un formulaire envoyé par POST.
 <!-- fin -->
@@ -1107,7 +1118,7 @@ Un bouton de la souris.
 Ses cas : `Left`, `Middle`, `Right`.
 <!-- fin -->
 
-Pour en savoir plus : [Fenêtres et dessin](decisions.md#fenêtres-et-dessin). Le paquet [elements](https://github.com/D4EMONDEV/gallop-elements) apporte des onglets, des listes et des graphiques.
+Pour en savoir plus : [Fenêtres et dessin](decisions.md#fenêtres-et-dessin). Le paquet [elements](https://gallop-packages.darklash.fr/elements) apporte des onglets, des listes et des graphiques.
 
 ## drawing
 
@@ -1308,17 +1319,17 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 
 | Paquet | Pour |
 |---|---|
-| [commands](https://github.com/D4EMONDEV/gallop-commands) | les commandes d'un programme, son aide et ses refus |
-| [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques |
-| [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
-| [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français |
-| [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub |
-| [maths](https://github.com/D4EMONDEV/gallop-maths) | matrices, nombres complexes, Fourier, équations et statistiques |
-| [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
-| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dessinée par la carte graphique, des personnages animés, des simulations et de gros calculs ; Linux seulement |
-| [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
-| [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal |
-| [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main |
-| [zip](https://github.com/D4EMONDEV/gallop-zip) | faire, lire et ouvrir des archives ZIP |
+| [commands](https://gallop-packages.darklash.fr/commands) | les commandes d'un programme, son aide et ses refus |
+| [csv](https://gallop-packages.darklash.fr/csv) | lire et écrire les tableaux des tableurs et des banques |
+| [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
+| [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français |
+| [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub |
+| [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, Fourier, équations et statistiques |
+| [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
+| [scene](https://gallop-packages.darklash.fr/scene) | de la 3D dessinée par la carte graphique, des personnages animés, des simulations et de gros calculs ; Linux seulement |
+| [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
+| [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal |
+| [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main |
+| [zip](https://gallop-packages.darklash.fr/zip) | faire, lire et ouvrir des archives ZIP |
 
-`gallop search` montre la liste du moment. Une bibliothèque écrite en C, installée sur l'ordinateur, [s'appelle directement](decisions.md#appeler-du-c).
+`gallop search`, ou [gallop-packages.darklash.fr](https://gallop-packages.darklash.fr), montre ceux du moment. Une bibliothèque écrite en C, installée sur l'ordinateur, [s'appelle directement](decisions.md#appeler-du-c).

@@ -2,26 +2,21 @@
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
 [commands]
-git = "https://github.com/D4EMONDEV/gallop-commands"
 version = "1.0.0"
-commit = "6e07456d6a10af2d75157034a7e2b5cd3fb5b2a7"
+sha256 = "54a66a05beb70507bccffc599a634fb767624689cc0598449c4ff5e5f0a839e7"
 
 [csv]
-git = "https://github.com/D4EMONDEV/gallop-csv"
 version = "1.0.0"
-commit = "055bfaf4db7acd7eb3cb126be6434786164f6131"
+sha256 = "0b0fa2bc5f5d8640ad9710b95b99e8e8e217f99e239b550adf04a8d72a9400d7"
 
 [elements]
-git = "https://github.com/D4EMONDEV/gallop-elements"
 version = "1.0.0"
-commit = "0718df733bf9fa33949c5aa0b1bac834a2b4dadc"
+sha256 = "4c1edcefad1c627ad40beeca87dc3587aadedc2bab5728dcbd84cf8e53843d2e"
 
 [french]
-git = "https://github.com/D4EMONDEV/gallop-french"
 version = "1.0.0"
-commit = "c6530cee0755b58d066dbf53bf8fc721ec2070ec"
+sha256 = "2948d7b409acd7b2f8a85d652bd322110c1a26c28d61aa729f0ddb43813d3bb8"
 
 [paths]
-git = "https://github.com/D4EMONDEV/gallop-paths"
 version = "1.0.0"
-commit = "851c93ae67e0040d7b650caa4d94cd5dfa89d1a2"
+sha256 = "af426d3997c137b1ccd540b99dd24c98266f0784cb04279bcc7c8fbbaf996996"

@@ -54,10 +54,14 @@ private method(Request?) readRequest(link: Link) {
     if (size > LARGEST_BODY) { fail("texte trop long"); }
     gp_net_read_body(link.socket, size, null, LARGEST_BODY);
     link.check();
-    return Request {
+    let count = gp_net_body_size(link.socket, false);
+    let raw = [0; max(count, 0)];
+    if (count > 0) { gp_net_body_bytes(link.socket, raw); }
+    let request = Request {
         verb: words[0].toUpper(), path: path, query: parseQuery(target.substring(min(at + 1, target.length))), headers: headers,
         body: gp_net_body(link.socket, false), host: gp_net_peer(link.socket)
     };
+    return if (count > 0) request.gp_keep(raw) else request;
 }
 
 // Une demande, et le canal par lequel lui répondre. Si serve s'arrête sans l'avoir fait, le visiteur n'attend plus.

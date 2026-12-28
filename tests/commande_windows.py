@@ -11,6 +11,7 @@
   chemins     ce qui n'existe que sous Windows : les « \\ », les disques, « .exe », un programme qui s'arrête brusquement
   paquets     tests/paquets.py ; avec Wine, git est celui de Linux
   éditeur     tests/editeur.py
+  bibliothèques   les paquets du registre, tels qu'ils sont en ligne ; seulement si on la demande, comme « make check-libraries »
 
 Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE.
 """
@@ -86,7 +87,7 @@ class Lab:
     def run(self, *command, where=None):
         """Dans des fichiers : le service de Wine, que lance le premier programme, garderait un tube ouvert après lui."""
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            code = subprocess.run([*map(str, command)], cwd=where or self.folder, env=self.env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=110).returncode
+            code = subprocess.run([*map(str, command)], cwd=where or self.folder, env=self.env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=240).returncode
             out.seek(0), err.seek(0)
             return code, out.read().decode(errors="replace"), err.read().decode(errors="replace")
 
@@ -181,6 +182,34 @@ def other(name, *more):
     return part
 
 
+def libraries(lab):
+    """Ajoute chaque paquet du registre à un projet vide, et lance ses tests. Ceux qui appellent une bibliothèque du C ne servent que sous Linux."""
+    code, out, err = lab.wine("search")
+    check("search", (0, ""), (code, err))
+    names = [line.split(" ")[0] for line in out.split("\n\n")[0].splitlines()]
+    check("search : des paquets", True, len(names) > 1)
+    lab.env |= {"SDL_VIDEO_DRIVER": "dummy", "SDL_AUDIO_DRIVER": "dummy"}
+
+    def one(name):
+        place = lab.folder / "bibliothèques" / name
+        place.mkdir(parents=True)
+        lab.wine("new", "essai", where=place)
+        added = lab.wine("add", name, where=place / "essai")
+        word = name.replace("-", "_")
+        check(f"add {name}", (0, True, False), (added[0], added[1].startswith(f"{word} "), "sécurisé" in added[2]))
+        if added[0] != 0:
+            print(f"    {added[2]}")
+            return False
+        code, out, err = lab.wine("test", "--leak-check", where=place / "essai/packages" / word)
+        if SKIPPED in err:
+            return False
+        check(f"test {name}", (0, ""), (code, "" if code == 0 else (out + err)[-1500:]))
+        return True
+    with ThreadPoolExecutor(3) as pool:
+        return sum(pool.map(one, names))
+
+
+ONLINE = {"bibliothèques": libraries}
 PARTS = {"lui-même": itself, "essais": essais, "erreurs": errors, "chemins": paths, "paquets": other("paquets.py"), "éditeur": other("editeur.py", "24")}
 
 
@@ -188,7 +217,7 @@ def main():
     if len(sys.argv) == 4 and sys.argv[2] == "--ecrire":
         Path(sys.argv[3]).write_text(json.dumps(answers(Path(sys.argv[1]).resolve()), ensure_ascii=False, indent=1))
         return
-    if len(sys.argv) < 3 or any(p not in PARTS for p in sys.argv[3:]):
+    if len(sys.argv) < 3 or any(p not in PARTS | ONLINE for p in sys.argv[3:]):
         sys.exit(__doc__)
     if not runs_windows():
         return skipped("commande_windows : sautée, Wine n'est pas installé")
@@ -200,7 +229,7 @@ def main():
         lab = Lab(wanted, first, Path(sys.argv[2]).resolve(), folder)
         for part in sys.argv[3:] or PARTS:
             before = len(problems)
-            amount = PARTS[part](lab)
+            amount = (PARTS | ONLINE)[part](lab)
             print(f"{part} : {amount if amount > 1 else 'bien' if len(problems) == before else 'des écarts'}" + (f", {len(problems) - before} écarts" if len(problems) > before else ""))
     sys.exit(1 if problems else 0)
 

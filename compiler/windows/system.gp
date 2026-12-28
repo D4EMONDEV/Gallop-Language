@@ -53,6 +53,17 @@ method(bool) areErrorsShown() {
     return isShown;
 }
 
+// Ce que l'on tape doit-il se voir ? Pas une clé. Sans écran, rien ne change.
+method showTyping(isShown: bool) {
+    let room = pages();
+    let input = ask("GetStdHandle", [INPUT]);
+    if (askShort("GetConsoleMode", [input, room]) != 0) {
+        askShort("SetConsoleMode", [input, if (isShown) peek4(room) | ECHO else peek4(room) & ~ECHO]);
+    }
+    leavePages(room);
+}
+private let ECHO = 4;
+
 // Lance ce programme, qui écrit dans les fichiers « out » et « err » de ce dossier. Un « git commit » qui lancerait gallop lui donnerait son propre
 // dépôt : il ne le reçoit pas. 127 s'il est introuvable.
 method(int) runInto(folder: string, program: string, args: string[]) {

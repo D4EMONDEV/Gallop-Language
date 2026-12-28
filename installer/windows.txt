@@ -47,7 +47,7 @@ Un antivirus peut aussi vérifier chaque programme que Gallop construit : le pre
     - les programmes qui appellent une bibliothèque écrite en C, par un bloc « extern » ;
     - construire un programme pour Linux.
 
-« gallop add » a besoin de git : https://git-scm.com
+Un paquet qui vient d'un dépôt git a besoin de git : https://git-scm.com
 
 
 Pour retirer Gallop, effacez ce dossier et sa ligne dans « Path ».

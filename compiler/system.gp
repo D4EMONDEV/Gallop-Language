@@ -15,6 +15,11 @@ method(string) plainPath(path: string) { return path; }
 // Les messages d'erreur vont-ils sur un écran, qui peut les montrer en couleur ?
 method(bool) areErrorsShown() { return runProgram("test", ["-t", "2"]) == 0; }
 
+// Ce que l'on tape doit-il se voir ? Pas une clé. Sans écran, rien ne change.
+method showTyping(isShown: bool) {
+    if (runProgram("test", ["-t", "0"]) == 0) { runProgram("stty", [if (isShown) "echo" else "-echo"]); }
+}
+
 private let SCRIPT = """
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
     export GIT_TERMINAL_PROMPT=0

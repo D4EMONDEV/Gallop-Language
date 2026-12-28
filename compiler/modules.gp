@@ -14,6 +14,7 @@ import engine_graphics_windows;
 import engine_windows;
 import graphics;
 import json_text;
+import secrets;
 import library;
 import network;
 import parser;
@@ -98,7 +99,7 @@ class Loader {
         let text = (if (needsLibrary) libraryText() else "") + (if (usesRanges) rangesText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
             + (if (isServer) serverText() else "") + (if (usesGraphics) graphicsText() else "")
-            + (if (used.any(isJson)) jsonText() else "") + (if (needsEngine) engineText() + (if (isWindows) engineWindowsText() else engineLinuxText()) else "")
+            + (if (used.any(isJson)) jsonText() else "") + (if (used.any(isSecrets)) secretsText() else "") + (if (needsEngine) engineText() + (if (isWindows) engineWindowsText() else engineLinuxText()) else "")
             + (if (needsEngine && usesNetwork) engineNetworkText() + (if (isWindows) engineNetworkWindowsText() else engineNetworkLinuxText()) else "") + (if (needsEngine && usesGraphics) engineGraphicsText() + (if (isWindows) engineGraphicsWindowsText() else engineGraphicsLinuxText()) else "");
         if (text != "") { addLibrary(text); }
         return modules;
@@ -249,11 +250,15 @@ private let TASKS: string[6] = ["start", "Task", "TaskCancelled", "Channel", "is
 
 private let JSON: string[5] = ["fromJson", "parseJson", "toJson", "Json", "JsonError"];
 
+// Ceux de runtime/secrets.gp.
+private let SECRETS: string[2] = ["sha256", "randomKey"];
+
 private method(bool) isNetwork(name: string) { return NETWORK.contains(name); }
 private method(bool) isGraphics(name: string) { return GRAPHICS.contains(name); }
 private method(bool) isTasks(name: string) { return TASKS.contains(name); }
 private method(bool) isJson(name: string) { return JSON.contains(name); }
-private method(bool) isProvided(name: string) { return isNetwork(name) || isGraphics(name) || isTasks(name) || isJson(name); }
+private method(bool) isSecrets(name: string) { return SECRETS.contains(name); }
+private method(bool) isProvided(name: string) { return isNetwork(name) || isGraphics(name) || isTasks(name) || isJson(name) || isSecrets(name); }
 
 // Ceux qu'il écrit, sauf après un point ou pour nommer une variable, un champ ou le cas d'un enum : « connect », « Image » ou « Key »
 // sont des mots courants. Dans une classe qui a une méthode « start », start(...) est aussi la sienne.

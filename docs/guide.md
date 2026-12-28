@@ -1113,8 +1113,9 @@ gallop test
 ```
 
 Un projet peut se servir du code de quelqu'un d'autre, un **paquet**. `gallop search` montre ceux que l'on connaît, `gallop add french` télécharge celui-là et le note dans
-`gallop.toml`, et `import french;` l'utilise : `println(euros(123450));` affiche alors « 1 234,50 € ». Un paquet qui n'est pas dans la liste s'ajoute par son adresse,
-`gallop add https://github.com/zoe/couleurs`. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
+`gallop.toml`, et `import french;` l'utilise : `println(euros(123450));` affiche alors « 1 234,50 € ». Leur présentation est sur [gallop-packages.darklash.fr](https://gallop-packages.darklash.fr).
+Un paquet qui n'y est pas s'ajoute par son adresse,
+`gallop add https://github.com/zoe/couleurs` ; gallop prévient alors que ce n'est pas sécurisé. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
 
 ## 18. Un programme complet
 
@@ -1264,7 +1265,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 | donner son programme à quelqu'un qui a Windows | [Pour Windows](decisions.md#pour-windows) | [briques.gp](../examples/briques.gp) |
 | se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
-| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site) |
+| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Mon site](../applications/site), [le registre](https://github.com/D4EMONDEV/Gallop-Language/tree/main/applications/registre) |
 
 Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque standard](library.md). Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [La référence](decisions.md) décrit chaque
 partie du langage dans le détail.

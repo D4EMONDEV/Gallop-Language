@@ -26,6 +26,7 @@ extern "engine" {
     private method gp_net_body_bytes(s: GpSocket, bytes: int[]);
     private method(string) gp_net_body(s: GpSocket, isLatin: bool);
     private method(bool) gp_net_write(s: GpSocket, text: string);
+    private method(bool) gp_net_write_bytes(s: GpSocket, bytes: int[]);
     private method(int) gp_net_size(text: string);
     private method(int) gp_net_file_size(path: string);
     private method(bool) gp_net_send_file(s: GpSocket, path: string, size: int);
@@ -224,6 +225,13 @@ struct Request {
     headers: string[string] = [];       // leurs noms sont en minuscules
     body: string = "";                  // ce qu'il envoie
     host: string = "";                  // l'adresse du visiteur
+    private raw: int[]? = null;         // ce qu'il envoie, si « body » n'a pas pu le garder tel quel
+
+    // Les octets qu'il envoie, tels quels : une image, une archive...
+    method(int[]) bytes() { return raw?.copy() ?? body.toBytes(); }
+
+    // Pour serve : la même, avec ces octets.
+    method(Request) gp_keep(bytes: int[]) { return this with { raw: bytes }; }
 
     // Les réponses d'un formulaire envoyé par POST.
     method(string[string]) form() { return parseQuery(body); }
@@ -380,11 +388,12 @@ private method(string) follow(from: Address, to: string) {
 }
 
 // Demande une page, en suivant les redirections. `path` : le fichier où la ranger, plutôt que dans la réponse.
-private method(Response) ask(verb: string, url: string, body: string, headers: string[string], path: string?) {
+private method(Response) ask(verb: string, url: string, body: string, bytes: int[]?, headers: string[string], path: string?) {
     var action = oneLine(verb).toUpper();
     if (action == "" || action.contains(' ')) { fail("méthode impossible : « ${verb} »"); }
     var address = parseUrl(url);
     var text = body;
+    var raw = bytes;                    // au lieu du texte
     let sent = headers.copy();
     for (let turn in 0..10) {
         let link = Link { socket: gp_net_connect(address.host, address.port, PATIENCE) };
@@ -397,11 +406,15 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
         if (!hasHeader(sent, "host")) { head += "Host: ${address.site()}\r\n"; }
         if (!hasHeader(sent, "user-agent")) { head += "User-Agent: Gallop\r\n"; }
         if (!hasHeader(sent, "accept")) { head += "Accept: */*\r\n"; }
-        if (text != "" || action is "POST" or "PUT" or "PATCH") {
-            head += "Content-Length: ${gp_net_size(text)}\r\n";
-            if (!hasHeader(sent, "content-type")) { head += "Content-Type: ${typeOfText(text)}\r\n"; }
+        if (raw != null || text != "" || action is "POST" or "PUT" or "PATCH") {
+            head += "Content-Length: ${raw?.length ?? gp_net_size(text)}\r\n";
+            if (!hasHeader(sent, "content-type")) { head += "Content-Type: ${if (raw != null) "application/octet-stream" else typeOfText(text)}\r\n"; }
         }
         link.write("${head}Connection: close\r\n${writeHeaders(sent)}\r\n${text}");
+        if (raw != null) {
+            gp_net_write_bytes(link.socket, raw);
+            link.check();
+        }
 
         var status = 100;
         var received: string[string] = [];
@@ -422,6 +435,7 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
             if (status == 303 && action != "HEAD" || action == "POST" && status < 303) {
                 action = "GET";
                 text = "";
+                raw = null;
                 for (let name, _ in sent.copy()) { if (name.toLower().startsWith("content-")) { sent.remove(name); } }
             }
             if (address.host != before.host || address.port != before.port || before.isSecure && !address.isSecure) {
@@ -440,30 +454,35 @@ private method(Response) ask(verb: string, url: string, body: string, headers: s
         let isLatin = kind.contains("iso-8859-1") || kind.contains("latin1") || kind.contains("windows-1252");
         if (path != null) { return Response { status: status, headers: received }; }
         let size = gp_net_body_size(link.socket, isLatin);
-        let raw = [0; max(size, 0)];
-        if (size > 0) { gp_net_body_bytes(link.socket, raw); }
+        let kept = [0; max(size, 0)];
+        if (size > 0) { gp_net_body_bytes(link.socket, kept); }
         let response = Response { status: status, headers: received, body: gp_net_body(link.socket, isLatin) };
-        return if (size > 0) response.gp_keep(raw) else response;
+        return if (size > 0) response.gp_keep(kept) else response;
     }
     return Response { };
 }
 
 // La page à cette adresse. Un site qui répond « 404 » a répondu : c'est à « status » de le dire.
-method(Response) httpGet(url: string) { return ask("GET", url, "", [], null); }
+method(Response) httpGet(url: string) { return ask("GET", url, "", null, [], null); }
 
 // Envoie ce texte à cette adresse, et donne la réponse.
-method(Response) httpPost(url: string, body: string) { return ask("POST", url, body, [], null); }
+method(Response) httpPost(url: string, body: string) { return ask("POST", url, body, null, [], null); }
 
 // Une demande dont on choisit tout : httpRequest("PUT", url, texte, ["Accept": "application/json"]).
 method(Response) httpRequest(verb: string, url: string, body: string, headers: string[string]) {
-    return ask(verb, url, body, headers, null);
+    return ask(verb, url, body, null, headers, null);
+}
+
+// De même avec des octets, comme ceux d'une image : httpRequest("PUT", url, readBytes("photo.png")!, []).
+method(Response) httpRequest(verb: string, url: string, bytes: int[], headers: string[string]) {
+    return ask(verb, url, "", bytes, headers, null);
 }
 
 // Range dans un fichier ce qui se trouve à cette adresse, même une image. Le fichier n'est écrit que si tout est arrivé.
 method download(url: string, path: string) {
     let part = "${path}.part";
     try {
-        ask("GET", url, "", [], part);
+        ask("GET", url, "", null, [], part);
         deleteFile(path);
         if (!moveFile(part, path)) { fail("impossible d'écrire « ${path} »"); }
     } finally {

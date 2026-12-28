@@ -1,10 +1,11 @@
 // Un projet : un dossier avec un gallop.toml, et les paquets dont il a besoin.
 //
-// Un paquet est un dossier de cet ordinateur, ou un dépôt git. Une version d'un dépôt est téléchargée dans packages/, que git
-// ignore ; gallop.lock, lui, se garde : il retient la version et le commit de chacun, pour que tout le monde ait les mêmes.
+// Un paquet vient du registre, d'un dépôt git ou d'un dossier de cet ordinateur. Les deux premiers sont téléchargés dans packages/, que git
+// ignore ; gallop.lock, lui, se garde : il retient la version exacte de chacun, pour que tout le monde ait les mêmes.
 import externs;
 import git;
 import lexer;
+import registry;
 import source;
 import system;
 import toml;
@@ -20,11 +21,11 @@ private let LOCK_START = """
 class Package {
     let rank: int = 0;              // sa place dans la liste des paquets ; 0 pour le projet
     let folder: string;             // avec son « / » final ; vide pour le dossier courant
-    let address: string = "";       // son dépôt git ; vide s'il vient de cet ordinateur
+    let address: string = "";       // son dépôt git, ou « registre:maths » ; vide s'il vient de cet ordinateur
     var askedBy: string = "";       // le nom de celui qui en a demandé cette version
     var name: string = "";          // mon-jeu
     var version: Version? = null;
-    var commit: string = "";
+    var commit: string = "";        // ou l'empreinte de son archive, s'il vient du registre
     var source: Source? = null;     // son gallop.toml
     var needs: Need[] = [];
     var isMissing: bool = false;    // pas encore téléchargé
@@ -198,12 +199,18 @@ class Project {
 
     method addNeed(p: Package, source: Source, e: TomlEntry) {
         let model = "${e.name} = { git = \"https://...\", version = \"1.2.0\" }";
-        let given = e.value.entries() ?? { source.error(e.value.span, "écrivez d'où vient ce paquet : ${model}"); return; };
+        let simple = "${e.name} = \"1.2.0\"";
         if (wordOf(e.name) != e.name || !isProjectName(e.name)) {
             source.error(e.span, "« ${e.name} » ne peut pas s'écrire après « import » ; "
                 + (if (isProjectName(e.name)) "appelez ce paquet ${wordOf(e.name)}" else "un nom contient des lettres, des chiffres et « _ »"));
             return;
         }
+        if (let text = e.value.text()) {         // maths = "1.0.0" : du registre
+            let wanted = parseVersion(text) ?? { source.error(e.value.span, "une version s'écrit avec trois nombres, comme ${simple}"); return; };
+            p.needs.push(Need { word: e.name, entry: e, address: registeredAddress(e.name), path: "", version: wanted });
+            return;
+        }
+        let given = e.value.entries() ?? { source.error(e.value.span, "écrivez la version de ce paquet : ${simple}"); return; };
         for (let one in given) {
             if (!["git", "version", "path"].contains(one.name)) {
                 source.error(one.span, "« ${one.name} » est inconnu ici ; un paquet a « git » et « version », ou « path »");
@@ -214,7 +221,11 @@ class Project {
         let address = entryNamed(given, "git");
         let path = entryNamed(given, "path");
         let version = entryNamed(given, "version");
-        if (address == null && path == null) { source.error(e.value.span, "écrivez d'où vient ce paquet : ${model}"); return; }
+        if (address == null && path == null) {
+            source.error(e.value.span, if (version != null) "un paquet du registre s'écrit sans accolades : ${simple}"
+                else "écrivez sa version s'il vient du registre, ${simple}, ou d'où il vient : ${model}");
+            return;
+        }
         if (address != null && path != null) { source.error(path.span, "un paquet vient d'un dépôt git ou d'un dossier, pas des deux"); return; }
         if (path != null && version != null) { source.error(version.span, "un dossier n'a pas de version : on se sert de ce qu'il contient"); return; }
         if (address != null && version == null) { source.error(e.value.span, "il manque la version de ce paquet : ${model}"); return; }
@@ -232,7 +243,7 @@ class Project {
 
     // Les paquets d'un paquet que gallop a mis dans packages/ sont à côté de lui.
     method(string) home() {
-        if (!fileExists("${folder}.git/gallop")) { return folder; }
+        if (!fileExists("${folder}.git/gallop") && sumIn(folder) == null) { return folder; }
         let outer = parentOf(parentOf(folder));
         return if (fileExists(outer + PROJECT_FILE)) outer else folder;
     }
@@ -275,7 +286,7 @@ class Project {
     method meetFolder(from: Package, n: Need) {
         if (from.address != "") {
             error(from, n, "« ${from.name} » a besoin d'un dossier qui n'est que sur l'ordinateur de son auteur ; il doit en faire un "
-                + "paquet git");
+                + "paquet du registre, ou un dépôt git");
             return;
         }
         let short = shortPath(if (isWholePath(n.path)) n.path else from.folder + n.path);
@@ -303,7 +314,7 @@ class Project {
     method fetch(p: Package, from: Package, n: Need) {
         let lock = lockOf(p.address);
         let commit = if (lock != null && lock.version == p.version! && !acceptsMoved) lock.commit else "";
-        if (commit != "" && commit == (commitIn(p.folder) ?? "")) { p.commit = commit; }
+        if (commit != "" && commit == (identityOf(p.address, p.folder) ?? "")) { p.commit = commit; }
         else if (!canDownload) { p.isMissing = true; return; }
         else if (!download(p, commit, from, n)) { return; }
         p.name = "";
@@ -319,9 +330,9 @@ class Project {
         let place = p.folder.substring(0, p.folder.length - 1);
         let ready = fetched.find(f => f.version == version && isSameRepository(f.address, p.address));
         let problems: string[] = [];
-        let folder = ready?.folder ?? clone(p.address, version, problems);
+        let folder = ready?.folder ?? bring(p.address, version, expected, problems);
         if (folder == null) { error(from, n, "impossible de télécharger ${title} : ${problems.join(" ; ")}"); return false; }
-        p.commit = commitIn("${folder}/") ?? "";
+        p.commit = identityOf(p.address, "${folder}/") ?? "";
         if (expected != "" && p.commit != expected) {
             error(from, n, "${title} n'est plus le même : gallop.lock retient le commit ${expected.substring(0, 10)}, et le dépôt donne "
                 + "${p.commit.substring(0, 10)} ; si vous faites confiance à ce changement, lancez « gallop update"
@@ -329,28 +340,33 @@ class Project {
             deleteWholeFolder(folder);
             return false;
         }
-        if (p.commit == (commitIn(p.folder) ?? "")) { deleteWholeFolder(folder); return true; }
+        if (p.commit == (identityOf(p.address, p.folder) ?? "")) { deleteWholeFolder(folder); return true; }
         let why = if (folderExists(place)) whyKeep(place) else null;
         if (why != null) { error(from, n, why); deleteWholeFolder(folder); return false; }
         if (folderExists(place)) { deleteWholeFolder(place); }
         // Un autre gallop a pu faire de même en même temps : le sien reste alors, et celui-ci ne sert plus.
         if (!moveFolder(folder, place)) { deleteWholeFolder(folder); }
-        if (p.commit != (commitIn(p.folder) ?? "")) {
+        if (p.commit != (identityOf(p.address, p.folder) ?? "")) {
             error(from, n, "impossible d'écrire dans « ${place} »");
             return false;
         }
         eprintln("gallop: ${title} téléchargé");
+        if (let other = otherSource(p.address)) {
+            eprintln("gallop: attention, ce n'est pas sécurisé : « ${n.word} » ne vient pas du registre de Gallop, mais de ${other} ; ne vous en servez que si "
+                + "vous avez confiance en son auteur");
+        }
         return true;
     }
 
-    // Télécharge cette version dans un dossier provisoire, et rien que les fichiers de cette version.
-    method(string?) clone(address: string, version: Version, problems: string[]) {
+    // Télécharge cette version dans un dossier provisoire, et rien que les fichiers de cette version. `expected` : ce que retient gallop.lock, ou vide.
+    method(string?) bring(address: string, version: Version, expected: string, problems: string[]) {
         let storage = storage();
         if (!folderExists(storage) && !createFolder(storage) || !fileExists("${storage}.gitignore") && !writeFile("${storage}.gitignore", "*\n")) {
             problems.push("impossible d'écrire dans « ${storage} »");
             return null;
         }
         let folder = "${storage}.${random(100000000..999999999)}";
+        if (isRegistered(address)) { return if (unpack(address, version, expected, folder, problems) != null) folder else null; }
         let tag = "refs/tags/${version.tag()}";
         for (let args in [
             ["init", "-q", "--template=", folder],
@@ -371,7 +387,7 @@ class Project {
 
     // Le dossier où cette version vient d'être téléchargée ; le prochain load s'en servira.
     method(string?) fetchEarly(address: string, version: Version, problems: string[]) {
-        let folder = clone(address, version, problems);
+        let folder = bring(address, version, "", problems);
         if (folder != null) { fetched.push(Fetched { folder: folder, address: address, version: version }); }
         return folder;
     }
@@ -389,14 +405,18 @@ class Project {
         let text = readFile(path) ?? return;
         let source = Source { path: path, text: text };
         for (let t in readToml(source)) {
-            let texts = ["git", "version", "commit"].map(key => entryNamed(t.entries, key)?.value?.text() ?? "");
-            let version = parseVersion(texts[1]);
+            let read = (key: string) => entryNamed(t.entries, key)?.value?.text() ?? "";
+            let version = parseVersion(read("version"));
             if (t.name == "") { continue; }
-            if (version == null || !isProjectName(t.name) || !isCommit(texts[2]) || addressOf(texts[0]) == null) {
+            // Celui du registre a une empreinte ; et son nom, si un autre paquet a déjà pris le dossier de ce nom.
+            let isRegistered = read("sha256") != "";
+            let name = if (read("name") != "") read("name") else t.name;
+            let commit = if (isRegistered) read("sha256") else read("commit");
+            if (version == null || !isProjectName(t.name) || !isCommit(commit) || (if (isRegistered) !isProjectName(name) else addressOf(read("git")) == null)) {
                 source.error(t.span, "ce paquet est mal décrit");
                 break;
             }
-            locks.push(Lock { folder: t.name, address: texts[0], version: version, commit: texts[2] });
+            locks.push(Lock { folder: t.name, address: if (isRegistered) registeredAddress(name) else read("git"), version: version, commit: commit });
         }
         if (source.report.errors > 0) {
             let first = source.report.messages[0];
@@ -425,7 +445,9 @@ class Project {
         names.sort();
         let parts = names.map(name => {
             let p = kept.find(p => folderName(p) == name)!;
-            return "[${name}]\ngit = ${quoteToml(p.address)}\nversion = \"${p.version!}\"\ncommit = \"${p.commit}\"\n";
+            let end = "version = \"${p.version!}\"\n${if (isRegistered(p.address)) "sha256" else "commit"} = \"${p.commit}\"\n";
+            let own = lastWord(p.address);
+            return "[${name}]\n" + (if (!isRegistered(p.address)) "git = ${quoteToml(p.address)}\n" else if (own != name) "name = \"${own}\"\n" else "") + end;
         });
         let path = folder + LOCK_FILE;
         let text = "${LOCK_START}\n\n${parts.join("\n")}";
@@ -456,9 +478,15 @@ private method(bool) isCommit(text: string) {
     return true;
 }
 
+// Ce que contient ce dossier de packages/ : le commit de son dépôt, ou l'empreinte de son archive ; null si gallop ne l'a pas téléchargé.
+private method(string?) identityOf(address: string, folder: string) { return if (isRegistered(address)) sumIn(folder) else commitIn(folder); }
+
 // Pourquoi ce dossier de packages/ ne peut pas être effacé ; null si gallop l'a téléchargé et que rien n'y a changé.
 private method(string?) whyKeep(place: string) {
     let commit = readFile("${place}/.git/gallop");
+    if (commit == null && sumIn("${place}/") != null) {
+        return if (isUntouched(place)) null else "« ${place} » contient des modifications, qui seraient perdues ; déplacez ce dossier";
+    }
     if (commit == null) { return "« ${place} » existe déjà et ne vient pas de gallop ; déplacez ce dossier"; }
     let changes = gitIn(place, ["status", "--porcelain"]);
     if (changes.isOk && changes.text == "" && commit == (commitIn("${place}/") ?? "")) { return null; }
@@ -494,8 +522,11 @@ test "vérifie gallop.toml" {
     check(messagesFor("nom = \"a\"")[0].startsWith("nom : « nom » ne sert à rien ici"));
     check(messagesFor("[package]")[0].startsWith("[package] : le titre [package] ne sert à rien ici"));
     let need = (line: string) => messagesFor("[packages]\n${line}")[0];
-    check(need("a = \"1.0.0\"").startsWith("\"1.0.0\" : écrivez d'où vient ce paquet : a = { git"));
-    check(need("a = { }").startsWith("{ } : écrivez d'où vient ce paquet"));
+    check(messagesFor("[packages]\na = \"1.0.0\"") == []);
+    check(need("a = \"1.0\"") == "\"1.0\" : une version s'écrit avec trois nombres, comme a = \"1.2.0\"");
+    check(need("a = 1") == "1 : écrivez la version de ce paquet : a = \"1.2.0\"");
+    check(need("a = { }").startsWith("{ } : écrivez sa version s'il vient du registre, a = \"1.2.0\", ou d'où il vient : a = { git"));
+    check(need("a = { version = \"1.0.0\" }") == "{ version = \"1.0.0\" } : un paquet du registre s'écrit sans accolades : a = \"1.2.0\"");
     check(need("a-b = { path = \"x\" }") == "a-b : « a-b » ne peut pas s'écrire après « import » ; appelez ce paquet a_b");
     check(need("a = { path = \"x\", tag = \"x\" }").startsWith("tag : « tag » est inconnu ici"));
     check(need("a = { path = 1 }") == "1 : texte attendu, entre guillemets");

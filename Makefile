@@ -16,7 +16,7 @@
 PREFIX  ?= $(HOME)/.local
 SEED    := bootstrap/gallop
 EMBEDDED := compiler/library.gp compiler/ranges.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
-            compiler/json_text.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
+            compiler/json_text.gp compiler/secrets.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
             compiler/engine_network_linux.gp compiler/engine_network_windows.gp compiler/engine_graphics.gp \
             compiler/engine_graphics_linux.gp compiler/engine_graphics_windows.gp
 SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp compiler/m_random.gp,$(wildcard compiler/*.gp))
@@ -58,6 +58,11 @@ compiler/server.gp: runtime/server.gp tools/embed.gp
 	mkdir -p build
 	$(SEED) run tools/embed.gp $< serverText > build/server.gp
 	mv build/server.gp $@
+
+compiler/secrets.gp: runtime/secrets.gp tools/embed.gp
+	mkdir -p build
+	$(SEED) run tools/embed.gp $< secretsText > build/secrets.gp
+	mv build/secrets.gp $@
 
 compiler/json_text.gp: runtime/json.gp tools/embed.gp
 	mkdir -p build
@@ -109,8 +114,9 @@ check-editor: gallop
 check-projects: gallop
 	$(SEED) run tests/applications.gp ./gallop
 	python3 tests/paquets.py ./gallop
+	python3 tests/registre.py ./gallop
 
-# Les paquets de packages.toml, tels qu'ils sont en ligne : « make test » s'en passe, car il ne sort pas de l'ordinateur.
+# Les paquets du registre, tels qu'ils sont en ligne : « make test » s'en passe, car il ne sort pas de l'ordinateur.
 check-libraries: gallop
 	./gallop test tests/libraries.gp
 	./gallop run tests/libraries.gp ./gallop

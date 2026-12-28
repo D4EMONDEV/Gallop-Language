@@ -2,21 +2,17 @@
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
 [commands]
-git = "https://github.com/D4EMONDEV/gallop-commands"
 version = "1.0.0"
-commit = "6e07456d6a10af2d75157034a7e2b5cd3fb5b2a7"
+sha256 = "54a66a05beb70507bccffc599a634fb767624689cc0598449c4ff5e5f0a839e7"
 
 [french]
-git = "https://github.com/D4EMONDEV/gallop-french"
 version = "1.0.0"
-commit = "c6530cee0755b58d066dbf53bf8fc721ec2070ec"
+sha256 = "2948d7b409acd7b2f8a85d652bd322110c1a26c28d61aa729f0ddb43813d3bb8"
 
 [markdown]
-git = "https://github.com/D4EMONDEV/gallop-markdown"
 version = "1.0.1"
-commit = "b0fac78ebfad12f0c9e906f437388e8d0d8e7bb2"
+sha256 = "6f5c610a7392f440330794658d7cbf7d49f58c4c9ed03e4e60d0685de48b5b34"
 
 [paths]
-git = "https://github.com/D4EMONDEV/gallop-paths"
 version = "1.0.0"
-commit = "851c93ae67e0040d7b650caa4d94cd5dfa89d1a2"
+sha256 = "af426d3997c137b1ccd540b99dd24c98266f0784cb04279bcc7c8fbbaf996996"

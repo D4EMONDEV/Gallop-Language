@@ -31,7 +31,7 @@ jobs:
           - { nom: programmes au hasard, cibles: check-random }
           - { nom: les débogueurs, cibles: check-debuggers }
           - { nom: "l'éditeur", cibles: check-editor }
-          - { nom: les applications et les paquets, cibles: check-projects check-libraries, plus: libvulkan1 mesa-vulkan-drivers glslc }
+          - { nom: les applications et les paquets, cibles: check-projects check-libraries, plus: libvulkan1 mesa-vulkan-drivers glslc nginx curl }
           - { nom: le réseau et les fenêtres, cibles: check-system }
           - { nom: "l'installateur", cibles: test-installer }
     steps:
@@ -78,6 +78,7 @@ jobs:
           - { nom: les programmes, essai: windows.py $GALLOP }
           - { nom: la commande, essai: commande_windows.py build/windows/reponses.json $GALLOP lui-même essais erreurs chemins }
           - { nom: les paquets, essai: commande_windows.py build/windows/reponses.json $GALLOP paquets }
+          - { nom: les bibliothèques, essai: commande_windows.py build/windows/reponses.json $GALLOP bibliothèques }
           - { nom: "l'éditeur", essai: commande_windows.py build/windows/reponses.json $GALLOP éditeur }
           - { nom: le réseau, essai: reseau.py $GALLOP --windows }
           - { nom: les fenêtres, essai: fenetre.py $GALLOP --windows }

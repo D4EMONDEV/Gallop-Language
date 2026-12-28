@@ -19,6 +19,7 @@ method essaie(args: string[]) {
             for (let i in 4..<args.length by 2) { headers[args[i]] = args[i + 1]; }
             montre(httpRequest(args[1], args[2], args[3], headers));
         }
+        "envoie-octets" => montre(httpRequest(args[1], args[2], readBytes(args[3])!, []));
         "octets" => {
             let r = httpGet(args[1]);
             println("${writeBytes(args[2], r.bytes())} ${r.bytes() == r.bytes()} ${r.body.toBytes() == r.bytes()}");

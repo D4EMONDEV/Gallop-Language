@@ -8,6 +8,7 @@ sur un vrai Windows. Il faut alors que ce système fasse confiance à une autori
 fichier de Linux où sont les siennes, que l'on doit pouvoir écrire ; sous Windows, « magasin » permet de l'ajouter à celles de cet ordinateur,
 puis de l'en retirer, ce qui demande d'en être l'administrateur. Sans AUTORITES, https n'est pas vérifié sous Windows.
 """
+import hashlib
 import http.client
 import os
 import random
@@ -144,6 +145,9 @@ class Handler(socketserver.BaseRequestHandler):
                 return
             if path == "/echo":
                 answer = page(head + b"\n\n" + body)
+            elif path == "/empreinte":
+                kind = re.search(rb"(?i)\r\ncontent-type: (\S+)", head)
+                answer = page(b"%s %s %d %s" % (verb, kind[1], len(body), hashlib.sha256(body).hexdigest().encode()))
             elif path.startswith("/vers/"):     # /vers/307/echo
                 _, _, status, rest = path.split("/", 3)
                 answer = move(int(status), b"/" + rest.encode())
@@ -294,6 +298,12 @@ def client_tests(program, env, folder):
         target.write_bytes(b"ancien")
         check(f"octets de {name}", f"true true {str(kept).lower()}\n", ask("octets", site + name, str(target)))
         check(f"contenu des octets de {name}", True, target.read_bytes() == wanted)
+    # httpRequest avec des octets
+    for name, data in (("une image", IMAGE), ("du texte", "été\n".encode()), ("rien", b""), ("tous", bytes(range(256)))):
+        target.write_bytes(data)
+        wanted = f"PUT application/octet-stream {len(data)} {hashlib.sha256(data).hexdigest()}"
+        for path in "/empreinte", "/vers/307/empreinte":
+            check(f"octets envoyés : {name}, {path}", f"200\ncontent-length: {len(wanted)}\n\n{wanted}", ask("envoie-octets", "PUT", site + path, str(target)))
     target = folder / "gardé.txt"
     target.write_bytes(b"ancien")
     check("download absent", f"panne : localhost répond 404 Not Found pour {site}/nulle\n", ask("download", site + "/nulle", str(target)))
@@ -402,6 +412,11 @@ def server_tests(program, env, folder):
         check("demande lue", (200, plain, "GET /demande a=1|mot=thé & café|vide= 127.0.0.1\nxyz\n".encode()),
               ask("GET", "/demande?mot=th%C3%A9+%26%20caf%C3%A9&a=1&vide&&", headers={"X-Essai": "xyz"}))
         check("texte reçu", (200, plain, "POST /demande  127.0.0.1\n-\nété\nfin".encode()), ask("POST", "/demande", "été\nfin".encode()))
+        for name, data in (("une image", IMAGE), ("un texte", "été\nfin".encode()), ("un octet nul", b"a\0b"), ("rien", b"")):
+            found = hashlib.sha256(data).hexdigest()
+            check(f"octets reçus : {name}", (200, plain, f"PUT image/png {len(data)} {found}".encode()), ask("PUT", "/empreinte", data, headers={"Content-Type": "image/png"}))
+        check("octets reçus par morceaux", (200, plain, f"POST - {len(IMAGE)} {hashlib.sha256(IMAGE).hexdigest()}".encode()),
+              ask("POST", "/empreinte", iter([IMAGE[:70_001], IMAGE[70_001:]])))
         check("texte par morceaux", (200, plain, b"POST /demande  127.0.0.1\n-\nabcdef"),
               ask("POST", "/demande", iter([b"abc", b"def"])))
         check("formulaire", (200, plain, "nom=Zoé|ville=Aix en Provence".encode()), ask("POST", "/formulaire", "nom=Zo%C3%A9&ville=Aix+en+Provence"))

@@ -9,6 +9,7 @@ build/
 /compiler/tasks.gp
 /compiler/server.gp
 /compiler/json_text.gp
+/compiler/secrets.gp
 /compiler/engine.gp
 /compiler/engine_linux.gp
 /compiler/engine_windows.gp

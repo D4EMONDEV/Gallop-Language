@@ -2,6 +2,5 @@
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
 [zip]
-git = "https://github.com/D4EMONDEV/gallop-zip"
 version = "1.1.0"
-commit = "bf9c6824f078306b2e7a979439f248306fd00572"
+sha256 = "78a542d43ff2e857ce881e977613dfc6fc824e00120be078287e9c50b0522539"

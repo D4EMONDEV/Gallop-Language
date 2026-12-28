@@ -45,7 +45,8 @@ method(int) main(args: string[]) {
     let share = "${inside}/files/share/gallop";
     shell("rm -rf \"$1\"; mkdir -p \"$1/files/bin\" \"$2/docs\"", [inside, share]);
     shell("cp \"$1/version\" \"$1/setup\" \"$2\"; cp \"$1/gallop\" \"$2/files/bin\"; cp \"$1/setup\" \"$1/gallop.vsix\" \"$3\"", [build, inside, share]);
-    shell("cp -r LICENSE examples applications \"$1\"; cp docs/*.md docs/*.png docs/site.txt \"$1/docs\"", [share]);
+    // Le registre reste dans le dépôt : il se construit avec les fichiers de compiler/, qui ne sont pas ici.
+    shell("tar -c --exclude=applications/registre LICENSE examples applications | tar -x -C \"$1\"; cp docs/*.md docs/*.png docs/site.txt \"$1/docs\"", [share]);
     writeFile("${share}/uninstall", UNINSTALL);
     shell("find \"$1\" -type d -exec chmod 755 {} +; find \"$1\" -type f -exec chmod 644 {} +", [inside]);
     shell("chmod 755 \"$1/setup\" \"$1/files/bin/gallop\" \"$2/setup\" \"$2/uninstall\"", [inside, share]);

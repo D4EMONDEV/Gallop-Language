@@ -41,6 +41,12 @@ private method(int) randomTo(last: int) {
     }
 }
 
+// 64 bits que personne ne peut prévoir, même en connaissant les précédents : pour une clé.
+private method(int) secretBits() {
+    fillRandom(room() + SCRATCH);
+    return peek(room() + SCRATCH);
+}
+
 // De 0 compris à 1 non compris.
 private method(double) randomReal() { return double(nextRandom() >>> 11) * 1.1102230246251565e-16; }
 

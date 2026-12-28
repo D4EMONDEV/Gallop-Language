@@ -19,7 +19,7 @@ import parser;
 import source;
 
 let PAGE = "docs/library.md";
-let SOURCES = ["library", "ranges", "json", "graphics", "network", "server", "tasks"];
+let SOURCES = ["library", "ranges", "json", "graphics", "network", "server", "tasks", "secrets"];
 let END = "<!-- fin -->";
 
 // Une méthode, ou un champ.

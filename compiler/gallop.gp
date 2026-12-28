@@ -16,6 +16,7 @@ import m_program;
 import modules;
 import parser;
 import project;
+import registry;
 import source;
 import system;
 import tokens;
@@ -44,12 +45,13 @@ method(string) usage() {
         "  gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore",
         "  gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :",
         "  gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »",
-        "  gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot",
-        "  gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier",
+        "  gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot",
+        "  gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier",
         "  gallop remove nom                  retire un paquet",
         "  gallop update [nom]                passe aux versions les plus récentes qui conviennent",
         "  gallop packages                    télécharge les paquets qui manquent, et en donne la liste",
-        "  gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version",
+        "  gallop login                       garde la clé qui permet de publier dans le registre",
+        "  gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre",
         "",
         "Options, à placer avant le fichier avec « run » :",
         "  -o NOM         nom de l'exécutable",
@@ -59,13 +61,17 @@ method(string) usage() {
         "  --version      affiche la version",
         "  --             ce qui suit va au programme",
         "",
+        "Environnement, pour un autre registre que ${registryPlace()} :",
+        "  GALLOP_REGISTRY  son adresse",
+        "  GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »",
+        "",
         "Environnement, si un bloc « extern » nomme un fichier .h ou .c :",
         "  GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang",
         "  GALLOP_CFLAGS  options supplémentaires pour ce compilateur",
     ];
     return (if (ON_WINDOWS) lines.filter(l => !NOT_ON_WINDOWS.any(a => l.startsWith(a))) else lines).join("\n").trim();
 }
-private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "Environnement", "  GALLOP_"];
+private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "Environnement, si un bloc", "  GALLOP_CC", "  GALLOP_CFLAGS"];
 
 // Ce que demande la ligne de commande.
 class CommandLine {
@@ -121,7 +127,7 @@ private method(int?) mostWords(command: string) {
     return match (command) {
         "run", "debug", "build", "test", "check", "tokens", "tree", "types", "new", "remove", "update", "publish", "search" => 1;
         "add" => 2;
-        "packages", "lsp" => 0;
+        "packages", "lsp", "login" => 0;
         else => null;
     };
 }
@@ -149,7 +155,7 @@ method(int) main(args: string[]) {
         }
         request.isDebug = true;
     }
-    if (["new", "add", "remove", "update", "packages", "search", "publish"].contains(command)) { return manage(command, words); }
+    if (["new", "add", "remove", "update", "packages", "search", "login", "publish"].contains(command)) { return manage(command, words); }
     if (words.length == 0) { return runProject(request); }
 
     let path = words[0];
@@ -167,12 +173,13 @@ method(int) main(args: string[]) {
 method(int) manage(command: string, words: string[]) {
     let first = if (words.length > 0) words[0] else null;
     if (command == "packages") { return listPackages(); }
+    if (command == "login") { return login(); }
     if (command == "update") { return updatePackages(first); }
     if (command == "search") { return searchPackages(first); }
     if (first == null) {
         return fail("il manque ${match (command) {
             "new" => "le nom du projet : gallop new mon-jeu";
-            "add" => "le nom du paquet, ou l'adresse de son dépôt git : gallop add couleurs";
+            "add" => "le nom du paquet, ou l'adresse de son dépôt git : gallop add maths";
             "remove" => "le nom du paquet : gallop remove couleurs";
             else => "la version : gallop publish 1.0.0";
         }}");

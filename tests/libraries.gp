@@ -1,35 +1,39 @@
-// Les paquets de packages.toml marchent-ils avec ce Gallop ? Prend la dernière version de chacun sur Internet, et lance ses tests.
+// Les paquets du registre marchent-ils avec ce Gallop ? Ajoute la dernière version de chacun à un projet vide, comme le ferait n'importe qui, et lance ses tests.
 //
 // usage : gallop run tests/libraries.gp ./gallop [nom...]
 import launch;
 
-struct Library {
-    name: string;
-    address: string;
-}
-
-// Un paquet est annoncé par [son nom], puis git = "son adresse".
-method(Library[]) librariesOf(text: string) {
-    let found: Library[] = [];
-    var name = "";
+// Ce que montre « gallop search » : un paquet par ligne, puis une ligne vide et un conseil.
+method(string[]) namesIn(text: string) {
+    let names: string[] = [];
     for (let line in text.split('\n')) {
-        if (line.startsWith("[")) { name = line.trim().replace("[", "").replace("]", ""); }
-        if (line.startsWith("git = ")) { found.push(Library { name: name, address: line.split("\"")[1] }); }
+        if (line == "") { break; }
+        names.push(line.split(' ')[0]);
     }
-    return found;
+    return names;
 }
 
 // Ce qui ne va pas ; null si tout va bien.
-method(string?) problemOf(library: Library, gallop: string) {
+method(string?) problemOf(name: string, gallop: string) {
     let folder = createTempFolder()!;
-    let copied = Launch { command: ["git", "clone", "-q", "--depth", "1", library.address, "${folder}/paquet"], isMixed: true, seconds: 100 }.run();
-    if (copied.code != 0) { return copied.out; }
+    let created = Launch { command: [gallop, "new", "essai"], folder: folder, isMixed: true }.run();
+    if (created.code != 0) { return created.out; }
+    let added = Launch { command: [gallop, "add", name], folder: "${folder}/essai", isMixed: true, seconds: 100 }.run();
+    if (added.code != 0) { return added.out; }
+    if (added.out.contains("sécurisé")) { return "gallop prévient à tort, ou GALLOP_REGISTRY choisit un autre registre :\n${added.out}"; }
+    let place = "${folder}/essai/packages/${name.replace("-", "_")}";
+    // La commande gallop a sa copie de zip, pour se construire sans aucun paquet : une correction doit aller aux deux endroits.
+    if (name == "zip") {
+        for (let file in ["zip.gp", "deflate.gp"]) {
+            if (readFile("${place}/${file}") != readFile("compiler/${file}")) { return "compiler/${file} n'est plus celui du paquet"; }
+        }
+    }
     // Ni fenêtre ni son : celui qui a des boutons les essaie sans écran.
     let settings = ["NO_COLOR=1", "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy"];
-    let tested = Launch { command: [gallop, "test", "--leak-check"], folder: "${folder}/paquet", settings: settings, isMixed: true, seconds: 100 }.run();
-    let lines = tested.out.trim().split('\n');
-    if (tested.code == 0) { println("${library.name.alignLeft(10)} ${lines.last()}"); }
-    return if (tested.code == 0) null else tested.out;
+    let tested = Launch { command: [gallop, "test", "--leak-check"], folder: place, settings: settings, isMixed: true, seconds: 100 }.run();
+    if (tested.code != 0) { return tested.out; }
+    println("${name.alignLeft(10)} ${tested.out.trim().split('\n').last()}");
+    return null;
 }
 
 method(int) main(args: string[]) {
@@ -38,18 +42,20 @@ method(int) main(args: string[]) {
         return 2;
     }
     let gallop = fullPath(args[0]) ?? args[0];
-    let libraries = librariesOf(readFile("packages.toml")!).filter(l => args.length == 1 || args.contains(l.name));
+    let search = Launch { command: [gallop, "search"] }.run();
+    if (search.code != 0) { println(search.err); return 1; }
+    let names = namesIn(search.out).filter(n => args.length == 1 || args.contains(n));
     var failed = 0;
-    for (let i, problem in together(libraries, 4, l => problemOf(l, gallop))) {
+    for (let i, problem in together(names, 4, n => problemOf(n, gallop))) {
         if (problem == null) { continue; }
         failed++;
-        println("ÉCHEC ${libraries[i].name}\n    ${indented(problem)}");
+        println("ÉCHEC ${names[i]}\n    ${indented(problem)}");
     }
-    println("paquets de la liste : ${libraries.length - failed}/${libraries.length}");
-    return if (failed > 0 || libraries.length == 0) 1 else 0;
+    println("paquets du registre : ${names.length - failed}/${names.length}");
+    return if (failed > 0 || names.length == 0) 1 else 0;
 }
 
-test "lit la liste des paquets" {
-    let list = librariesOf("# rien\n[un]\ngit = \"https://a/b\"\ndescription = \"x\"\n\n[deux]\ngit = \"../c\"\n");
-    check(list == [Library { name: "un", address: "https://a/b" }, Library { name: "deux", address: "../c" }]);
+test "lit ce que montre gallop search" {
+    check(namesIn("un    Le premier\ndeux  Le second\n\npour en ajouter un : gallop add un\n") == ["un", "deux"]);
+    check(namesIn("") == []);
 }

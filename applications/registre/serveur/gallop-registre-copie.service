@@ -1,0 +1,11 @@
+[Unit]
+Description=Copie de ce que garde le registre des paquets de Gallop
+
+[Service]
+Type=oneshot
+User=gallop-registre
+Group=sudo
+Environment=REGISTRE_DONNEES=/var/lib/gallop-registre
+UMask=0027
+NoNewPrivileges=yes
+ExecStart=/opt/gallop-registre/copie.sh

@@ -16,6 +16,7 @@ method(Response) reponds(r: Request, dossier: string) {
     return match (r.path) {
         "/" => Response { body: "<h1>Bienvenue é</h1>" };
         "/demande" => Response { body: "${r.verb} ${r.path} ${liste(r.query)} ${r.host}\n${r.headers["x-essai"] ?? "-"}\n${r.body}" };
+        "/empreinte" => Response { body: "${r.verb} ${r.headers["content-type"] ?? "-"} ${r.bytes().length} ${sha256(r.bytes())}" };
         "/formulaire" => Response { body: liste(r.form()) };
         "/json" => Response { body: "{\"total\": 3}" };
         "/vide" => Response { status: 204, body: "jamais envoyé" };

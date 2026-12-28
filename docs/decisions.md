@@ -134,9 +134,9 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 2
 | Deux imports déclarent le même nom | le nom court est refusé ; `cartes.Point` ou `dessin.Point` précise lequel |
 | Projet | un dossier avec un `gallop.toml`, que crée `gallop new mon-jeu` ; `gallop run`, `test` et `build` s'y passent de fichier |
 | Bibliothèque standard | rien à importer : `sqrt(2)`, `readFile(chemin)` ; `math`, `files`... sont les noms des chapitres de [sa page](library.md) |
-| Utiliser le code de quelqu'un d'autre | `gallop add elements`, puis `import elements;` ; `gallop search bouton` cherche dans la [liste](#les-bibliothèques) |
-| D'où viennent les paquets | d'un dépôt git, dont une version est l'étiquette `v1.2.0`, ou d'un dossier : `gallop add https://github.com/zoe/couleurs`, `gallop add ../outils` |
-| Publier un paquet | `gallop publish 1.2.0` lance les tests et pose l'étiquette ; l'envoi en ligne reste à vous |
+| Utiliser le code de quelqu'un d'autre | `gallop add elements`, puis `import elements;` ; `gallop search bouton` cherche dans le [registre](#le-registre) |
+| D'où viennent les paquets | du [registre](#le-registre), par leur nom ; ou d'un dépôt git, dont une version est l'étiquette `v1.2.0`, ou d'un dossier : `gallop add https://github.com/zoe/couleurs`, `gallop add ../outils`. Hors du registre, gallop [prévient](#ailleurs-que-dans-le-registre) |
+| Publier un paquet | `gallop publish 1.2.0` lance les tests, pose l'étiquette git et, après `gallop login`, envoie cette version au registre |
 | Ce qu'un fichier rend utilisable | tout, sauf ce que `private` précède |
 | Membre `private` d'un type | utilisable dans ce type seulement, même par le reste du même fichier |
 | Créer une valeur qui a des champs `private` | ils ne s'écrivent pas non plus entre les accolades |
@@ -274,8 +274,8 @@ Les méthodes et les types que Gallop fournit ont des noms ordinaires. Trois rè
   sont `readFile`, `readLines`, `readBytes`, `readInput`, `writeFile`, `writeBytes`, `appendFile`, `appendBytes`, `fileExists`, `fileSize`, `deleteFile`, `moveFile`, `copyFile`, `replaceFile`,
   `makeExecutable`, `fullPath`, `inside`, `listFolder`, `listAllFiles`, `folderExists`, `createFolder`, `createTempFolder`, `deleteFolder`, `deleteWholeFolder`, `copyFolder`, `moveFolder`,
   `moveToTrash`, `getEnv`, `runProgram`, `open`, `exit`, `sleep`, `clock`, `now` et `seedRandom`.
-- **Tous les autres sont libres** : les [fonctions de calcul](#calcul), `PI`, `date`, `fileDate`, `setFileDate`, `isTerminal`, `isExecutable`, `isLink`, et les méthodes et les types du réseau, du JSON,
-  des fenêtres, des sons et des tâches. Un programme qui donne l'un de ces noms à une méthode, une constante ou un type se sert alors du sien.
+- **Tous les autres sont libres** : les [fonctions de calcul](#calcul), `PI`, `date`, `fileDate`, `setFileDate`, `isTerminal`, `isExecutable`, `isLink`, `sha256`, `randomKey`, et les méthodes et les types du réseau,
+  du JSON, des fenêtres, des sons et des tâches. Un programme qui donne l'un de ces noms à une méthode, une constante ou un type se sert alors du sien.
 
 Une variable, un paramètre ou un champ peut porter tous ces noms, même `println`.
 
@@ -1602,7 +1602,7 @@ method main() {
 }
 ```
 
-Pour se servir vraiment d'une base SQLite, il y a le paquet [sqlite](https://github.com/D4EMONDEV/gallop-sqlite), écrit de cette façon.
+Pour se servir vraiment d'une base SQLite, il y a le paquet [sqlite](https://gallop-packages.darklash.fr/sqlite), écrit de cette façon.
 
 Le nom doit être celui d'un type C utilisable seul. Pour `struct tm`, un `typedef struct tm Tm;` dans un `.c` suffit.
 
@@ -1667,7 +1667,7 @@ appelle ainsi une de ses propres méthodes, ou un de ses types, garde les siens.
 |---|---|
 | `httpGet(url)` | la page à cette adresse |
 | `httpPost(url, texte)` | envoie ce texte |
-| `httpRequest("PUT", url, texte, ["Accept": "text/plain"])` | de même, en choisissant la méthode et les en-têtes |
+| `httpRequest("PUT", url, texte, ["Accept": "text/plain"])` | de même, en choisissant la méthode et les en-têtes ; un `int[]` au lieu du texte envoie des octets, comme ceux d'une image |
 | `download(url, "photo.png")` | range ce qui s'y trouve dans un fichier, même une image |
 | `urlEncode("thé & café")` | `th%C3%A9%20%26%20caf%C3%A9`, un mot à mettre dans une adresse |
 
@@ -1730,6 +1730,7 @@ serve(8080, r => Response { body: "Bonjour ${r.path}" });
 | `query` | `["couleur": "noir"]` |
 | `form()` | les réponses d'un formulaire, dans un dictionnaire aussi |
 | `body`, `headers` | le texte reçu et les en-têtes, dont les noms sont en minuscules |
+| `bytes()` | ce qui est arrivé, octet par octet : une image, une archive |
 | `host` | l'adresse du visiteur |
 
 - Tout ce que la `Response` ne dit pas a une valeur : `status` vaut 200, et le type de la page se devine. Un texte qui commence par `<` est
@@ -1760,7 +1761,7 @@ et `close()` marchent comme pour une connexion.
 
 ### Limites
 
-`bytes()` n'existe que pour une réponse : un serveur ne reçoit que du texte, et `httpPost` n'envoie que du texte. Un serveur peut envoyer une image, avec `file`.
+Un serveur envoie une image avec `file`, donc à partir d'un fichier : une `Response` n'a pas de place pour des octets préparés en mémoire.
 Pas de proxy, ni de nom de site accentué (il faut écrire sa forme `xn--...`), ni de connexion chiffrée en dehors de http, ni de websocket.
 
 ## JSON
@@ -1967,7 +1968,7 @@ if (w.button(120, 20, "Enregistrer") && let chemin = w.chooseNewFile("dessin.png
 - Le résultat est le chemin choisi, ou `null` si l'utilisateur renonce. Si la boîte ne peut pas s'ouvrir, une `MediaError` dit pourquoi.
 
 Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles, graphiques), voir la bibliothèque
-[elements](https://github.com/D4EMONDEV/gallop-elements) : `gallop add elements`.
+[elements](https://gallop-packages.darklash.fr/elements) : `gallop add elements`.
 
 ### Images
 
@@ -2331,7 +2332,30 @@ method draw(players: Player[]) {
 - Sans `seedRandom`, c'est le système qui donne le départ. Une constante et un `static var` ne se tirent pas au hasard, car
   leur valeur est calculée avant le lancement.
 - Le générateur est xoshiro256++ : rapide et bien réparti, mais il ne convient ni aux mots de passe ni aux clés secrètes, car
-  ses tirages permettent de deviner les suivants.
+  ses tirages permettent de deviner les suivants. Pour cela, il y a [randomKey](#clés-et-empreintes).
+
+## Clés et empreintes
+
+```gallop
+let cle = randomKey();                                      // 43 lettres et chiffres
+println(cle.length);
+println(sha256("bonjour").substring(0, 12));                // le début de son empreinte
+println(sha256("bonjour!").substring(0, 12));
+```
+
+```text
+43
+2cb4b1431b84
+594823a11143
+```
+
+- `randomKey()` tire une clé que personne ne peut deviner : un mot de passe pour un programme, le lien secret d'une page. Le système fournit le hasard, et `seedRandom`
+  n'y change rien.
+- `sha256(octets)`, ou `sha256(texte)`, donne l'empreinte SHA-256 d'un contenu, en 64 chiffres hexadécimaux. Un seul octet changé la change toute : elle dit si un fichier
+  téléchargé est bien celui que l'on attend, ou si deux fichiers sont pareils.
+- Pour garder la clé d'un visiteur, ne rangez que `sha256(cle)` : celui qui lirait le fichier ne pourrait pas s'en servir. C'est sûr pour une clé de `randomKey`, mais pas pour un
+  mot de passe choisi par quelqu'un, qui se retrouve en essayant les plus courants.
+- Ces deux noms sont libres : un programme qui a déjà une méthode `sha256` garde la sienne.
 - `random` et `seedRandom` sont des [noms déjà pris](#les-noms-déjà-pris).
 
 ## Temps
@@ -2455,7 +2479,8 @@ Un projet est un dossier avec un `gallop.toml`. Un paquet est du code Gallop éc
 ```bash
 gallop new mon-jeu                                   # gallop.toml, main.gp avec un premier test, .gitignore
 cd mon-jeu
-gallop add https://github.com/zoe/couleurs           # couleurs 1.2.0 ajouté
+gallop add maths                                     # maths 1.0.0 ajouté : il vient du registre
+gallop add https://github.com/zoe/couleurs           # couleurs 1.2.0 ajouté : il vient d'un dépôt git, et gallop prévient
 gallop run
 ```
 
@@ -2464,6 +2489,7 @@ name = "mon-jeu"
 version = "0.1.0"
 
 [packages]
+maths = "1.0.0"
 couleurs = { git = "https://github.com/zoe/couleurs", version = "1.2.0" }
 outils = { path = "../outils" }
 ```
@@ -2483,14 +2509,15 @@ method main() { println(degrade(10)); }
 | `gallop new mon-jeu` | crée le dossier d'un projet |
 | `gallop run [arguments]`, `gallop build` | sans fichier : `main.gp`, ou à défaut le fichier qui porte le nom du projet ; même depuis un sous-dossier |
 | `gallop test`, `gallop check` | sans fichier : tous les fichiers `.gp` du projet |
-| `gallop search [mot]` | montre les paquets de la [liste](#les-bibliothèques), ou ceux dont le nom ou la description contient ce mot |
-| `gallop add elements [1.1.0]` | ajoute la version la plus récente d'un paquet de la liste, ou celle-ci ; change aussi celle d'un paquet déjà là |
-| `gallop add adresse [1.1.0]` | de même, pour n'importe quel dépôt git |
+| `gallop search [mot]` | montre les paquets du [registre](#le-registre), ou ceux dont le nom ou la description contient ce mot |
+| `gallop add elements [1.1.0]` | ajoute la version la plus récente d'un paquet du registre, ou celle-ci ; change aussi celle d'un paquet déjà là |
+| `gallop add adresse [1.1.0]` | de même, pour n'importe quel dépôt git ; gallop [prévient](#ailleurs-que-dans-le-registre) que ce n'est pas sécurisé |
 | `gallop add ../outils` | ajoute un dossier de cet ordinateur : on se sert toujours de ce qu'il contient |
 | `gallop remove couleurs` | retire un paquet |
 | `gallop update [couleurs]` | passe aux versions les plus récentes qui conviennent |
 | `gallop packages` | télécharge ce qui manque, et montre la liste |
-| `gallop publish 1.2.0` | lance les tests, écrit la version dans `gallop.toml` et pose l'étiquette git `v1.2.0` ; l'envoi en ligne reste à vous |
+| `gallop login` | garde la clé qui permet de publier dans le registre |
+| `gallop publish 1.2.0` | lance les tests, écrit la version dans `gallop.toml`, pose l'étiquette git `v1.2.0`, et envoie cette version au registre si vous en avez la clé |
 
 Deux exemples vont ensemble : [examples/vingt-et-un](../examples/vingt-et-un/main.gp), un projet, et [examples/cartes](../examples/cartes/cartes.gp), le paquet
 dont il se sert.
@@ -2498,7 +2525,8 @@ dont il se sert.
 - **Dans un projet, les imports partent du dossier de `gallop.toml`**, quel que soit le fichier donné à gallop. Rien ne change pour un fichier qui n'est pas
   dans un projet.
 - `import couleurs;` lit le fichier qui porte le nom du paquet. Un tiret devient `_` : le paquet `mon-outil` s'importe par `import mon_outil;`.
-  Le mot à gauche du `=`, dans `gallop.toml`, est celui qui s'écrit après `import` : il peut être changé, si deux paquets s'appellent pareil.
+  Le mot à gauche du `=`, dans `gallop.toml`, est celui qui s'écrit après `import`. Pour un dépôt git ou un dossier, il peut être changé, si deux paquets s'appellent pareil ; pour
+  le registre, c'est le nom du paquet.
 - `private` vaut aussi pour un paquet : il ne montre que le reste.
 - Un fichier du projet et un paquet du même nom sont refusés ; il faut renommer le fichier.
 - Seuls les paquets de `gallop.toml` s'importent. Ceux dont ils ont besoin eux-mêmes sont téléchargés aussi, mais ne se voient pas.
@@ -2532,14 +2560,15 @@ method main() {
 
 ### Versions
 
-- Une version est une étiquette git de trois nombres : `v1.2.0`. Le premier change quand les programmes doivent s'adapter, le deuxième pour une
+- Une version a trois nombres : `1.2.0`, et l'étiquette `v1.2.0` dans un dépôt git. Le premier change quand les programmes doivent s'adapter, le deuxième pour une
   nouveauté, le troisième pour une correction. Un dépôt sans étiquette de ce genre ne s'ajoute pas encore.
-- `version = "1.2.0"` veut dire « au moins celle-là, avec le même premier nombre ». Un programme ne contient qu'une version de chaque paquet : si le
+- `maths = "1.2.0"`, ou `version = "1.2.0"`, veut dire « au moins celle-là, avec le même premier nombre ». Un programme ne contient qu'une version de chaque paquet : si le
   projet demande la 1.2.0 et un de ses paquets la 1.4.0, c'est la 1.4.0 qui sert. Si le premier nombre diffère, c'est une erreur, qui dit qui demande quoi.
 - Une version plus récente n'arrive jamais toute seule : il faut `gallop update`. Il garde le même premier nombre, et signale s'il en existe un plus grand.
   Les paquets que demandent d'autres paquets restent à la version que ceux-ci demandent, ou à celle, plus récente, qui servait déjà.
-- `gallop.lock`, écrit par gallop, retient la version et le commit exacts de chaque paquet. Il se garde dans git : tous ceux qui travaillent sur le projet ont
-  ainsi les mêmes. Si une étiquette a été déplacée depuis, gallop refuse le paquet, l'explique et donne la commande pour l'accepter.
+- `gallop.lock`, écrit par gallop, retient la version exacte de chaque paquet, et de quoi la reconnaître : l'empreinte SHA-256 de son archive s'il vient du registre, son commit s'il
+  vient d'un dépôt git. Il se garde dans git : tous ceux qui travaillent sur le projet ont ainsi les mêmes fichiers. Si une étiquette git a été déplacée depuis, gallop refuse le paquet,
+  l'explique et donne la commande pour l'accepter. Une archive du registre dont l'empreinte a changé est toujours refusée : une version publiée n'y change jamais.
 - Les paquets sont dans `packages/`, que git ignore. Ce dossier peut être effacé : `gallop run` le refait. Une fois qu'il est là, gallop n'a plus besoin du réseau.
 - Un dossier de `packages/` que l'on a modifié n'est jamais effacé : gallop s'arrête et le dit.
 
@@ -2551,45 +2580,81 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 
 | Paquet | Ce qu'il apporte |
 |---|---|
-| [commands](https://github.com/D4EMONDEV/gallop-commands) | les commandes d'un programme, écrites une fois comme dans une aide : `app.command("ranger DOSSIER [--deplacer]", "range les photos", a => ...)` |
-| [csv](https://github.com/D4EMONDEV/gallop-csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
-| [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
-| [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
-| [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
-| [maths](https://github.com/D4EMONDEV/gallop-maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
-| [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
-| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, matières, ciel, modèles `.glb` et `.obj`, personnages animés, lancer de rayons ; et de gros calculs ou des simulations sur cette carte ; Linux seulement |
-| [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
-| [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
-| [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
-| [zip](https://github.com/D4EMONDEV/gallop-zip) | faire, lire et ouvrir des archives ZIP : `zipFolder("photos", "photos.zip")`, `unzip("photos.zip", "copie")` ; la compression est écrite en Gallop |
+| [commands](https://gallop-packages.darklash.fr/commands) | les commandes d'un programme, écrites une fois comme dans une aide : `app.command("ranger DOSSIER [--deplacer]", "range les photos", a => ...)` |
+| [csv](https://gallop-packages.darklash.fr/csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
+| [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
+| [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
+| [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
+| [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
+| [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
+| [scene](https://gallop-packages.darklash.fr/scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, matières, ciel, modèles `.glb` et `.obj`, personnages animés, lancer de rayons ; et de gros calculs ou des simulations sur cette carte ; Linux seulement |
+| [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
+| [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
+| [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
+| [zip](https://gallop-packages.darklash.fr/zip) | faire, lire et ouvrir des archives ZIP : `zipFolder("photos", "photos.zip")`, `unzip("photos.zip", "copie")` ; la compression est écrite en Gallop |
 
 - Leurs noms sont en anglais, comme ceux du langage. `commands`, `csv`, `elements`, `french`, `markdown` et `paths` viennent de code que les [vrais programmes](#de-vrais-programmes)
   avaient dû écrire eux-mêmes, `terminal` d'une bataille navale jouée au clavier, et `zip` de l'extension pour VS Code, qui est une archive.
-- La liste est le fichier [packages.toml](../packages.toml) du dépôt de Gallop : un nom, une adresse et une description. Chacun peut y proposer son paquet, sur GitHub.
-  `gallop add` et `gallop search` lisent toujours celle qui est en ligne, sans télécharger le reste du dépôt.
-- Elle ne sert qu'à trouver l'adresse, que `gallop.toml` retient : un projet n'a plus besoin d'elle ensuite, et un nom qui en change ne lui fait rien.
-- Être dans la liste ne garantit rien : c'est le code de quelqu'un d'autre, à lire si l'on a un doute.
-- Un mot seul est d'abord un dossier du projet, s'il contient du Gallop, puis un nom de la liste.
+- Un mot seul, après `gallop add`, est d'abord un dossier du projet, s'il contient du Gallop, puis un paquet du registre.
+
+### Le registre
+
+Le registre est le site où sont les paquets : [gallop-packages.darklash.fr](https://gallop-packages.darklash.fr). On y lit la présentation de chacun, ses fichiers et ses versions.
+
+- **Une version publiée ne change jamais**, et son numéro ne ressert pas. Son auteur peut ne plus la conseiller : elle n'est alors plus proposée, mais ceux qui s'en servent la trouvent toujours.
+- Un nom appartient au premier qui l'a publié. Il est fait de lettres de a à z sans accent, de chiffres et de « - » : deux paquets ne peuvent pas avoir l'air de porter le même nom. Les chapitres de
+  la [bibliothèque standard](library.md) sont réservés.
+- Un paquet du registre ne dépend que d'autres paquets du registre, et rien de ce qu'il lui faut ne peut donc disparaître avec le dépôt de quelqu'un.
+- gallop ne croit pas le registre sur parole. Il compare l'archive à l'empreinte de `gallop.lock`, et refuse celle qui voudrait écrire hors de son dossier, donner des ordres à git, ou
+  qui contiendrait plus de 60 Mo ou de 2 000 fichiers.
+- Une fois les paquets dans `packages/`, le registre ne sert plus : un projet se compile même s'il est en panne. Un paquet du registre n'a pas besoin de `git`.
+- Être dans le registre ne garantit rien : c'est le code de quelqu'un d'autre, à lire si l'on a un doute.
+- Son adresse n'est écrite ni dans `gallop.toml` ni dans `gallop.lock` : si elle change un jour, les projets n'en sauront rien. `GALLOP_REGISTRY` en choisit un autre, comme celui
+  d'une entreprise ; il doit être en `https://`, sauf sur cet ordinateur.
+
+Il est [écrit en Gallop](#le-registre-des-paquets), et chacun peut avoir le sien.
+
+### Ailleurs que dans le registre
+
+Un paquet peut aussi venir d'un dépôt git, sur GitHub ou ailleurs : `gallop add https://github.com/zoe/couleurs`. Il marche comme les autres, mais gallop prévient à chaque fois qu'il
+en télécharge un :
+
+```text
+gallop: couleurs 1.2.0 téléchargé
+gallop: attention, ce n'est pas sécurisé : « couleurs » ne vient pas du registre de Gallop, mais de https://github.com/zoe/couleurs ; ne vous en servez que si vous avez confiance en son auteur
+```
+
+- Dans le registre, seules des personnes invitées publient, une version ne change plus et chaque archive est contrôlée. Ailleurs, rien de tout cela : n'importe qui a pu écrire ce code, le
+  déplacer sous la même étiquette, ou le retirer.
+- L'avertissement n'arrête rien. Il vaut aussi pour un paquet que demande un autre paquet, et pour un autre registre, choisi par `GALLOP_REGISTRY`.
+- Un dossier de cet ordinateur ne se télécharge pas : gallop n'en dit rien.
 
 ### Publier un paquet
 
 Un paquet est un projet comme un autre, sans `main` si l'on veut, et avec un fichier à son nom. Dans son dépôt git, une fois tout enregistré :
 
 ```bash
-gallop publish 1.0.0
-git push origin main v1.0.0
+gallop login                    # une seule fois : demande la clé du registre
+gallop publish 1.0.0            # teste, pose l'étiquette, envoie au registre
 ```
 
+Le registre suffit : le dépôt git peut rester sur votre ordinateur. Gardez-en alors une copie ailleurs, car le registre n'a que les fichiers de chaque version, pas leur histoire.
+
+- Le registre fonctionne sur invitation : la personne qui s'en occupe donne une clé à chaque auteur. `gallop login` la garde dans un fichier que vous seul lisez,
+  `~/.config/gallop/keys`, ou `%APPDATA%\gallop\keys` sous Windows. Une machine qui publie toute seule la reçoit dans `GALLOP_KEY`.
+- `gallop.toml` contient `name`, `version`, `description`, et de préférence `license`. `README.md` devient la page du paquet.
+- Ce qui part est ce que git retient sous l'étiquette : ni un brouillon, ni un fichier que `.gitignore` écarte. `.gitattributes` peut écarter aussi des fichiers du dépôt : `essais export-ignore`.
+  L'archive pèse 10 Mo au plus.
+- La première fois qu'un nom part, gallop demande de confirmer : tout le monde pourra lire ces fichiers, et on ne revient pas en arrière.
+- Si l'envoi échoue, la même commande le recommence. Elle envoie aussi une version plus ancienne, qui n'avait que son étiquette.
+- Un programme, qui n'a pas de fichier à son nom, n'a que son étiquette ; de même sans clé, ou pour un paquet qui dépend d'un dépôt git. Il s'ajoute alors par l'adresse de son dépôt.
 - `gallop publish` s'arrête si un test échoue, si des fichiers ne sont pas dans git, si la version existe déjà ou si le projet a besoin d'un dossier de cet
-  ordinateur. Il n'envoie rien : il montre la commande à lancer.
+  ordinateur. Si votre dépôt git est aussi en ligne, il n'y envoie rien : il montre la commande à lancer.
 - Une adresse est `https://...`, `ssh://...`, `git@exemple.fr:zoe/couleurs` ou `file://...` ; `github.com/zoe/couleurs` suffit aussi. `http://` est refusé, car rien
   ne protégerait le téléchargement, de même qu'un mot de passe dans l'adresse.
 - gallop se sert de la commande `git` : un dépôt privé s'ouvre donc si `git` sait déjà s'y connecter.
-- Pour que `gallop add` le trouve par son nom, proposez ses trois lignes dans [packages.toml](../packages.toml).
 - Si le dépôt est sur GitHub, il peut lancer ses tests à chaque envoi, sous Linux et sous Windows, avec le Gallop le plus récent. Il suffit
-  d'un fichier `.github/workflows/tests.yml`, donné au début de [package.yml](../.github/workflows/package.yml). Les paquets de la liste
-  l'ont tous.
+  d'un fichier `.github/workflows/tests.yml`, donné au début de [package.yml](../.github/workflows/package.yml).
 - Un paquet peut contenir du [C](#appeler-du-c). C'est le code de quelqu'un d'autre : comme partout, n'ajoutez que ceux en qui vous avez confiance.
 
 ## Tests
@@ -3522,7 +3587,7 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 
 - **Cette documentation est un de ses sites**, [en ligne](https://d4emondev.github.io/Gallop-Language/) : `docs/index.md` et `docs/site.txt` suffisent. `make site` le fait sur
   son ordinateur ; à chaque envoi, GitHub construit Gallop, puis le site, avec [site.yml](../.github/workflows/site.yml). `tests/applications.gp` la refait à chaque fois, et refuse un lien cassé.
-- **Lire un texte** est le travail du paquet [markdown](https://github.com/D4EMONDEV/gallop-markdown), né de ce programme : il en tire un `enum Block` (titre, liste, tableau...) dont certains cas
+- **Lire un texte** est le travail du paquet [markdown](https://gallop-packages.darklash.fr/markdown), né de ce programme : il en tire un `enum Block` (titre, liste, tableau...) dont certains cas
   contiennent d'autres blocs, puis l'écrit avec un `match`. `ecrivain.gp` hérite de sa classe `HtmlWriter` et n'en change que ce qui est propre au site : les adresses, les espaces du
   français et les couleurs du code.
 - **L'aperçu** relit tout le dossier à chaque question du navigateur, plus de deux fois par seconde, et compare le contenu : deux dictionnaires avec `!=`. Rien n'est
@@ -3536,6 +3601,19 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 - la feuille de style, le modèle de page et le site de départ étaient de longs textes entre `"""`, sans couleurs dans l'éditeur : ce sont maintenant de vrais fichiers, dans
   `allure/` et `depart/`, que l'exécutable [emporte](#emporter-des-fichiers) ;
 - ouvrir l'aperçu dans le navigateur demandait une commande pour Linux et une autre pour Windows : c'est devenu `open(adresse)`.
+
+### Le registre des paquets
+
+Le [registre](#le-registre) (`applications/registre`) est lui-même un programme en Gallop, d'environ 750 lignes : un seul exécutable, posé sur un serveur derrière Nginx. Il garde
+les paquets dans un dossier et le reste dans une base [sqlite](https://gallop-packages.darklash.fr/sqlite), montre leurs pages avec
+[markdown](https://gallop-packages.darklash.fr/markdown), et partage avec la commande `gallop` les fichiers qui disent ce qu'est un paquet : les deux ont donc les mêmes règles.
+
+- **Rien de ce qu'un paquet contient ne s'exécute**, ni sur le serveur, ni dans le navigateur de celui qui le lit. Une page web qui s'y trouve est montrée comme du texte.
+- **Les clés n'y sont pas** : seulement leur [empreinte](#clés-et-empreintes). Celui qui volerait la base ne pourrait rien publier.
+- **Une coupure ne perd rien** : une version n'est annoncée que si son archive est entière sur le disque.
+
+Trois choses manquaient à Gallop, et y sont maintenant : recevoir et envoyer des octets ([`bytes()`](#un-serveur-web), `httpRequest` avec un `int[]`), `sha256` et `randomKey`.
+[README.md](../applications/registre/README.md) explique comment l'installer.
 
 ## Depuis la spécification
 
@@ -3606,7 +3684,7 @@ Installation de Gallop 0.1.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
 - La première fois, Windows affiche souvent « Windows a protégé votre ordinateur », car ce fichier n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
 
 C'est un petit projet en Gallop, [installer/windows](../installer/windows/main.gp) : il [emporte](#emporter-des-fichiers) l'archive de `make windows-archive`, et l'ouvre avec la
-bibliothèque [zip](https://github.com/D4EMONDEV/gallop-zip). [tests/installateur_windows.py](../tests/installateur_windows.py) l'installe sous Wine, le met à jour et le retire, puis
+bibliothèque [zip](https://gallop-packages.darklash.fr/zip). [tests/installateur_windows.py](../tests/installateur_windows.py) l'installe sous Wine, le met à jour et le retire, puis
 vérifie que les fichiers et les réglages sont comme avant. À chaque envoi, GitHub fait de même sur un vrai Windows.
 
 Sans installer : [une archive à déballer](#la-commande-gallop-sous-windows).
@@ -3833,7 +3911,8 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
 - `make test` vérifie de même les fenêtres, avec `tests/fenetre.py`, sans écran ni haut-parleur : un petit fichier joue le rôle de l'utilisateur, et des
   images, des sons et des polices abîmés ne doivent jamais arrêter brusquement un programme. Le dessin se vérifie au pixel près dans `tests/ok/dessin.gp`.
 - `make test` crée aussi des projets, des paquets et leurs dépôts git, avec `tests/paquets.py`, toujours sans sortir de l'ordinateur. Des paquets tirés au
-  hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle.
+  hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle. Un faux registre y ment de toutes les façons : fausse empreinte, archive piégée,
+  réponse incompréhensible. Le vrai est lancé par `tests/registre.py`, qui lui parle avec `gallop`, avec un navigateur mal élevé, à travers Nginx, et le coupe au milieu d'un envoi.
 - Les vérifications écrites en Gallop se lancent avec `bootstrap/gallop`, une version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
 - `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget » et une de « Mes photos ».
   Il demande aussi des pages à l'aperçu de « Mon site », change un texte, et vérifie tous les liens de cette documentation.
@@ -3843,7 +3922,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   expliquer chaque nom du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
 - À chaque envoi, GitHub lance tout `make test`, partagé entre neuf machines Linux avec [tests.yml](../.github/workflows/tests.yml). Une dixième fabrique
   `gallop.exe`, que de vrais Windows essaient ensuite : ils lancent les programmes de `tests/`, la commande elle-même, son réseau, ses fenêtres, ses paquets et son
-  installateur. Avec le réglage `TOUT_VERIFIER=1`, un essai qui se passerait d'un outil absent échoue, au lieu de le dire et de continuer.
+  installateur. Sous chacun des deux systèmes, chaque paquet du registre est ajouté à un projet vide, et ses tests sont lancés, comme avec `make check-libraries`. Avec le réglage `TOUT_VERIFIER=1`, un essai qui se passerait d'un outil absent échoue, au lieu de le dire et de continuer.
 - Un vrai Windows ne vérifie pas tout ce que `make windows` vérifie avec Wine : ni ce qu'entendent les haut-parleurs, ni le choix d'un fichier dans la fenêtre de
   Windows, ni les questions de l'installateur, car personne n'est là pour y répondre.
 - `make check-libraries`, avec `tests/libraries.gp`, prend en ligne la dernière version des [bibliothèques](#les-bibliothèques) et lance leurs tests avec ce Gallop. Chacune fait la
@@ -3938,7 +4017,7 @@ Bonjour, tout le monde !
 - **Un chemin s'écrit comme on veut**, `jeux\pong.gp` ou `jeux/pong.gp`. Les messages le montrent avec des `/`, et `gallop.toml` en garde aussi : le même projet marche des deux côtés.
 - **Les majuscules comptent**, alors que Windows ne les distingue pas : `import Outils;` ne prend pas `outils.gp`, et le message donne le vrai nom. Sinon, le programme ne se
   construirait plus chez quelqu'un qui a Linux.
-- `gallop add` a besoin de [git](https://git-scm.com), comme sous Linux.
+- Un paquet qui vient d'un dépôt git, et `gallop publish`, ont besoin de [git](https://git-scm.com), comme sous Linux. Ceux du registre s'en passent.
 - `gallop test` lance chaque test dans un programme à part, pour qu'une erreur n'arrête que lui. Windows ne sait pas dédoubler un programme : il se lance donc lui-même une nouvelle
   fois par test, ce qui est un peu plus lent.
 

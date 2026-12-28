@@ -16,12 +16,13 @@ gallop
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
     !   gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
     !   gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-    !   gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-    !   gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+    !   gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+    !   gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
     !   gallop remove nom                  retire un paquet
     !   gallop update [nom]                passe aux versions les plus récentes qui conviennent
     !   gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-    !   gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+    !   gallop login                       garde la clé qui permet de publier dans le registre
+    !   gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
     !
     ! Options, à placer avant le fichier avec « run » :
     !   -o NOM         nom de l'exécutable
@@ -30,6 +31,10 @@ gallop
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
+    !
+    ! Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+    !   GALLOP_REGISTRY  son adresse
+    !   GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
     !
     ! Environnement, si un bloc « extern » nomme un fichier .h ou .c :
     !   GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -54,12 +59,13 @@ gallop --help
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+      gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-      gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+      gallop login                       garde la clé qui permet de publier dans le registre
+      gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
 
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
@@ -68,6 +74,10 @@ gallop --help
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
+
+    Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+      GALLOP_REGISTRY  son adresse
+      GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
 
     Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -92,12 +102,13 @@ gallop -h
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+      gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-      gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+      gallop login                       garde la clé qui permet de publier dans le registre
+      gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
 
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
@@ -106,6 +117,10 @@ gallop -h
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
+
+    Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+      GALLOP_REGISTRY  son adresse
+      GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
 
     Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -130,12 +145,13 @@ gallop help
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+      gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-      gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+      gallop login                       garde la clé qui permet de publier dans le registre
+      gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
 
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
@@ -144,6 +160,10 @@ gallop help
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
+
+    Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+      GALLOP_REGISTRY  son adresse
+      GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
 
     Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -184,12 +204,13 @@ gallop ''
     !   gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
     !   gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
     !   gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-    !   gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-    !   gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+    !   gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+    !   gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
     !   gallop remove nom                  retire un paquet
     !   gallop update [nom]                passe aux versions les plus récentes qui conviennent
     !   gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-    !   gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+    !   gallop login                       garde la clé qui permet de publier dans le registre
+    !   gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
     !
     ! Options, à placer avant le fichier avec « run » :
     !   -o NOM         nom de l'exécutable
@@ -198,6 +219,10 @@ gallop ''
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
+    !
+    ! Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+    !   GALLOP_REGISTRY  son adresse
+    !   GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
     !
     ! Environnement, si un bloc « extern » nomme un fichier .h ou .c :
     !   GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -254,12 +279,13 @@ gallop help bon.gp
       gallop new mon-jeu                 crée un dossier avec gallop.toml, main.gp et .gitignore
       gallop run [arguments]             sans fichier, ces commandes s'occupent du projet où l'on est :
       gallop build, test, check          son main.gp, ou tous ses fichiers pour « test » et « check »
-      gallop search [mot]                montre les paquets de la liste, ou ceux qui parlent de ce mot
-      gallop add nom [1.2.0]             ajoute un paquet de la liste, d'un dépôt git ou d'un dossier
+      gallop search [mot]                montre les paquets du registre, ou ceux qui parlent de ce mot
+      gallop add nom [1.2.0]             ajoute un paquet du registre, d'un dépôt git ou d'un dossier
       gallop remove nom                  retire un paquet
       gallop update [nom]                passe aux versions les plus récentes qui conviennent
       gallop packages                    télécharge les paquets qui manquent, et en donne la liste
-      gallop publish 1.2.0               lance les tests, puis pose l'étiquette git de cette version
+      gallop login                       garde la clé qui permet de publier dans le registre
+      gallop publish 1.2.0               lance les tests, pose l'étiquette git de cette version, et l'envoie au registre
 
     Options, à placer avant le fichier avec « run » :
       -o NOM         nom de l'exécutable
@@ -268,6 +294,10 @@ gallop help bon.gp
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
+
+    Environnement, pour un autre registre que https://gallop-packages.darklash.fr :
+      GALLOP_REGISTRY  son adresse
+      GALLOP_KEY       la clé pour y publier, au lieu de celle de « gallop login »
 
     Environnement, si un bloc « extern » nomme un fichier .h ou .c :
       GALLOP_CC      compilateur C à utiliser, au lieu de cc, gcc ou clang
@@ -1966,6 +1996,7 @@ gallop types appel.gp
       voit httpGet(url: string) => Response de Gallop
       voit httpPost(url: string, body: string) => Response de Gallop
       voit httpRequest(verb: string, url: string, body: string, headers: string[string]) => Response de Gallop
+      voit httpRequest(verb: string, url: string, bytes: int[], headers: string[string]) => Response de Gallop
       voit download(url: string, path: string) => void de Gallop
     main() => void, point d'entrée 1:8+4
       bloc 1:72+1

@@ -1,0 +1,10 @@
+[Unit]
+Description=Copie chaque nuit ce que garde le registre des paquets de Gallop
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=20min
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,33 @@
+[Unit]
+Description=Registre des paquets de Gallop
+After=network.target
+
+[Service]
+User=gallop-registre
+Group=gallop-registre
+Environment=REGISTRE_DONNEES=/var/lib/gallop-registre
+Environment=REGISTRE_PORT=8420
+# Le programme y sort sa feuille de style. Pas dans /tmp, dont le système efface les vieux fichiers.
+RuntimeDirectory=gallop-registre
+Environment=TMPDIR=/run/gallop-registre
+ExecStart=/opt/gallop-registre/registre servir
+Restart=always
+RestartSec=1
+UMask=0077
+
+# Une archive de 10 Mo peut en contenir 60, que le registre relit en mémoire.
+MemoryMax=1500M
+TasksMax=2000
+LimitNOFILE=8192
+
+# Même si quelqu'un en prenait le contrôle, ce programme ne pourrait ni devenir root, ni toucher au reste du serveur. Voir aussi bac-a-sable.conf.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

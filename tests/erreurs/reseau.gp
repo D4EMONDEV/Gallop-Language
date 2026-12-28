@@ -7,7 +7,7 @@ method pages() {
     println(r.corps); //! « Response » n'a pas de champ « corps »
     httpGet("x").status + 1; //! cette expression n'a aucun effet
     download("x"); //! « download(string, string) » attend 2 arguments, 1 reçu
-    httpRequest("GET", "x", "", ["a": 1]); //! valeur de dictionnaire : « string » attendu, « int » reçu ; utilisez string(...) ou "${...}"
+    httpRequest("GET", "x", "", ["a": 1]); //! aucune surcharge de « httpRequest » n'accepte (string, string, string, int[string])
     let q = Request { verb: 3 }; //! champ « verb » : « string » attendu, « int » reçu ; utilisez string(...) ou "${...}"
     let u = UdpMessage { text: "a", host: "b" }; //! valeur manquante pour : port
     let s: UdpSocket = null; //! variable « s » : « UdpSocket » ne peut pas être null ; déclarez le type « UdpSocket? »
