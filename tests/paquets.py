@@ -396,7 +396,7 @@ def registry_tests(lab):
     # Une fois tout là, le registre ne sert plus ; et gallop.lock suffit à retrouver les mêmes fichiers.
     r.paths()
     check("sans rien demander", ((0, "4\n", ""), []), (lab.gallop("jeu", "run"), r.paths()))
-    shutil.rmtree(lab.folder / "jeu/packages")
+    systeme.remove(lab.folder / "jeu/packages")
     check("chez quelqu'un d'autre", (0, "4\n"), lab.gallop("jeu", "run")[:2])
     check("chez quelqu'un d'autre : les archives seulement", ["/files/couleurs-1.0.0.zip", "/files/mon_outil-2.0.0.zip"], sorted(r.paths()))
     check("update", (0, "couleurs 1.0.0 → 1.2.0\nmon_outil 2.0.0 : déjà à jour\n", lab.got("couleurs 1.2.0", r.place)), lab.gallop("jeu", "update"))
@@ -425,7 +425,7 @@ def registry_tests(lab):
     check("deux paquets du même nom", (0, "112\n"), lab.gallop("deux", "run")[:2])
     lock = lab.read("deux/gallop.lock")
     check("deux paquets du même nom : gallop.lock", re.compile(r'\n\[bas_2\]\nname = "bas"\nversion = "1\.1\.0"\nsha256 = "'), lock)
-    shutil.rmtree(lab.folder / "deux/packages")
+    systeme.remove(lab.folder / "deux/packages")
     check("deux paquets du même nom : retrouvés", ((0, "112\n"), lock), (lab.gallop("deux", "run")[:2], lab.read("deux/gallop.lock")))
     r.add("vieux", "1.0.0", needs='bas = "2.0.0"\n')
     check("deux grandes versions", has("bas"), lab.gallop("tour", "add", "vieux")[2])
@@ -447,7 +447,7 @@ def trap_tests(lab):
     good = r.versions["a"]["1.0.0"]["bytes"]
     lab.project("jeu", 'a = "1.0.0"\n', {"main.gp": "import a;\nmethod main() { println(un()); }\n"})
     check("honnête", (0, "1\n"), lab.gallop("jeu", "run")[:2])
-    shutil.rmtree(lab.folder / "jeu/packages")
+    systeme.remove(lab.folder / "jeu/packages")
 
     # L'archive a changé depuis : gallop.lock ne l'accepte pas, même si le registre change aussi son empreinte.
     r.add("a", "1.0.0", {"a.gp": "method(int) un() { return 666; }\n"})
