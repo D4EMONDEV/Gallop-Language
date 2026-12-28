@@ -63,6 +63,7 @@ private method(string) hintFor(written: string, top: string, folder: string) {
 }
 
 // Ajoute ces fichiers à la fin de cet exécutable. Renvoie ce qui l'en a empêché.
+// Windows refuse un exécutable qui ne finit pas par un bloc entier de 512 octets (Wine, lui, l'accepte) ; Linux n'y regarde pas.
 method(string?) carry(files: Carried[], exe: string) {
     for (let f in files) {
         var at = 0;
@@ -74,6 +75,8 @@ method(string?) carry(files: Carried[], exe: string) {
         }
         if (!appendBytes(exe, [0; carriedRoom(f.size) - f.size])) { return "impossible d'écrire « ${exe} » (disque plein ?)"; }
     }
+    let over = files.map(f => carriedRoom(f.size)).sum() % 512;
+    if (over > 0 && !appendBytes(exe, [0; 512 - over])) { return "impossible d'écrire « ${exe} » (disque plein ?)"; }
     return null;
 }
 
@@ -87,7 +90,7 @@ test "ajoute les fichiers emportés, chacun suivi d'octets nuls" {
     check(carriedRoom(16) == 32);
     let a = Carried { path: "${folder}/a", size: 16 };
     check(carry([a, Carried { path: "${folder}/b", size: 0 }, a], "${folder}/exe") == null);
-    check(readFile("${folder}/exe") == "E1234567890abcdef${"".alignLeft(32, '\0')}1234567890abcdef${"".alignLeft(16, '\0')}");
+    check(readFile("${folder}/exe") == "E1234567890abcdef${"".alignLeft(32, '\0')}1234567890abcdef${"".alignLeft(16 + 512 - 80, '\0')}");
 }
 
 test "refuse un fichier qui a raccourci, ou disparu, depuis qu'il a été vérifié" {

@@ -2,7 +2,7 @@
 //
 // usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
-//   1. chaque projet : gallop check, puis gallop test ; la première fois, gallop télécharge leurs paquets
+//   1. chaque projet : ses paquets, que gallop télécharge la première fois, gallop check, puis gallop test
 //   2. tests/applications/budget.gp et photos.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
 //      budget.txt et photos.txt (--ecrire les refait)
 //   3. la ligne de commande de « Mon budget », avec un dossier personnel vide, un relevé et des fichiers abîmés
@@ -105,6 +105,7 @@ method(int) main(args: string[]) {
     let projects = listFolder("applications")!.filter(p => fileExists("applications/${p}/gallop.toml"));
     for (let p in projects) { copyFolder("applications/${p}", "${folder}/${p}"); }
     for (let p in projects) {
+        run([gallop, "packages"], "${folder}/${p}");                         // la première fois, il dit ce qu'il télécharge
         checks.ended("${p} : gallop check", "", run([gallop, "check"], "${folder}/${p}"));
         let r = run([gallop, "test"] + options, "${folder}/${p}");
         checks.check("${p} : gallop test", "", if (r.code == 0) "" else shown(r));

@@ -211,7 +211,7 @@ def add_tests(lab):
     code, out, err = lab.gallop("jeu", "add", url, "1.10.0")
     check("sans dépôt : add", (1, "", True, before), (code, out, "impossible de télécharger formes 1.10.0 : " in err, (lab.read("jeu/gallop.toml"), lab.read("jeu/gallop.lock"))))
     check("sans dépôt : autre add", (1, True), (lambda r: (r[0], "impossible de lire ce dépôt : " in r[2]))(lab.gallop("jeu", "add", lab.url("absent"))))
-    shutil.rmtree(lab.folder / "jeu/packages")
+    systeme.remove(lab.folder / "jeu/packages")
     check("sans dépôt ni packages/", has("impossible de télécharger formes 1.2.0 : "), lab.gallop("jeu", "run")[2])
     (lab.folder / "parti").rename(lab.folder / "formes")
     lab.release("formes", "1.11.0", {})
@@ -221,7 +221,7 @@ def add_tests(lab):
     check("gallop.lock refait : contenu", before[1], lab.read("jeu/gallop.lock"))
 
     # Plusieurs gallop à la fois, sur un projet dont il faut tout télécharger.
-    shutil.rmtree(lab.folder / "jeu/packages")
+    systeme.remove(lab.folder / "jeu/packages")
     with ThreadPoolExecutor(4) as pool:
         for r in pool.map(lambda i: lab.gallop("jeu", "run"), range(4)):
             check("en même temps", (0, "3 3 6 forme 4\n"), r[:2])
@@ -386,7 +386,7 @@ def trust_tests(lab):
     check("départ", (0, "1\n"), lab.gallop("jeu", "run")[:2])
     lab.release("outil", "1.0.0", {"outil.gp": "method(int) outil() { return 666; }\n"})    # la même étiquette, déplacée
     check("étiquette déplacée, déjà là", (0, "1\n", ""), lab.gallop("jeu", "run"))
-    shutil.rmtree(lab.folder / "jeu/packages")
+    systeme.remove(lab.folder / "jeu/packages")
     code, out, err = lab.gallop("jeu", "run")
     check("étiquette déplacée", (1, "", True), (code, out, bool(re.search(r"outil 1\.0\.0 n'est plus le même : gallop.lock retient le commit \w{10}, et le dépôt donne \w{10} ; si vous faites "
                                                                           r"confiance à ce changement, lancez « gallop update outil »", err))))
@@ -403,7 +403,7 @@ def trust_tests(lab):
     lab.gallop("tour", "remove", "socle")
     check("version retenue après remove", {"etage": "1.0.0", "socle": "1.5.0"}, lab.locked("tour"))
     lab.release("socle", "1.5.0", {"socle.gp": "method(int) socle() { return 666; }\n"})
-    shutil.rmtree(lab.folder / "tour/packages")
+    systeme.remove(lab.folder / "tour/packages")
     check("étiquette déplacée plus loin", has("si vous faites confiance à ce changement, lancez « gallop update »\n  --> packages/etage/gallop.toml:3:1"), lab.gallop("tour", "run")[2])
     check("étiquette déplacée plus loin : update d'un autre", has("socle 1.5.0 n'est plus le même"), lab.gallop("tour", "update", "etage")[2])
     check("étiquette acceptée plus loin", (0, "etage 1.0.0 : déjà à jour\n"), lab.gallop("tour", "update")[:2])
@@ -421,7 +421,7 @@ def trust_tests(lab):
     lab.git("jeu/packages/outil", "commit", "-qam", "à moi")
     lab.project("jeu", lab.need("outil", "outil", "1.0.0"), {})
     check("paquet modifié et gardé dans git", has("« packages/outil » contient des modifications"), lab.gallop("jeu", "packages")[2])
-    shutil.rmtree(lab.folder / "jeu/packages/outil")
+    systeme.remove(lab.folder / "jeu/packages/outil")
     lab.write("jeu", {"packages/outil/important.txt": "à moi"})
     check("dossier d'un autre", has("« packages/outil » existe déjà et ne vient pas de gallop ; déplacez ce dossier"), lab.gallop("jeu", "packages")[2])
     check("dossier d'un autre : gardé", "à moi", lab.read("jeu/packages/outil/important.txt"))
@@ -487,11 +487,11 @@ def folder_tests(lab):
     check("dossier : publish", (1, "", "gallop: « outils » est un dossier de cet ordinateur, que les autres n'auront pas ; faites-en d'abord un paquet git\n"), lab.gallop("jeu", "publish", "1.0.0"))
     absolute = lab.folder / "loin"
     lab.write("loin", {"gallop.toml": 'name = "tout-loin"\n', "tout_loin.gp": "method(int) loin() { return 9; }\n"})
-    check("dossier : chemin complet", (0, f"tout_loin ({absolute}) ajouté\n", ""), lab.gallop("jeu", "add", str(absolute)))
+    check("dossier : chemin complet", (0, f"tout_loin ({absolute.as_posix()}) ajouté\n", ""), lab.gallop("jeu", "add", absolute.as_posix()))
     lab.write("jeu", {"main.gp": "import tout_loin;\nmethod main() { println(loin()); }\n"})
     check("dossier : chemin complet, run", (0, "9\n", ""), lab.gallop("jeu", "run"))
     absolute.rename(lab.folder / "encore plus loin")
-    check("dossier disparu", has(f"dossier introuvable : « {absolute} »"), lab.gallop("jeu", "run")[2])
+    check("dossier disparu", has(f"dossier introuvable : « {absolute.as_posix()} »"), lab.gallop("jeu", "run")[2])
     lab.release("git/perso", "1.0.0", {"gallop.toml": 'name = "perso"\n[packages]\na = { path = "../a" }\n', "perso.gp": ""})
     lab.project("client")
     check("dossier dans un paquet git", has("« perso » a besoin d'un dossier qui n'est que sur l'ordinateur de son auteur ; il doit en faire un paquet git"), lab.gallop("client", "add", lab.url("git/perso"))[2])

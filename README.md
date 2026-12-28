@@ -124,7 +124,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 
 Avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou 11, sans rien à installer là-bas. La commande elle-même marche sous Linux et [sous Windows](docs/decisions.md#la-commande-gallop-sous-windows) :
 `make windows-installer` fabrique [un installateur](docs/decisions.md#installer-sous-windows), un seul fichier à lancer d'un double-clic, et `make windows-archive` une archive à
-déballer. Tout cela a été essayé avec Wine, pas encore sur un vrai Windows.
+déballer. À chaque envoi, tout cela est essayé sur un vrai Windows.
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
 [dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans

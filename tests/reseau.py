@@ -196,15 +196,17 @@ def start(kind=Site, context=None):
 def certificates(folder):
     """Une autorité inventée, et trois certificats : bon, expiré, et d'un autre site."""
     def openssl(*arguments):
-        subprocess.run(["openssl", *arguments], cwd=folder, check=True, capture_output=True)
+        r = subprocess.run(["openssl", *arguments], cwd=folder, capture_output=True, text=True)
+        assert r.returncode == 0, f"openssl {arguments} :\n{r.stderr}"
 
     openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", f"/CN={AUTHORITY}",
             "-addext", "basicConstraints=critical,CA:TRUE")
     found = {}
-    for name, names, days in ("bon", "DNS:localhost,IP:127.0.0.1", 2), ("autre", "DNS:exemple.fr", 2), ("expire", "DNS:localhost", 0):
+    past = ["-not_before", "20250101000000Z", "-not_after", "20250102000000Z"]
+    for name, names, dates in ("bon", "DNS:localhost,IP:127.0.0.1", ["-days", "2"]), ("autre", "DNS:exemple.fr", ["-days", "2"]), ("expire", "DNS:localhost", past):
         (folder / f"{name}.ext").write_text(f"subjectAltName={names}\n")
         openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{name}.key", "-out", f"{name}.csr", "-subj", "/CN=x")
-        openssl("x509", "-req", "-in", f"{name}.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", f"{name}.pem", "-days", str(days),
+        openssl("x509", "-req", "-in", f"{name}.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", f"{name}.pem", *dates,
                 "-extfile", f"{name}.ext")
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(folder / f"{name}.pem", folder / f"{name}.key")
@@ -346,7 +348,6 @@ def secure_tests(ask, folder, site, ports, trusted):
     check("https coupé", re.compile("panne : la connexion a été coupée( avant la fin)?\n"), ask("get", f"https://localhost:{ports['bon']}/coupe", **trusted))
     check("certificat d'un autre", "panne : le certificat de localhost est refusé : il appartient à un autre site\n", ask("get", f"https://localhost:{ports['autre']}/simple", **trusted))
     check("certificat d'un autre, par le numéro", "panne : le certificat de 127.0.0.1 est refusé : il appartient à un autre site\n", ask("get", f"https://127.0.0.1:{ports['autre']}/simple", **trusted))
-    time.sleep(1.1)     # il expire aussitôt
     check("certificat expiré", "panne : le certificat de localhost est refusé : il a expiré\n", ask("get", f"https://localhost:{ports['expire']}/simple", **trusted))
 
 

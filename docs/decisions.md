@@ -3590,7 +3590,7 @@ Installation de Gallop 0.1.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
 
 C'est un petit projet en Gallop, [installer/windows](../installer/windows/main.gp) : il [emporte](#emporter-des-fichiers) l'archive de `make windows-archive`, et l'ouvre avec la
 bibliothèque [zip](https://github.com/D4EMONDEV/gallop-zip). [tests/installateur_windows.py](../tests/installateur_windows.py) l'installe sous Wine, le met à jour et le retire, puis
-vérifie que les fichiers et les réglages sont comme avant. Il n'a pas encore été essayé sur un vrai Windows.
+vérifie que les fichiers et les réglages sont comme avant. À chaque envoi, GitHub fait de même sur un vrai Windows.
 
 Sans installer : [une archive à déballer](#la-commande-gallop-sous-windows).
 
@@ -3898,7 +3898,8 @@ faire un programme qui ne marcherait pas.
 
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
 [tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
-Windows : si quelque chose y va mal sur un vrai, c'est utile de le signaler.
+Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé deux erreurs que Wine ne montrait pas, corrigées
+depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, et lire une image arrêtait le programme.
 
 ### La commande gallop sous Windows
 
@@ -3924,7 +3925,7 @@ Bonjour, tout le monde !
 C'est le même compilateur, à deux fichiers près : [compiler/windows](../compiler/windows) remplace [system.gp](../compiler/system.gp), où se trouve tout ce qui change d'un système à
 l'autre, et `dap.gp`, le débogueur. Sous Wine, `gallop.exe` se construit lui-même, et le résultat est le même que celui que fait Linux, à l'octet près.
 [tests/commande_windows.py](../tests/commande_windows.py) compare aussi ses messages à ceux de `./gallop`, sur tous les programmes de `tests/erreurs/`, puis lui fait passer les essais des
-paquets et de l'éditeur. Il n'a pas encore été essayé sur un vrai Windows.
+paquets et de l'éditeur. À chaque envoi, GitHub refait ces essais sur un vrai Windows.
 
 ### Quand il faut un compilateur C
 

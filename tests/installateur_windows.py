@@ -9,7 +9,7 @@ jetable. Un vrai Windows doit l'être aussi, et ORDINATEUR_JETABLE=1 le dit ; «
 import os, re, select, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 
-from systeme import ON_WINDOWS, WINE, seen
+from systeme import ON_WINDOWS, WINE, refused, seen
 
 if not ON_WINDOWS:
     import pty, tty
@@ -187,6 +187,7 @@ def options(w, tools):
 
 
 def main():
+    check("Windows accepte l'installateur", None, refused(SETUP))
     parts = {"ici": here, "ailleurs": elsewhere, "options": options}
     if ON_WINDOWS:
         if not os.environ.get("ORDINATEUR_JETABLE"):

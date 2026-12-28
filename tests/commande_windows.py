@@ -32,6 +32,7 @@ method(int) main(args: string[]) {
 TEXT = """method(string) crie(t: string) { return t.toUpper(); }
 test "crie" { check(crie("été") == "ÉTÉ"); }
 """
+LINUX = {"so_ailleurs", "so_noms", "so_syntaxe", "so_types"}       # ces fautes se trouvent dans les bibliothèques de Linux, que Wine montre
 problems = []
 
 
@@ -70,7 +71,9 @@ class Lab:
         (folder / "provisoire").mkdir()
         if ON_WINDOWS:
             self.script = exe
-            self.env = dict(os.environ) | {"NO_COLOR": "1", "TEMP": str(folder / "provisoire"), "TMP": str(folder / "provisoire")}
+            # Sans le « sh » qui vient avec git : tout le monde ne l'a pas.
+            seen_by_all = [p for p in os.environ["PATH"].split(";") if not Path(p, "sh.exe").exists()]
+            self.env = dict(os.environ) | {"PATH": ";".join(seen_by_all)} | {"NO_COLOR": "1", "TEMP": str(folder / "provisoire"), "TMP": str(folder / "provisoire")}
             return
         # Wine sait lancer un programme de Linux, mais pas l'attendre : ce git.exe s'en charge.
         subprocess.run([gallop, "build", "--windows", ROOT / "tests/commande_windows/git.gp", "-o", folder / "outils/git.exe"], check=True)
@@ -127,6 +130,8 @@ def essais(lab):
 def errors(lab):
     def one(path):
         name = f"erreurs/{path.name}"
+        if ON_WINDOWS and path.stem in LINUX:
+            return False
         check(name, tuple(lab.wanted[name]), lab.wine("check", name, where=ROOT / "tests"))
         return True
     return compared(lab, "erreurs", one)

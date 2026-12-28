@@ -7,10 +7,10 @@ private let PLAIN_COLORS = 0x21808;         // sans opacité, sur 3 octets
 private method startPictures() {
     lock(SECRETS);
     if (Shared.photos == 0) {
-        let about = newBlock(24);
+        let about = newBlock(32);           // 24 octets de réglages, puis un nombre que Windows y écrit avant d'avoir fini de les lire
         poke4(about, 1);
-        askShort("gdiplus.GdiplusStartup", [about + 16, about, 0]);
-        give(about, 24);
+        askShort("gdiplus.GdiplusStartup", [about + 24, about, 0]);
+        give(about, 32);
         Shared.photos = 1;
     }
     unlock(SECRETS);

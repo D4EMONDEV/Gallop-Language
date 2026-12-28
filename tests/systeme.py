@@ -7,6 +7,8 @@ import ctypes
 import os
 import shlex
 import shutil
+import stat
+import struct
 import sys
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -37,6 +39,36 @@ def skipped(why):
     print(why, flush=True)
     if os.environ.get("TOUT_VERIFIER"):
         sys.exit("TOUT_VERIFIER : rien ne doit être sauté")
+
+
+def remove(folder):
+    """Efface ce dossier, même s'il contient un dépôt git : sous Windows, ses fichiers sont protégés contre l'écriture."""
+    def insist(ask, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        ask(path)
+    shutil.rmtree(folder, onexc=insist)
+
+
+def refused(exe):
+    """Ce que Windows reprocherait à l'en-tête de cet exécutable, ou None. Wine, moins exigeant, lancerait quand même le programme."""
+    data = Path(exe).read_bytes()
+    number = lambda at, size=4: int.from_bytes(data[at:at + size], "little")
+    head = number(60)
+    page, unit, whole, start = number(head + 56), number(head + 60), number(head + 80), number(head + 84)
+    up = lambda n: (n + page - 1) // page * page
+    wanted = up(start)
+    for i in range(number(head + 6, 2)):
+        part = head + 24 + number(head + 20, 2) + 40 * i
+        name = data[part:part + 8].rstrip(b"\0").decode()
+        memory, address, size, place = struct.unpack_from("<4I", data, part + 8)
+        if address != wanted:
+            return f"la partie {name} commence à {address:#x} au lieu de {wanted:#x}"
+        if size % unit or place % unit:
+            return f"la partie {name} n'est pas faite de blocs entiers"
+        if size and place + size > len(data):
+            return f"la partie {name} dépasse la fin du fichier de {place + size - len(data)} octets"
+        wanted = up(address + (memory or size))
+    return None if whole == wanted else f"il annonce {whole:#x} octets de mémoire au lieu de {wanted:#x}"
 
 
 def memory(process):

@@ -344,6 +344,15 @@ private method doTasks(first: int) {
 
 // Lance cette fonction, qui range ce qu'elle renvoie dans le tableau `result`. La tâche reçoit une copie des deux.
 private method(int) taskStart(job: int, result: int, hasStatics: bool) {
+    let t = taskNew(job, result, hasStatics);
+    if (Engine.isRandomReady) {
+        poke(t + HAS_SEED, 1);
+        poke(t + SEED, nextRandom());
+    }
+    return queueTask(t);
+}
+
+private method(int) taskNew(job: int, result: int, hasStatics: bool) {
     let t = newBlock(TASK_SIZE);
     poke(t + JOB, copyObject(job));
     poke(t + RESULT, copyObject(result));
@@ -353,10 +362,10 @@ private method(int) taskStart(job: int, result: int, hasStatics: bool) {
     release(result);
     poke(t, 2);
     poke(t + STARTED_AT, Engine.site);
-    if (Engine.isRandomReady) {
-        poke(t + HAS_SEED, 1);
-        poke(t + SEED, nextRandom());
-    }
+    return t;
+}
+
+private method(int) queueTask(t: int) {
     lock(TASKS);
     prepareThreads();
     if (Shared.nextTask != 0) { poke(Shared.lastTask + NEXT_TASK, t); } else { Shared.nextTask = t; }
@@ -709,6 +718,8 @@ private method shareFree(s: int) {          // celle qui possède le tableau est
 }
 
 private method(int) shareWorkers(s: int) { return peek(s + WORKERS); }
+// Une de ces tâches. Elle ne tire pas de nombre au hasard pour partir, car il y en a plus ou moins selon l'ordinateur : voir shareSeed.
+private method(int) shareStart(job: int, result: int) { return queueTask(taskNew(job, result, true)); }
 
 // Les prochains éléments : beaucoup d'abord, puis de moins en moins pour que toutes finissent ensemble. Aucun s'il n'y en a plus.
 private method(int) shareNext(s: int) {

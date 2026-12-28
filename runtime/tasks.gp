@@ -28,6 +28,7 @@ extern "engine" {
     private method(GpShare) gp_share_new(items: GpObject);
     private method gp_share_free(s: GpShare);
     private method(int) gp_share_workers(s: GpShare);
+    private method(GpTask) gp_share_start(job: GpObject, result: GpObject);
     private method(GpObject) gp_share_next(s: GpShare);
     private method(int) gp_share_first();
     private method gp_share_seed(s: GpShare, i: int);
@@ -213,7 +214,7 @@ private method(R[]) parallelMap<T, R>(items: T[], work: (T) => R) {
     for (let i in 0..<gp_share_workers(share.share)) {
         let found: Part<R>[] = [];
         let job = () => { found.push(workOn(share, work)); };
-        workers.push(Worker { task: gp_task_start(gp_give(job), gp_give(found), true) });
+        workers.push(Worker { task: gp_share_start(gp_give(job), gp_give(found)) });
     }
     for (let w in workers) { gp_share_join(share.share, w.task); }
     gp_try_stop();

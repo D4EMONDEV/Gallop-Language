@@ -54,6 +54,7 @@ method(Exported[string]?) exportedBy(path: string) {
 }
 
 test "trouve les noms d'une bibliothèque" {
+    if (getEnv("SystemRoot") != null && findShared("libc.so.6") == null) { return; }     // un vrai Windows n'en a pas ; Wine montre celles de Linux
     let path = findShared("libc.so.6")!;
     let names = exportedBy(path)!;
     check(names["strlen"] == Exported.Function);

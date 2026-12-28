@@ -19,7 +19,7 @@ method main() {
         beaucoup.push(start(() => {
             var plus = fils();
             let fin = clock() + 0.002;
-            while (clock() < fin) { plus = max(plus, fils()); }
+            while (clock() < fin || plus <= 8 && clock() < fin + 5) { plus = max(plus, fils()); }       // les premières attendent les suivantes
             return plus;
         }));
     }

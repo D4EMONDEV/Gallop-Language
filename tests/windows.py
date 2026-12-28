@@ -11,7 +11,7 @@ import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from systeme import WINE, runs_windows, skipped
+from systeme import WINE, refused, runs_windows, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
 ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR"}        # Wine 10 s'arrête s'il le trouve
@@ -39,6 +39,8 @@ def run(gallop, source, folder):
     if made.returncode != 0:
         said = made.stderr.decode()
         return "saut" if "ne peut pas encore" in said else said
+    if problem := refused(exe):
+        return problem
     own = folder / name
     own.mkdir()
     args = [a.replace("$TMP", str(own)).replace("$EXE", str(exe)) for a in (expected(source, ".args") or b"").decode().splitlines()]
@@ -50,6 +52,8 @@ def run(gallop, source, folder):
             done = subprocess.run([*WINE, exe, *args], cwd=ROOT / "tests", input=expected(source, ".in") or b"", stdout=o, stderr=e, timeout=60, env=ENVIRONMENT)
     except subprocess.TimeoutExpired:
         return "ne finit pas"
+    except OSError as error:
+        return f"Windows ne veut pas le lancer : {error}"
     done.stdout, done.stderr = out.read_bytes(), err.read_bytes()
     problems = []
     is_panic = source.parent.name == "panique"
