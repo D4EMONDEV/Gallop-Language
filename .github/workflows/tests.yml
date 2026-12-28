@@ -31,7 +31,7 @@ jobs:
           - { nom: programmes au hasard, cibles: check-random }
           - { nom: les débogueurs, cibles: check-debuggers }
           - { nom: "l'éditeur", cibles: check-editor }
-          - { nom: les applications et les paquets, cibles: check-projects check-libraries }
+          - { nom: les applications et les paquets, cibles: check-projects check-libraries, plus: libvulkan1 mesa-vulkan-drivers glslc }
           - { nom: le réseau et les fenêtres, cibles: check-system }
           - { nom: "l'installateur", cibles: test-installer }
     steps:
@@ -39,7 +39,7 @@ jobs:
       - name: Ce dont les essais se servent
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq libsdl3-0 libpng16-16t64 libgdk-pixbuf-2.0-0 fonts-dejavu-core gdb bubblewrap
+          sudo apt-get install -yq libsdl3-0 libpng16-16t64 libgdk-pixbuf-2.0-0 fonts-dejavu-core gdb bubblewrap ${{ matrix.plus }}
       - run: make
       - run: make --keep-going ${{ matrix.cibles }}
 

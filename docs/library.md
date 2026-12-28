@@ -1313,8 +1313,9 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub |
+| [maths](https://github.com/D4EMONDEV/gallop-maths) | matrices, nombres complexes, Fourier, équations et statistiques |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
-| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dessinée par la carte graphique, et de gros calculs ; Linux seulement |
+| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dessinée par la carte graphique, des personnages animés, des simulations et de gros calculs ; Linux seulement |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
 | [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main |

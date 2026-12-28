@@ -22,13 +22,17 @@ description = "Écrire et lire les nombres, les montants et les dates en frança
 git = "https://github.com/D4EMONDEV/gallop-markdown"
 description = "Lire des textes en Markdown et en faire du HTML"
 
+[maths]
+git = "https://github.com/D4EMONDEV/gallop-maths"
+description = "Matrices, nombres complexes, Fourier, équations et statistiques"
+
 [paths]
 git = "https://github.com/D4EMONDEV/gallop-paths"
 description = "Nom, dossier et extension d'un fichier, et dossiers de l'utilisateur"
 
 [scene]
 git = "https://github.com/D4EMONDEV/gallop-scene"
-description = "De la 3D simple dans une fenêtre : formes, images, modèles, ombres"
+description = "De la 3D : matières, personnages animés, simulations et rayons"
 
 [sqlite]
 git = "https://github.com/D4EMONDEV/gallop-sqlite"

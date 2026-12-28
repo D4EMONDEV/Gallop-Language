@@ -2160,7 +2160,8 @@ t.cancel();
 
 `cancel` ne coupe jamais un calcul en plein milieu. La tâche s'arrête à sa prochaine attente (`sleep`, `wait`, `receive`, `send` sur un canal plein, ou le réseau), ou
 d'elle-même en regardant `isCancelled()`. Elle quitte alors tout ce qu'elle faisait : ses blocs `finally` et ses destructeurs passent, mais aucun `catch`
-n'attrape cet arrêt. `wait()` lance ensuite une `TaskCancelled { }`.
+n'attrape cet arrêt. `wait()` lance ensuite une `TaskCancelled { }`. Si la tâche finit d'elle-même après avoir vu `isCancelled()`, `wait()` donne au contraire ce qu'elle a
+renvoyé : le calcul fait jusque-là, par exemple.
 
 - `readLine()` et `runProgram` ne s'interrompent pas : la tâche s'arrête juste après.
 - Les tâches qu'elle avait lancées continuent, sauf celles d'un `parallelMap`.
@@ -2555,8 +2556,9 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [elements](https://github.com/D4EMONDEV/gallop-elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
+| [maths](https://github.com/D4EMONDEV/gallop-maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
-| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, images, modèles `.obj`, ombres ; et de gros calculs sur cette carte ; Linux seulement |
+| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, matières, ciel, modèles `.glb` et `.obj`, personnages animés, lancer de rayons ; et de gros calculs ou des simulations sur cette carte ; Linux seulement |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
 | [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |

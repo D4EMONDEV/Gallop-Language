@@ -68,12 +68,12 @@ method main() {
         return d;
     });
     println("${tt.wait().length} ${d.length}");
-    // 6. on arrête
+    // 6. on arrête : chacune est coupée dans son attente, ou sort d'elle-même si la demande arrive juste après
     let arrets: Task<int>[] = [];
     for (let i in 0..<300) { arrets.push(start(() => { while (!isCancelled()) { sleep(0.001); } return 1; })); }
     for (let t in arrets) { t.cancel(); }
     var n = 0;
-    for (let t in arrets) { try { t.wait(); } catch (x: TaskCancelled) { n++; } }
+    for (let t in arrets) { try { n += t.wait(); } catch (x: TaskCancelled) { n++; } }
     println(n);
     println([20, 21, 22, 23].parallelMap(x => fib(x)));
 }
