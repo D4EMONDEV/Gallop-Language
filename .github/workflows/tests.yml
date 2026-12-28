@@ -56,6 +56,7 @@ jobs:
           name: windows
           path: |
             build/windows
+            build/installer/windows
             dist
 
   windows:

@@ -5,7 +5,7 @@
 private let SYSTEM = "Windows";
 private let V6_FAMILY = 23;
 private let CLOSES_IN_SILENCE = true;       // fermer une socket ne réveille pas les tâches qui l'attendent
-private let PORT_KEEPER = "par Windows ; prenez-en un autre";
+private let PORT_KEEPER = "déjà utilisé, ou réservé par Windows ; prenez-en un autre";
 
 private method(int) socketProblem() { return linuxNumber(askShort("ws2_32.WSAGetLastError", [])); }
 private method(int) linuxNumber(error: int) {
@@ -59,13 +59,21 @@ private method setOption(file: int, level: int, option: int, value: int) {
 }
 private method sendAtOnce(file: int) { setOption(file, 6, 1, 1); }      // sans attendre d'en avoir beaucoup à envoyer
 private method prepareListener(file: int, isV6: bool, isUdp: bool) {
-    if (isUdp) { setOption(file, 0xFFFF, 32, 1); }          // écrire à tous ; un port quitté peut toujours servir aussitôt
+    // Écrire à tous ; ou ne pas partager ce port, ce que Windows permettrait. Un port quitté peut toujours servir aussitôt.
+    if (isUdp) { setOption(file, 0xFFFF, 32, 1); } else { setOption(file, 0xFFFF, -5, 1); }
     if (isV6) { setOption(file, 41, 27, 0); }
 }
 
 private method(int) connectSocket(file: int, at: int, size: int) {
+    if (if (size == 28) peek(at + 8) == 0 && peek(at + 16) == 1 << 56 else peek1(at + 4) == 127) { neverInsist(file); }
     let result = answerOf(askShort("ws2_32.connect", [file, at, size]));
     return if (result == NOT_NOW) STARTED else result;
+}
+// Windows redemande plusieurs fois à une adresse qui refuse. Pendant deux secondes, même si c'est celle de cet ordinateur, où la réponse est sûre.
+private method neverInsist(file: int) {
+    let at = room() + SCRATCH;
+    poke4(at, 0xFE00FE);
+    askShort("ws2_32.WSAIoctl", [file, 0x98000011, at, 4, 0, 0, at + 8, 0, 0]);
 }
 private method(int) problemOf(file: int) {      // ce qui a empêché la connexion, ou 0
     let at = room() + SCRATCH;

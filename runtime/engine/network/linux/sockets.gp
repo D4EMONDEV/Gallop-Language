@@ -4,7 +4,7 @@
 private let SYSTEM = "Linux";
 private let V6_FAMILY = 10;
 private let CLOSES_IN_SILENCE = false;      // fermer une socket réveille toujours les tâches qui l'attendent
-private let PORT_KEEPER = "à l'administrateur ; prenez-en un à partir de 1024";
+private let PORT_KEEPER = "réservé à l'administrateur ; prenez-en un à partir de 1024";
 
 // Une connexion, ou des messages. Ni l'une ni les autres n'attendent, ni ne passent à un autre programme.
 private method(int) openSocket(isV6: bool, isUdp: bool) { return system(41, if (isV6) 10 else 2, if (isUdp) 0x80802 else 0x80801, 0); }

@@ -11,10 +11,11 @@ import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from systeme import WINE, refused, runs_windows, skipped
+from systeme import ON_WINDOWS, WINE, refused, runs_windows, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
-ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR"}        # Wine 10 s'arrête s'il le trouve
+# Wine 10 s'arrête s'il trouve TMPDIR ; et HOME, que Windows n'a pas, vient du terminal de git.
+ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR" and not (ON_WINDOWS and k == "HOME")}
 # Ce qui n'existe que sous Linux, et dont ces programmes se servent.
 LINUX = {
     "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",

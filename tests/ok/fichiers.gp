@@ -73,7 +73,7 @@ method main(args: string[]) {
     let gros = morceaux.join("\n");
     println(writeFile(notes, gros) && readFile(notes)! == gros);
     println(readLines(notes)!.length);
-    println(readFile("/proc/self/stat")!.length > 0);
+    println(readFile(if (fileExists("/proc/self/stat")) "/proc/self/stat" else notes)!.length > 0);         // Windows n'en a pas
 
     // Le chemin est évalué avant le texte, et avant l'écriture.
     println(writeFile(readFile(notes)!.substring(0, 5) + "/x", "${writeFile(notes, "autre")}"));

@@ -24,6 +24,7 @@ import tempfile
 import time
 import wave
 import zlib
+from itertools import zip_longest
 from math import pi, sin
 from pathlib import Path
 
@@ -46,6 +47,14 @@ def check(name, wanted, got):
         shown = wanted.pattern if isinstance(wanted, re.Pattern) else wanted
         failures.append(name)
         print(f"ÉCHEC {name}\n    attendu : {repr(shown)[:900]}\n    obtenu  : {repr(got)[:900]}")
+
+
+SILENT = "pas de son : cet ordinateur n'a pas de sortie de son\n"
+
+
+def unspoken(said):
+    """Un vrai Windows prêté par GitHub n'a pas de haut-parleur, et les programmes le disent. Sous Linux et sous Wine, ce serait une faute."""
+    return said.replace(SILENT, "") if ON_WINDOWS else said
 
 
 def has(library):
@@ -225,7 +234,7 @@ def text_tests(ask, folder):
     (folder / "plusieurs.ttc").write_bytes(many + whole)
     check("plusieurs polices dans un fichier", shown, ask("texte", str(folder / "plusieurs.ttc")))
     (folder / "faux.ttf").write_bytes(b"bonjour" * 100)
-    check("pas une police", f"panne : « {folder}/faux.ttf » n'est pas une police .ttf\n", ask("texte", str(folder / "faux.ttf")))
+    check("pas une police", f"panne : « {folder / 'faux.ttf'} » n'est pas une police .ttf\n", ask("texte", str(folder / "faux.ttf")))
     check("police absente", "panne : impossible de lire la police « /absent.ttf » : ce fichier n'existe pas\n", ask("texte", "/absent.ttf"))
     check("police habituelle", "true true true\ntrue true\n", ask("habituelle"))
     dice = random.Random(3)
@@ -333,7 +342,8 @@ def task_tests(build, env, folder):
     env = env | {"SDL_AUDIO_DRIVER": "dummy", "SDL_VIDEO_DRIVER": "dummy"}
     ask = lambda *a: subprocess.run([*LAUNCH, str(folder / f"taches{EXE}"), *a], env=env, capture_output=True, text=True, timeout=60)
     p = ask("sons", str(folder / "bip.wav"))
-    check("sons dans des tâches", (0, "true\nfalse\ntrue\n[" + ", ".join(["false"] * 8) + "]\n", ""), (p.returncode, p.stdout, p.stderr))
+    plays = "false" if SILENT in p.stderr else "true"
+    check("sons dans des tâches", (0, f"{plays}\nfalse\n{plays}\n[" + ", ".join(["false"] * 8) + "]\n", ""), (p.returncode, p.stdout, unspoken(p.stderr)))
     p = ask("fenetre")
     check("fenêtre dans une tâche", (101, "5 false false true 0 5 true\n"), (p.returncode, p.stdout))
     check("fenêtre dessinée par une tâche", re.compile(r".*taches.gp:[0-9]+ : une fenêtre ne se dessine que dans le programme principal ; .*\n"), p.stderr)
@@ -356,7 +366,7 @@ def memory_test(ask, folder):
         _, status, usage = os.wait4(p.pid, 0)
         p.returncode, size = status, usage.ru_maxrss
     most = 140_000 if IS_WINDOWS else 50_000        # Wine compte aussi ses propres bibliothèques
-    check("trois cents tours", ("fini true\n", 0, True), (got, status, size < most or size))
+    check("trois cents tours", ("fini true\n", 0, True), (unspoken(got), status, size < most or size))
 
 
 def choice_tests(env, folder):
@@ -506,11 +516,15 @@ def main():
                 check(f"fenetres.txt, ligne {i + 1}", wanted[i] if i < len(wanted) else None, got[i] if i < len(got) else None)
             if IS_WINDOWS:
                 wanted = (ROOT / "tests/fenetre/windows/touches.txt").read_text()
+                if ON_WINDOWS:          # où le 7 du pavé numérique donne aussi son texte
+                    wanted = wanted.replace('["Digit7", "Left"] []', '["Digit7", "Left"] [7]')
                 for _ in range(3):
                     r = subprocess.run([*launch, str(folder / "touches.exe")], capture_output=True, text=True, timeout=60, env=env)
                     if r.stdout == wanted:
                         break
-                check("touches", wanted, r.stdout + r.stderr)
+                for line, a, b in zip_longest(range(1, 100), wanted.split("\n"), (r.stdout + r.stderr).split("\n")):
+                    if a or b:
+                        check(f"touches.txt, ligne {line}", a, b)
         if asks("fenetres") and not ON_WINDOWS:         # qui en a toujours un
             r = subprocess.run([*LAUNCH, str(folder / f"fichiers{EXE}"), "fenetre"], capture_output=True, text=True, env=env | {"SDL_VIDEO_DRIVER": "absent", "DISPLAY": ":absent"})
             check("sans écran", re.compile("panne : impossible d'ouvrir une fenêtre : .+ ; ce programme a-t-il un écran \\?\n"), r.stdout + r.stderr)

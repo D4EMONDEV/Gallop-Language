@@ -9,11 +9,11 @@ method(int) travail(i: int) {
     var s = "${a} ${b} ${p} ${p == q} ${a.t == b.t} ${p.d}".length;
     s += toJson(p).length;
     try { let j = fromJson<P>("{\"x\": 1, \"nom\": 3}"); } catch (e: JsonError) { s += "${e}".length; }
-    if (listFolder("/proc/self/attr") != null) { s++; }
+    if (listFolder("donnees") != null) { s++; }
     return s;
 }
 method(int) memoire() {
-    for (let l in readLines("/proc/self/status")!) { if (l.startsWith("VmRSS")) { return l.split(" ").filter(x => x.toInt() != null)[0].toInt()!; } }
+    for (let l in readLines("/proc/self/status") ?? []) { if (l.startsWith("VmRSS")) { return l.split(" ").filter(x => x.toInt() != null)[0].toInt()!; } }
     return 0;
 }
 method(int) tour(n: int) {

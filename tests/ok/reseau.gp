@@ -65,7 +65,7 @@ method attente() {
     let ami = serveur.accept();
     ami.write("a\0b\n");
     println((client.readLine() ?? "?").length);
-    println(essaie(() => { listen(serveur.port); }) == "le port ${serveur.port} est déjà utilisé");
+    for (let nom in ["", "localhost", "127.0.0.1"]) { println(essaie(() => { listen(nom, serveur.port); }).startsWith("le port ${serveur.port} est déjà utilisé")); }
     println(essaie(() => { listen("192.0.2.1", 0); }));
     println(essaie(() => { connect("localhost", -1); }));
     println(essaie(() => { connect("", 80); }) == "réussi");

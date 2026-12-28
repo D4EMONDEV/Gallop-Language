@@ -71,8 +71,8 @@ class Lab:
         (folder / "provisoire").mkdir()
         if ON_WINDOWS:
             self.script = exe
-            # Sans le « sh » qui vient avec git : tout le monde ne l'a pas.
-            seen_by_all = [p for p in os.environ["PATH"].split(";") if not Path(p, "sh.exe").exists()]
+            # De git, seulement ce que son installateur ajoute d'habitude. Le reste, comme « sh », tout le monde ne l'a pas.
+            seen_by_all = [p for p in os.environ["PATH"].split(";") if "\\git\\" not in p.lower() or p.lower().rstrip("\\").endswith("\\cmd")]
             self.env = dict(os.environ) | {"PATH": ";".join(seen_by_all)} | {"NO_COLOR": "1", "TEMP": str(folder / "provisoire"), "TMP": str(folder / "provisoire")}
             return
         # Wine sait lancer un programme de Linux, mais pas l'attendre : ce git.exe s'en charge.

@@ -3893,13 +3893,16 @@ faire un programme qui ne marcherait pas.
 - `open` ouvre un fichier avec le programme que Windows associe à la fin de son nom ; s'il n'y en a pas, il répond `false`.
 - Pendant que l'utilisateur déplace ou agrandit une fenêtre, le programme attend ; son image, elle, suit la nouvelle taille.
 - Une police se cherche dans le dossier des polices de Windows. Sans `font`, c'est Segoe UI qui écrit, au lieu de DejaVu Sans : un texte n'a donc pas tout à fait la même largeur.
+- Une adresse de cet ordinateur qui refuse une connexion le dit tout de suite, alors que d'habitude Windows insiste pendant deux secondes. Et un port ne sert qu'à un serveur à la fois,
+  comme sous Linux ; Windows, lui, laisserait deux programmes le prendre.
 - `https` vérifie le certificat d'un site avec ceux que Windows connaît. Les plus vieux sites, que Linux refuse, sont refusés aussi.
 - La pile a 8 Mo comme sous Linux, et une récursion sans fin s'arrête avec le même message et le même code, 139.
 
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
 [tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
-Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé deux erreurs que Wine ne montrait pas, corrigées
-depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, et lire une image arrêtait le programme.
+Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé quatre erreurs que Wine ne montrait pas, corrigées
+depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
+connecter à `localhost` prenait deux secondes.
 
 ### La commande gallop sous Windows
 

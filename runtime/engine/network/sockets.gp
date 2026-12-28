@@ -357,9 +357,9 @@ private method(int) netListen(host: int, port: int, isUdp: bool) {
     let name = sharedText(host);
     let at = take(32);
     var why = 0;
-    // Une socket IPv6 reçoit aussi l'IPv4 ; pour « localhost », l'IPv4 d'abord.
+    // Une socket IPv6 reçoit aussi l'IPv4 ; pour « localhost », l'IPv4 d'abord. Un port déjà pris l'est pour les deux, même si Windows veut bien.
     for (let isV6 in if (name == "") [true, false] else [false, true]) {
-        if (peek(w + FILE) >= 0 || name != "" && why == 98) { break; }
+        if (peek(w + FILE) >= 0 || why is 98 or 13) { break; }
         netForgive(s);
         let places = if (name == "") [anyPlace(isV6)] else findPlaces(s, name, port, if (isV6) 6 else 4);
         if (places.length == 0 || hasFailed(s)) { continue; }
@@ -380,7 +380,7 @@ private method(int) netListen(host: int, port: int, isUdp: bool) {
     if (peek(w + FILE) >= 0 || why == 0) { return s; }
     netFail(s, match (why) {
         98 => "le port ${port} est déjà utilisé";
-        13 => "le port ${port} est réservé ${PORT_KEEPER}";
+        13 => "le port ${port} est ${PORT_KEEPER}";
         99 => "cet ordinateur n'a pas l'adresse ${name}";
         else => "impossible d'attendre sur le port ${port} : ${reasonOf(why)}";
     });

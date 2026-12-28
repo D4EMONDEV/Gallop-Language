@@ -143,11 +143,17 @@ int main(int argc, char **argv) {
     char port[16];
     sprintf(port, "%d", ntohs(at.sin_port));
     SetEnvironmentVariableA("POUSSE", port);
+    SetCursorPos(30000, 30000);                 // la vraie souris, dans un coin : au-dessus d'une fenêtre, elle se mêlerait des gestes
 
     WCHAR *command = GetCommandLineW();         // la suite de la nôtre
     while (*command && *command != ' ') command++;
     while (*command == ' ') command++;
+    // Un programme qui ouvre des fenêtres n'écrit là où écrit celui-ci que si on le lui dit : Wine, lui, le fait tout seul.
     STARTUPINFOW start = {sizeof start};
+    start.dwFlags = STARTF_USESTDHANDLES;
+    start.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    start.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION p;
     if (!CreateProcessW(NULL, command, NULL, NULL, TRUE, 0, NULL, NULL, &start, &p)) { printf("pousse : rien à lancer\n"); return 1; }
     program = p.dwProcessId;
