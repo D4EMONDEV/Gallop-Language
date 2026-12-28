@@ -107,9 +107,11 @@ private class Engine {
     static var pairDepth: int = 0;
     // Les nombres.
     static var numbers: int = 0;
+    static var powers: int = 0;         // les puissances de dix déjà calculées : voir reals.gp
     static var exponent: int = 0;
     static var isRandomReady: bool = false;
     static var rest: double = 0.0;      // ce qu'un arrondi a laissé de côté
+    static var error: double = 0.0;     // la plus grande erreur que contienne « rest »
     static var angle: double = 0.0;
     static var rule: int = 0;           // ce que l'on lit de TZ
     static var trouble: int = 0;        // pourquoi la dernière lecture de JSON a échoué : un texte, ou 0

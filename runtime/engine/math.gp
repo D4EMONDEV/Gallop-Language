@@ -1,7 +1,13 @@
 // --- Fonctions de calcul ---------------------------------------------------------------------------------
 // Sinus, logarithme, puissance... Chaque calcul se ramène à un tout petit nombre, grâce à une table, puis à quelques additions. Pour que
-// le dernier chiffre soit juste, les étapes qui comptent gardent deux nombres : le résultat, et ce que son arrondi a laissé de côté, rangé
-// dans Engine.rest.
+// le dernier chiffre soit juste, les étapes qui comptent gardent deux nombres : le résultat, et ce que son arrondi a laissé de côté.
+//
+// Chaque fonction a deux façons de calculer. La rapide connaît la plus grande erreur qu'elle ait pu faire : si le résultat s'arrondit pareil avec
+// cette erreur en plus et en moins, son dernier chiffre est sûr. Sinon, environ une fois sur vingt-cinq, on recommence de façon exacte ; ce qu'un
+// arrondi laisse y est rangé dans Engine.rest.
+
+// Ajouté à un nombre, il l'arrondit à l'entier, que l'on trouve alors dans les derniers bits.
+private let ROUNDER = 6755399441055744.0;
 
 // a + b, et ce que l'arrondi a laissé.
 private method(double) addExact(a: double, b: double) {
@@ -56,8 +62,79 @@ private let TURNS = [       // les chiffres de 2 / pi, par groupes de 32 bits
     2320667370, 1811636145, 529358088, 1443049542, 4235946923, 4040145952, 2599695901
 ];
 
-// Le sinus de x, un quart de tour plus loin si `turn` vaut 32.
+private let WAVES = [       // de 0 à un demi-tour, par 64e : le sinus et son reste, puis le début du cosinus, assez court pour des produits exacts, et la suite
+    0.0, 0.0, 1.0, 0.0, 0.049067674327418015, -6.79610372051828e-19, 0.9987954497337341, 6.471438261855397e-09, 0.0980171403295606,
+    -1.634582362244256e-18, 0.9951847195625305, 7.109666368666712e-09, 0.14673047445536175, 3.726947147046568e-18, 0.9891765117645264,
+    -1.7997453937358263e-09, 0.19509032201612828, -7.991079068461731e-18, 0.9807852804660797, -6.284926278788026e-11, 0.2429801799032639,
+    -8.751431529719663e-18, 0.9700312465429306, 6.651613389576641e-09, 0.2902846772544624, -1.892797870777425e-17, 0.9569403380155563,
+    -2.2833474705134207e-09, 0.33688985339222005, -4.200094003347509e-19, 0.9415440708398819, -5.656861118560147e-09, 0.3826834323650898,
+    -1.0050772696461588e-17, 0.9238795340061188, -1.4948320182858793e-09, 0.4275550934302821, 9.411189816295473e-18, 0.9039893001317978,
+    -7.0083544589411436e-09, 0.47139673682599764, 6.516678136069013e-18, 0.881921261548996, 2.7993590580330692e-09, 0.5141027441932218,
+    -4.5712707523615624e-17, 0.8577286154031754, -5.402903284101636e-09, 0.5555702330196022, 4.709410940561677e-17, 0.8314696103334427,
+    1.969102549090507e-09, 0.5956993044924334, -1.3438641936579467e-17, 0.8032075315713882, -9.074333482222974e-11, 0.6343932841636455,
+    1.0420901929280035e-17, 0.7730104476213455, 5.741391440791375e-09, 0.6715589548470184, -4.048903774929669e-17, 0.7409511208534241,
+    4.501535018909992e-09, 0.7071067811865476, -4.833646656726457e-17, 0.7071067839860916, -2.799544089368687e-09, 0.7409511253549591,
+    -1.4708616952297345e-17, 0.6715589612722397, -6.425221284433217e-09, 0.773010453362737, -3.256590703364977e-17, 0.6343932896852493,
+    -5.52160383039811e-09, 0.8032075314806449, -3.306060980481491e-17, 0.5956993103027344, -5.810301031532963e-09, 0.8314696123025452,
+    1.4073856984728024e-18, 0.5555702298879623, 3.1316398834342372e-09, 0.8577286100002721, -4.818344793633662e-17, 0.5141027420759201,
+    2.117301621613225e-09, 0.881921264348355, -1.9843248405890562e-17, 0.4713967368006706, 2.532702477709075e-11, 0.9039892931234433,
+    -6.609754468748431e-18, 0.4275550916790962, 1.7511858723971386e-09, 0.9238795325112867, 1.7645047084336677e-17, 0.3826834335923195,
+    -1.2272297167969305e-09, 0.9415440651830208, -2.789637954769834e-17, 0.3368898555636406, -2.1714205437931685e-09, 0.9569403357322088,
+    4.05538698618757e-17, 0.2902846783399582, -1.0854958232817764e-09, 0.970031253194544, 1.8365300348428844e-17, 0.24298017844557762,
+    1.4576862684883133e-09, 0.9807852804032304, 1.8546939997825006e-17, 0.19509032368659973, -1.6704714635970276e-09, 0.989176509964781,
+    -4.098730993704711e-17, 0.146730475127697, -6.723352393079468e-10, 0.9951847266721969, -4.248691367830441e-17, 0.0980171412229538,
+    -8.933931943925232e-10, 0.9987954562051724, -1.2291693337075465e-17, 0.049067674204707146, 1.22710868564037e-10, 1.0, 0.0, 0.0, 0.0,
+    0.9987954562051724, -1.2291693337075465e-17, -0.049067674204707146, -1.22710868564037e-10, 0.9951847266721969, -4.248691367830441e-17,
+    -0.0980171412229538, 8.933931943925232e-10, 0.989176509964781, -4.098730993704711e-17, -0.146730475127697, 6.723352393079468e-10,
+    0.9807852804032304, 1.8546939997825006e-17, -0.19509032368659973, 1.6704714635970276e-09, 0.970031253194544, 1.8365300348428844e-17,
+    -0.24298017844557762, -1.4576862684883133e-09, 0.9569403357322088, 4.05538698618757e-17, -0.2902846783399582, 1.0854958232817764e-09,
+    0.9415440651830208, -2.789637954769834e-17, -0.3368898555636406, 2.1714205437931685e-09, 0.9238795325112867, 1.7645047084336677e-17,
+    -0.3826834335923195, 1.2272297167969305e-09, 0.9039892931234433, -6.609754468748431e-18, -0.4275550916790962, -1.7511858723971386e-09,
+    0.881921264348355, -1.9843248405890562e-17, -0.4713967368006706, -2.532702477709075e-11, 0.8577286100002721, -4.818344793633662e-17,
+    -0.5141027420759201, -2.117301621613225e-09, 0.8314696123025452, 1.4073856984728024e-18, -0.5555702298879623, -3.1316398834342372e-09,
+    0.8032075314806449, -3.306060980481491e-17, -0.5956993103027344, 5.810301031532963e-09, 0.773010453362737, -3.256590703364977e-17,
+    -0.6343932896852493, 5.52160383039811e-09, 0.7409511253549591, -1.4708616952297345e-17, -0.6715589612722397, 6.425221284433217e-09,
+    0.7071067811865476, -4.833646656726457e-17, -0.7071067839860916, 2.799544089368687e-09, 0.6715589548470184, -4.048903774929669e-17,
+    -0.7409511208534241, -4.501535018909992e-09, 0.6343932841636455, 1.0420901929280035e-17, -0.7730104476213455, -5.741391440791375e-09,
+    0.5956993044924334, -1.3438641936579467e-17, -0.8032075315713882, 9.074333482222974e-11, 0.5555702330196022, 4.709410940561677e-17,
+    -0.8314696103334427, -1.969102549090507e-09, 0.5141027441932218, -4.5712707523615624e-17, -0.8577286154031754, 5.402903284101636e-09,
+    0.47139673682599764, 6.516678136069013e-18, -0.881921261548996, -2.7993590580330692e-09, 0.4275550934302821, 9.411189816295473e-18,
+    -0.9039893001317978, 7.0083544589411436e-09, 0.3826834323650898, -1.0050772696461588e-17, -0.9238795340061188, 1.4948320182858793e-09,
+    0.33688985339222005, -4.200094003347509e-19, -0.9415440708398819, 5.656861118560147e-09, 0.2902846772544624, -1.892797870777425e-17,
+    -0.9569403380155563, 2.2833474705134207e-09, 0.2429801799032639, -8.751431529719663e-18, -0.9700312465429306, -6.651613389576641e-09,
+    0.19509032201612828, -7.991079068461731e-18, -0.9807852804660797, 6.284926278788026e-11, 0.14673047445536175, 3.726947147046568e-18,
+    -0.9891765117645264, 1.7997453937358263e-09, 0.0980171403295606, -1.634582362244256e-18, -0.9951847195625305, -7.109666368666712e-09,
+    0.049067674327418015, -6.79610372051828e-19, -0.9987954497337341, -6.471438261855397e-09
+];
+
+// Le sinus de x, un quart de tour plus loin si `turn` vaut 32. Assez loin de 0, |x| ne dépasse pas MAX_REAL.
 private method(double) sineOf(x: double, turn: int) {
+    let v = abs(x);
+    if (v >= 400000000.0) { return exactSine(x, turn); }
+    let k = x * 20.371832715762604 + ROUNDER;
+    let n = k - ROUNDER;
+    let isNear = v < 400000.0;
+    let r = if (isNear) x - n * 0.049087385181337595 else x - n * 0.04908740520477295 - n * -1.9992427269244217e-08;       // sans arrondi
+    let w = n * (if (isNear) 3.100292436501689e-11 else -5.16062355388331e-15);
+    let t = r - w;
+    let place = bitsOf(k) + turn;
+    let i = (place & 63) * 4;
+    if (i == 0) { return exactSine(x, turn); }
+    let s = WAVES[i];
+    let c = WAVES[i + 2];
+    let short = t + 3145728.0 - 3145728.0;
+    let square = t * t;
+    let p = c * short;
+    let sum = s + p;
+    let more = c * (t - short) + (WAVES[i + 3] * t + c * (r - t - w));
+    let rest = p - (sum - s) + (WAVES[i + 1] + more
+        - square * (s * (0.5 - square * (1.0 / 24 - square * (1.0 / 720 - square * (1.0 / 40320))))
+        + (p + more) * (1.0 / 6 - square * (1.0 / 120 - square * (1.0 / 5040)))));
+    let result = sum + (rest - 4e-19);
+    return if (result == sum + (rest + 4e-19)) realOf(bitsOf(result) ^ (place & 64) << 57) else exactSine(x, turn);
+}
+
+private method(double) exactSine(x: double, turn: int) {
     var count = 0;
     var t = x;
     var low = 0.0;
@@ -149,16 +226,65 @@ private method(int) bitsAt(parts: int, at: int) {
 }
 
 private method(double) sinReal(x: double) {
-    if (abs(x) < 1e-8) { return x; }
-    return if (abs(x) <= MAX_REAL) sineOf(x, 0) else 0.0 / 0.0 * x;
+    let v = abs(x);
+    if (v < 0.0245) {
+        if (v < 1e-8) { return x; }
+        let square = x * x;
+        let rest = x * square * (-1.0 / 6 + square * (1.0 / 120 - square * (1.0 / 5040 - square * (1.0 / 362880))));
+        let error = x * square * 1.2e-16;
+        let result = x + (rest - error);
+        return if (result == x + (rest + error)) result else exactSine(x, 0);
+    }
+    return if (v <= MAX_REAL) sineOf(x, 0) else 0.0 / 0.0 * x;
 }
 private method(double) cosReal(x: double) { return if (abs(x) <= MAX_REAL) sineOf(x, 32) else 0.0 / 0.0 * x; }
 private method(double) tanReal(x: double) {
-    if (abs(x) < 1e-8) { return x; }
-    if (!(abs(x) <= MAX_REAL)) { return 0.0 / 0.0 * x; }
-    let s = sineOf(x, 0);
+    let v = abs(x);
+    if (v < 1e-8) { return x; }
+    if (!(v <= MAX_REAL)) { return 0.0 / 0.0 * x; }
+    if (v >= 0.0245 && v < 400000.0) {
+        // Comme sineOf, pour le sinus et le cosinus à la fois.
+        let k = x * 20.371832715762604 + ROUNDER;
+        let n = k - ROUNDER;
+        let r = x - n * 0.049087385181337595;
+        let w = n * 3.100292436501689e-11;
+        let t = r - w;
+        let place = bitsOf(k);
+        let i = (place & 63) * 4;
+        let j = (place + 32 & 63) * 4;
+        if (i != 0 && j != 0) {
+            let tl = r - t - w;
+            let short = t + 3145728.0 - 3145728.0;
+            let left = t - short;
+            let square = t * t;
+            let even = square * (0.5 - square * (1.0 / 24 - square * (1.0 / 720 - square * (1.0 / 40320))));
+            let odd = square * (1.0 / 6 - square * (1.0 / 120 - square * (1.0 / 5040)));
+            let s = WAVES[i];
+            let sp = WAVES[i + 2] * short;
+            let ss = s + sp;
+            let sm = WAVES[i + 2] * left + (WAVES[i + 3] * t + WAVES[i + 2] * tl);
+            let sr = sp - (ss - s) + (WAVES[i + 1] + sm - (s * even + (sp + sm) * odd));
+            let c = WAVES[j];
+            let cp = WAVES[j + 2] * short;
+            let cs = c + cp;
+            let cm = WAVES[j + 2] * left + (WAVES[j + 3] * t + WAVES[j + 2] * tl);
+            let cr = cp - (cs - c) + (WAVES[j + 1] + cm - (c * even + (cp + cm) * odd));
+            let up = ss + sr;
+            let down = cs + cr;
+            let inverse = 1.0 / down;
+            let q = up * inverse;
+            let qh = realOf(bitsOf(q) & -134217728);
+            let dh = realOf(bitsOf(down) & -134217728);
+            let rest = (up - qh * dh - qh * (down - dh) - (q - qh) * down + (sr - (up - ss)) - q * (cr - (down - cs))) * inverse;
+            let error = (1.0 + abs(q)) * abs(inverse) * 1.5e-19 + abs(q) * 2e-20;
+            let result = q + (rest - error);
+            // Le cosinus change de signe un quart de tour avant le sinus.
+            if (result == q + (rest + error)) { return realOf(bitsOf(result) ^ ((place ^ place + 32) & 64) << 57); }
+        }
+    }
+    let s = exactSine(x, 0);
     let sl = Engine.rest;
-    let c = sineOf(x, 32);
+    let c = exactSine(x, 32);
     return divideExact(s, sl, c, Engine.rest);
 }
 
@@ -221,7 +347,65 @@ private method(double) angleOf(y: double, yl: double, x: double, xl: double) {
     return addExact(other, Engine.rest + 6.123233995736766e-17 - left);
 }
 
+// L'angle de la direction (x, y), ou 0 si son dernier chiffre n'est pas sûr.
+private method(double) quickArc(y: double, x: double) {
+    // D'abord dans le premier huitième de tour : a / b, de 0 à 1.
+    let vy = abs(y);
+    let vx = abs(x);
+    let isSteep = vy > vx;
+    let a = if (isSteep) vx else vy;
+    let b = if (isSteep) vy else vx;
+    if (b < 1e290 && b > 1e-280 && a > b * 1e-9) {
+        let inverse = 1.0 / b;
+        let about = a * inverse;
+        var sum = 0.0;
+        var rest = 0.0;
+        var error = 1e-21;
+        if (about < 0.0078125) {
+            let bh = realOf(bitsOf(b) & -134217728);
+            sum = realOf(bitsOf(about) & -134217728);
+            let low = (a - sum * bh - sum * (b - bh)) * inverse;
+            let t = sum + low;
+            let square = t * t;
+            rest = low - t * square * (1.0 / 3 - square * (0.2 - square * (1.0 / 7 - square * (1.0 / 9))));
+            error = sum * (square * 4e-16 + 1e-22);
+        } else {                    // le plus proche des angles de la table, puis (q - c) / (1 + c * q)
+            let bh = realOf(bitsOf(b) & -4194304);
+            let q = about + 6442450944.0 - 6442450944.0;
+            let ql = (a - q * bh - q * (b - bh)) * inverse;
+            let k = q * 64.0 + ROUNDER;
+            let c = (k - ROUNDER) * 0.015625;
+            let i = (bitsOf(k) & 127) * 2;
+            let down = 1.0 + c * q;                         // exact
+            let over = 1.0 / (down + c * ql);
+            let short = (q - c + ql) * over + 786432.0 - 786432.0;
+            let low = (q - c - short * down + (ql - short * (c * ql))) * over;
+            sum = ARCS[i] + short;
+            let t = short + low;
+            let square = t * t;
+            rest = short - (sum - ARCS[i]) + (ARCS[i + 1] + low - t * square * (1.0 / 3 - square * (0.2 - square * (1.0 / 7 - square * (1.0 / 9)))));
+        }
+        var angle = sum;
+        if (isSteep || x < 0.0) {
+            let start = if (isSteep) 1.5707963267948966 else 3.141592653589793;
+            let startLow = if (isSteep) 6.123233995736766e-17 else 1.2246467991473532e-16;
+            if (isSteep && x < 0.0) {
+                angle = start + sum;
+                rest = sum - (angle - start) + (startLow + rest);
+            } else {
+                angle = start - sum;
+                rest = start - angle - sum + (startLow - rest);
+            }
+        }
+        let result = angle + (rest - error);
+        if (result == angle + (rest + error)) { return if (y < 0.0) -result else result; }
+    }
+    return 0.0;
+}
+
 private method(double) atan2Real(y: double, x: double) {
+    let quick = quickArc(y, x);
+    if (quick != 0.0) { return quick; }
     if (x != x || y != y) { return x + y; }
     let isBack = bitsOf(x) < 0;             // -0.0 compte aussi
     let isDown = bitsOf(y) < 0;
@@ -352,6 +536,21 @@ private let LOGS = [        // pour 90/128, 91/128... : un nombre court proche d
     1.2904632283500345e-17, 0.703125, 0.3522205935893521, 5.7233316949182485e-18
 ];
 
+// e puissance x + low, où |x| ne dépasse pas 700 et où low est bien plus petit ; `error` est ce qu'ils ont de faux. Rend 0 s'il n'est pas sûr du dernier chiffre.
+private method(double) quickExp(x: double, low: double, error: double) {
+    let k = x * 92.33248261689366 + ROUNDER;
+    let n = k - ROUNDER;
+    let t = x - n * 0.010830424695996044 - n * 2.5310172166650877e-13 + low;
+    let square = t * t;
+    let count = bitsOf(k);
+    let i = (count & 63) * 2;
+    let base = POWERS[i];
+    let rest = POWERS[i + 1] + base * (t + square * (0.5 + t * (1.0 / 6) + square * (1.0 / 24 + t * (1.0 / 120) + square * (1.0 / 720))));
+    let size = base * (3e-18 + error);
+    let result = base + (rest - size);
+    return if (result == base + (rest + size)) realOf(bitsOf(result) + (count >> 6 << 52)) else 0.0;
+}
+
 // e puissance x + low.
 private method(double) expOf(x: double, low: double) {
     if (x > 710.0) { return 1.0 / 0.0; }
@@ -378,6 +577,29 @@ private method(double) expOf(x: double, low: double) {
     let big = powerOfTwo(-1022 - power);
     let whole = addExact(big, value);
     return (whole + (Engine.rest + left) - big) * powerOfTwo(power + 200) * powerOfTwo(-200);
+}
+
+// Le logarithme de x, positif et ni minuscule ni immense. Son reste va dans Engine.rest, et la plus grande erreur de celui-ci dans Engine.error.
+private method(double) quickLog(x: double) {
+    let bits = bitsOf(x);
+    let power = bits - 4604543590893355008 >> 52;
+    let own = bits - (power << 52);                     // de 0,707 à 1,414
+    let m = realOf(own);
+    let i = ((bitsOf(m * 128.0 + ROUNDER) & 255) - 90) * 3;
+    let inverse = LOGS[i];
+    let mh = realOf(own & -1048576);
+    let first = mh * inverse - 1.0;                     // exact, comme le suivant
+    let second = (m - mh) * inverse;
+    let r = first + second;
+    let n = double(power);
+    let big = n * 0.6931471805601177;
+    let start = big + LOGS[i + 1];
+    let result = start + r;
+    let square = r * r;
+    Engine.rest = big - start + LOGS[i + 1] + (start - result + r) + (LOGS[i + 2] + (first - r + second) + n * -1.7239444525614835e-13)
+        + square * (-0.5 + r * (1.0 / 3) + square * (r * 0.2 - 0.25 + square * (r * (1.0 / 7) - 1.0 / 6 - square * 0.125)));
+    Engine.error = square * 5e-16 + 1e-25;
+    return result;
 }
 
 // Le logarithme de x, positif, dont le reste va dans Engine.rest.
@@ -408,10 +630,20 @@ private method(double) logOf(x: double) {
 
 private method(double) expReal(x: double) {
     if (x != x) { return x; }
-    return if (abs(x) < 1e-17) 1.0 else expOf(x, 0.0);
+    let v = abs(x);
+    if (v < 1e-17) { return 1.0; }
+    let quick = if (v < 700.0) quickExp(x, 0.0, 0.0) else 0.0;
+    return if (quick != 0.0) quick else expOf(x, 0.0);
 }
 
 private method(double) logReal(x: double) {
+    if (x > 1e-300 && x < 1e300) {
+        let l = quickLog(x);
+        let rest = Engine.rest;
+        let error = Engine.error;
+        let result = l + (rest - error);
+        return if (result == l + (rest + error)) result else logOf(x);
+    }
     if (x > 0.0) { return if (x > MAX_REAL) x else logOf(x); }
     return if (x == 0.0) -1.0 / 0.0 else if (x != x) x else 0.0 / 0.0;
 }
@@ -425,6 +657,18 @@ private method(double) log10Real(x: double) {
 
 private method(double) powerReal(x: double, y: double) {
     if (y == 0.0 || x == 1.0) { return 1.0; }
+    if (x > 1e-300 && x < 1e300 && abs(y) < 1e15) {
+        let first = quickLog(x);
+        let l = first + Engine.rest;
+        let low = Engine.rest - (l - first);
+        let about = abs(y * l);
+        if (about < 700.0 && about > 1e-15) {
+            let yh = realOf(bitsOf(y) & -134217728);
+            let lh = realOf(bitsOf(l) & -134217728);
+            let quick = quickExp(yh * lh, (y - yh) * lh + y * (l - lh + low), abs(y) * Engine.error * 1.01 + about * 1e-23);
+            if (quick != 0.0) { return quick; }
+        }
+    }
     if (x != x || y != y) { return x + y; }
     let v = abs(x);
     let size = abs(y);

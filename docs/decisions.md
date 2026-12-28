@@ -2253,6 +2253,7 @@ method report(marks: int[], life: int) {
 - Tous ces noms restent libres. Si un fichier a sa propre méthode `max` ou `log`, écrite chez lui ou importée, c'est toujours elle
   qu'il appelle, même avec d'autres arguments. Une variable ne cache la fonction que si elle contient elle-même une fonction :
   `let max = max(a, b);` est permis.
+- `sin`, `cos`, `tan`, `atan2`, `exp`, `log` et `pow` donnent le `double` le plus proche de la vraie valeur ; une fois sur dix mille environ, celui [juste à côté](#sinus-logarithmes-et-nombres-en-texte).
 - Une constante ne peut pas appeler ces fonctions, car sa valeur est calculée avant le lancement.
 - Une fonction de calcul ne se range pas dans une variable : `t.map(x => sqrt(x))`, et non `t.map(sqrt)`.
 
@@ -3503,7 +3504,39 @@ En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de 
 - **Ajouter à la fin** d'un texte ou d'un tableau vérifie seulement qu'il reste de la place. Le reste, agrandir ou recopier un texte partagé, est mis à l'écart. Un court texte écrit dans le programme
   s'ajoute en une seule fois, sans parcourir ses lettres.
 - **`replace`, `contains`, `indexOf` et `split`** cherchent à huit places à la fois, par la première et la dernière lettre du mot. `replace` connaît aussi la longueur de sa réponse sans la compter.
-- Rust reste devant pour ajouter une lettre seule ou remplir un très grand tableau, et pour écrire un réel (52 ms contre 82 pour 500 000).
+- Rust reste devant pour ajouter une lettre seule ou remplir un très grand tableau.
+
+### Sinus, logarithmes, et nombres en texte
+
+En milliardièmes de seconde par calcul, la boucle comprise, sur le même ordinateur, branché et au repos :
+
+| | Avant | Maintenant | Rust |
+|---|---:|---:|---:|
+| `sin(x)`, `cos(x)` | 29 | 12 | 8 |
+| `sin(x)` d'un angle de plus de 400 000 | 76 | 15 | 9 |
+| `tan(x)` | 75 | 24 | 10 |
+| `atan2(y, x)` | 37 | 15 | 10 |
+| `exp(x)` | 18 | 11 | 5 |
+| `log(x)` | 25 | 12 | 4 |
+| `pow(x, 1.7)` | 60 | 31 | 13 |
+| `"${x}"`, un `double` au hasard entre 0 et 1 | 233 | 66 | – |
+| de même, un nombre à deux décimales | 41 | 44 | – |
+| de même, un nombre presque nul, comme `1e-310` | 10 367 | 102 | – |
+| 500 000 `double` en texte, en millisecondes | 100 | 27 | 55 |
+| 2 millions d'`int` en texte, en millisecondes | 48 | 41 | 33 |
+
+- **Un calcul rapide qui connaît ses limites.** Gallop calculait toujours avec deux nombres par étape, le résultat et ce que l'arrondi a perdu, pour que le dernier chiffre soit juste.
+  Il fait d'abord un calcul plus simple, dont il connaît la plus grande erreur possible. Si le résultat s'arrondit pareil avec cette erreur en plus et en moins, il est sûr. Sinon,
+  une fois sur vingt-cinq environ, il recommence comme avant.
+- **Les réponses n'ont pas changé.** Sur 450 millions de calculs, une centaine diffère d'avant, sur le tout dernier chiffre, et c'est chaque fois la nouvelle réponse qui est juste.
+  Comparées à un calcul fait à part sur 300 bits, environ une réponse sur dix mille est le nombre voisin de la meilleure, jamais plus loin.
+- **Rust reste devant** : il se contente d'une réponse un peu moins sûre, et se sert d'instructions que tous les processeurs n'ont pas.
+- **Un nombre à virgule s'écrit avec le moins de chiffres possible**, assez pour être relu tel quel. Il fallait essayer 15 chiffres, puis 16, puis 17. Trois multiplications suffisent
+  maintenant pour trouver le bon, par la méthode de Raffaello Giulietti. Les textes sont les mêmes, sauf pour quelques puissances de deux qui avaient un chiffre de trop : 2 puissance 122
+  s'écrit `5.316911983139664e+36`, et non plus `5.3169119831396635e+36`.
+- **Un nombre à virgule écrit dans le programme** reste dans ses données, où le calcul le lit directement. Il ne prend un registre que pour servir dans une boucle, s'il en reste un.
+
+`tests/ok/calcul_precis.gp` et `tests/ok/nombres_courts.gp` gardent les cas les plus difficiles. Leurs réponses ne viennent pas de Gallop.
 
 ### Les appels récursifs
 
@@ -3948,7 +3981,8 @@ programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test
   fenêtre, n'en demandent aucune.
 - Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 40 000 lignes, quelques secondes.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
-  d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur.
+  d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur : voir
+  [Sinus, logarithmes, et nombres en texte](#sinus-logarithmes-et-nombres-en-texte).
 
 ### Pour Windows
 

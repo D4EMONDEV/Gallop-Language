@@ -23,6 +23,7 @@ class Selector {
     let r: Routine;
     let al: Allocator;
     let blocks: DataBlock[];
+    let reals: RealNumbers;
     private let slotPlaces: int[] = [];     // où commence chaque emplacement, depuis rsp
     private var spillPlace: int = 0;
     private var aroundPlace: int = 0;       // où un appel rare range les registres qui servent encore
@@ -85,7 +86,7 @@ class Selector {
     private var isBare: bool = false;
     private method(bool) canWait() {
         if (r.entry == 0 || frame == 0 && saved.length == 0) { return false; }
-        let isFine = (v: int) => v < 0 || homeOf(v) == NOWHERE || homeOf(v) >= 0 && (r.reals[v] || !KEPT.contains(homeOf(v)));
+        let isFine = (v: int) => v < 0 || homeOf(v) <= NOWHERE || homeOf(v) >= 0 && (r.reals[v] || !KEPT.contains(homeOf(v)));
         for (let i in 0..<r.entry) {
             let x = r.code[i];
             if (al.dead[i]) { continue; }
@@ -126,7 +127,10 @@ class Selector {
     // --- Où est chaque chose ---
 
     private method(int) homeOf(v: int) { return if (v >= 0) al.homes[v] else NOWHERE; }
-    private method(Memory) spillOf(home: int) { return Memory { base: RSP, offset: spillPlace + (-1 - home) * 8 }; }
+    private method(Memory) spillOf(home: int) {
+        if (home <= WRITTEN) { return Memory { block: reals.number, offset: reals.placeOf(al.written[WRITTEN - home]) }; }
+        return Memory { base: RSP, offset: spillPlace + (-1 - home) * 8 };
+    }
 
     // Le registre qui contient v : le sien, ou celui-ci, où l'on vient de la mettre.
     private method(int) whole(v: int, spare: int) {
@@ -319,12 +323,13 @@ class Selector {
             RealMultiply => writeReal(0x59, x, true);
             RealSubtract => writeReal(0x5C, x, false);
             RealDivide => writeReal(0x5E, x, false);
-            RealNegate => {
-                let a = real(x.a, 15);
-                m.set(R11, if (x.size == 4) 1 << 31 else 1 << 63);
-                m.bitsToReal(14, R11);
-                m.exclusiveReal(14, a);
-                keepReal(x.to, 14);
+            RealNegate, RealAbsolute => {
+                let sign = if (x.size == 4) 1 << 31 else 1 << 63;
+                let isNegate = x.step is RealNegate;
+                let to = target(x.to, 15);
+                m.moveReal(to, real(x.a, to));
+                m.applyBits(if (isNegate) 0x57 else 0x54, to, Memory { block: reals.number, offset: reals.twinOf(if (isNegate) sign else ~sign) });
+                keepReal(x.to, to);
             }
             SquareRoot => { let to = target(x.to, 15); m.applyReal(0x51, to, real(x.a, 15), x.size); keepReal(x.to, to); }
             ToReal => {
@@ -512,7 +517,11 @@ class Selector {
     private method writeReal(op: int, x: Ins, isEither: bool) {
         let b = homeOf(x.b);
         var to = target(x.to, 15);
-        if (b == to && isEither) { m.applyReal(op, to, real(x.a, 14), x.size); keepReal(x.to, to); return; }
+        if (b == to && isEither) {
+            let a = homeOf(x.a);
+            if (a >= 0) { m.applyReal(op, to, a, x.size); } else { m.applyRealFrom(op, to, spillOf(a), x.size); }
+            return;
+        }
         if (b == to) { to = 15; }
         m.moveReal(to, real(x.a, to));
         if (b >= 0) { m.applyReal(op, to, b, x.size); } else { m.applyRealFrom(op, to, spillOf(b), x.size); }
@@ -563,8 +572,8 @@ class Selector {
     // Compare, et renvoie la condition à tester. « < » s'écrit à l'envers : nan ne le vérifie alors jamais.
     private method(int) compareReals(x: Ins) {
         let isBack = x.test is Less or LessEqual;
-        let a = real(x.a, 14); let b = real(x.b, 15);
-        m.compareReal(if (isBack) b else a, if (isBack) a else b, x.size);
+        let a = if (isBack) x.b else x.a; let b = if (isBack) x.a else x.b;
+        if (homeOf(b) >= 0) { m.compareReal(real(a, 14), homeOf(b), x.size); } else { m.compareRealFrom(real(a, 14), spillOf(homeOf(b)), x.size); }
         return match (x.test) { Less, Greater => 7; LessEqual, GreaterEqual => 3; NotEqual => 5; else => 4; };
     }
 

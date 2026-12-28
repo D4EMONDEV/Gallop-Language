@@ -276,11 +276,7 @@ class Builtins {
 
     private method(int) absolute(a: int, size: int) {
         let r = w.r;
-        let wide = if (size == 4) r.aloneReal(Step.Resize, a, 4) else a;
-        let bits = r.applyNumber(Step.ShiftZero, r.applyNumber(Step.ShiftLeft, r.alone(Step.RealToBits, wide), 1), 1);
-        let to = r.register(true);
-        r.emit(Ins { step: Step.BitsToReal, to: to, a: bits });
-        return if (size == 4) r.aloneReal(Step.Resize, to, 8) else to;
+        return r.aloneReal(Step.RealAbsolute, a, size);
     }
 
     // nan s'il y en a un, et -0.0 est plus petit que 0.0.

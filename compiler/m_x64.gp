@@ -227,6 +227,9 @@ class Machine {
     method applyReal(op: int, to: int, from: int, size: int) { pair(kindOf(size), false, 0x0F00 | op, to, from, false); }
     method applyRealFrom(op: int, to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F00 | op, to, m, false); }
     method compareReal(a: int, b: int, size: int) { pair(if (size == 4) 0 else 0x66, false, 0x0F2E, a, b, false); }
+    method compareRealFrom(a: int, m: Memory, size: int) { at(if (size == 4) 0 else 0x66, false, 0x0F2E, a, m, false); }
+    // and 0x54, xor 0x57 : sur les bits du registre entier ; m est à un multiple de 16
+    method applyBits(op: int, to: int, m: Memory) { at(0, false, 0x0F00 | op, to, m, false); }
     method exclusiveReal(to: int, from: int) { pair(0, false, 0x0F57, to, from, false); }
     method toReal(to: int, from: int, size: int) { pair(kindOf(size), true, 0x0F2A, to, from, false); }
     method toWhole(to: int, from: int, size: int) { pair(kindOf(size), true, 0x0F2C, to, from, false); }

@@ -22,7 +22,7 @@ enum Step {
     Negate, Invert,         // to = -a, ~a
     LowestBit, HighestBit,  // le rang du premier et du dernier bit à 1 de a, qui n'est pas nul
     RealAdd, RealSubtract, RealMultiply, RealDivide,    // size : 4 ou 8
-    RealNegate, SquareRoot,
+    RealNegate, RealAbsolute, SquareRoot,
     ToReal,                 // d'un entier à un nombre à virgule de `size` octets
     ToWhole,                // l'inverse, sans la virgule ; hors limites, le plus petit entier
     Resize,                 // d'un nombre à virgule de `size` octets à l'autre taille
@@ -420,6 +420,30 @@ class DataBlock {
     let align: int = 8;
     var empty: int = 0;                 // sinon, sa taille, tout étant à zéro
     var place: int = 0;                 // son adresse, une fois le programme rangé
+}
+
+// Les nombres à virgule écrits dans le programme : une instruction les lit dans ce bloc, sans passer par un registre.
+class RealNumbers {
+    let block: DataBlock;
+    let number: int;                    // ce bloc, parmi tous
+    private let places: int[int] = [];
+    private let twins: int[int] = [];
+
+    // Où est le nombre dont voici les bits.
+    method(int) placeOf(bits: int) {
+        if (let at = places[bits]) { return at; }
+        places[bits] = block.bytes.length;
+        block.bytes.pushLittleInt(bits, 8);
+        return places[bits]!;
+    }
+    // De même, écrit deux fois de suite à un multiple de 16, comme le demandent les instructions qui changent des bits.
+    method(int) twinOf(bits: int) {
+        if (let at = twins[bits]) { return at; }
+        if (block.bytes.length % 16 != 0) { block.bytes.pushLittleInt(0, 8); }
+        twins[bits] = block.bytes.length;
+        for (let _ in 1..2) { block.bytes.pushLittleInt(bits, 8); }
+        return twins[bits]!;
+    }
 }
 
 struct Link {

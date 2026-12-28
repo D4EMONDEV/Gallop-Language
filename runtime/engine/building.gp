@@ -29,17 +29,34 @@ private method(int) endText(start: int) {
 private method addInt(n: int) {
     var left = n;
     if (n < 0) { addChar(45); left = -n; }
-    let end = room() + 1100;
-    var at = end;
-    while (!isBelow(left, 10)) {
-        let next = if (left < 0) divideWhole(left, 10) else left / 10;
-        at--;
-        poke1(at, 48 + left - next * 10);
-        left = next;
+    Engine.textTop += writeInt(openText(32), left);
+}
+
+private let ZEROS = 0x3030303030303030;
+
+// Les huit chiffres de n, un par octet, le premier dans celui du bas : on partage en deux, puis chaque moitié en deux, puis encore.
+private method(int) eightDigits(n: int) {
+    let head = n / 10000;
+    let halves = n - head * 10000 << 32 | head;
+    let hundreds = halves * 10486 >> 20 & 0x7F0000007F;
+    let pairs = halves - hundreds * 100 << 16 | hundreds;
+    let tens = pairs * 103 >> 10 & 0xF000F000F000F;
+    return pairs - tens * 10 << 8 | tens;
+}
+
+// Écrit ici n, dont le signe ne compte pas, et renvoie le nombre de ses chiffres. Peut toucher aux 7 octets qui suivent.
+private method(int) writeInt(to: int, n: int) {
+    if (isBelow(n, 10)) { poke1(to, 48 + n); return 1; }
+    if (isBelow(n, 100_000_000)) {
+        let digits = eightDigits(n);
+        let empty = lowestOne(digits) & 56;             // les 0 du début
+        poke(to, digits + ZEROS >>> empty);
+        return 8 - (empty >> 3);
     }
-    at--;
-    poke1(at, 48 + left);
-    addBytes(at, end - at);
+    let head = if (n < 0) divideWhole(n, 100_000_000) else n / 100_000_000;
+    let count = writeInt(to, head);
+    poke(to + count, eightDigits(n - head * 100_000_000) + ZEROS);
+    return count + 8;
 }
 
 private method closeAll(count: int) { for (let i in 0..<count) { addChar(41); } }

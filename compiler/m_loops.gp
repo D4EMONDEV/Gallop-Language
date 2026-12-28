@@ -24,7 +24,7 @@ private method(bool) isWrite(s: Step) { return s is Store or StoreNumber or AddN
 private method(bool) isCalculation(s: Step) {
     return match (s) {
         Real, Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero, MultiplyHigh, MultiplySigned, Negate, Invert,
-        LowestBit, HighestBit, RealAdd, RealSubtract, RealMultiply, RealDivide, RealNegate, SquareRoot, ToReal, ToWhole, Resize, BitsToReal,
+        LowestBit, HighestBit, RealAdd, RealSubtract, RealMultiply, RealDivide, RealNegate, RealAbsolute, SquareRoot, ToReal, ToWhole, Resize, BitsToReal,
         RealToBits, Address, SetIf, SetIfReal => true;
         else => false;
     };

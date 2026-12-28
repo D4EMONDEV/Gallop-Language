@@ -2,7 +2,9 @@
 import added;
 import analysis;
 import builtins;
+import calls;
 import checker;
+import conversions;
 import declarations;
 import lexer;
 import lookup;
@@ -168,6 +170,10 @@ private class Caller {
             if (symbol != null) { addMethods(symbol, name, false, home); }
             if (found.length == 0) { addExtra(underlying(type), name); }
             if (found.length == 0) { addBuiltin(homeOf(type), name, type); }
+            if (isRange(underlying(type)) && readsRow(name)) {      // (1..4).max() lit ses valeurs comme un tableau
+                let types = analysis!.program.types;
+                addBuiltin(Home.List, name, types.list(stepOf(underlying(type), types)));
+            }
         }
     }
 
@@ -328,6 +334,7 @@ test "montre les paramètres pendant l'appel" {
     check(main("println(|)").startsWith("method println(["));
     check(main("let g = (a: int, b: int) => a + b; g(1, |);") == "g: (int, [int]) => int");
     check(main("[3, 1].contains(|)").contains("["));
+    check(main("(1..4).any(|)") == main("[1].any(|)") && main("(1..4).any(|)") != "");
     check(main("if (|) { }") == "");
     check(main("aire(1, 2);|") == "");
     check(main("let t = [1, |];") == "");

@@ -17,6 +17,7 @@ let SYSTEM = [RAX, RDI, RSI, RDX, R10, R8, R9];     // le numéro d'un appel du 
 // r10, r11, xmm14 et xmm15 ne sont jamais donnés : ils servent à m_select.gp.
 
 let NOWHERE = -1_000_000;
+let WRITTEN = -2_000_000;       // WRITTEN - n : un nombre à virgule écrit dans le programme, le n-ième de `written`, lu là où il est
 
 private class Zone {
     let first: int;
@@ -46,6 +47,7 @@ class Allocator {
     let dead: bool[] = [];          // les instructions retirées
     let spills: int[] = [];         // pour chaque emplacement ajouté, ses moments occupés
     var spillCount: int = 0;
+    let written: int[] = [];        // les bits de ces nombres
     let used: bool[] = [];          // les registres entiers qui servent
 
     private let zones: Zone[] = [];
@@ -60,6 +62,9 @@ class Allocator {
     private let until: int[] = [];
     let arrives: bool[] = [];           // ce paramètre sert dès le début, avant de changer
     private let weights: int[] = [];
+    private let origins: int[] = [];    // l'instruction Real qui remplit ce registre, si c'est la seule ; -1 : aucune encore, -2 : une autre
+    private let filling: int[] = [];    // le poids de la zone qui le remplit
+    private let deepest: int[] = [];    // le plus grand poids d'une zone qui le lit
     // Les registres qu'il serait bon de partager, pour éviter une copie.
     private let friends: int[] = [];
     private let others: int[] = [];
@@ -75,11 +80,15 @@ class Allocator {
         heads.pushAll([-1; count]);
         until.pushAll([-1; count]);
         weights.pushAll([0; count]);
+        origins.pushAll([-1; count]);
+        filling.pushAll([0; count]);
+        deepest.pushAll([0; count]);
         friends.pushAll([-1; count]);
         others.pushAll([-1; count]);
         wishes.pushAll([-1; count]);
         isPinned.pushAll([false; count]);
         for (let v in r.pinned) { isPinned[v] = true; }
+        for (let p in r.params) { origins[p] = -2; }        // rempli dès le début
         findZones();
         findShared();
         findLives();
@@ -191,6 +200,8 @@ class Allocator {
                     else if (isPure(x.step) && !isPinned[x.to]) { dead[at] = true; continue; }
                     else { until[x.to] = at * 3 + 2; occupy(x.to, at * 3 + 2); }
                     weights[x.to] += z.weight;
+                    origins[x.to] = if (x.step is Real && origins[x.to] == -1) at else -2;
+                    filling[x.to] = z.weight;
                 }
                 if (x.a >= 0) { read(x.a, at, z.weight); }
                 if (x.b >= 0) { read(x.b, at, z.weight); }
@@ -243,6 +254,7 @@ class Allocator {
     private method read(v: int, at: int, weight: int) {
         if (until[v] < 0) { until[v] = at * 3; }
         weights[v] += weight;
+        deepest[v] = max(deepest[v], weight);
     }
 
     // La valeur de v est gardée de `start` au dernier moment connu.
@@ -302,7 +314,16 @@ class Allocator {
             }
         }
         order.sortBy(v => ranks[v]);
-        for (let v in order) { settle(v); }
+        // Un nombre écrit dans le programme se lit très bien là où il est : il ne prend un registre que pour servir dans une boucle, s'il en reste un.
+        let numbers = order.filter(v => origins[v] >= 0 && r.reals[v]);
+        for (let v in order) { if (!(origins[v] >= 0 && r.reals[v])) { settle(v); } }
+        for (let v in numbers) {
+            let x = r.code[origins[v]];
+            if (x.n == 0 || deepest[v] > filling[v]) { if (findRegister(v)) { continue; } }
+            homes[v] = WRITTEN - written.length;
+            written.push(x.n);
+            dead[origins[v]] = true;
+        }
         saveAround();
     }
 
@@ -357,18 +378,23 @@ class Allocator {
 
     private method(int) mask(from: int, to: int) { return -1 >>> (63 - to) & -1 << from; }
 
-    private method settle(v: int) {
+    private method(bool) findRegister(v: int) {
         let isReal = r.reals[v];
         let wish = wishes[v];
-        if (wish >= 0 && take(v, wish, isReal)) { return; }
+        if (wish >= 0 && take(v, wish, isReal)) { return true; }
         // Ce qui répond avant que la fonction n'ait fait de la place se passe de ceux qu'il faudrait d'abord ranger.
         let isEarly = heads[v] >= 0 && starts[heads[v]] < r.entry * 3;
         for (let friend in [friends[v], others[v]]) {
-            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && KEPT.contains(homes[friend])) && take(v, homes[friend], isReal)) { return; }
+            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && KEPT.contains(homes[friend])) && take(v, homes[friend], isReal)) { return true; }
         }
         // Un ami qui n'a pas encore choisi aimerait peut-être un registre précis.
-        if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return; }
-        for (let q in if (isReal) REALS.copy() else WHOLES.slice(0, WHOLES.length - (if (r.hasOwner) 1 else 0))) { if (take(v, q, isReal)) { return; } }
+        if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return true; }
+        for (let q in if (isReal) REALS.copy() else WHOLES.slice(0, WHOLES.length - (if (r.hasOwner) 1 else 0))) { if (take(v, q, isReal)) { return true; } }
+        return false;
+    }
+
+    private method settle(v: int) {
+        if (findRegister(v)) { return; }
         // Plus de registre : une place en mémoire, que se partagent ceux qui ne servent pas en même temps.
         for (let n in 0..<min(spillCount, 40)) {
             if (isFree(n * words, spills, v)) { fill(n * words, spills, v); homes[v] = -1 - n; return; }

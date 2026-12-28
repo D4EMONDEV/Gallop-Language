@@ -134,7 +134,7 @@ class Writer {
             }
             14 => {
                 match (random(1..3)) {
-                    1 => r.copy(pick(reals), r.aloneReal(Step.RealNegate, real(), 8));
+                    1 => r.copy(pick(reals), r.aloneReal(if (random(1..2) == 1) Step.RealNegate else Step.RealAbsolute, real(), 8));
                     2 => r.copy(pick(reals), r.aloneReal(Step.SquareRoot, real(), 8));
                     else => r.copy(pick(reals), r.aloneReal(Step.ToReal, whole(), 8));
                 }
@@ -694,6 +694,7 @@ class Interpreter {
                 RealMultiply => reals[x.to] = if (x.size == 4) four(p * q) else p * q;
                 RealDivide => reals[x.to] = if (x.size == 4) four(p / q) else p / q;
                 RealNegate => reals[x.to] = -p;
+                RealAbsolute => reals[x.to] = abs(p);
                 SquareRoot => reals[x.to] = sqrt(p);
                 ToReal => reals[x.to] = double(a);
                 ToWhole => ints[x.to] = if (p >= -9223372036854775808.0 && p < 9223372036854775808.0) int(p) else 1 << 63;
@@ -827,6 +828,8 @@ method(int[]) translate(t: Trial, isFast: bool) {
     start.emit(Ins { step: Step.System, to: NONE, c: start.list([start.number(60), start.number(0)]) });
     start.stop();
     let m = Machine { };
+    blocks.push(DataBlock { isFixed: true, align: 16 });
+    let reals = RealNumbers { block: blocks.last(), number: blocks.length - 1 };
     let starts: int[] = [];
     // Une partie de chaque fonction, tirée au hasard, passe pour rarement utile : elle est traduite autrement, avec le même résultat.
     for (let r in t.routines) {
@@ -845,7 +848,7 @@ method(int[]) translate(t: Trial, isFast: bool) {
         starts.push(m.code.length);
         let al = Allocator { r: r };
         al.run();
-        Selector { m: m, r: r, al: al, blocks: blocks }.run();
+        Selector { m: m, r: r, al: al, blocks: blocks, reals: reals }.run();
     }
     starts.push(m.code.length);
     openLocals(m, 0);

@@ -269,6 +269,8 @@ class Generator {
                 }
             }
         }
+        let block = DataBlock { isFixed: true, align: 16 };
+        reals = RealNumbers { block: block, number: add(block) };
         for (let r in order) { write(r); }
     }
 
@@ -286,6 +288,7 @@ class Generator {
         routines[task.id] = r;
     }
 
+    private var reals: RealNumbers? = null;
     private method write(r: Routine) {
         if (isTraced) { eprintln(r.toText()); }
         let al = Allocator { r: r };
@@ -295,7 +298,7 @@ class Generator {
         let note = if (!isDebug) null else FunctionNote {
             name: r.name, file: r.file, row: r.row, result: r.shownResult, isFirst: r.id == START || r.name == "workInThread", start: machine.code.length
         };
-        Selector { m: machine, r: r, al: al, blocks: blocks, note: note }.run();
+        Selector { m: machine, r: r, al: al, blocks: blocks, reals: reals!, note: note }.run();
         if (note != null) { note.end = machine.code.length; machine.notes.push(note); }
         if (isTraced) { eprintln("=> ${(0x401000 + starts[r.id]).toHex()} ${r.name}"); }
     }

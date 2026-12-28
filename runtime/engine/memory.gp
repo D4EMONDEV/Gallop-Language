@@ -157,6 +157,7 @@ private method leaveMemory() {
     if (Engine.waitingRoom != 0) { give(Engine.waiting, Engine.waitingRoom * 8); }
     if (Engine.shownRoom != 0) { give(Engine.shown, Engine.shownRoom * 8); }
     if (Engine.numbers != 0) { give(Engine.numbers, 3 * BIG_ROOM); }
+    if (Engine.powers != 0) { give(Engine.powers, POWERS_ROOM); }
     for (let kind in 1..LAST_KEPT) {
         let count = peek(room() + COUNTS + kind * 8);
         if (count > 0) { shareHandful(kind, peek(room() + kind * 8), count); }
