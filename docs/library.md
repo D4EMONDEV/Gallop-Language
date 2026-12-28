@@ -1152,6 +1152,14 @@ Une surface où dessiner, sans fenêtre. Elle est d'abord transparente. (0, 0) e
   Remplit tout de cette couleur.
 - `point(x: int, y: int, color: Color)`  
   Un seul pixel.
+- `setPixels(colors: int[])`  
+  Remplace tout le dessin d'un coup. Il faut un nombre par pixel, ligne après ligne, écrit comme ceux de pixels().
+- `setPixels(colors: int[], width: int, height: int)`  
+  De même avec une image de cette taille, étirée pour tout remplir.
+- `realWidth()` → `int`  
+  Combien de pixels de l'écran elle occupe en largeur : plus que `width` si l'écran est très fin, ou si l'utilisateur a agrandi la fenêtre.
+- `realHeight()` → `int`  
+  Et en hauteur. Une image de cette taille donnée à setPixels est la plus nette possible.
 - `line(x1: double, y1: double, x2: double, y2: double, thickness: double, color: Color)`  
   Un trait, d'un point à l'autre.
 - `rect(x: double, y: double, width: double, height: double, color: Color)`  
@@ -1199,6 +1207,8 @@ Une image lue par loadImage, ou faite par un programme.
   Adoucie quand on l'agrandit ; false : ses pixels restent des carrés bien nets.
 - `colorAt(x: int, y: int)` → `Color`  
   La couleur de ce pixel. En dehors de l'image, une couleur invisible.
+- `pixels()` → `int[]`  
+  Tous ses pixels, ligne après ligne, un nombre chacun : 0xFFE62937, l'opacité, puis le rouge, le vert et le bleu. Bien plus rapide que colorAt.
 - `part(x: int, y: int, width: int, height: int)` → `Image`  
   Un morceau de cette image, dans une nouvelle : une case d'une planche de personnages.
 - `save(path: string)`  
@@ -1304,6 +1314,7 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
+| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dessinée par la carte graphique, et de gros calculs ; Linux seulement |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
 | [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main |

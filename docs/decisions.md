@@ -1987,6 +1987,20 @@ pour un jeu à l'ancienne. Une image se lit une fois, avant la boucle, et non à
 `loadImage("photo.jpg", 400, 300)` la réduit pour qu'elle tienne dans cette place, sans la déformer ni jamais l'agrandir. Une photo de douze millions de pixels
 prend alors un demi-Mo de mémoire au lieu de cinquante. Une photo prise debout est redressée d'abord.
 
+**Tous les pixels à la fois.** `chat.pixels()` les donne dans un tableau, ligne après ligne, et `setPixels` les remplace tous. Chacun est un nombre, `0xFFE62937` : son opacité,
+puis son rouge, son vert et son bleu, deux chiffres chacun. `FF` au début veut dire opaque ; sans lui, le pixel est invisible.
+
+```gallop
+let c = Canvas(256, 100);
+c.setPixels((0..<256 * 100).map(i => 0xFF000000 | i % 256));    // du noir au bleu, de gauche à droite
+c.save("degrade.png");
+```
+
+- C'est pour une image calculée point par point : une fenêtre de 1280 × 720 se remplit en un peu plus d'une milliseconde, et dix fois moins vite avec `point`.
+- Il faut exactement un nombre par pixel, `largeur * hauteur`, ou `setPixels` lance une `MediaError` qui donne les deux comptes.
+- `w.setPixels(tous, 1920, 1080)` donne une image d'une autre taille, étirée pour tout remplir. Dans une fenêtre agrandie ou sur un écran très fin, `w.realWidth()` et
+  `w.realHeight()` disent combien de vrais pixels elle occupe : une image de cette taille-là est la plus nette.
+
 ### Dessiner sans fenêtre
 
 ```gallop
@@ -2542,6 +2556,7 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [french](https://github.com/D4EMONDEV/gallop-french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
 | [markdown](https://github.com/D4EMONDEV/gallop-markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [paths](https://github.com/D4EMONDEV/gallop-paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
+| [scene](https://github.com/D4EMONDEV/gallop-scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, images, modèles `.obj`, ombres ; et de gros calculs sur cette carte ; Linux seulement |
 | [sqlite](https://github.com/D4EMONDEV/gallop-sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
 | [terminal](https://github.com/D4EMONDEV/gallop-terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
 | [toml](https://github.com/D4EMONDEV/gallop-toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |

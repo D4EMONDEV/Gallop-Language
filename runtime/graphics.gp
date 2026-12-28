@@ -13,6 +13,10 @@ extern "engine" {
     private method(int) gp_image_width(i: GpImage);
     private method(int) gp_image_height(i: GpImage);
     private method(int) gp_image_color(i: GpImage, x: int, y: int);
+    private method gp_image_pixels(i: GpImage, to: int[]);
+    private method(bool) gp_draw_pixels(c: GpImage, colors: int[], width: int, height: int);
+    private method(int) gp_image_real_width(i: GpImage);
+    private method(int) gp_image_real_height(i: GpImage);
     private method gp_draw_clear(c: GpImage, color: int);
     private method gp_draw_point(c: GpImage, x: int, y: int, color: int);
     private method gp_draw_box(c: GpImage, x: double, y: double, width: double, height: double, color: int);
@@ -156,6 +160,13 @@ class Image {
         return Color.Rgb(c >> 24, c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF);
     }
 
+    // Tous ses pixels, ligne après ligne, un nombre chacun : 0xFFE62937, l'opacité, puis le rouge, le vert et le bleu. Bien plus rapide que colorAt.
+    method(int[]) pixels() {
+        let all: int[] = [];
+        gp_image_pixels(raw, all);
+        return all;
+    }
+
     // Un morceau de cette image, dans une nouvelle : une case d'une planche de personnages.
     method(Image) part(x: int, y: int, width: int, height: int) {
         let piece = Image(readyImage(gp_image_part(raw, x, y, width, height)));
@@ -187,6 +198,18 @@ class Canvas extends Image {
 
     // Un seul pixel.
     method point(x: int, y: int, color: Color) { gp_draw_point(raw, x, y, colorCode(color)); }
+
+    // Remplace tout le dessin d'un coup. Il faut un nombre par pixel, ligne après ligne, écrit comme ceux de pixels().
+    method setPixels(colors: int[]) { setPixels(colors, width, height); }
+
+    // De même avec une image de cette taille, étirée pour tout remplir.
+    method setPixels(colors: int[], width: int, height: int) { needText(gp_draw_pixels(raw, colors, width, height)); }
+
+    // Combien de pixels de l'écran elle occupe en largeur : plus que `width` si l'écran est très fin, ou si l'utilisateur a agrandi la fenêtre.
+    method(int) realWidth() { return gp_image_real_width(raw); }
+
+    // Et en hauteur. Une image de cette taille donnée à setPixels est la plus nette possible.
+    method(int) realHeight() { return gp_image_real_height(raw); }
 
     // Un trait, d'un point à l'autre.
     method line(x1: double, y1: double, x2: double, y2: double, thickness: double, color: Color) {

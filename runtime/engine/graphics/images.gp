@@ -87,9 +87,7 @@ private method imageTouch(i: int) {
 }
 
 private method(int) imageNew(width: int, height: int) {
-    if (width < 1 || height < 1 || width > LARGEST || height > LARGEST) {
-        return drawFail("taille impossible : ${width} x ${height} ; chaque côté va de 1 à ${LARGEST}");
-    }
+    if (!isPossible(width, height)) { return 0; }
     let i = newSheet(width, height);
     fillBytes(peek(i + PIXELS), 0, width * height * 4);
     return i;
@@ -111,6 +109,8 @@ private method(int) holdImage(i: int) {
 
 private method(int) imageWidth(i: int) { return peek(i + SEEN_WIDE); }
 private method(int) imageHeight(i: int) { return peek(i + SEEN_TALL); }
+private method(int) imageRealWidth(i: int) { return peek(i + WIDE); }
+private method(int) imageRealHeight(i: int) { return peek(i + TALL); }
 
 // --- Couleurs ---
 
@@ -142,6 +142,59 @@ private method(int) imageColor(i: int, x: int, y: int) {
     let at = int((double(x) + 0.5) * double(peek(i + WIDE)) / double(width));
     let c = plainColor(peek4(rowOf(i, int((double(y) + 0.5) * double(peek(i + TALL)) / double(height))) + at * 4));
     return (c & 0xFFFFFF) << 8 | c >>> 24;
+}
+
+// Tous ses pixels, ligne après ligne : 0xAARRGGBB, sans la multiplication par l'opacité. `list` est vide.
+private method imagePixels(i: int, list: int) {
+    let width = peek(i + SEEN_WIDE);
+    let height = peek(i + SEEN_TALL);
+    let isPlain = width == peek(i + WIDE) && height == peek(i + TALL);
+    widenList(list, width * height, 8);
+    var to = peek(list + 32);
+    for (let y in 0..<height) {
+        let row = if (isPlain) rowOf(i, y) else 0;
+        for (let x in 0..<width) {
+            if (isPlain) {
+                let c = peek4(row + x * 4);
+                poke(to, if (c >>> 24 == 255) c else plainColor(c));
+            } else {
+                let c = imageColor(i, x, y);
+                poke(to, c >>> 8 | (c & 255) << 24);
+            }
+            to += 8;
+        }
+    }
+    poke(list + 16, width * height);
+}
+
+private method(bool) isPossible(width: int, height: int) {
+    if (width >= 1 && height >= 1 && width <= LARGEST && height <= LARGEST) { return true; }
+    drawFail("taille impossible : ${width} x ${height} ; chaque côté va de 1 à ${LARGEST}");
+    return false;
+}
+
+// L'inverse : elle devient ces pixels, étirés s'il le faut.
+private method(bool) drawPixels(c: int, list: int, width: int, height: int) {
+    if (!isPossible(width, height)) { return false; }
+    let count = peek(list + 16);
+    if (count != width * height) {
+        drawFail("setPixels veut un nombre par pixel, ${width * height} pour ${width} x ${height}, et en reçoit ${count}");
+        return false;
+    }
+    imageTouch(c);
+    let isPlain = width == peek(c + WIDE) && height == peek(c + TALL);
+    let sheet = if (isPlain) c else newSheet(width, height);
+    let from = peek(list + 32);
+    let to = peek(sheet + PIXELS);
+    for (let i in 0..<count) {
+        let color = peek(from + i * 8) & 0xFFFFFFFF;
+        poke4(to + i * 4, if (color >>> 24 == 255) color else shade(0xFF000000 | color & 0xFFFFFF, color >>> 24));
+    }
+    if (isPlain) { return true; }
+    fillBytes(peek(c + PIXELS), 0, pixelCount(c) * 4);
+    drawImage(c, sheet, 0.0, 0.0, double(peek(c + SEEN_WIDE)), double(peek(c + SEEN_TALL)), 0.0, true);
+    imageFree(sheet);
+    return true;
 }
 
 // Un rectangle de cette image, dans une nouvelle. Ce qui dépasse est transparent.

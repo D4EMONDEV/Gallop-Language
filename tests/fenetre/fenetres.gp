@@ -90,6 +90,17 @@ method souris() {
     w.rect(10, 10, 1, 1, Color.Black);
     w.point(12, 10, Color.Black);
     println("${w.colorAt(10, 10).red()} ${w.colorAt(9, 10).red()} ${w.colorAt(11, 10).red()} ${w.colorAt(12, 10).red()}");
+    // Une image entière d'un coup : à la taille du dessin, elle est étirée ; à celle de l'écran, chaque pixel est à sa place.
+    let bleu = 0xFF0000FF;
+    let rouge = 0xFFFF0000;
+    println("${w.realWidth()} x ${w.realHeight()}");
+    w.setPixels((0..<200 * 100).map(i => if (i % 200 < 100) bleu else rouge));
+    println("${w.colorAt(20, 50)} ${w.colorAt(180, 50)} ${w.pixels().length} ${w.pixels()[0] == bleu} ${w.pixels().last() == rouge}");
+    w.setPixels((0..<400 * 200).map(i => if (i / 400 < 100) rouge else bleu), 400, 200);
+    println("${w.colorAt(20, 49)} ${w.colorAt(20, 50)}");
+    w.setPixels([bleu, rouge], 2, 1);
+    println("${w.colorAt(0, 99)} ${w.colorAt(199, 0)}");
+    w.clear(Color.White);
     change_taille(0, 100, 50);
     w.show();
     println("${w.colorAt(0, 0).red()} ${w.colorAt(199, 99).red()}");

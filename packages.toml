@@ -26,6 +26,10 @@ description = "Lire des textes en Markdown et en faire du HTML"
 git = "https://github.com/D4EMONDEV/gallop-paths"
 description = "Nom, dossier et extension d'un fichier, et dossiers de l'utilisateur"
 
+[scene]
+git = "https://github.com/D4EMONDEV/gallop-scene"
+description = "De la 3D simple dans une fenêtre : formes, images, modèles, ombres"
+
 [sqlite]
 git = "https://github.com/D4EMONDEV/gallop-sqlite"
 description = "Garder des données dans une base SQLite, et les retrouver vite"

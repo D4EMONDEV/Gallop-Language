@@ -9,7 +9,8 @@
 #       tests:
 #         uses: D4EMONDEV/Gallop-Language/.github/workflows/package.yml@main
 #
-# Une bibliothèque écrite en C ne s'appelle pas encore depuis Windows : le paquet ajoute alors « with: » puis « windows: false ».
+# Une bibliothèque écrite en C ne s'appelle pas encore depuis Windows : le paquet ajoute alors « with: » puis « windows: false ». Si elle n'est pas
+# déjà sur un Ubuntu ordinaire, « packages: » donne les paquets d'Ubuntu qui l'apportent, comme « libvulkan1 mesa-vulkan-drivers ».
 name: les tests d'un paquet
 on:
   workflow_call:
@@ -18,6 +19,10 @@ on:
         description: Lancer aussi les tests sous Windows
         type: boolean
         default: true
+      packages:
+        description: Des paquets d'Ubuntu à installer en plus
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -37,8 +42,10 @@ jobs:
           path: gallop
       - run: make gallop windows-command
         working-directory: gallop
-      # Pour un paquet qui dessine ou qui joue des sons.
-      - run: sudo apt-get update -q && sudo apt-get install -yq libsdl3-0 libpng16-16t64 fonts-dejavu-core
+      # Les premiers sont pour un paquet qui dessine ou qui joue des sons.
+      - run: sudo apt-get update -q && sudo apt-get install -yq libsdl3-0 libpng16-16t64 fonts-dejavu-core $PLUS
+        env:
+          PLUS: ${{ inputs.packages }}
       - name: Chaque fichier se compile
         working-directory: paquet
         run: for f in *.gp; do ../gallop/gallop check "$f"; done

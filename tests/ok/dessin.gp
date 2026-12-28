@@ -131,6 +131,29 @@ method images() {
     miroir.image(damier, 0, 0, -3, 5);
 }
 
+method pixels() {
+    let c = Canvas(3, 2);
+    println("${c.pixels()} ${c.realWidth()} ${c.realHeight()}");
+    let tous = [0xFFE62937, 0x80FFFFFF, 0, 0xFF000000, 0x40FF0000, 0xFF0000FF];
+    c.setPixels(tous);
+    println("${c.pixels() == tous} ${c.colorAt(0, 0) == rgb(230, 41, 55)} ${c.colorAt(1, 0)} ${c.colorAt(1, 1)}");
+    montre("d'un coup", c);
+    let moitie = c.part(1, 0, 2, 2);
+    println(moitie.pixels() == [tous[1], tous[2], tous[4], tous[5]]);
+    // Ce qui dépasse 32 bits ne compte pas.
+    c.setPixels([-1, 0x1FF102030, 0, 0, 0, 0]);
+    println("${c.pixels()[0] == 0xFFFFFFFF} ${c.colorAt(1, 0)}");
+    // Une autre taille : l'image est étirée.
+    c.setPixels([0xFF0000FF], 1, 1);
+    println(c.pixels().all(p => p == 0xFF0000FF));
+    // Ce qui en avait été tiré est oublié.
+    let grand = Canvas(6, 4);
+    grand.image(c, 0, 0, 6, 4);
+    c.setPixels((1..6).map(i => 0xFFFF0000));
+    grand.image(c, 0, 0, 6, 4);
+    println(grand.colorAt(3, 2));
+}
+
 class Planche extends Canvas {
     let nom: string;
     constructor(nom: string) { super(5, 2); this.nom = nom; clear(Color.White); }
@@ -143,10 +166,13 @@ method main() {
     formes();
     couleurs();
     images();
+    pixels();
     let p = Planche("a");
     p.signe();
     montre(p.nom, p);
     for (let taille in [0, -1, 16385]) { essaie(() => { Canvas(taille, 5); }); }
     essaie(() => { Canvas(5, 5).part(0, 0, 0, 1); });
     essaie(() => { loadImage("/absent/a.png"); });
+    essaie(() => { Canvas(3, 2).setPixels([1, 2, 3, 4, 5]); });
+    essaie(() => { Canvas(3, 2).setPixels([], 0, 2); });
 }
