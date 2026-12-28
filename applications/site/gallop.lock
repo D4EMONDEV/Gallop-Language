@@ -13,8 +13,8 @@ commit = "c6530cee0755b58d066dbf53bf8fc721ec2070ec"
 
 [markdown]
 git = "https://github.com/D4EMONDEV/gallop-markdown"
-version = "1.0.0"
-commit = "035083bf5cdb9cb312e5746be9d0e27ec085ba5f"
+version = "1.0.1"
+commit = "b0fac78ebfad12f0c9e906f437388e8d0d8e7bb2"
 
 [paths]
 git = "https://github.com/D4EMONDEV/gallop-paths"
