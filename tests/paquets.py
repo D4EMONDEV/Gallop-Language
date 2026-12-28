@@ -3,7 +3,7 @@
 
 usage : tests/paquets.py ./gallop [--windows] [nombre de projets au hasard] [graine]
 
---windows : cette commande est gallop.exe, lancée par Wine ; voir tests/commande_windows.py.
+--windows : cette commande est gallop.exe, sous Windows ou lancée par Wine ; voir tests/commande_windows.py.
 
 Tout se passe sur cet ordinateur : les dépôts sont des dossiers, et rien ne sort vers Internet.
 """
@@ -17,6 +17,9 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import systeme
+from systeme import ON_WINDOWS, WINE
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 IS_WINDOWS = "--windows" in sys.argv
@@ -40,8 +43,7 @@ def has(text):
 
 
 def uri_of(path):
-    """L'adresse d'un fichier dans un éditeur. Le disque de Linux est Z: pour Wine."""
-    return path.as_uri().replace("file://", "file:///z%3A" if IS_WINDOWS else "file://")
+    return systeme.uri_of(path, IS_WINDOWS)
 
 
 class Lab:
@@ -50,11 +52,12 @@ class Lab:
     def __init__(self, gallop, env, folder):
         self.gallop_path, self.folder = gallop, Path(folder)
         self.folder.mkdir()
+        self.address = ("file:///" if ON_WINDOWS else "file://") + self.folder.as_posix()
         config = self.folder / "gitconfig"
         # Le dépôt de Gallop, où est la liste des paquets, et ceux de https://exemple.fr sont eux aussi des dossiers d'ici.
         config.write_text("[user]\n name = Test\n email = test@exemple.fr\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n"
-                          f'[url "file://{self.folder}/en-ligne/gallop"]\n insteadOf = https://github.com/D4EMONDEV/Gallop-Language\n'
-                          f'[url "file://{self.folder}/en-ligne/"]\n insteadOf = https://exemple.fr/\n')
+                          f'[url "{self.address}/en-ligne/gallop"]\n insteadOf = https://github.com/D4EMONDEV/Gallop-Language\n'
+                          f'[url "{self.address}/en-ligne/"]\n insteadOf = https://exemple.fr/\n')
         self.env = env | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(self.folder),
                           "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
 
@@ -77,7 +80,7 @@ class Lab:
         return path.read_text() if path.exists() else None
 
     def url(self, name):
-        return f"file://{self.folder}/{name}"
+        return f"{self.address}/{name}"
 
     def need(self, word, name, version):
         return f'{word} = {{ git = "{self.url(name)}", version = "{version}" }}\n'
@@ -116,7 +119,7 @@ def new_tests(lab):
     (lab.folder / "mon-jeu/src/a").mkdir(parents=True)
     check("sous-dossier : run", (0, "Bonjour, tout le monde !\n", ""), lab.gallop("mon-jeu/src/a", "run"))
     check("sous-dossier : build", (0, "", ""), lab.gallop("mon-jeu/src/a", "build"))
-    check("build : exécutable", "Bonjour, tout le monde !\n", subprocess.run(["wine", "mon-jeu.exe"] if IS_WINDOWS else ["./mon-jeu"], cwd=lab.folder / "mon-jeu", env=lab.env, capture_output=True, text=True).stdout)
+    check("build : exécutable", "Bonjour, tout le monde !\n", subprocess.run([*WINE, str(lab.folder / "mon-jeu/mon-jeu.exe")] if IS_WINDOWS else ["./mon-jeu"], cwd=lab.folder / "mon-jeu", env=lab.env, capture_output=True, text=True).stdout)
     lab.git("mon-jeu", "init", "-q")
     check("new : git ignore l'exécutable", "?? .gitignore\n?? gallop.toml\n?? main.gp\n", lab.git("mon-jeu", "status", "--porcelain"))
     check("build --windows", (0, "", ""), lab.gallop("mon-jeu", "build", "--windows"))

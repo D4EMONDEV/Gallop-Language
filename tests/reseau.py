@@ -3,14 +3,15 @@
 
 usage : tests/reseau.py ./gallop [--debug] [--windows]
 
-Tout se passe sur cet ordinateur : rien ne sort vers Internet. Avec --windows, les programmes se lancent dans Wine ; il faut alors que les
-autorités de ce système soient dans un fichier que l'on puisse écrire, celui que donne AUTORITES.
+Tout se passe sur cet ordinateur : rien ne sort vers Internet. Avec --windows, les programmes sont faits pour Windows, et se lancent dans Wine ou
+sur un vrai Windows. Il faut alors que ce système fasse confiance à une autorité inventée, et AUTORITES dit comment : avec Wine, c'est le
+fichier de Linux où sont les siennes, que l'on doit pouvoir écrire ; sous Windows, « magasin » permet de l'ajouter à celles de cet ordinateur,
+puis de l'en retirer, ce qui demande d'en être l'administrateur. Sans AUTORITES, https n'est pas vérifié sous Windows.
 """
 import http.client
 import os
 import random
 import re
-import shlex
 import shutil
 import socket
 import socketserver
@@ -23,9 +24,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from systeme import ON_WINDOWS, WINE, memory, skipped
+
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = "--windows" in sys.argv
-LAUNCH = shlex.split(os.environ.get("WINE", "wine")) if IS_WINDOWS else []
+LAUNCH = WINE if IS_WINDOWS else []
 failures = []
 count = 0
 
@@ -41,6 +44,7 @@ def check(name, wanted, got):
         print(f"ÉCHEC {name}\n    attendu : {repr(shown)[:600]}\n    obtenu  : {repr(got)[:600]}")
 
 
+AUTHORITY = "Essai de Gallop"
 BIG = "".join(random.Random(1).choices("abcdé\n", k=400_000)).encode()
 ENORMOUS = 30_000_000
 IMAGE = random.Random(2).randbytes(300_000)
@@ -194,7 +198,7 @@ def certificates(folder):
     def openssl(*arguments):
         subprocess.run(["openssl", *arguments], cwd=folder, check=True, capture_output=True)
 
-    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Essai",
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", f"/CN={AUTHORITY}",
             "-addext", "basicConstraints=critical,CA:TRUE")
     found = {}
     for name, names, days in ("bon", "DNS:localhost,IP:127.0.0.1", 2), ("autre", "DNS:exemple.fr", 2), ("expire", "DNS:localhost", 0):
@@ -207,6 +211,15 @@ def certificates(folder):
         context.sni_callback = lambda _, asked, __: SecureSite.names.append(asked)
         found[name] = context
     return found
+
+
+def trust(file):
+    """Ce Windows fait confiance à cette autorité. Renvoie de quoi l'oublier."""
+    if not ON_WINDOWS:
+        Path(os.environ["AUTORITES"]).write_bytes(file.read_bytes())
+        return lambda: None
+    subprocess.run(["certutil", "-addstore", "-f", "Root", str(file)], check=True, capture_output=True)
+    return lambda: subprocess.run(["certutil", "-delstore", "Root", AUTHORITY], check=True, capture_output=True)
 
 
 def client_tests(program, env, folder):
@@ -299,19 +312,30 @@ def client_tests(program, env, folder):
         check(f"adresse {url}", wanted, ask("get", url))
 
     # https : seule compte l'autorité donnée par SSL_CERT_FILE.
+    if not shutil.which("openssl"):
+        return skipped("sans la commande openssl, https n'est pas vérifié")
+    if IS_WINDOWS and not os.environ.get("AUTORITES"):
+        return skipped("sans AUTORITES, https n'est pas vérifié")
     contexts = certificates(folder)
     trusted = {"SSL_CERT_FILE": str(folder / "ca.pem")}
     ports = {name: start(SecureSite, context) for name, context in contexts.items()}
     simple = CASES["/simple"][1]
     check("autorité inconnue", "panne : le certificat de localhost est refusé : aucune autorité connue ne l'a signé\n",
           ask("get", f"https://localhost:{ports['bon']}/simple", SSL_CERT_FILE="/dev/null"))
-    if IS_WINDOWS:
-        Path(os.environ["AUTORITES"]).write_bytes((folder / "ca.pem").read_bytes())
+    forget = trust(folder / "ca.pem") if IS_WINDOWS else lambda: None
+    try:
+        secure_tests(ask, folder, site, ports, trusted)
+    finally:
+        forget()
+
+
+def secure_tests(ask, folder, site, ports, trusted):
+    simple = CASES["/simple"][1]
     SecureSite.names.clear()
     check("https", simple, ask("get", f"https://localhost:{ports['bon']}/simple", **trusted))
     check("nom annoncé", ["localhost"], SecureSite.names)
     check("https par le numéro", simple, ask("get", f"https://127.0.0.1:{ports['bon']}/simple", **trusted))
-    check("https gros", f"{len(BIG.decode())} {len(lines)}\n", ask("longueurs", f"https://localhost:{ports['bon']}/gros-morceaux", **trusted))
+    check("https gros", f"{len(BIG.decode())} {BIG.count(b"\n") + 1}\n", ask("longueurs", f"https://localhost:{ports['bon']}/gros-morceaux", **trusted))
     long = "x" * (30_000 if IS_WINDOWS else 100_000)        # Windows ne donne pas plus de 32 767 lettres à un programme
     check("https POST", True, ask("post", f"https://localhost:{ports['bon']}/echo", long, **trusted).endswith("\n\n" + long))
     big = folder / "gros.txt"
@@ -456,7 +480,7 @@ def server_tests(program, env, folder):
         check("un compte exact", before + 501, int(ask("GET", "/compte")[2]))
         with ThreadPoolExecutor(16) as pool:
             check("beaucoup à la fois", {(200, b"true")}, {(r[0], r[2]) for r in pool.map(lambda _: ask("GET", "/total"), range(400))})
-        rss = lambda: int(re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{server.pid}/status").read_text())[1])
+        rss = lambda: memory(server)[0]
         first = rss()
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(lambda _: ask("POST", "/demande?a=b", b"abc" * 3000), range(1500)))
@@ -483,10 +507,7 @@ def main():
         folder = Path(name)
         for program in "client", "serveur":
             subprocess.run([gallop, "build", *options, f"tests/reseau/{program}.gp", "-o", str(folder / f"{program}.exe")], cwd=ROOT, env=env, check=True)
-        if shutil.which("openssl"):
-            client_tests(str(folder / "client.exe"), env, folder)
-        else:
-            print("sans la commande openssl, https n'est pas vérifié")
+        client_tests(str(folder / "client.exe"), env, folder)
         server_tests(str(folder / "serveur.exe"), env, folder)
     print(f"réseau : {count - len(failures)}/{count} vérifications")
     sys.exit(1 if failures else 0)

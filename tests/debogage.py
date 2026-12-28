@@ -10,12 +10,14 @@ import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from systeme import skipped
+
 ROOT = Path(__file__).resolve().parent.parent
 gallop = str(Path(sys.argv[1]).resolve())
 only = {a.split("=")[1] for a in sys.argv if a.startswith("--seul=")}
 steps = next((int(a) for a in sys.argv[2:] if a.isdigit()), 25)
 if shutil.which("gdb") is None:
-    print("débogage : gdb n'est pas installé, rien n'est vérifié")
+    skipped("débogage : gdb n'est pas installé, rien n'est vérifié")
     sys.exit(0)
 
 # gdb sans les réglages de l'ordinateur, sans réseau, et sans fenêtre.

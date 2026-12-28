@@ -76,7 +76,7 @@ method(int) main(args: string[]) {
     }
     if (!hasLibraries()) {
         println("SDL 3 ou libpng manque : les applications ne sont pas vérifiées");
-        return 0;
+        return if (getEnv("TOUT_VERIFIER") == null) 0 else 1;       // sur GitHub, rien ne doit être sauté
     }
     let gallop = fullPath(words[0]) ?? words[0];
     let folder = createTempFolder()!;

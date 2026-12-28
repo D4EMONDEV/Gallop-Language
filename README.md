@@ -170,6 +170,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [la référence](docs
 | `runtime/tasks.gp`, `runtime/server.gp` | les tâches, et le serveur web qui s'en sert |
 | `bootstrap/gallop` | une version précédente du compilateur, pour [construire celle-ci](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `examples/`, `tests/` | exemples et tests |
+| `benchmarks/` | [dix programmes en huit langages](benchmarks), pour mesurer la vitesse |
 | `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos) et [Mon site](applications/site) |
 | `packages.toml` | la liste des [bibliothèques](docs/decisions.md#les-bibliothèques), que lit `gallop add` |
 | `editors/vscode/` | l'extension VS Code |
@@ -194,7 +195,11 @@ make windows
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi, et chaque exemple de la [référence](docs/decisions.md) est compilé.
 `make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe` et son installateur.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/libraries.gp](tests/libraries.gp), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+
+À chaque envoi, GitHub refait tout cela sous Linux, puis lance ces programmes, `gallop.exe` et son installateur sur un vrai Windows : voir
+[tests.yml](.github/workflows/tests.yml) et [les derniers résultats](https://github.com/D4EMONDEV/Gallop-Language/actions/workflows/tests.yml). `make check-libraries` essaie en plus les
+[bibliothèques](docs/decisions.md#les-bibliothèques), qu'il prend en ligne.
 
 Après un changement du langage, `make bootstrap` adopte la nouvelle version pour les prochaines constructions.
 

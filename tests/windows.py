@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Les programmes de tests/ok et de tests/panique, faits pour Windows et lancés par Wine : ils doivent afficher la même chose que sous Linux, et
-rendre toute leur mémoire.
+"""Les programmes de tests/ok et de tests/panique, faits pour Windows et lancés par Wine, ou par un vrai Windows : ils doivent afficher la même
+chose que sous Linux, et rendre toute leur mémoire.
 
-  python3 tests/windows.py ./gallop [mot...]     seulement ceux dont le nom contient l'un de ces mots
+  python3 tests/windows.py ./gallop [mot...]     seulement ceux dont le nom contient l'un de ces mots ; sous Windows, avec gallop.exe
 
 Il faut Wine, ou une commande qui le remplace, donnée par WINE. Ceux qui parlent à Linux ont leur pendant dans tests/windows ; un programme qui se
 sert d'une bibliothèque écrite en C est sauté.
 """
-import os, shlex, shutil, subprocess, sys, tempfile
+import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from systeme import WINE, runs_windows, skipped
+
 ROOT = Path(__file__).resolve().parent.parent
-WINE = shlex.split(os.environ.get("WINE", "wine"))
 ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR"}        # Wine 10 s'arrête s'il le trouve
 # Ce qui n'existe que sous Linux, et dont ces programmes se servent.
 LINUX = {
@@ -75,9 +76,8 @@ def run(gallop, source, folder):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    if shutil.which(WINE[0]) is None:
-        print("windows : sauté, Wine n'est pas installé")
-        return
+    if not runs_windows():
+        return skipped("windows : sauté, Wine n'est pas installé")
     gallop = Path(sys.argv[1]).resolve()
     sources = [s for d in ["windows", "ok", "panique"] for s in sorted((ROOT / "tests" / d).glob("*.gp")) if not sys.argv[2:] or any(w in s.stem for w in sys.argv[2:])]
     with tempfile.TemporaryDirectory(prefix="gallop-windows-", dir=os.environ.get("TMPDIR")) as folder, ThreadPoolExecutor(6) as pool:

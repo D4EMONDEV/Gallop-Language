@@ -2570,6 +2570,9 @@ git push origin main v1.0.0
   ne protégerait le téléchargement, de même qu'un mot de passe dans l'adresse.
 - gallop se sert de la commande `git` : un dépôt privé s'ouvre donc si `git` sait déjà s'y connecter.
 - Pour que `gallop add` le trouve par son nom, proposez ses trois lignes dans [packages.toml](../packages.toml).
+- Si le dépôt est sur GitHub, il peut lancer ses tests à chaque envoi, sous Linux et sous Windows, avec le Gallop le plus récent. Il suffit
+  d'un fichier `.github/workflows/tests.yml`, donné au début de [package.yml](../.github/workflows/package.yml). Les paquets de la liste
+  l'ont tous.
 - Un paquet peut contenir du [C](#appeler-du-c). C'est le code de quelqu'un d'autre : comme partout, n'ajoutez que ceux en qui vous avez confiance.
 
 ## Tests
@@ -3304,32 +3307,31 @@ method essai() {
 ## Vitesse
 
 Les mêmes programmes, écrits de la façon habituelle dans chaque langage et donnant la même réponse, sur le même ordinateur (Intel i5-1135G7, Ubuntu 26.04), un seul
-à la fois, le meilleur de cinq essais, démarrage compris. L'avant-dernière ligne est la moyenne géométrique des rapports à Gallop. « Par GCC » est l'ancien Gallop,
-qui [passait par le C](#gallop-et-le-c).
+à la fois, le meilleur de cinq essais, démarrage compris. L'avant-dernière ligne est la moyenne géométrique des rapports à Gallop.
 
-| Secondes | Gallop | Par GCC | C | Rust | Java | C# | JavaScript | PHP | Python |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| appels de méthodes (`fib(40)`) | 0,15 | 0,16 | 0,15 | 0,26 | 0,42 | 0,45 | 1,08 | 5,19 | 10,37 |
-| arbres d'objets | 0,15 | 0,17 | 0,29 | 0,47 | 0,13 | 0,34 | 0,25 | 2,53 | 2,18 |
-| dictionnaire, 5 millions d'accès | 0,33 | 0,36 | 0,20 | 0,31 | 0,66 | 0,42 | 0,82 | 0,59 | 1,89 |
-| lire et découper un fichier | 0,23 | 0,18 | – | 0,10 | 0,55 | 0,37 | 0,68 | – | 0,69 |
-| `map`, `filter`, `sum` | 0,09 | 0,08 | – | 0,05 | 0,11 | 0,16 | 0,70 | 1,77 | 2,11 |
-| produit de matrices | 0,21 | 0,23 | 0,12 | 0,14 | 0,20 | 0,25 | 0,32 | 3,92 | 7,09 |
-| nombres premiers | 0,16 | 0,15 | 0,14 | 0,15 | 0,19 | 0,17 | 0,22 | 1,26 | 1,59 |
-| planètes, calcul en réels | 0,14 | 0,12 | 0,10 | 0,07 | 0,15 | 0,14 | 0,22 | 4,80 | 8,60 |
-| composer et découper un texte | 0,33 | 0,33 | – | 0,24 | 0,57 | 0,47 | 0,77 | – | 1,06 |
-| trier 3 millions d'entiers et 500 000 objets | 0,11 | 0,09 | 0,49 | 0,18 | 0,37 | 0,51 | 1,92 | 1,57 | 2,06 |
-| **en moyenne, sur les sept programmes écrits partout** | **1** | 0,99 | 1,09 | 1,15 | 1,53 | 1,75 | 2,90 | 13,3 | 21,6 |
-| mémoire, en Mo, en moyenne sur ces sept | 9 | 8 | 9 | 11 | 75 | 44 | 94 | 57 | 32 |
+| Secondes | Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,14 | 0,15 | 0,24 | 0,39 | 0,42 | 0,95 | 5,30 | 9,01 |
+| [arbres](../benchmarks/arbres) d'objets | 0,13 | 0,25 | 0,42 | 0,12 | 0,31 | 0,23 | 1,68 | 1,89 |
+| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,33 | 0,20 | 0,31 | 0,61 | 0,41 | 0,79 | 0,57 | 1,76 |
+| lire et découper un [fichier](../benchmarks/fichier) | 0,17 | 0,10 | 0,09 | 0,44 | 0,20 | 0,60 | 0,95 | 0,37 |
+| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,07 | – | 0,04 | 0,10 | 0,14 | 0,65 | 1,56 | 1,91 |
+| produit de [matrices](../benchmarks/matrices) | 0,19 | 0,12 | 0,13 | 0,18 | 0,23 | 0,30 | 3,37 | 6,27 |
+| [planètes](../benchmarks/planetes), calcul en réels | 0,14 | 0,11 | 0,07 | 0,16 | 0,14 | 0,22 | 4,51 | 8,07 |
+| nombres [premiers](../benchmarks/premiers) | 0,15 | 0,14 | 0,15 | 0,18 | 0,17 | 0,21 | 1,23 | 1,52 |
+| composer et découper un [texte](../benchmarks/texte) | 0,30 | – | 0,21 | 0,57 | 0,46 | 0,76 | – | 1,02 |
+| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,11 | 0,47 | 0,18 | 0,37 | 0,51 | 1,83 | 1,49 | 1,97 |
+| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,04 | 1,06 | 1,64 | 1,69 | 2,94 | 11,4 | 15,6 |
+| mémoire, en Mo, en moyenne sur ces huit | 22 | 18 | 23 | 122 | 49 | 134 | 91 | 49 |
 
-Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Pour les planètes, Python et PHP n'ont fait
-qu'un dixième du calcul, et leur temps est multiplié par dix. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
-`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. Se passer de GCC coûte 4 %
-de temps en moyenne sur ces dix programmes. C et Rust restent nettement devant sur les matrices, où Gallop vérifie chaque indice, et C sur les dictionnaires ; Java l'est sur les
-arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire : 86 Mo au
-lieu de 59 pour le tri. Les deux premières lignes de Gallop ont été refaites après le travail sur les [appels récursifs](#les-appels-récursifs), un jour où tout allait
-moins vite, car l'ordinateur était sur batterie : leurs 0,15 s viennent du rapport avec l'ancienne version, mesurée en même temps (1,7 et 1,4 fois plus vite). Ces programmes
-ne sont pas gardés dans le projet.
+Ces programmes sont dans [benchmarks/](../benchmarks), avec les options de chaque compilateur et les règles suivies : `make benchmarks` refait ce tableau en cinq minutes environ.
+Celui-ci date du 28 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
+
+Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
+`qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. C et Rust restent nettement devant
+sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est sur les dictionnaires, Rust sur les planètes, les petites fonctions et le texte. Java fait
+jeu égal sur les arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire :
+87 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes.
 
 Ce qui y contribue, sans rien changer au langage :
 
@@ -3822,6 +3824,13 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   ou l'endroit de la première erreur, doivent être les mêmes.
 - `make test` parle enfin à `gallop lsp` comme un éditeur, avec `tests/editeur.py` : il doit montrer les mêmes erreurs que `gallop check`,
   expliquer chaque nom du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
+- À chaque envoi, GitHub lance tout `make test`, partagé entre neuf machines Linux avec [tests.yml](../.github/workflows/tests.yml). Une dixième fabrique
+  `gallop.exe`, que de vrais Windows essaient ensuite : ils lancent les programmes de `tests/`, la commande elle-même, son réseau, ses fenêtres, ses paquets et son
+  installateur. Avec le réglage `TOUT_VERIFIER=1`, un essai qui se passerait d'un outil absent échoue, au lieu de le dire et de continuer.
+- Un vrai Windows ne vérifie pas tout ce que `make windows` vérifie avec Wine : ni ce qu'entendent les haut-parleurs, ni le choix d'un fichier dans la fenêtre de
+  Windows, ni les questions de l'installateur, car personne n'est là pour y répondre.
+- `make check-libraries`, avec `tests/libraries.gp`, prend en ligne la dernière version des [bibliothèques](#les-bibliothèques) et lance leurs tests avec ce Gallop. Chacune fait la
+  même chose de son côté, à chaque envoi. `make test` s'en passe, car il ne sort pas de l'ordinateur.
 - Une méthode intégrée de plus se décrit aussi dans [builtins.gp](../compiler/builtins.gp), pour le survol et la complétion. Un mot-clé
   de plus s'ajoute aux couleurs, dans `editors/vscode/syntaxes/` ; `make test` signale l'oubli.
 - `readFile` remplace par `�` un octet qui n'est pas de l'UTF-8. Le compilateur refuse donc aussi un vrai `�`

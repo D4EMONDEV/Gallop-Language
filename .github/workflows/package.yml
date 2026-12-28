@@ -1,0 +1,71 @@
+# Les tests d'un paquet, avec le Gallop d'aujourd'hui, sous Linux et sur un vrai Windows. Un paquet qui est sur GitHub s'en sert avec ce fichier,
+# .github/workflows/tests.yml :
+#
+#     name: tests
+#     on: [push, pull_request, workflow_dispatch]
+#     permissions:
+#       contents: read
+#     jobs:
+#       tests:
+#         uses: D4EMONDEV/Gallop-Language/.github/workflows/package.yml@main
+#
+# Une bibliothèque écrite en C ne s'appelle pas encore depuis Windows : le paquet ajoute alors « with: » puis « windows: false ».
+name: les tests d'un paquet
+on:
+  workflow_call:
+    inputs:
+      windows:
+        description: Lancer aussi les tests sous Windows
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: paquet
+      - uses: actions/checkout@v7
+        with:
+          repository: D4EMONDEV/Gallop-Language
+          path: gallop
+      - run: make gallop windows-command
+        working-directory: gallop
+      # Pour un paquet qui dessine ou qui joue des sons.
+      - run: sudo apt-get update -q && sudo apt-get install -yq libsdl3-0 libpng16-16t64 fonts-dejavu-core
+      - name: Chaque fichier se compile
+        working-directory: paquet
+        run: for f in *.gp; do ../gallop/gallop check "$f"; done
+      - run: ../gallop/gallop test --leak-check
+        working-directory: paquet
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+      - if: inputs.windows
+        uses: actions/upload-artifact@v7
+        with:
+          name: gallop.exe
+          path: gallop/build/windows/gallop.exe
+
+  windows:
+    name: Windows
+    if: inputs.windows
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: paquet
+      - uses: actions/download-artifact@v8
+        with:
+          name: gallop.exe
+      - run: ../gallop.exe test --leak-check
+        working-directory: paquet
+        shell: bash

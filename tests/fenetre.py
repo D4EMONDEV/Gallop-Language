@@ -7,7 +7,8 @@ usage : tests/fenetre.py ./gallop [--debug] [--ecrire] [--windows] [partie...]
   2. tests/fenetre/fichiers.gp : des images, des sons et des polices fabriqués ici, corrects ou abîmés
 
 Les parties : fenetres, choix, images, textes, sons, taches, memoire, absents ; toutes si aucune n'est nommée.
-Avec --windows, ce sont des programmes Windows, lancés par la commande $WINE ; il leur faut un écran, même invisible, où personne ne touche à rien.
+Avec --windows, ce sont des programmes Windows, lancés par Wine ou par un vrai Windows ; il leur faut un écran, même invisible, où personne ne
+touche à rien. Un vrai Windows ne dit pas ce qu'entendent les haut-parleurs, et personne n'y choisit de fichier : ces parties y sont réduites.
 Le dessin lui-même se vérifie au pixel près dans tests/ok/dessin.gp.
 """
 import base64
@@ -15,7 +16,6 @@ import ctypes
 import os
 import random
 import re
-import shlex
 import shutil
 import struct
 import subprocess
@@ -27,9 +27,11 @@ import zlib
 from math import pi, sin
 from pathlib import Path
 
+from systeme import ON_WINDOWS, WINE, memory, skipped
+
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = "--windows" in sys.argv
-LAUNCH = shlex.split(os.environ.get("WINE", "wine")) if IS_WINDOWS else []
+LAUNCH = WINE if IS_WINDOWS else []
 EXE = ".exe" if IS_WINDOWS else ""
 failures = []
 count = 0
@@ -247,29 +249,36 @@ def prepare_sounds(env, folder):
     with wave.open(str(folder / "bip.wav"), "wb") as w:
         w.setparams((1, 2, rate, n, "NONE", ""))
         w.writeframes(b"".join(struct.pack("<h", int(8000 * sin(2 * pi * 440 * i / rate))) for i in range(n)))
-    if IS_WINDOWS:
+    if IS_WINDOWS and not ON_WINDOWS:
         (folder / "alsa.conf").write_text(f'''pcm.!default {{ type file  slave.pcm {{ type null }}  file "{folder}/sortie%p.raw"  format "raw" }}
 ctl.!default {{ type null }}''')
         env["ALSA_CONFIG_PATH"] = str(folder / "alsa.conf")
+
+
+def heard_tests(ask, folder, bip, wanted):
+    """Ce que Wine envoie à la fausse carte son."""
+    check("sons", wanted, ask("sons", bip))
+    # Chaque lecture a sa propre sortie, que Windows mélange aux autres.
+    peaks = set()
+    for file in folder.glob("sortie*.raw"):
+        data = file.read_bytes()
+        values = struct.unpack(f"<{len(data) // 2}h", data[:len(data) // 2 * 2])
+        peaks |= {round(max(map(abs, values[i:i + 2000]), default=0), -2) for i in range(0, len(values), 2000)}
+    check("volumes entendus", (True, True), (800 in peaks, bool(peaks & {4000, 8000})))
+    check("sans haut-parleur", "continue\npas de son : cet ordinateur n'a pas de sortie de son\n", ask("son", bip, ALSA_CONFIG_PATH="/absent"))
 
 
 def sound_tests(ask, folder):
     bip = str(folder / "bip.wav")
     wanted = "true true false\ntrue false\n"
     if IS_WINDOWS:
-        check("sons", wanted, ask("sons", bip))
-        # Chaque lecture a sa propre sortie, que Windows mélange aux autres.
-        peaks = set()
-        for file in folder.glob("sortie*.raw"):
-            data = file.read_bytes()
-            values = struct.unpack(f"<{len(data) // 2}h", data[:len(data) // 2 * 2])
-            peaks |= {round(max(map(abs, values[i:i + 2000]), default=0), -2) for i in range(0, len(values), 2000)}
-        check("volumes entendus", (True, True), (800 in peaks, bool(peaks & {4000, 8000})))
-        check("sans haut-parleur", "continue\npas de son : cet ordinateur n'a pas de sortie de son\n", ask("son", bip, ALSA_CONFIG_PATH="/absent"))
+        if not ON_WINDOWS:
+            heard_tests(ask, folder, bip, wanted)
         (folder / "faux.wav").write_bytes(b"RIFF" + bytes(50))
         check("pas un son", re.compile("panne : « .*faux.wav » n'est pas un son .wav : .+\n"), ask("son", str(folder / "faux.wav")))
         check("son absent", "panne : impossible de lire le son « /absent.wav » : ce fichier n'existe pas\n", ask("son", "/absent.wav"))
-        kinds_tests(ask, folder)
+        if not ON_WINDOWS:
+            kinds_tests(ask, folder)
         return
     check("sons", wanted, ask("sons", bip, SDL_AUDIO_DRIVER="dummy"))
     # Ce que les haut-parleurs auraient reçu : deux fois le son ensemble, à 1 et 0,5, puis une boucle à 0,1.
@@ -340,10 +349,14 @@ def memory_test(ask, folder):
     command = ["tours", *(str(folder / f) for f in ("ok.png", "grande.png", "police00.ttf", "long.wav"))]
     p = subprocess.Popen([*LAUNCH, str(folder / f"fichiers{EXE}"), *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=ask.env | {"SDL_AUDIO_DRIVER": "dummy"})
     got = p.stdout.read().decode()
-    _, status, usage = os.wait4(p.pid, 0)
-    p.returncode = status
+    if ON_WINDOWS:
+        status = p.wait()
+        size = memory(p)[1]             # Windows répond encore après la fin du programme
+    else:
+        _, status, usage = os.wait4(p.pid, 0)
+        p.returncode, size = status, usage.ru_maxrss
     most = 140_000 if IS_WINDOWS else 50_000        # Wine compte aussi ses propres bibliothèques
-    check("trois cents tours", ("fini true\n", 0, True), (got, status, usage.ru_maxrss < most or usage.ru_maxrss))
+    check("trois cents tours", ("fini true\n", 0, True), (got, status, size < most or size))
 
 
 def choice_tests(env, folder):
@@ -385,9 +398,10 @@ printf '%s\\n' "$R"
 
 def real_choice_tests(env, folder):
     """De même sous Windows, avec la vraie fenêtre du système : xdotool y tape au clavier."""
+    if ON_WINDOWS:
+        return print("le choix d'un fichier n'est vérifié qu'avec Wine")
     if not shutil.which("xdotool"):
-        print("xdotool manque : le choix d'un fichier n'est pas vérifié")
-        return
+        return skipped("xdotool manque : le choix d'un fichier n'est pas vérifié")
     place = folder / "été à Noël"
     place.mkdir()
     for name in "a.txt", "b.json":
@@ -456,8 +470,7 @@ def main():
         env.pop("TMPDIR", None)         # Wine n'en veut pas
     missing = [name for name in ("libSDL3.so.0", "libpng16.so.16") if not IS_WINDOWS and not has(name)]
     if missing:
-        print(f"{', '.join(missing)} manque sur cet ordinateur : les fenêtres ne sont pas vérifiées")
-        return
+        return skipped(f"{', '.join(missing)} manque sur cet ordinateur : les fenêtres ne sont pas vérifiées")
     with tempfile.TemporaryDirectory(prefix="gallop-fenetre-") as name:
         folder = Path(name)
         sources, launch = ROOT / "tests/fenetre", LAUNCH
@@ -498,6 +511,7 @@ def main():
                     if r.stdout == wanted:
                         break
                 check("touches", wanted, r.stdout + r.stderr)
+        if asks("fenetres") and not ON_WINDOWS:         # qui en a toujours un
             r = subprocess.run([*LAUNCH, str(folder / f"fichiers{EXE}"), "fenetre"], capture_output=True, text=True, env=env | {"SDL_VIDEO_DRIVER": "absent", "DISPLAY": ":absent"})
             check("sans écran", re.compile("panne : impossible d'ouvrir une fenêtre : .+ ; ce programme a-t-il un écran \\?\n"), r.stdout + r.stderr)
         if asks("choix"):

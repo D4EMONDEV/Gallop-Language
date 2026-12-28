@@ -53,7 +53,7 @@ count = int(args[1]) if len(args) > 1 else 2000
 seed = int(args[2]) if len(args) > 2 else 1
 env = dict(os.environ, NO_COLOR="1", LC_ALL="C.UTF-8")
 # Une boucle sans fin dans le compilateur ne doit pas remplir la mémoire.
-PATIENCE = 20       # secondes pour un fichier
+PATIENCE = 60       # secondes pour un fichier ; le plus long en prend 4, mais tous se lancent ensemble
 resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
 
 # Morceaux choisis pour tomber sur les cas limites : chaînes imbriquées, nombres, échappements...

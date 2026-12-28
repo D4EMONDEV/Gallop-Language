@@ -19,6 +19,8 @@ import threading
 import time
 from pathlib import Path
 
+from systeme import skipped
+
 ROOT = Path(__file__).resolve().parent.parent
 A, CNAME, AAAA = 1, 5, 28
 HOSTS = """127.0.0.1 localhost
@@ -183,7 +185,7 @@ def main():
     if sys.argv[1] == "--dedans":
         inside(sys.argv[2], int(sys.argv[3]))
     if not shutil.which("bwrap"):
-        print("sans la commande bwrap, la recherche des noms n'est pas vérifiée")
+        skipped("sans la commande bwrap, la recherche des noms n'est pas vérifiée")
         return
     with tempfile.TemporaryDirectory(prefix="gallop-noms-") as name:
         folder = Path(name)

@@ -5,3 +5,6 @@
 
 # Un exécutable : une version précédente du compilateur, qui sert à construire celle-ci.
 bootstrap/gallop binary
+
+# Les mêmes octets partout : sans cela, git changerait les fins de ligne en arrivant sous Windows, et plusieurs essais les comparent.
+* -text

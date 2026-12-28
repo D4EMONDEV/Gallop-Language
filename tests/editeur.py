@@ -22,17 +22,21 @@ import difflib
 import json
 import os
 import random
+import queue
 import re
-import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from bisect import bisect_right
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
+
+import systeme
+from systeme import seen, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = "--windows" in sys.argv
@@ -46,16 +50,12 @@ WORKERS = min(8, os.cpu_count() or 1)
 WORD = re.compile(r"[^\W\d]\w*")
 
 
-FILE = "file:///z%3A" if IS_WINDOWS else "file://"      # le disque de Linux est Z: pour Wine
-
-
 def uri_of(path):
-    return FILE + quote(str(path))
+    return systeme.uri_of(path, IS_WINDOWS)
 
 
 def path_of(uri):
-    assert uri.startswith(FILE), uri
-    return Path(unquote(uri[len(FILE):]))
+    return systeme.path_of(uri, IS_WINDOWS)
 
 
 def units(text):
@@ -102,6 +102,8 @@ class Editor:
         self.process = subprocess.Popen([server, "lsp", "--stdio"], env=env, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.buffer = b""
+        self.parts = queue.Queue()      # ce que dit le serveur, lu par une tâche : Windows ne sait pas attendre un tube un temps donné
+        threading.Thread(target=self.listen, daemon=True).start()
         self.next = 0
         self.shown = {}     # les messages affichés, par adresse
         self.asked = None   # pour dire ce qui a arrêté le serveur
@@ -126,12 +128,17 @@ class Editor:
         raise AssertionError(f"le serveur s'est arrêté (code {code}) sur {self.asked}\n"
                              + self.process.stderr.read().decode(errors="replace")[-3000:])
 
+    def listen(self):
+        while data := os.read(self.process.stdout.fileno(), 1 << 16):
+            self.parts.put(data)
+        self.parts.put(b"")
+
     def fill(self):
-        ready, _, _ = select.select([self.process.stdout], [], [], TIMEOUT)
-        if not ready:
+        try:
+            data = self.parts.get(timeout=TIMEOUT)
+        except queue.Empty:
             self.process.kill()
-            raise AssertionError(f"pas de réponse après {TIMEOUT} s : {self.asked}")
-        data = os.read(self.process.stdout.fileno(), 1 << 16)
+            raise AssertionError(f"pas de réponse après {TIMEOUT} s : {self.asked}") from None
         if not data:
             self.stopped()
         self.buffer += data
@@ -252,7 +259,7 @@ def conversation(server):
         equal(hover(game, "println("), "```gallop\nlet nom: string\n```\n\nChamp de `Joueur`.\n\njamais vide"
               if GAME.index("println(") + 8 == GAME.index("nom}") else None)
         equal(hover(game, "\n    println("), "```gallop\nmethod(string) crie(s: string)\n```\n\nAjoute un point d'exclamation.")
-        equal(hover(game, "import outils.te"), f"```gallop\nimport outils.texte;\n```\n\n{'Z:' if IS_WINDOWS else ''}{folder}/outils/texte.gp")
+        equal(hover(game, "import outils.te"), f"```gallop\nimport outils.texte;\n```\n\n{seen(folder) if IS_WINDOWS else folder}/outils/texte.gp")
         equal(slice_of(GAME, e.about("hover", game, at("    zo"))["range"]), "zoé")
 
         # Définition
@@ -1074,6 +1081,8 @@ def extension():
         with tempfile.TemporaryDirectory(prefix="gallop-extension-") as empty:
             result = subprocess.run([node, str(ROOT / "tests/extension.js"), gallop, empty], env=env, capture_output=True, timeout=120)
         assert result.returncode == 0, result.stderr.decode()[-3000:]
+    else:
+        skipped("sans node, ce que l'extension fait de chaque réponse n'est pas vérifié")
     return len(snippets)
 
 

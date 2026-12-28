@@ -1,7 +1,8 @@
 # make            construit ./gallop
-# make test       lance toutes les vérifications
+# make test       lance toutes les vérifications ; make check-programs, check-pages... n'en lancent qu'une partie, comme le fait GitHub
 # make unit       lance seulement les tests du compilateur, en quelques secondes
 # make machine    lance seulement les tests du générateur de code machine
+# make benchmarks mesure la vitesse de Gallop et de sept autres langages : voir benchmarks/
 # make compare    montre ce qui a changé depuis la version de bootstrap/
 # make bootstrap  adopte la version actuelle comme point de départ des prochaines constructions
 # make install    installe dans $(PREFIX)/bin
@@ -84,20 +85,41 @@ $(eval $(call ENGINE_PART,engine_graphics_windows,runtime/engine/graphics/window
 
 # Les vérifications écrites en Gallop se lancent avec la version de bootstrap/ : une faute de la nouvelle ne peut pas leur faire dire que
 # tout va bien.
-test: self unit machine
+test: self unit machine check-programs check-pages check-compiler check-editor check-projects check-system
+
+# Les programmes de tests/, avec et sans --debug.
+check-programs: gallop
 	$(SEED) run tests/run.gp ./gallop
 	$(SEED) run tests/run.gp ./gallop --debug
+
+# Les exemples de la documentation, et les listes de la bibliothèque standard.
+check-pages: gallop
 	$(SEED) run tests/guide.gp ./gallop
 	$(SEED) run tests/guide.gp ./gallop docs/library.md
 	$(SEED) run tests/guide.gp ./gallop docs/decisions.md
 	./gallop run compiler/library_page.gp
+
+check-compiler: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED)
+
+check-editor: gallop
 	python3 tests/editeur.py ./gallop
+
+# Les programmes de applications/, puis des projets et leurs paquets.
+check-projects: gallop
+	$(SEED) run tests/applications.gp ./gallop
+	python3 tests/paquets.py ./gallop
+
+# Les paquets de packages.toml, tels qu'ils sont en ligne : « make test » s'en passe, car il ne sort pas de l'ordinateur.
+check-libraries: gallop
+	./gallop test tests/libraries.gp
+	./gallop run tests/libraries.gp ./gallop
+
+# Le réseau et les fenêtres.
+check-system: gallop
 	python3 tests/reseau.py ./gallop
 	python3 tests/noms.py ./gallop 100
 	python3 tests/fenetre.py ./gallop
-	$(SEED) run tests/applications.gp ./gallop
-	python3 tests/paquets.py ./gallop
 
 # Les blocs test "..." { } du compilateur.
 unit: gallop
@@ -108,8 +130,10 @@ self: gallop
 	./gallop build compiler/gallop.gp -o build/again
 	cmp gallop build/again
 
-# Le générateur et le moteur, éprouvés par des programmes, des bibliothèques et des textes tirés au hasard.
-machine: gallop
+# Le générateur et le moteur, éprouvés par des programmes, des bibliothèques et des textes tirés au hasard ; puis les débogueurs.
+machine: check-random check-debuggers
+
+check-random: gallop
 	./gallop run compiler/m_random.gp 300
 	./gallop run tests/moving.gp ./gallop
 	python3 tests/hasard_json.py ./gallop 200
@@ -121,6 +145,8 @@ machine: gallop
 	python3 tests/hasard_programmes.py ./gallop 200
 	python3 tests/hasard_sorties.py ./gallop 60
 	python3 tests/hasard_match.py ./gallop 100
+
+check-debuggers: gallop
 	python3 tests/debogage.py ./gallop
 	python3 tests/debogueur.py ./gallop
 
@@ -134,6 +160,14 @@ windows: gallop build/windows/gallop.exe
 	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe
 	$(MAKE) windows-installer
 	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe
+
+# Compare les temps de dix programmes en huit langages : voir benchmarks/README.md. Cinq minutes environ, sans rien faire d'autre.
+benchmarks: gallop
+	GALLOP=./gallop ./gallop run benchmarks/run.gp
+
+# Ce que répond ./gallop, pour vérifier gallop.exe sur un ordinateur où il ne marche pas.
+build/windows/reponses.json: build/windows/gallop.exe
+	python3 tests/commande_windows.py ./gallop --ecrire $@
 
 site: gallop
 	cd applications/site && ../../gallop run faire ../../docs ../../build/site
@@ -204,4 +238,4 @@ clean:
 	rm -rf dist gallop
 	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine check-programs check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean

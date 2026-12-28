@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""L'installateur de « make windows-installer », lancé par Wine : il installe Gallop, puis rend Windows comme il l'a trouvé.
+"""L'installateur de « make windows-installer », lancé par Wine ou par un vrai Windows : il installe Gallop, puis rend Windows comme il l'a trouvé.
 
-  python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe [ici] [ailleurs]
+  python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe [ici] [ailleurs] [options]
 
-Il faut Wine, ou une commande qui le remplace, donnée par WINE. Il change les réglages de l'utilisateur de Wine : à lancer avec un WINEPREFIX jetable.
+Il change les réglages de l'utilisateur de Windows. Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE, et un WINEPREFIX
+jetable. Un vrai Windows doit l'être aussi, et ORDINATEUR_JETABLE=1 le dit ; « ailleurs », où quelqu'un répond au clavier, n'est vérifié qu'avec Wine.
 """
-import os, pty, re, select, shlex, shutil, subprocess, sys, tempfile, time, tty, zipfile
+import os, re, select, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 
+from systeme import ON_WINDOWS, WINE, seen
+
+if not ON_WINDOWS:
+    import pty, tty
+
 ROOT = Path(__file__).resolve().parent.parent
-WINE = shlex.split(os.environ.get("WINE", "wine"))
 SETUP = Path(sys.argv[1]).resolve()
 APPLICATION = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Gallop"
 FAKE_CODE = '@echo off\r\necho %* >> "%JOURNAL%"\r\necho bavardage\r\nif exist "%JOURNAL%.refus" exit /b 1\r\n'
@@ -35,13 +40,13 @@ def text(said):
 class Windows:
     def __init__(self, tools):
         self.journal = tools / "journal.txt"
-        self.env = {k: v for k, v in os.environ.items() if k != "TMPDIR"} | {"JOURNAL": f"Z:{self.journal}".replace("/", "\\")}
-        self.home = Path(self.run("cmd", "/c", "echo %LOCALAPPDATA%")[1].strip().replace("\\", "/").replace("C:", str(Path(os.environ["WINEPREFIX"]) / "drive_c")))
-        self.drive = Path(os.environ["WINEPREFIX"]) / "drive_c"
-        self.tools = f"Z:{tools}"
+        self.env = {k: v for k, v in os.environ.items() if k != "TMPDIR"} | {"JOURNAL": seen(self.journal).replace("/", "\\")}
+        self.drive = Path("C:/") if ON_WINDOWS else Path(os.environ["WINEPREFIX"]) / "drive_c"
+        self.home = Path(self.run("cmd", "/c", "echo %LOCALAPPDATA%")[1].strip().replace("\\", "/").replace("C:/", f"{self.drive.as_posix().rstrip('/')}/"))
+        self.tools = seen(tools)
 
     def run(self, *command, path=""):
-        env = self.env | {"WINEPATH": path}
+        env = self.env | ({"PATH": path.replace("/", "\\") + ";" + os.environ["PATH"]} if ON_WINDOWS else {"WINEPATH": path})
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             code = subprocess.run([*WINE, *map(str, command)], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=50, cwd=ROOT).returncode
             out.seek(0), err.seek(0)
@@ -85,7 +90,9 @@ class Windows:
 
     def state(self):
         """Tous les fichiers du disque et les réglages que l'installateur touche ; pas le dossier provisoire, que Windows vide lui-même."""
-        files = sorted(str(p.relative_to(self.drive)) for p in self.drive.rglob("*") if "/Temp/" not in str(p) and "/windows/" not in str(p))
+        # Un vrai disque en a trop : seuls comptent alors les endroits où Gallop pourrait écrire.
+        places = [self.home / "Programs", Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu"] if ON_WINDOWS else [self.drive]
+        files = sorted(p.relative_to(self.drive).as_posix() for place in places for p in place.rglob("*") if "/Temp/" not in str(p) and "/windows/" not in str(p))
         return files, self.setting(r"HKCU\Environment", "Path"), self.setting(APPLICATION, "DisplayName")
 
 
@@ -148,7 +155,7 @@ def here(w, tools):
     editor.stdin.close()
     editor.wait(20)
     shutil.rmtree(folder)
-    if ("AppData/Local/Programs") not in str(before[0]):
+    if ("AppData/Local/Programs") not in str(before[0]) and not ON_WINDOWS:
         folder.parent.rmdir()
     check("tout est comme avant", before, w.state())
 
@@ -167,6 +174,9 @@ def elsewhere(w, tools):
     check("retire d'ailleurs", 0, w.talk("o", other / "uninstall.exe")[0])
     check("tout est comme avant, ailleurs", empty, w.state())
 
+
+def options(w, tools):
+    w.run("reg", "delete", r"HKCU\Environment", "/v", "Path", "/f")
     # Un dossier qui contient autre chose.
     (w.drive / "photos").mkdir()
     (w.drive / "photos/plage.jpg").write_text("la mer")
@@ -177,7 +187,11 @@ def elsewhere(w, tools):
 
 
 def main():
-    parts = {"ici": here, "ailleurs": elsewhere}
+    parts = {"ici": here, "ailleurs": elsewhere, "options": options}
+    if ON_WINDOWS:
+        if not os.environ.get("ORDINATEUR_JETABLE"):
+            sys.exit("cet essai change les réglages de cet ordinateur : ORDINATEUR_JETABLE=1 si cela ne fait rien")
+        del parts["ailleurs"]
     for name in sys.argv[2:] or parts:
         tools = Path(tempfile.mkdtemp())
         (tools / "code.cmd").write_text(FAKE_CODE)

@@ -23,3 +23,4 @@ build/
 
 # Ce que « gallop » y télécharge, si on le lance dans ce dossier.
 /installer/windows/packages/
+__pycache__/
