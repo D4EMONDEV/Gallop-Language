@@ -1,0 +1,176 @@
+---
+titre : Nouveautés
+résumé : Ce que chaque version de Gallop a apporté.
+---
+
+# Nouveautés
+
+## Gallop 0.2.0
+
+29 décembre 2026
+
+La version 0.1 savait trier des tableaux, lire des fichiers et se compiler elle-même, avec l'aide d'un compilateur C. La 0.2 n'a plus besoin de personne, ouvre
+des fenêtres, parle à Internet et fait des programmes entiers, pour Linux et pour Windows.
+
+**Vos programmes ne changent pas.** Les tests et les exemples de la 0.1 marchent encore sans une ligne à retoucher. Une seule commande a disparu : `gallop emit-c`, qui montrait du C que Gallop
+n'écrit plus.
+
+### Gallop se passe du C
+
+La 0.1 traduisait votre programme en C, et GCC en faisait un exécutable. Gallop [écrit maintenant l'exécutable lui-même](decisions.md#gallop-et-le-c). Il n'y a plus rien d'autre à installer, et
+un programme reste un seul fichier, avec les images et les sons qu'il [emporte](decisions.md#emporter-des-fichiers).
+
+Le C reste à portée de main : `extern` se sert d'[une bibliothèque déjà écrite](decisions.md#appeler-du-c).
+
+### Il marche aussi sous Windows
+
+`gallop build --windows jeu.gp` fait un `jeu.exe`, sans quitter Linux. La commande `gallop` existe aussi pour Windows, avec [son installateur](decisions.md#installer-sous-windows). À chaque
+changement de Gallop, tout cela est essayé sur un vrai Windows.
+
+### Des programmes entiers
+
+Tout ceci s'écrit [sans rien importer](library.md) :
+
+| Pour | On écrit, par exemple |
+|---|---|
+| ouvrir [une fenêtre](decisions.md#fenêtres-et-dessin), dessiner, lire le clavier et la souris | `Window("Balle", 800, 600)` |
+| montrer une image, jouer un son | `loadImage("chat.png")`, `loadSound("pan.wav")` |
+| demander [une page web](decisions.md#réseau), télécharger | `httpGet("https://example.com")` |
+| répondre à un navigateur | `serve(8080, r => Response { body: "Bonjour" })` |
+| faire [plusieurs choses à la fois](decisions.md#tâches) | `start(() => calcule())`, `photos.parallelMap(p => reduis(p))` |
+| garder ses données en [JSON](decisions.md#json) | `toJson(joueur)`, `fromJson<Joueur>(texte)` |
+| calculer avec [des dates](decisions.md#temps) | `now().daysUntil(date(2027, 1, 1))` |
+| copier, déplacer ou parcourir [un dossier](decisions.md#dossiers-entiers) | `copyFolder("photos", "copie")` |
+| lire n'importe quel fichier, [octet par octet](decisions.md#lire-et-écrire-des-octets) | `readBytes("photo.png")` |
+
+### Un langage plus complet
+
+Les classes ont maintenant l'[héritage](decisions.md#héritage), les [interfaces](decisions.md#interfaces), des membres [`private`](decisions.md#membres-private) et
+[`static`](decisions.md#membres-static), et un [destructeur](decisions.md#destructeurs). S'y ajoutent les [types génériques](decisions.md#types-génériques), les
+[exceptions](decisions.md#exceptions), les [constantes](decisions.md#constantes) et les [tableaux de taille fixe](decisions.md#tableaux-de-taille-fixe).
+
+Beaucoup de petites choses rendent aussi le code plus court :
+
+```gallop
+struct Joueur {
+    nom: string;
+    score: int;
+}
+
+method main() {
+    let joueurs = [
+        Joueur { nom: "Zoé", score: 12 },
+        Joueur { nom: "Max", score: 7 },
+        Joueur { nom: "Léa", score: 15 }
+    ];
+    joueurs.sortDownBy(j => j.score);
+    for (let i, j in joueurs) {
+        println("${i + 1}. ${j.nom.alignLeft(8, '.')}${j.score.alignRight(2, '.')}");
+    }
+
+    // Une copie, avec un seul champ changé.
+    println(joueurs[0] with { score: 20 });
+
+    var lettres: int[char] = [];
+    for (let c in "galop au galop") {
+        if (c is ' ' or 'p') { continue; }
+        (lettres[c] ?? 0) += 1;     // une lettre jamais vue part de 0
+    }
+    println(lettres);
+
+    let age = "douze".toInt() ?? {
+        println("Ce n'est pas un nombre.");
+        return;
+    };
+    println(age);
+}
+```
+
+```text
+1. Léa.....15
+2. Zoé.....12
+3. Max......7
+Joueur { nom: "Léa", score: 20 }
+['g': 2, 'a': 3, 'l': 2, 'o': 2, 'u': 1]
+Ce n'est pas un nombre.
+```
+
+Pour s'y retrouver quand deux écritures conviennent, la référence dit [laquelle choisir](decisions.md#quand-deux-écritures-conviennent).
+
+### Des erreurs qui expliquent
+
+Une erreur montre la ligne, dit ce qui ne va pas, et propose une [solution](decisions.md#messages-derreur) :
+
+<!-- refusé -->
+```gallop
+method main() {
+    let vie = 100;
+    vie -= 30;
+}
+```
+
+```text
+╭─ Erreur ── essai.gp:3:5
+│
+│  vie -= 30;
+│  ^^^
+│  Tu ne peux plus changer « vie » : il est déclaré avec « let ».
+│
+├─ essai.gp:2:9 ── Déclaré ici
+│  let vie = 100;
+│      ^^^
+╰─ Solution : déclare-le avec « var ».
+```
+
+Gallop signale aussi [ce qui ne sert à rien](decisions.md#conseils), comme une variable jamais lue. Et `--leak-check` dit [ce qui retient un objet](decisions.md#trouver-une-fuite) que le programme a
+oublié.
+
+### Plus rapide
+
+Sur dix petits programmes, Gallop se tient tout près du C et de Rust. Voici le temps de chaque langage, si Gallop vaut 1, en moyenne
+sur les huit qui s'écrivent dans tous :
+
+| Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1,07 | 1,09 | 1,72 | 1,73 | 2,98 | 11,5 | 15,9 |
+
+Ce sont de petits programmes, pas le vôtre : [le détail](decisions.md#vitesse) dit où C et Rust restent devant, et `make benchmarks` refait les mesures chez vous.
+
+### Des paquets à partager
+
+`gallop new` crée un [projet](decisions.md#projets-et-paquets), et `gallop add` y ajoute du code déjà écrit. [Douze paquets](https://gallop-packages.darklash.fr) sont en ligne : des boutons et des listes
+(`elements`), de la 3D (`scene`), du calcul (`maths`), des bases de données (`sqlite`), des archives (`zip`), le français (`french`) et d'autres.
+
+### Tests, éditeur et débogueur
+
+- [`gallop test`](decisions.md#tests) lance les blocs `test "..." { ... }` écrits à côté du code, et montre les deux valeurs quand une vérification échoue.
+- [L'extension de VS Code](decisions.md#dans-un-éditeur) souligne les erreurs pendant la frappe et propose de les corriger, complète les noms, les renomme partout, et suit un programme
+  [pas à pas](decisions.md#déboguer).
+
+### Quatre vrais programmes
+
+Ils ont été écrits en Gallop, et ont montré ce qui lui manquait : [« Mon budget »](../applications/budget), [« Mes photos »](../applications/photos), [« Mon site »](../applications/site), qui fait ces
+pages, et [« Ma maison »](../applications/maison), où l'on dessine un plan pour le visiter en 3D.
+
+![Le salon de Ma maison, le soir](maison-soir.jpg)
+
+### Ce qui manque encore
+
+Gallop ne connaît que Linux et Windows, sur un processeur x86-64, et la 3D ne marche que sous Linux. La liste complète est [dans la référence](decisions.md#pas-encore-disponible).
+
+### Passer à la 0.2
+
+Depuis le dossier des sources :
+
+```bash
+git pull
+make install install-vscode
+gallop --version
+```
+
+## Gallop 0.1.0
+
+23 décembre 2026
+
+La première version dont le compilateur est écrit en Gallop. Elle avait les classes, les struct, les enums et `match`, les tableaux et les dictionnaires, les fonctions que l'on donne à une
+autre, la mémoire qui s'occupe d'elle-même, et `?`, qui oblige à penser à `null`. Tout est parti de [la spécification 0.1](specification-0.1.md), écrite la veille.

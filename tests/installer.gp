@@ -1,7 +1,7 @@
 // Vérifie l'installateur de « make installer » : il installe Gallop dans des dossiers personnels vides, et les rend comme il les a
 // trouvés.
 //
-// usage : gallop run tests/installer.gp dist/gallop-0.1.0-linux-x86_64.sh
+// usage : gallop run tests/installer.gp dist/gallop-0.2.0-linux-x86_64.sh
 import launch;
 
 class Checks {

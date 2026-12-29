@@ -14,6 +14,8 @@
 # make installer  fabrique le fichier qui installe Gallop sur un autre ordinateur, dans dist/
 
 PREFIX  ?= $(HOME)/.local
+# Le numéro de Gallop n'est écrit qu'une fois pour de bon, dans le compilateur ; make check-version dit où il reste à changer.
+VERSION := $(shell sed -n 's/^private let VERSION = "Gallop \(.*\)";$$/\1/p' compiler/gallop.gp)
 SEED    := bootstrap/gallop
 EMBEDDED := compiler/library.gp compiler/ranges.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
             compiler/json_text.gp compiler/secrets.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
@@ -97,8 +99,15 @@ check-programs: gallop
 	$(SEED) run tests/run.gp ./gallop
 	$(SEED) run tests/run.gp ./gallop --debug
 
+# Le numéro du compilateur est aussi celui de l'extension, de l'installateur et des pages qui le citent.
+NUMBERED := README.md docs/decisions.md docs/news.md installer/windows.txt installer/windows/gallop.toml editors/vscode/package.json
+check-version:
+	@for f in $(NUMBERED); do grep -qF "$(VERSION)" "$$f" || { echo "$$f ne parle pas de la version $(VERSION)"; exit 1; }; done
+	@! grep -nE 'gallop-[0-9]+\.[0-9]+\.[0-9]+-|Installation de Gallop [0-9]' $(NUMBERED) | grep -vF "$(VERSION)"
+
 # Les exemples de la documentation, et les listes de la bibliothèque standard.
-check-pages: gallop
+check-pages: gallop check-version
+	$(SEED) run tests/guide.gp ./gallop docs/news.md
 	$(SEED) run tests/guide.gp ./gallop
 	$(SEED) run tests/guide.gp ./gallop docs/library.md
 	$(SEED) run tests/guide.gp ./gallop docs/decisions.md
@@ -170,7 +179,7 @@ windows: gallop build/windows/gallop.exe
 	python3 tests/fenetre.py ./gallop --windows
 	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe
 	$(MAKE) windows-installer
-	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe
+	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-$(VERSION)-windows-x86_64-setup.exe
 
 # Tous les messages d'erreur dans une page à relire, build/messages.html.
 messages: gallop
@@ -233,25 +242,25 @@ windows-archive: build/windows/gallop.exe
 	cp docs/*.md docs/*.png docs/*.jpg build/windows/gallop/docs
 	./gallop run tools/vsix.gp editors/vscode build/windows/gallop/gallop.vsix
 	find build/windows/gallop -exec touch -d 2026-01-01T00:00:00Z {} +
-	rm -f dist/gallop-0.1.0-windows-x86_64.zip
-	cd build/windows && find gallop | LC_ALL=C sort | TZ=UTC zip -Xq ../../dist/gallop-0.1.0-windows-x86_64.zip -@
+	rm -f dist/gallop-$(VERSION)-windows-x86_64.zip
+	cd build/windows && find gallop | LC_ALL=C sort | TZ=UTC zip -Xq ../../dist/gallop-$(VERSION)-windows-x86_64.zip -@
 
 # La même chose en un seul programme, à lancer d'un double-clic : il installe Gallop, le fait connaître des terminaux et sait le retirer.
 windows-installer: windows-archive
 	mkdir -p build/installer/windows
 	cp installer/windows/*.gp installer/windows/gallop.* build/installer/windows
-	cp dist/gallop-0.1.0-windows-x86_64.zip build/installer/windows/gallop.zip
+	cp dist/gallop-$(VERSION)-windows-x86_64.zip build/installer/windows/gallop.zip
 	./gallop --version > build/installer/windows/version
 	cd build && ../gallop build --windows installer/windows/uninstall.gp -o installer/windows/uninstall.exe
-	cd build && ../gallop build --windows installer/windows/main.gp -o ../dist/gallop-0.1.0-windows-x86_64-setup.exe
+	cd build && ../gallop build --windows installer/windows/main.gp -o ../dist/gallop-$(VERSION)-windows-x86_64-setup.exe
 
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer
-	$(SEED) run tests/installer.gp dist/gallop-*-linux-x86_64.sh
+	$(SEED) run tests/installer.gp dist/gallop-$(VERSION)-linux-x86_64.sh
 
 # Wine, s'il est dans build/wine, reste là : le refaire est long.
 clean:
 	rm -rf dist gallop
 	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine check-programs check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers messages benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine check-programs check-version check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers messages benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean

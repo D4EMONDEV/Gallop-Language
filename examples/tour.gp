@@ -1,4 +1,4 @@
-// Tour d'horizon de Gallop 0.1.
+// Tour d'horizon de Gallop.
 
 struct Vector2 {
     x: float;

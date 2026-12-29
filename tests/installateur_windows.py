@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L'installateur de « make windows-installer », lancé par Wine ou par un vrai Windows : il installe Gallop, puis rend Windows comme il l'a trouvé.
 
-  python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe [ici] [ailleurs] [options]
+  python3 tests/installateur_windows.py dist/gallop-0.2.0-windows-x86_64-setup.exe [ici] [ailleurs] [options]
 
 Il change les réglages de l'utilisateur de Windows. Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE, et un WINEPREFIX
 jetable. Un vrai Windows doit l'être aussi, et ORDINATEUR_JETABLE=1 le dit ; « ailleurs », où quelqu'un répond au clavier, n'est vérifié qu'avec Wine.
@@ -16,6 +16,7 @@ if not ON_WINDOWS:
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = Path(sys.argv[1]).resolve()
+VERSION = SETUP.name.split("-")[1]      # gallop-0.2.0-windows-x86_64-setup.exe
 APPLICATION = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Gallop"
 FAKE_CODE = '@echo off\r\necho %* >> "%JOURNAL%"\r\necho bavardage\r\nif exist "%JOURNAL%.refus" exit /b 1\r\n'
 count, problems = 0, []
@@ -116,16 +117,16 @@ def here(w, tools):
     check("ce qu'il dit", ["la commande gallop", "connu des terminaux", "l'extension de VS Code", "un premier programme"],
           [t for t in ["la commande gallop", "connu des terminaux", "l'extension de VS Code", "un premier programme"] if any("✓" in l and t in l for l in out.splitlines())])
     check("rien de VS Code ne s'affiche", False, "bavardage" in out)
-    with zipfile.ZipFile(ROOT / "dist/gallop-0.1.0-windows-x86_64.zip") as z:
+    with zipfile.ZipFile(ROOT / f"dist/gallop-{VERSION}-windows-x86_64.zip") as z:
         wanted = {n.removeprefix("gallop/"): z.read(n) for n in z.namelist() if not n.endswith("/") and not n.endswith("LISEZMOI.txt")}
     files = lambda: {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and p.name not in ("installed.json", "uninstall.exe")}
     check("les fichiers", True, wanted == files())
     check("Path", (PATH[0], PATH[1] + ";" + ours), w.setting(r"HKCU\Environment", "Path"))
-    check("la liste des applications", [("REG_SZ", "Gallop"), ("REG_SZ", "0.1.0"), ("REG_SZ", f'"{ours}\\uninstall.exe"')],
+    check("la liste des applications", [("REG_SZ", "Gallop"), ("REG_SZ", VERSION), ("REG_SZ", f'"{ours}\\uninstall.exe"')],
           [w.setting(APPLICATION, n) for n in ("DisplayName", "DisplayVersion", "UninstallString")])
     check("sa taille", True, 5000 < int(w.setting(APPLICATION, "EstimatedSize")[1], 16) < 12000)
     check("l'extension", True, "--install-extension" in w.journal.read_text() and "gallop.vsix" in w.journal.read_text())
-    check("gallop répond", (0, "Gallop 0.1.0\n"), w.run("cmd", "/c", "gallop --version", path=ours)[:2])
+    check("gallop répond", (0, f"Gallop {VERSION}\n"), w.run("cmd", "/c", "gallop --version", path=ours)[:2])
     code, out, err = w.run(folder / "gallop.exe", "test", "build/installer/windows/place.gp")
     check("ses propres essais", "bien", "bien" if code == 0 and "✗" not in out and "✓" in out else (code, out, err))
 

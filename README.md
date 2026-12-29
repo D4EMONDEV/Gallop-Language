@@ -7,7 +7,7 @@
 Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
 Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur : pour Linux, et [pour Windows](docs/decisions.md#pour-windows).
 
-**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, et la référence.
+**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, la référence, et [ce qu'apporte la version 0.2](docs/news.md).
 
 ```gallop
 class Player {
@@ -34,7 +34,7 @@ sans rien importer.
 Sur un ordinateur sous Linux (x86-64), un seul fichier suffit :
 
 ```bash
-sh gallop-0.1.0-linux-x86_64.sh
+sh gallop-0.2.0-linux-x86_64.sh
 ```
 
 `make installer` le fabrique, dans `dist/`. Ce qu'il fait, et comment l'enlever, est dans [la référence](docs/decisions.md#installer).
@@ -215,6 +215,7 @@ Après un changement du langage, `make bootstrap` adopte la nouvelle version pou
 - [Apprendre Gallop](docs/guide.md) : un guide qui part de zéro, avec un aide-mémoire
 - [Bibliothèque standard](docs/library.md) : chaque méthode et chaque type que Gallop fournit, par sujet
 - [Référence](docs/decisions.md) : ce que fait chaque partie du langage, dans le détail, et [comment choisir](docs/decisions.md#quand-deux-écritures-conviennent) entre deux écritures
+- [Nouveautés](docs/news.md) : ce que chaque version a apporté
 - [Spécification 0.1](docs/specification-0.1.md) : le texte de départ, et [ce qu'il est devenu](docs/decisions.md#depuis-la-spécification)
 
 ## Licence

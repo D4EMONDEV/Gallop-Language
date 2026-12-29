@@ -26,7 +26,7 @@ import tree;
 import typed;
 import types;
 
-private let VERSION = "Gallop 0.1.0";
+private let VERSION = "Gallop 0.2.0";
 
 method(string) usage() {
     let lines = [

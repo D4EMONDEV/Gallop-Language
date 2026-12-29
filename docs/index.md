@@ -33,6 +33,7 @@ method main() {
 - **[Bibliothèque standard](library.md)** : tout ce que l'on peut écrire sans rien importer, un chapitre par sujet
 - **[Référence](decisions.md)** : ce que fait chaque partie du langage, et pourquoi
 - **[Des exemples](../examples)** : une cinquantaine de petits programmes, à lire et à changer
+- **[Nouveautés](news.md)** : ce qu'apporte la version 0.2
 - **[Des paquets](https://gallop-packages.darklash.fr)** : du code déjà écrit, à ajouter à un projet avec `gallop add`
 
 ## Ce qu'il sait faire

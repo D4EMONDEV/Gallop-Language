@@ -3916,7 +3916,7 @@ qu'elle laissait ouvert :
 
 ## Pas encore disponible
 
-Gallop pour autre chose que Linux et Windows sur x86-64, dessin par la carte graphique et 3D, son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop pour autre chose que Linux et Windows sur x86-64, 3D sous Windows (sous Linux, c'est le paquet [scene](https://gallop-packages.darklash.fr/scene)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -3924,10 +3924,10 @@ méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur 
 
 ## Installer
 
-`make installer` fabrique `dist/gallop-0.1.0-linux-x86_64.sh`, un seul fichier à copier sur un autre ordinateur :
+`make installer` fabrique `dist/gallop-0.2.0-linux-x86_64.sh`, un seul fichier à copier sur un autre ordinateur :
 
 ```bash
-sh gallop-0.1.0-linux-x86_64.sh
+sh gallop-0.2.0-linux-x86_64.sh
 ```
 
 - Il installe la commande `gallop`, l'extension de VS Code s'il le trouve, le guide et les exemples, puis compile et lance un premier programme pour essayer.
@@ -3947,10 +3947,10 @@ Pour qui a les sources, `make install` et `make install-vscode` suffisent.
 
 ### Installer sous Windows
 
-`make windows-installer`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64-setup.exe`, un seul fichier de 2,5 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
+`make windows-installer`, sous Linux, fabrique `dist/gallop-0.2.0-windows-x86_64-setup.exe`, un seul fichier de 3,2 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
 
 ```text
-Installation de Gallop 0.1.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
+Installation de Gallop 0.2.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
   ? Pour vous seul, sans droit particulier. Continuer ? [O/n]
   ✓ la commande gallop, le guide et les exemples
   ✓ « gallop » est connu des terminaux que vous ouvrirez
@@ -4315,7 +4315,7 @@ connecter à `localhost` prenait deux secondes.
 
 ### La commande gallop sous Windows
 
-Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. Le plus simple est [son installateur](#installer-sous-windows). `make windows-archive`, sous Linux, fabrique `dist/gallop-0.1.0-windows-x86_64.zip` : cette commande,
+Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. Le plus simple est [son installateur](#installer-sous-windows). `make windows-archive`, sous Linux, fabrique `dist/gallop-0.2.0-windows-x86_64.zip` : cette commande,
 l'extension de VS Code, le guide et les exemples. On déballe l'archive où l'on veut, puis [LISEZMOI.txt](../installer/windows.txt) dit comment ajouter ce dossier au `Path`.
 
 ```text
