@@ -11,8 +11,8 @@ main() {
     [ -f "$0" ] || fail "enregistrez d'abord ce fichier, puis lancez-le avec « sh »"
     [ "$(uname -s)" = Linux ] || fail "cet installateur est fait pour Linux"
     case "$(uname -m)" in
-        x86_64 | amd64) ;;
-        *) fail "cet installateur est fait pour les processeurs x86-64, et celui-ci est « $(uname -m) »" ;;
+        @ACCEPTED@) ;;
+        *) fail "cet installateur est fait pour les processeurs @WANTED@, et celui-ci est « $(uname -m) »" ;;
     esac
     for tool in tail tar gzip mktemp rm; do
         command -v "$tool" > /dev/null 2>&1 || fail "il manque la commande « $tool »"

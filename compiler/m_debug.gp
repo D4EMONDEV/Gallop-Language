@@ -3,8 +3,10 @@
 //
 // Une variable garde alors la même place du début à la fin de sa méthode (Routine.pinned), et le générateur sème des repères (Step.Mark) dans les
 // instructions : m_select.gp note où ils tombent dans le code.
+import m_arm64;
 import m_ir;
 import m_layout;
+import m_machine;
 import m_x64;
 import source;
 import type;
@@ -405,19 +407,25 @@ class DebugWriter {
             o.pushLittleInt(part.length, 4);
             o.pushAll(part);
         };
-        // Au début : l'adresse de retour est à rsp, qui valait 8 de plus avant l'appel.
-        add([0xFF, 0xFF, 0xFF, 0xFF, 1, 0, 1, 0x78, 16, 0x0C, 7, 8, 0x90, 1]);
+        // Au début, avec un x86-64 : l'adresse de retour est à rsp, qui valait 8 de plus avant l'appel. Avec un ARM64, elle est dans un registre.
+        let isArm = machine is Arm64;
+        add([0xFF, 0xFF, 0xFF, 0xFF, 1, 0, 1, 0x78] + (if (isArm) [LINK, 0x0C, SP, 0] else [16, 0x0C, 7, 8, 0x90, 1]));
         for (let f in machine.notes) {
             let part = [0, 0, 0, 0];
             part.pushLittleInt(base + f.start, 8);
             part.pushLittleInt(f.end - f.start, 8);
-            if (f.isFirst) { part.push(7); part.push(16); }     // personne ne l'a appelée
+            if (f.isFirst) { part.push(7); part.push(if (isArm) LINK else 16); }     // personne ne l'a appelée
             var at = f.start;
             var pushed = 0;
             for (let h in f.heights) {
                 part.push(4); part.pushLittleInt(h.at - at, 4);
                 part.push(0x0E); pushSmall(part, h.size);
                 at = h.at;
+                if (isArm && pushed == 0 && f.saved.length > 0) {       // tous sont rangés aussitôt, deux par instruction
+                    at += (f.saved.length + 1) / 2 * 4;
+                    part.push(4); part.pushLittleInt(at - h.at, 4);
+                    for (let q in f.saved) { pushed++; part.push(0x80 | q); pushSmall(part, pushed); }
+                }
                 if (pushed < f.saved.length) { part.push(0x80 | numberOf(f.saved[pushed])); pushSmall(part, pushed + 2); pushed++; }
             }
             add(part);

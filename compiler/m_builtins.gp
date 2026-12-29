@@ -946,20 +946,23 @@ class Builtins {
         }
         if (name == "room") { return Got { r: r.address(Spot { base: blockBase(w.gen.engineRoom()) }) }; }
         if (name == "common") { return Got { r: r.address(Spot { base: blockBase(w.gen.commonRoom()) }) }; }
-        if (name == "codeOf" && args[0].kind is Text(called)) { return Got { r: r.function(w.gen.engine(called)) }; }
+        if (name == "codeOf" && args[0].kind is Text(called)) {
+            let isThread = called == "workInThread" && w.gen.isArm;
+            return Got { r: r.function(if (isThread) w.gen.threadEntry() else w.gen.openToC(w.gen.engine(called))) };
+        }
         if (name == "calledByWindows" && args[0].kind is Text(called)) { return Got { r: r.function(w.gen.windowsEntry(called)) }; }
         // Une fonction de Windows, comme « WriteFile » ou « ws2_32.send ».
         if (name == "askAt" && args[1].kind is List(elements)) {
             let code = value(args[0], true);
             let to = r.register();
-            r.callC(to, code, elements.map(x => value(x, true)), [], NONE);
+            r.callC(to, code, elements.map(x => value(x, true)), [], NONE, NONE);
             return Got { r: to };
         }
         if ((name is "ask" or "askShort") && args[0].kind is Text(asked)) {
             let given = match (args[1].kind) { List(elements) => elements; else => { throw EngineFault { what: "« ${name} » attend un tableau écrit sur place" }; } };
             let all = given.map(x => value(x, true));
             let to = r.register();
-            r.callC(to, r.load(w.gen.windowsLink(asked), 8), all, [], NONE);
+            r.callC(to, r.load(w.gen.windowsLink(asked), 8), all, [], NONE, NONE);
             // Une réponse de 32 bits laisse n'importe quoi au-dessus.
             return Got { r: if (name == "ask") to else r.apply(Step.ShiftRight, r.apply(Step.ShiftLeft, to, r.number(32)), r.number(32)) };
         }
@@ -997,17 +1000,18 @@ class Builtins {
             }
             "callC" => {
                 let to = r.register();
-                r.callC(to, a[0], a.slice(1), [], NONE);
+                r.callC(to, a[0], a.slice(1), [], NONE, NONE);
                 return Got { r: to };
             }
             "callFar" => {
                 let to = r.register();
-                r.callC(to, a[0], a.slice(1, 7), a.slice(7), NONE);
+                let most = if (w.gen.isArm) 9 else 7;          // le reste va sur la pile
+                r.callC(to, a[0], a.slice(1, min(most, a.length)), if (a.length > most) a.slice(most) else [], NONE, NONE);
                 return Got { r: to };
             }
             "callReal" => {
                 let to = r.register();
-                r.callC(to, a[0], [a[1], r.aloneReal(Step.Resize, a[2], 8)], [], NONE);
+                r.callC(to, a[0], [a[1], r.aloneReal(Step.Resize, a[2], 8)], [], NONE, NONE);
                 return Got { r: to };
             }
             "textType" => return Got { r: w.block(w.gen.textType()) };
@@ -1020,6 +1024,7 @@ class Builtins {
                 return Got { r: to };
             }
             "addTogether" => { r.emit(Ins { step: Step.AddTogether, a: a[0], c: a[1] }); return nothing(); }
+            "inOrder" => { r.emit(Ins { step: Step.Order }); return nothing(); }
             "ownPlace" => return Got { r: w.block(0) };
             "spawn" => {
                 let to = r.register();

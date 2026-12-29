@@ -28,6 +28,7 @@ gallop
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --windows      avec « build » : un programme pour Windows, nom.exe
+    !   --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
@@ -71,6 +72,7 @@ gallop --help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --windows      avec « build » : un programme pour Windows, nom.exe
+      --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -114,6 +116,7 @@ gallop -h
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --windows      avec « build » : un programme pour Windows, nom.exe
+      --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -157,6 +160,7 @@ gallop help
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --windows      avec « build » : un programme pour Windows, nom.exe
+      --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -224,6 +228,7 @@ gallop ''
     !   -o NOM         nom de l'exécutable
     !   --debug        sans optimisation, avec symboles pour gdb
     !   --windows      avec « build » : un programme pour Windows, nom.exe
+    !   --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
     !   --leak-check   signale en fin d'exécution les objets jamais libérés
     !   --version      affiche la version
     !   --             ce qui suit va au programme
@@ -327,6 +332,7 @@ gallop help bon.gp
       -o NOM         nom de l'exécutable
       --debug        sans optimisation, avec symboles pour gdb
       --windows      avec « build » : un programme pour Windows, nom.exe
+      --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64
       --leak-check   signale en fin d'exécution les objets jamais libérés
       --version      affiche la version
       --             ce qui suit va au programme
@@ -3156,6 +3162,47 @@ TMPDIR=/absent gallop run pont.gp
     ! │  Je n'arrive pas à créer un dossier provisoire.
     ! │
     ! ╰─ Solution : vérifie la variable TMPDIR.
+    = 1
+
+gallop build --arm64 bon.gp
+    + bon
+    = 0
+
+gallop build --arm64 --windows bon.gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --windows » et « --arm64 » ne vont pas ensemble : un programme n'est
+    ! │  destiné qu'à une machine.
+    ! ╰─
+    = 1
+
+gallop run --arm64 bon.gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --arm64 » ne s'utilise qu'avec « build ».
+    ! │
+    ! ╰─ Pourquoi : un programme pour un processeur ARM64 ne se lance pas ici.
+    = 1
+
+PATH=/absent gallop build --arm64 pont.gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il te manque un compilateur C pour les processeurs ARM64.
+    ! │
+    ! ├─ Pourquoi : l'un des blocs « extern » de ce programme nomme un fichier .h ou
+    ! │  .c.
+    ! ╰─ Solution : installe-en un avec
+    !    « sudo apt install gcc-aarch64-linux-gnu libc6-dev-arm64-cross ».
+    = 1
+
+GALLOP_CC=gcc gallop build --arm64 pont.gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le compilateur C que demande GALLOP_CC travaille pour un autre processeur
+    ! │  que ce programme.
+    ! │
+    ! ╰─ Solution : nommes-en un qui travaille pour les processeurs ARM64, comme
+    !    « aarch64-linux-gnu-gcc ».
     = 1
 
 gallop check sous/importe.gp

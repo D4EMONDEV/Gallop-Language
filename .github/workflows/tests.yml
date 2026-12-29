@@ -1,4 +1,5 @@
-# À chaque envoi sur GitHub, tout ce que « make test » vérifie, sous Linux, puis gallop.exe et ses programmes sur un vrai Windows.
+# À chaque envoi sur GitHub, tout ce que « make test » vérifie, sous Linux, avec un processeur x86-64 puis avec un ARM64 ; et gallop.exe et ses
+# programmes sur un vrai Windows.
 name: tests
 on:
   push:
@@ -40,6 +41,54 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq libsdl3-0 libpng16-16t64 libgdk-pixbuf-2.0-0 fonts-dejavu-core gdb bubblewrap ${{ matrix.plus }}
+      - run: make
+      - run: make --keep-going ${{ matrix.cibles }}
+
+  # La commande pour ARM64 se fabrique sur un x86-64 : là-bas, elle construit la suivante, puis passe les mêmes essais.
+  pour-arm64:
+    name: fabriquer gallop pour ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: make arm64-installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arm64
+          path: dist
+
+  arm64:
+    name: ARM64, ${{ matrix.nom }}
+    needs: pour-arm64
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: le compilateur par lui-même, cibles: self unit check-pages }
+          - { nom: les programmes de tests, cibles: check-programs }
+          - { nom: des milliers de textes abîmés, cibles: check-compiler }
+          - { nom: programmes au hasard, cibles: check-random }
+          - { nom: les débogueurs, cibles: check-debuggers }
+          - { nom: "l'éditeur", cibles: check-editor }
+          - { nom: les applications et les paquets, cibles: check-projects check-libraries, plus: libvulkan1 mesa-vulkan-drivers glslc nginx curl }
+          - { nom: le réseau et les fenêtres, cibles: check-system }
+          - { nom: "l'installateur", cibles: test-installer }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: arm64
+          path: premier
+      - name: Ce dont les essais se servent
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libsdl3-0 libpng16-16t64 libgdk-pixbuf-2.0-0 fonts-dejavu-core gdb bubblewrap ${{ matrix.plus }}
+      - name: Installer le premier Gallop
+        run: |
+          sh premier/*-linux-arm64.sh --yes --no-vscode --prefix "$RUNNER_TEMP/gallop"
+          echo "$RUNNER_TEMP/gallop/bin" >> "$GITHUB_PATH"
       - run: make
       - run: make --keep-going ${{ matrix.cibles }}
 

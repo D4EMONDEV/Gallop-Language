@@ -10,6 +10,7 @@ import dap;
 import declarations;
 import externs;
 import frame;
+import host;
 import lexer;
 import lsp;
 import m_debug;
@@ -21,6 +22,7 @@ import project;
 import registry;
 import source;
 import system;
+import target;
 import tokens;
 import tree;
 import typed;
@@ -59,6 +61,7 @@ method(string) usage() {
         "  -o NOM         nom de l'exécutable",
         "  --debug        sans optimisation, avec symboles pour gdb",
         "  --windows      avec « build » : un programme pour Windows, nom.exe",
+        "  --arm64        avec « build » : un programme pour Linux, sur un processeur ARM64",
         "  --leak-check   signale en fin d'exécution les objets jamais libérés",
         "  --version      affiche la version",
         "  --             ce qui suit va au programme",
@@ -73,7 +76,7 @@ method(string) usage() {
     ];
     return (if (ON_WINDOWS) lines.filter(l => !NOT_ON_WINDOWS.any(a => l.startsWith(a))) else lines).join("\n").trim();
 }
-private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "Environnement, si un bloc", "  GALLOP_CC", "  GALLOP_CFLAGS"];
+private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "  --arm64", "Environnement, si un bloc", "  GALLOP_CC", "  GALLOP_CFLAGS"];
 
 // Ce que demande la ligne de commande.
 class CommandLine {
@@ -83,7 +86,8 @@ class CommandLine {
     var output: string? = null;
     var isDebug: bool = false;
     var isLeakCheck: bool = false;
-    var isWindows: bool = ON_WINDOWS;       // un programme pour Windows
+    var target: Target = host();            // la machine à laquelle le programme est destiné
+    private var elsewhere: string? = null;  // l'option qui la choisit
     var editor: string? = null;     // où « gallop debug » attend l'éditeur
 
     // Le code de fin s'il n'y a rien de plus à faire.
@@ -96,7 +100,11 @@ class CommandLine {
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
-            else if (a == "--windows") { isWindows = true; }
+            else if (a is "--windows" or "--arm64") {
+                if (elsewhere != null && elsewhere != a) { return fail("« --windows » et « --arm64 » ne vont pas ensemble : un programme n'est destiné qu'à une machine."); }
+                elsewhere = a;
+                target = if (a == "--windows") Target.Windows else Target.LinuxArm;
+            }
             else if (a == "--native") { return fail("« --native » ne sert plus : Gallop se passe maintenant toujours du C.\nSolution : retire-le."); }
             else if (a == "-o") {
                 i++;
@@ -146,8 +154,11 @@ method(int) main(args: string[]) {
     if (words.length > most) { return fail("« ${words[most]} » est de trop."); }
     if (command == "lsp") { return runServer(VERSION); }
     if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »."); }
-    if (request.isWindows) {
-        if (command != "build" && !ON_WINDOWS) { return fail("« --windows » ne s'utilise qu'avec « build ».\nPourquoi : un programme pour Windows ne se lance pas ici."); }
+    if (request.target != host() && command != "build") {
+        let isWindows = request.target is Windows;
+        return fail("« ${if (isWindows) "--windows" else "--arm64"} » ne s'utilise qu'avec « build ».\nPourquoi : un programme pour ${if (isWindows) "Windows" else "un processeur ARM64"} ne se lance pas ici.");
+    }
+    if (request.target is Windows) {
         if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows."); }
     }
     if (command == "debug") {
@@ -251,7 +262,7 @@ method(int) compile(request: CommandLine, loader: Loader, exe: string) {
     let bytes = translate(loader, request, build) ?? return if (loader.report.errors > 0 || isBuilt(command)) 1 else 0;
     build.editor = request.editor;
     var output = request.output ?? exe;
-    if (request.isWindows && !output.toLower().endsWith(".exe")) { output += ".exe"; }     // sans quoi il ne se lancerait pas
+    if (request.target is Windows && !output.toLower().endsWith(".exe")) { output += ".exe"; }     // sans quoi il ne se lancerait pas
     return build.run(bytes, output, if (command == "build") null else request.programArgs);
 }
 
@@ -262,7 +273,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let args = request.programArgs;
     let path = loader.modules[0].source.path;
     loader.needsEngine = isBuilt(command);
-    loader.isWindows = request.isWindows;
+    loader.target = request.target;
     let program = Declarations(loader.run());
     var typed: TypedProgram? = null;
     if (report.errors == 0) {
@@ -292,7 +303,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour que le programme le reçoive, déclare « method main(args: string[]) »."));
         return null;
     }
-    if (request.isWindows) {
+    if (request.target is Windows) {
         for (let m in program.modules) {
             if (m.isLibrary) { continue; }
             for (let e in m.tree.externs) {
@@ -306,7 +317,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let links = linkOptions(program.modules);
     let isDebug = request.isDebug;
     try {
-        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.isWindows, request.command != "build", code => compileBridge(code, links, isDebug));
+        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.target, request.command != "build", code => compileBridge(code, links, isDebug, request.target));
         let bytes = generator.run();
         build.map = generator.map;
         build.carried.pushAll(generator.carried);
@@ -363,7 +374,7 @@ class Build {
 
     method(int) launch(exe: string, args: string[]) {
         let exitCode = runProgram(exe, args);
-        if (exitCode == null && usesC && !fileExists(LOADER)) {
+        if (exitCode == null && usesC && !fileExists(loaderOf(host() is LinuxArm))) {
             fail("Je n'arrive pas à lancer ce programme.\nPourquoi : il se sert d'une bibliothèque écrite en C, et il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas.");
             return 127;
         }

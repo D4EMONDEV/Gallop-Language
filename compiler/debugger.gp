@@ -2,8 +2,9 @@
 // placer les points d'arrêt.
 import debug_values;
 import m_debug;
-import m_x64;
+import m_machine;
 import tracer;
+import tracing;
 import type;
 
 // Une méthode en cours. Une fonction du moteur ou d'une bibliothèque en est une aussi, que l'on ne montre pas.
@@ -11,7 +12,7 @@ struct Frame {
     note: FunctionNote;
     at: int;                    // où elle en est, depuis le début du code ; pour celle qui attend la fin d'un appel, dans cet appel
     next: int;                  // l'adresse où elle reprendra
-    stack: int;                 // ce que valait rsp avant qu'on l'appelle
+    stack: int;                 // ce que valait le haut de la pile avant qu'on l'appelle
 }
 
 struct Location { file: int; line: int; column: int; }
@@ -50,9 +51,9 @@ class Debugger {
         return if (low < map.notes.length && map.notes[low].start <= at) map.notes[low] else null;
     }
 
-    // De combien rsp a baissé depuis l'appel, juste avant cette instruction.
+    // De combien la pile a grandi depuis l'appel, juste avant cette instruction.
     private method(int) heightAt(note: FunctionNote, at: int) {
-        var size = 8;
+        var size = note.empty;
         for (let h in note.heights) { if (h.at > at) { break; } size = h.size; }
         return size;
     }
@@ -60,7 +61,7 @@ class Debugger {
     // Les méthodes en cours de ce fil, de la plus récente à la première.
     method(Frame[]) frames(t: Thread) {
         tries = 0;
-        return walk(t.at(), t.stack(), false) ?? [];
+        return walk(t.at(), t.stack(), if (REGISTER_BACK >= 0) t.registers[REGISTER_BACK] else 0, false) ?? [];
     }
 
     // La plus récente seulement ; null si ce fil est dans une bibliothèque du C.
@@ -70,8 +71,8 @@ class Debugger {
         return Frame { note: note, at: at, next: t.at(), stack: t.stack() + heightAt(note, at) };
     }
 
-    // `isGuess` : cette adresse n'est peut-être pas celle d'où vient un appel ; null alors si ce chemin ne mène pas au début du programme.
-    private method(Frame[]?) walk(address: int, stack: int, isGuess: bool) {
+    // `back` : ce que contient REGISTER_BACK. `isGuess` : cette adresse n'est peut-être pas celle d'où vient un appel ; null alors si ce chemin ne mène pas au début du programme.
+    private method(Frame[]?) walk(address: int, stack: int, back: int, isGuess: bool) {
         let all: Frame[] = [];
         var next = address; var top = stack;
         while (all.length < DEEPEST) {
@@ -84,9 +85,14 @@ class Debugger {
             top += heightAt(note, at);
             all.push(Frame { note: note, at: if (all.length == 0 && !isGuess) at else at - 1, next: next, stack: top });
             if (note.isFirst) { break; }
-            next = tracer.number(top - 8);
+            next = if (REGISTER_BACK >= 0 && all.length == 1 && !isGuess && !keepsBack(note, at)) back else tracer.number(top - 8);
         }
         return all;
+    }
+
+    // L'adresse du retour est-elle déjà sur la pile, juste avant cette instruction ? Une instruction en fait la place, et la suivante l'y range.
+    private method(bool) keepsBack(note: FunctionNote, at: int) {
+        return note.saved.contains(REGISTER_BACK) && heightAt(note, at) > 0 && at > note.heights[0].at;
     }
 
     // Le C ne dit pas quelle place prennent ses fonctions : l'adresse où il reviendra dans le programme est quelque part sur la pile, juste après
@@ -96,18 +102,18 @@ class Debugger {
         let words = tracer.read(stack, FAR);
         for (let i in 0..words.length - 8 by 8) {
             let word = words.littleIntAt(i, 8);
-            if (noteAt(word) == null || !followsCall(word - map.base)) { continue; }
+            let note = noteAt(word) ?? continue;
+            if (!followsCall(map.code, word - map.base)) { continue; }
+            var top = stack + i + 8;
+            if (REGISTER_BACK >= 0) {       // juste avant est rangé le registre qui dit où celle qui appelle a gardé les siens, en haut de sa place
+                if (i < 8 || words.littleIntAt(i - 8, 8) < top) { continue; }
+                top = words.littleIntAt(i - 8, 8) + 16 - heightAt(note, word - map.base);
+            }
             tries++;
             if (tries > 100) { return null; }
-            if (let found = walk(word, stack + i + 8, true)) { return found; }
+            if (let found = walk(word, top, 0, true)) { return found; }
         }
         return null;
-    }
-    private method(bool) followsCall(at: int) {
-        let code = map.code;
-        if (at >= 5 && code[at - 5] == 0xE8) { return true; }
-        for (let size in 2..7) { if (at >= size && code[at - size] == 0xFF && (code[at - size + 1] >> 3 & 7) == 2) { return true; } }
-        return false;
     }
 
     // La ligne où en est cette méthode.
@@ -209,7 +215,7 @@ class Debugger {
     method(int?) panicAt() { return if (let n = map.notes.find(n => n.file < 0 && n.name == "panic")) map.base + n.start else null; }
 
     // Pourquoi, quand un fil vient d'y entrer.
-    method(string) panicText(t: Thread) { return reader.words(t.registers[REGISTER_RDI]); }
+    method(string) panicText(t: Thread) { return reader.words(t.registers[REGISTER_GIVEN]); }
 
     // L'erreur que ce fil vient de lancer, s'il en est là.
     method(Place?) thrownBy(t: Thread) {

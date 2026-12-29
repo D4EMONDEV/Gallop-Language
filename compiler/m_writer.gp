@@ -13,7 +13,7 @@ import m_ir;
 import m_layout;
 import m_program;
 import m_statements;
-import m_x64;
+import m_machine;
 import ownership;
 import source;
 import type;
@@ -1210,7 +1210,7 @@ class Writer {
             let code = gen.callback(gen.lambdaCode(l), target, i, gen.placeOf(file, bare.span));
             if (target.decl.header!.isShared()) { given.push(r.function(code)); continue; }
             let real = r.register();
-            r.callC(real, r.load(gen.bridgeOf(this, gen.bridge.placeOf(code, underlying(target.params[i])))), [r.function(code)], [], NONE);
+            r.callC(real, r.load(gen.bridgeOf(this, gen.bridge.placeOf(code, underlying(target.params[i])))), [r.function(code)], [], NONE, NONE);
             given.push(real);
         }
         return finishCall(target.result, target.risk, given, (to, all) => r.call(to, gen.foreign(target), all));

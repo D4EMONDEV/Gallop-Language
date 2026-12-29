@@ -1,6 +1,9 @@
 // Éprouve l'étage du bas du générateur de code machine : compiler/m_registers.gp, m_select.gp, m_x64.gp et m_elf.gp.
 //
-//     gallop run compiler/m_random.gp [nombre de programmes] [graine] [taille des fonctions]
+//     gallop run compiler/m_random.gp [nombre de programmes] [graine] [taille des fonctions] [arm64]
+//
+// « arm64 » éprouve le générateur de l'autre processeur. S'il n'est pas celui de cet ordinateur, la variable GALLOP_QEMU donne le programme qui
+// l'imite, comme qemu-aarch64.
 //
 // Chaque programme est fait de fonctions tirées au hasard, écrites en instructions simples (compiler/m_ir.gp). Elles sont d'abord suivies
 // une à une par un petit interprète, puis traduites, et l'exécutable doit donner les mêmes nombres. L'un de ses deux blocs de données est rangé
@@ -9,11 +12,15 @@
 // Les autres blocs imitent ce que fait un vrai programme : deux objets, deux débuts de tableau et leurs éléments, chacun lu et changé comme
 // l'annonce About (compiler/m_ir.gp). Un indice y est toujours vérifié, et une adresse peut-être nulle n'est lue qu'après un test : une
 // lecture faite trop tôt arrête le programme.
+import host;
+import m_arm64;
 import m_elf;
 import m_ir;
+import m_machine;
 import m_optimize;
 import m_registers;
-import m_select;
+import m_select_arm64;
+import m_select_x64;
 import m_x64;
 
 let FUNCTIONS = 14;         // par programme ; chacune n'appelle que les suivantes
@@ -154,10 +161,11 @@ class Writer {
                 if (random(1..2) == 1) { r.emit(Ins { step: Step.MoveBytes, a: to, b: from, c: count }); }
                 else { r.emit(Ins { step: Step.FillBytes, a: to, b: r.applyNumber(Step.And, whole(), 255), c: count }); }
             }
-            23 => {     // d'un seul geste
+            24 => r.emit(Ins { step: Step.Order });
+            23 => {     // d'un seul geste : ARM64 veut alors une adresse multiple de 8, comme en ont tous les verrous du moteur
                 let base = if (random(1..2) == 1) blockBase(random(1..2)) else someSlot();
-                let at = r.address(Spot { base: base, offset: random(8..48) });
-                let n = random(-8..8);
+                let at = r.address(Spot { base: base, offset: random(1..6) * 8 });
+                let n = random(-1..1) * 8;
                 if (random(1..2) == 1) { r.emit(Ins { step: Step.AddTogether, a: at, n: n, c: pick(wholes) }); return; }
                 let to = r.register();
                 r.emit(Ins { step: Step.Exchange, to: to, a: at, n: n, c: whole(), size: 4 });
@@ -732,6 +740,7 @@ class Interpreter {
                     ints[x.to] = memory.littleIntAt(a + x.n, 4);
                     write(a + x.n, ints[x.c], 4);
                 }
+                Order => {}
                 AddTogether => write(a + x.n, memory.littleIntAt(a + x.n, 8) + ints[x.c], 8);
                 MoveBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = memory[b + k]; } }
                 FillBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = b & 255; } }
@@ -760,10 +769,10 @@ struct Trial {
     calls: int[][];                 // ce que le programme donne à chaque fonction : le rang d'un nombre dans ODD
 }
 
-method(Trial) invent(size: int) {
+method(Trial) invent(size: int, isArm: bool) {
     let all: Routine[] = [];
     for (let id in 0..<FUNCTIONS) {
-        let r = Routine { name: "f${id}", id: id };
+        let r = Routine { name: "f${id}", id: id, hasOwner: isArm };
         for (let k in 1..random(1..11)) { r.params.push(r.register(random(1..3) == 1 && !(k == 1 && isLent(id)))); }
         all.push(r);
     }
@@ -792,8 +801,8 @@ method(int[]) expected(t: Trial) {
 }
 
 // L'exécutable, qui écrit ces nombres. `isFast` : ses fonctions sont d'abord améliorées, ce qui les change.
-method(int[]) translate(t: Trial, isFast: bool) {
-    let start = Routine { name: "départ", id: FUNCTIONS };
+method(int[]) translate(t: Trial, isFast: bool, isArm: bool) {
+    let start = Routine { name: "départ", id: FUNCTIONS, hasOwner: isArm };
     let blocks = [DataBlock { bytes: [0; 16], isLocal: true }, DataBlock { empty: BLOCK_SIZE }, DataBlock { empty: BLOCK_SIZE, isLocal: true },
         DataBlock { empty: FUNCTIONS * 8 }];
     for (let part in RESULTS + 1..POINTERS) { blocks.push(DataBlock { empty: BLOCK_SIZE, isLocal: part == OBJECTS[1] }); }
@@ -821,13 +830,15 @@ method(int[]) translate(t: Trial, isFast: bool) {
     for (let part in [RESULTS, 1, 2, 4, 5, 6, 7, 8, 9]) {
         start.emit(Ins {
             step: Step.System, to: NONE,
-            c: start.list([start.number(1), start.number(1), start.address(Spot { base: blockBase(part) }),
+            c: start.list([start.number(if (isArm) 64 else 1), start.number(1), start.address(Spot { base: blockBase(part) }),
                 start.number(if (part == RESULTS) FUNCTIONS * 8 else BLOCK_SIZE)])
         });
     }
-    start.emit(Ins { step: Step.System, to: NONE, c: start.list([start.number(60), start.number(0)]) });
+    start.emit(Ins { step: Step.System, to: NONE, c: start.list([start.number(if (isArm) 93 else 60), start.number(0)]) });
     start.stop();
-    let m = Machine { };
+    let x64 = X64 { };
+    let arm = Arm64 { hasOwner: true, isFar: isArm && random(1..4) == 1 };
+    let m: Machine = if (isArm) arm else x64;
     blocks.push(DataBlock { isFixed: true, align: 16 });
     let reals = RealNumbers { block: blocks.last(), number: blocks.length - 1 };
     let starts: int[] = [];
@@ -846,13 +857,14 @@ method(int[]) translate(t: Trial, isFast: bool) {
     }
     for (let r in t.routines + [start]) {
         starts.push(m.code.length);
-        let al = Allocator { r: r };
+        let al = Allocator { r: r, cpu: if (isArm) arm64Cpu() else x64Cpu() };
         al.run();
-        Selector { m: m, r: r, al: al, blocks: blocks, reals: reals }.run();
+        if (isArm) { Arm64Selector { machine: m, m: arm, r: r, al: al, cpu: al.cpu, blocks: blocks, reals: reals }.run(); }
+        else { X64Selector { machine: m, m: x64, r: r, al: al, cpu: al.cpu, blocks: blocks, reals: reals }.run(); }
     }
     starts.push(m.code.length);
-    openLocals(m, 0);
-    m.call(FUNCTIONS);
+    m.openLocals(0);
+    if (isArm) { arm.call(FUNCTIONS); } else { x64.call(FUNCTIONS); }
     return executable(m, starts, blocks, FUNCTIONS + 1, null, null);
 }
 
@@ -860,21 +872,23 @@ method(int) main(args: string[]) {
     let count = if (args.length > 0) args[0].toInt() ?? 200 else 200;
     let seed = if (args.length > 1) args[1].toInt() ?? 1 else 1;
     let size = if (args.length > 2) args[2].toInt() ?? 60 else 60;
+    let isArm = host() is LinuxArm || args.length > 3 && args[3] == "arm64";
+    let imitator = if (isArm && !(host() is LinuxArm)) getEnv("GALLOP_QEMU") ?? "" else "";
     let folder = createTempFolder()!;
     let exe = "${folder}/essai"; let out = "${folder}/sortie";
     var failures = 0; var skipped = 0; var steps = 0; var bytes = 0;
     for (let i in 0..<count) {
         seedRandom(seed * 1_000_003 + i);
-        let t = invent(size);
+        let t = invent(size, isArm);
         var wanted: int[] = [];
         try { wanted = expected(t); } catch (e: TooLong) { skipped++; continue; }
         for (let isFast in [false, true]) {
-        let file = translate(t, isFast);
+        let file = translate(t, isFast, isArm);
         bytes += file.length;
         for (let r in t.routines) { steps += r.code.length; }
         writeBytes(exe, file);
         makeExecutable(exe);
-        let code = runProgram("sh", ["-c", "\"$0\" > \"$1\"", exe, out]);
+        let code = runProgram("sh", ["-c", "$2 \"$0\" > \"$1\"", exe, out, imitator]);
         let got = readBytes(out) ?? [];
         if (code == 0 && got == wanted) { continue; }
         failures++;

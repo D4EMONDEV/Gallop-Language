@@ -1,13 +1,13 @@
 // --- L'heure, sous Linux ------------------------------------------------------------------------------------
 
 private method(double) seconds() {
-    system(228, 1, room() + SCRATCH, 0);    // une horloge que personne ne remet à l'heure
+    system(CALL_CLOCK, 1, room() + SCRATCH, 0);    // une horloge que personne ne remet à l'heure
     return double(peek(room() + SCRATCH)) + double(peek(room() + SCRATCH + 8)) * 1e-9;
 }
 
 // L'heure de l'ordinateur : année, mois, jour, heure, minute, seconde, et jour de la semaine, de 1 (lundi) à 7.
 private method currentDate(to: int) {
-    system(228, 0, room() + SCRATCH, 0);
+    system(CALL_CLOCK, 0, room() + SCRATCH, 0);
     let now = peek(room() + SCRATCH);
     fillDate(to, now + zoneShift(now));
 }
@@ -27,7 +27,7 @@ private method(bool) dateFile(path: int, local: int) {
     poke(dates + 8, 0x3FFFFFFE);            // quand il a été lu : sans changement
     poke(dates + 16, time);
     poke(dates + 24, 0);
-    return pathOf(path) != 0 && systemLong(280, HERE, pathOf(path), dates, 0, 0, 0) == 0;
+    return pathOf(path) != 0 && systemLong(CALL_DATE, HERE, pathOf(path), dates, 0, 0, 0) == 0;
 }
 
 private method(int) zoneShift(now: int) {
@@ -42,14 +42,14 @@ private method(int) zoneShift(now: int) {
     let size = Engine.textTop - start;
     if (size <= 4096) { copyWords(path, Engine.text + start, size); } else { poke(path, 0); }
     Engine.textTop = start;
-    let file = system(2, path, 0x80000, 0);
+    let file = systemLong(CALL_OPEN, HERE, path, 0x80000, 0, 0, 0);
     give(path, 4096);
     if (file < 0) { return shiftFromRule(name, now); }          // TZ peut aussi décrire directement les règles
     return shiftFromOpen(file, now, start);
 }
 
 private method(int) shiftFromFile(path: int, now: int, start: int) {
-    let file = system(2, path, 0x80000, 0);
+    let file = systemLong(CALL_OPEN, HERE, path, 0x80000, 0, 0, 0);
     return if (file < 0) 0 else shiftFromOpen(file, now, start);
 }
 

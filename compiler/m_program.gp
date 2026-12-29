@@ -1,4 +1,4 @@
-// Traduit le programme entier en code machine : un exécutable pour Linux et les processeurs x86-64, écrit sans compilateur C.
+// Traduit le programme entier en code machine : un exécutable écrit sans compilateur C.
 //
 // Rien n'est écrit d'avance. On part de la fonction qui lance le programme ; chaque fonction, chaque texte et chaque description de type
 // dont elle a besoin reçoit un numéro, puis son tour vient. Ce dont personne ne se sert n'est donc pas dans l'exécutable, qu'il vienne du
@@ -8,6 +8,7 @@ import carried;
 import declarations;
 import display;
 import bytes;
+import m_arm64;
 import m_copies;
 import m_debug;
 import m_elf;
@@ -16,10 +17,12 @@ import m_ir;
 import m_json;
 import m_layout;
 import m_leaks;
+import m_machine;
 import m_optimize;
 import m_pe;
 import m_registers;
-import m_select;
+import m_select_arm64;
+import m_select_x64;
 import m_statements;
 import m_types;
 import m_writer;
@@ -27,6 +30,7 @@ import m_x64;
 import risks;
 import rows;
 import source;
+import target;
 import type;
 import typed;
 
@@ -72,9 +76,12 @@ class Generator {
     let hasRows: bool;                  // une constante contient des tableaux extensibles : voir rows.gp
     let isTest: bool;                   // lance les tests au lieu de « main »
     let isDebug: bool;                  // pour gdb : voir m_debug.gp
+    let target: Target;                 // la machine à laquelle le programme est destiné
     let isWindows: bool;                // écrit un .exe : voir m_pe.gp
+    let isArm: bool;
     let showsCode: bool;                // une erreur d'exécution montre la ligne du programme, et pas seulement son numéro
     private let imports: Import[string] = [];       // les fonctions de Windows dont il se sert, par bibliothèque
+    private let fromC: bool[int] = [];              // les fonctions que le C appelle peut-être
     private let entries: int[int] = [];             // et celles qu'il appelle lui-même : la méthode du moteur, par son entrée
     let shown: Shown[] = [];            // les variables qu'il peut montrer
     let guards: Type[][] = [];          // ce qu'attrape chaque « try »
@@ -90,7 +97,10 @@ class Generator {
     let applied: Risk;                  // celui de n'importe quelle fonction rangée dans une valeur
     let texts: Risk;                    // et de n'importe quel « toString »
     let blocks: DataBlock[] = [];
-    private let machine: Machine = Machine { };
+    private let machine: Machine;
+    private let x64: X64?;              // la même, si c'est un processeur x86-64
+    private let arm: Arm64?;            // ou un ARM64
+    private let cpu: Cpu;
     private var starts: int[] = [-1, -1];       // où commence chaque fonction
     private var tasks: Task[] = [];
     private let routines: Routine?[] = [];
@@ -112,14 +122,25 @@ class Generator {
     private let makeBridge: (string) => int[];  // fait de ce code C une bibliothèque
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
-    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, isWindows: bool, showsCode: bool, makeBridge: (string) => int[]) {
+    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, target: Target, showsCode: bool, makeBridge: (string) => int[]) {
         this.makeBridge = makeBridge;
         this.program = program;
         this.typed = typed;
         this.isLeakCheck = isLeakCheck;
         this.isTest = isTest;
         this.isDebug = isDebug;
-        this.isWindows = isWindows;
+        this.target = target;
+        isWindows = target is Windows;
+        isArm = target is LinuxArm;
+        if (isArm) {
+            let m = Arm64 { };
+            machine = m; arm = m; x64 = null;
+            cpu = arm64Cpu();
+        } else {
+            let m = X64 { };
+            machine = m; x64 = m; arm = null;
+            cpu = x64Cpu();
+        }
         this.showsCode = showsCode;
         files = program.modules.map(m => SourceFile {
             path: m.source.path, text: m.source.text, places: Places(m.source.text), isLibrary: m.isLibrary
@@ -173,7 +194,7 @@ class Generator {
     }
 
     private method(int[]) build() {
-        machine.hasOwner = isWindows && hasTasks;
+        machine.hasOwner = (isWindows || isArm) && hasTasks;
         if (hasTasks) { add(DataBlock { bytes: [0; OWN_SIZE], isLocal: true, align: 16 }); }
         var count = -1;
         var hadLibraries = hasLibraries;
@@ -194,23 +215,31 @@ class Generator {
             block.bytes.pushLittleInt(bytes.length, 8);
             block.bytes.pushAll(bytes);
         }
+        if (let m = arm) {
+            m.hasSlot = hasTasks && hasLibraries;
+            if (let entry = functions["fil, début"]) {
+                m.pad();
+                starts[entry] = m.code.length;
+                m.beginThread(entries[entry]!);
+            }
+        }
         finish();
         starts[ENTRY] = machine.code.length;
         if (isWindows) {
-            machine.raw([0x48, 0x83, 0xEC, 0x28]);                      // rsp devient un multiple de 16
-            if (hasTasks) { machine.address(OWNER, Memory { block: 0 }); }
-            machine.raw([0x31, 0xFF]);                                  // rien à donner : Windows a d'autres façons de donner les arguments
-            machine.call(START);
+            let m = x64!;
+            m.raw([0x48, 0x83, 0xEC, 0x28]);                            // rsp devient un multiple de 16
+            if (hasTasks) { m.address(OWNER, Memory { block: 0 }); }
+            m.raw([0x31, 0xFF]);                                        // rien à donner : Windows a d'autres façons de donner les arguments
+            m.call(START);
             return windowsExecutable(machine, starts, blocks, ENTRY, imports.values(), functions["windows windowEvent"] != null);
         }
-        if (hasTasks && !isWindows) { openLocals(machine, 0); }
+        if (hasTasks) { machine.openLocals(0); }
         if (hasLibraries) {
-            writeEntry();
+            machine.beginWithC(Memory { block: neededBlock(), offset: (neededNames().length - 1) * 8 }, START);
             let libraries = ["libc.so.6", "libdl.so.2"] + (if (hasTasks) ["libpthread.so.0"] else []);
-            return executable(machine, starts, blocks, ENTRY, linked(neededNames(), libraries, neededBlock(), b => add(b)), describer());
+            return executable(machine, starts, blocks, ENTRY, linked(isArm, neededNames(), libraries, neededBlock(), b => add(b)), describer());
         }
-        machine.raw([0x48, 0x89, 0xE7, 0x48, 0x83, 0xE4, 0xF0]);        // rdi = rsp, puis rsp devient un multiple de 16
-        machine.call(START);
+        machine.begin(START);
         return executable(machine, starts, blocks, ENTRY, null, describer());
     }
     private method(((int) => Section[])?) describer() {
@@ -276,7 +305,7 @@ class Generator {
     }
 
     private method translate(task: Task) {
-        let r = Routine { name: task.name, id: task.id, isDebug: isDebug, isWindows: isWindows, hasOwner: isWindows && hasTasks };
+        let r = Routine { name: task.name, id: task.id, isDebug: isDebug, isWindows: isWindows, hasOwner: machine.hasOwner };
         let write = task.write;
         // Ce qu'un Writer garde pour plus tard peut le désigner lui-même : s'il s'arrête en route, rien d'autre ne l'oublierait.
         try { write(r); }
@@ -291,15 +320,28 @@ class Generator {
 
     private var reals: RealNumbers? = null;
     private method write(r: Routine) {
+        r.isFromC = fromC[r.id] ?? false;
         if (isTraced) { eprintln(r.toText()); }
-        let al = Allocator { r: r };
+        let al = Allocator { r: r, cpu: cpu, windows: WINDOWS.copy() };
         al.run();
-        while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
+        machine.pad();
         starts[r.id] = machine.code.length;
         let note = if (!isDebug) null else FunctionNote {
-            name: r.name, file: r.file, row: r.row, result: r.shownResult, isFirst: r.id == START || r.name == "workInThread", start: machine.code.length
+            name: r.name, file: r.file, row: r.row, result: r.shownResult, isFirst: r.id == START || r.name == "workInThread", empty: cpu.returnRoom, start: machine.code.length
         };
-        Selector { m: machine, r: r, al: al, blocks: blocks, reals: reals!, note: note }.run();
+        if (let m = x64) { X64Selector { machine: m, m: m, r: r, al: al, cpu: cpu, blocks: blocks, reals: reals!, note: note }.run(); }
+        if (let m = arm) {
+            let at = m.code.length;
+            let count = m.holes.length;
+            try { Arm64Selector { machine: m, m: m, r: r, al: al, cpu: cpu, blocks: blocks, reals: reals!, note: note }.run(); }
+            catch (e: TooFar) {
+                m.cut(at, count);
+                m.isFar = true;
+                note?.forget();
+                Arm64Selector { machine: m, m: m, r: r, al: al, cpu: cpu, blocks: blocks, reals: reals!, note: note }.run();
+                m.isFar = false;
+            }
+        }
         if (note != null) { note.end = machine.code.length; machine.notes.push(note); }
         if (isTraced) { eprintln("=> ${(0x401000 + starts[r.id]).toHex()} ${r.name}"); }
     }
@@ -331,15 +373,21 @@ class Generator {
     method(int) spawner() {
         let known = functions["fil"];
         if (known != null) { return known; }
-        while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
+        machine.pad();
         functions["fil"] = starts.length;
         starts.push(machine.code.length);
-        machine.raw([0x49, 0x89, 0xD1, 0x48, 0x89, 0xCA, 0x49, 0x89, 0xF2, 0x48, 0x89, 0xFE]);  // r9 = rdx, rdx = rcx, r10 = rsi, rsi = rdi
-        machine.raw([0xBF, 0, 0x0F, 0x25, 0, 0xB8, 56, 0, 0, 0, 0x0F, 5]);      // clone, avec toute la mémoire et les fichiers en commun
-        machine.raw([0x48, 0x85, 0xC0, 0x74, 1, 0xC3]);                         // celui qui l'a lancé repart avec son numéro
-        machine.raw([0x31, 0xED, 0x48, 0x89, 0xD7, 0x4D, 0x89, 0xC4, 0x41, 0xFF, 0xD1]);        // le fil : r12 = r8, puis r9(rdx)
-        machine.raw([0x48, 0x85, 0xC0, 0x74, 13, 0x48, 0x89, 0xC7, 0x4C, 0x89, 0xE6, 0xB8, 11, 0, 0, 0, 0x0F, 5]);      // munmap(rax, r12)
-        machine.raw([0x31, 0xFF, 0xB8, 60, 0, 0, 0, 0x0F, 5]);                  // et ce fil s'arrête
+        machine.spawn();
+        return starts.length - 1;
+    }
+
+    // Par où commence un fil, sur un processeur ARM64 : le registre qui dit où est ce qui lui appartient doit être rempli avant tout le reste.
+    method(int) threadEntry() {
+        let called = engine("workInThread");
+        let known = functions["fil, début"];
+        if (known != null) { return known; }
+        functions["fil, début"] = starts.length;
+        entries[starts.length] = called;
+        starts.push(0);         // écrite à la fin : on ne sait pas encore si le programme aura des bibliothèques
         return starts.length - 1;
     }
 
@@ -349,11 +397,11 @@ class Generator {
         let called = engine(name);
         let known = functions["windows ${name}"];
         if (known != null) { return known; }
-        while (machine.code.length % 16 != 0) { machine.byte(0xCC); }
+        machine.pad();
         functions["windows ${name}"] = starts.length;
         entries[starts.length] = called;
         starts.push(machine.code.length);
-        let m = machine;
+        let m = x64!;
         let kept = [RDI, RSI, RBX, OWNER];
         for (let q in kept) { m.push(q); }
         m.applyNumber(0x29, RSP, 168);
@@ -361,7 +409,7 @@ class Generator {
         if (hasTasks) {         // un fil reçoit sa propre place ; le reste ne concerne que le programme principal
             if (name == "workInThread") { m.move(OWNER, RCX); } else { m.address(OWNER, Memory { block: 0 }); }
         }
-        for (let i, q in WINDOWS) { m.move(GIVEN[i], q); }
+        for (let i, q in WINDOWS) { m.move(cpu.given[i], q); }
         m.move(RBX, RSP);
         if (name == "faultFound") {
             // La pile est peut-être pleine : s'il en reste moins de 32 Kio (le début de la pile est en gs:0x1478), en prendre une autre, et le
@@ -612,11 +660,13 @@ class Generator {
         return function("depuis le C ${s.type.id}", "${s.name()} depuis le C", r => foreignCode(r, s.module.rank).writeStructFromC(s));
     }
 
+    method(int) openToC(id: int) { fromC[id] = true; return id; }
+
     // La fonction donnée au C pour ce paramètre, à la place de `code`.
     method(int) callback(code: int, target: MethodSymbol, i: int, where: string) {
         let type = underlying(target.params[i]);
         let ref = target.decl.params[i].type!;
-        return function("rappel ${code} ${numberOf(target)} ${i}", "fonction donnée à ${target.name()}", r => foreignCode(r, 0).writeCallback(code, type, ref, where));
+        return openToC(function("rappel ${code} ${numberOf(target)} ${i}", "fonction donnée à ${target.name()}", r => foreignCode(r, 0).writeCallback(code, type, ref, where)));
     }
 
     private method(int) neededBlock() {
@@ -661,22 +711,6 @@ class Generator {
                 }
             }
         }
-    }
-
-    // Le début d'un programme lancé par ld.so. Comme le font ceux du compilateur C, il laisse la bibliothèque du C se préparer ; c'est elle qui
-    // appelle ensuite la suite, avec le nombre d'arguments dans rdi et leur liste dans rsi, à 8 octets de ce que Linux a donné.
-    private method writeEntry() {
-        let m = machine;
-        m.raw([0x31, 0xED, 0x49, 0x89, 0xD1, 0x5E, 0x48, 0x89, 0xE2]);  // rbp = 0, r9 = rdx, rsi = le nombre d'arguments, rdx = leur liste
-        m.raw([0x48, 0x83, 0xE4, 0xF0, 0x50, 0x54]);                    // la pile devient un multiple de 16, et son adresse est le septième argument
-        m.raw([0x45, 0x31, 0xC0, 0x31, 0xC9]);                          // r8 = 0, rcx = 0 : rien à lancer avant ni après
-        m.raw([0x48, 0x8D, 0x3D, 8, 0, 0, 0]);                          // rdi = la suite, 8 octets après cette instruction
-        m.raw([0xFF, 0x14, 0x25]);                                      // appelle __libc_start_main
-        m.holes.push(Hole { at: m.code.length, block: neededBlock(), offset: (neededNames().length - 1) * 8 });
-        m.four(0);
-        m.byte(0xF4);
-        m.raw([0x48, 0x8D, 0x7E, 0xF8, 0x48, 0x83, 0xEC, 8]);           // rdi = rsi - 8, et rsp redevient un multiple de 16
-        m.call(START);
     }
 
     // --- Champs « static » ---

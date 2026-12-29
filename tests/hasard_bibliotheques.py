@@ -213,8 +213,8 @@ class Program:
             wide = [f"0x5A5A5A5A00000000 | (uint32_t){g}" if k in dirty else g for k, g in enumerate(given)]
             kinds = ", ".join("uint64_t" if k in dirty else self.c_type(t) for k, t in enumerate(params))
             body = body.replace(call, f"(({self.c_type(result) if result else 'void'} (*)({kinds}))f)({', '.join(wide)})")
-        elif isinstance(result, Struct) and r.random() < 0.7:       # une grande struct : son adresse est donnée, et rendue
-            first = f"{result.name} x; if (sizeof x > 16) {{ if (((void *(*)({', '.join(['void *'] + ([types] if params else []))}))f)" \
+        elif isinstance(result, Struct) and r.random() < 0.7:       # une grande struct : avec un x86-64, son adresse est donnée, et rendue
+            first = f"{result.name} x; if (IS_X86 && sizeof x > 16) {{ if (((void *(*)({', '.join(['void *'] + ([types] if params else []))}))f)" \
                 f"({', '.join(['&x'] + given)}) != &x) puts(\"adresse perdue\"); }} else x = {call};\n"
             body = f"{first}start();\n{self.note(result, 'x')}"
         self.c.append(f"void f{i}({self.c_type(result) if result else 'void'} (*f)({types})) {{\nstart();\n{body}}}")
@@ -240,6 +240,7 @@ class Program:
             fields = "".join(f"    {self.c_type(k)} {name}{f'[{n}]' if n else ''};\n" for name, k, n in s.fields)
             shapes.append(f"typedef struct {{\n{fields}}} {s.name};")
         return "\n".join(["#include <stdarg.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>",
+                          "#ifdef __x86_64__\n#define IS_X86 1\n#else\n#define IS_X86 0\n#endif",
                           "static char text[65536];\nstatic size_t used;\nconst char *noted(void) { return text; }",
                           "static void start(void) { used = 0; text[0] = 0; }",
                           "static void note(const char *f, ...) { va_list l; va_start(l, f); used += (size_t)vsnprintf(text + used, sizeof text - used, f, l); va_end(l); }",

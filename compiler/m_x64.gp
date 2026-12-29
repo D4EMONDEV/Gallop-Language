@@ -1,65 +1,41 @@
 // Les instructions d'un processeur x86-64, écrites octet par octet.
+import m_machine;
 
 let RAX = 0; let RCX = 1; let RDX = 2; let RBX = 3; let RSP = 4; let RBP = 5; let RSI = 6; let RDI = 7;
 let R8 = 8; let R9 = 9; let R10 = 10; let R11 = 11; let R12 = 12; let R13 = 13; let R14 = 14; let R15 = 15;
 
-// Un endroit de la mémoire : base + index × scale + offset, ou un bloc de données à la place de la base.
-struct Memory {
-    base: int = -1;
-    index: int = -1;
-    scale: int = 1;
-    offset: int = 0;
-    block: int = -1;
-    isLocal: bool = false;      // ce bloc est celui de la tâche en cours
-}
-
-// Une adresse à écrire plus tard, quand tout aura sa place.
-struct Hole {
-    at: int;
-    label: int = -1;            // une étiquette de la fonction en cours
-    function: int = -1;
-    block: int = -1;
-    offset: int = 0;
-    isLocal: bool = false;      // la distance entre ce bloc et le début de ce qui appartient à la tâche
-}
-
-// Ce que m_debug.gp veut savoir de chaque fonction, avec --debug.
-class FunctionNote {
-    let name: string;
-    let file: int;                      // -1 si ce n'est pas une méthode du programme
-    let row: int;
-    let result: int;                    // ce qu'elle renvoie, parmi ce que gdb peut montrer ; -1 : rien, ou une grande valeur
-    let isFirst: bool;                  // personne ne l'appelle
-    let start: int;
-    var end: int = 0;
-    let marks: Mark[] = [];
-    let heights: Height[] = [];         // de combien rsp a baissé depuis l'appel, chaque fois que cela change
-    let saved: int[] = [];              // les registres gardés sur la pile, dans l'ordre
-
-    method(int) height() { return heights.map(h => h.size).max() ?? 8; }
-}
-struct Height { at: int; size: int; }
-struct Mark { at: int; kind: int; value: int; place: int = 0; column: int = 0; }     // place : celle d'une variable, à partir de rsp
-
-let MARK_LINE = 0;                      // ici commence la ligne `value`
-let MARK_ASIDE = 1;                     // de même, mais inutile de s'y arrêter : une erreur, écrite à l'écart
-let MARK_OPEN = 2;                      // un bloc
-let MARK_CLOSE = 3;
-let MARK_SHOWN = 4;                     // la variable `value`
-let MARK_THROW = 5;                     // une erreur vient d'être lancée ; `place` contient son adresse
-let MARK_GUARD = 6;                     // le bloc que l'on vient d'ouvrir est celui d'un « try » : `value` dit ce qu'attrapent ses « catch »
-
 // Sous Windows, dans un programme qui lance des tâches : ce registre donne le début de ce qui appartient à celle en cours.
 let OWNER = R15;
 
-let LOOP = 32;                          // là où commence une petite boucle : à un multiple de ce nombre, comme tout le code dans m_elf.gp
+let CALL = 1;                           // Hole.kind
 let SMALL_LOOP = 200;                   // en octets, avant de raccourcir les sauts
 
-class Machine {
-    let notes: FunctionNote[] = [];
-    let code: int[] = [];               // un octet par case
-    let holes: Hole[] = [];             // les fonctions et les blocs, dont l'adresse n'est connue qu'à la fin
-    var hasOwner: bool = false;         // Windows se sert de gs pour lui : ce qui appartient à la tâche est alors donné par OWNER
+let WINDOWS = [RCX, RDX, R8, R9];       // les arguments d'une fonction de Windows ; les suivants vont sur la pile
+
+method(Cpu) x64Cpu() {
+    return Cpu {
+        split: 16,
+        wholes: [RAX, RCX, RDX, RSI, RDI, R8, R9, RBX, RBP, R12, R13, R14, R15],
+        reals: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+        kept: [RBX, RBP, R12, R13, R14, R15],
+        given: [RDI, RSI, RDX, RCX, R8, R9],
+        asked: -1,
+        system: [RAX, RDI, RSI, RDX, R10, R8, R9],
+        spare: R11,
+        other: R10,
+        realSpare: 15,
+        stack: RSP,
+        frame: RBP,
+        returnRoom: 8,
+        byDivision: [RAX, RDX],
+        byShift: [RCX],
+        byCopy: [RCX, RSI, RDI, RAX],
+        bySystem: [RAX, RCX, RDX, RSI, RDI, R8, R9]
+    };
+}
+
+// Windows se sert lui-même de gs : ce qui appartient à la tâche est alors donné par OWNER.
+class X64 extends Machine {
     // La fonction en cours.
     private var labels: int[] = [];     // l'endroit de chaque étiquette
     private var ranks: int[] = [];      // le nombre de sauts écrits avant elle
@@ -67,9 +43,9 @@ class Machine {
     private var firstHole: int = 0;
     private var start: int = 0;
 
-    method byte(b: int) { code.push(b); }
-    method four(n: int) { code.pushLittleInt(n & 0xFFFFFFFF, 4); }
-    method eight(n: int) { code.pushLittleInt(n, 8); }
+    // Un appel attend la distance à parcourir ; le reste, l'adresse elle-même.
+    override method(int) filled(h: Hole, old: int, address: int, here: int) { return if (h.kind == CALL) address - here - 4 else address; }
+    override method pad() { while (code.length % 16 != 0) { byte(0xCC); } }
 
     // --- Forme générale ---
 
@@ -121,9 +97,9 @@ class Machine {
 
     // --- Entiers ---
 
-    method move(to: int, from: int) { if (to != from) { pair(0, true, 0x89, from, to, false); } }
+    override method move(to: int, from: int) { if (to != from) { pair(0, true, 0x89, from, to, false); } }
 
-    method set(to: int, n: int) {
+    override method set(to: int, n: int) {
         if (n == 0) { pair(0, false, 0x31, to, to, false); }
         else { setKeeping(to, n); }
     }
@@ -134,7 +110,7 @@ class Machine {
         else { rex(0, true, 0, 0, to, false); code.push(0xB8 | to & 7); eight(n); }
     }
 
-    method load(to: int, m: Memory, size: int) {
+    override method load(to: int, m: Memory, size: int) {
         match (size) {
             8 => at(0, true, 0x8B, to, m, false);
             4 => at(0, false, 0x8B, to, m, false);
@@ -145,7 +121,7 @@ class Machine {
             else => at(0, false, 0x0FB6, to, m, false);
         }
     }
-    method store(m: Memory, from: int, size: int) {
+    override method store(m: Memory, from: int, size: int) {
         match (size) {
             8 => at(0, true, 0x89, from, m, false);
             4 => at(0, false, 0x89, from, m, false);
@@ -220,9 +196,9 @@ class Machine {
 
     private method(int) kindOf(size: int) { return if (size == 4) 0xF3 else if (size == 16) 0x66 else 0xF2; }        // 16 : deux à la fois
 
-    method moveReal(to: int, from: int) { if (to != from) { pair(0, false, 0x0F28, to, from, false); } }
-    method loadReal(to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F10, to, m, false); }
-    method storeReal(m: Memory, from: int, size: int) { at(kindOf(size), false, 0x0F11, from, m, false); }
+    override method moveReal(to: int, from: int) { if (to != from) { pair(0, false, 0x0F28, to, from, false); } }
+    override method loadReal(to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F10, to, m, false); }
+    override method storeReal(m: Memory, from: int, size: int) { at(kindOf(size), false, 0x0F11, from, m, false); }
     // sqrt 0x51, add 0x58, mul 0x59, sub 0x5C, div 0x5E
     method applyReal(op: int, to: int, from: int, size: int) { pair(kindOf(size), false, 0x0F00 | op, to, from, false); }
     method applyRealFrom(op: int, to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F00 | op, to, m, false); }
@@ -242,7 +218,7 @@ class Machine {
 
     // --- Sauts et appels ---
 
-    method begin(count: int) { labels = [-1; count]; ranks = [0; count]; jumps = []; firstHole = holes.length; start = code.length; }
+    method openFunction(count: int) { labels = [-1; count]; ranks = [0; count]; jumps = []; firstHole = holes.length; start = code.length; }
     method(int) label() { labels.push(-1); ranks.push(0); return labels.length - 1; }
     method place(label: int) { labels[label] = code.length; ranks[label] = jumps.length; }
     method jump(label: int) { code.push(0xE9); jumps.push(Hole { at: code.length, label: label }); four(0); }
@@ -362,18 +338,53 @@ class Machine {
             });
         }
     }
-    method call(number: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, offset: 1 }); four(0); }
+    method call(number: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, kind: CALL }); four(0); }
     method callAt(r: int) { pair(0, false, 0xFF, 2, r, false); }
     method leave() { code.push(0xC3); }
     method system() { code.push(0x0F); code.push(0x05); }
     method stop() { code.push(0x0F); code.push(0x0B); }
     method raw(bytes: int[]) { code.pushAll(bytes); }
 
+    // --- Le début d'un programme ---
+
+    override method begin(function: int) {
+        raw([0x48, 0x89, 0xE7, 0x48, 0x83, 0xE4, 0xF0]);        // rdi = rsp, puis rsp devient un multiple de 16
+        call(function);
+    }
+    // Comme le font les programmes du compilateur C. La suite reçoit le nombre d'arguments dans rdi et leur liste dans rsi, à 8 octets de ce que
+    // Linux a donné.
+    override method beginWithC(starter: Memory, function: int) {
+        raw([0x31, 0xED, 0x49, 0x89, 0xD1, 0x5E, 0x48, 0x89, 0xE2]);    // rbp = 0, r9 = rdx, rsi = le nombre d'arguments, rdx = leur liste
+        raw([0x48, 0x83, 0xE4, 0xF0, 0x50, 0x54]);                      // la pile devient un multiple de 16, et son adresse est le septième argument
+        raw([0x45, 0x31, 0xC0, 0x31, 0xC9]);                            // r8 = 0, rcx = 0 : rien à lancer avant ni après
+        raw([0x48, 0x8D, 0x3D, 8, 0, 0, 0]);                            // rdi = la suite, 8 octets après cette instruction
+        raw([0xFF, 0x14, 0x25]);                                        // appelle __libc_start_main
+        holes.push(Hole { at: code.length, block: starter.block, offset: starter.offset });
+        four(0);
+        byte(0xF4);
+        raw([0x48, 0x8D, 0x7E, 0xF8, 0x48, 0x83, 0xEC, 8]);             // rdi = rsi - 8, et rsp redevient un multiple de 16
+        call(function);
+    }
+    override method openLocals(first: int) {            // gs = ce bloc
+        raw([0xB8, 158, 0, 0, 0, 0xBF, 1, 0x10, 0, 0, 0xBE]);           // arch_prctl
+        holes.push(Hole { at: code.length, block: first });
+        four(0);
+        system();
+    }
+    override method spawn() {
+        raw([0x49, 0x89, 0xD1, 0x48, 0x89, 0xCA, 0x49, 0x89, 0xF2, 0x48, 0x89, 0xFE]);  // r9 = rdx, rdx = rcx, r10 = rsi, rsi = rdi
+        raw([0xBF, 0, 0x0F, 0x25, 0, 0xB8, 56, 0, 0, 0, 0x0F, 5]);      // clone, avec toute la mémoire et les fichiers en commun
+        raw([0x48, 0x85, 0xC0, 0x74, 1, 0xC3]);                         // celui qui l'a lancé repart avec son numéro
+        raw([0x31, 0xED, 0x48, 0x89, 0xD7, 0x4D, 0x89, 0xC4, 0x41, 0xFF, 0xD1]);        // le fil : r12 = r8, puis r9(rdx)
+        raw([0x48, 0x85, 0xC0, 0x74, 13, 0x48, 0x89, 0xC7, 0x4C, 0x89, 0xE6, 0xB8, 11, 0, 0, 0, 0x0F, 5]);      // munmap(rax, r12)
+        raw([0x31, 0xFF, 0xB8, 60, 0, 0, 0, 0x0F, 5]);                  // et ce fil s'arrête
+    }
+
     method fill(at: int, value: int) { for (let i in 0..<4) { code[at + i] = value >> 8 * i & 0xFF; } }
 }
 
-private method(string) written(action: (Machine) => void) {
-    let m = Machine { };
+private method(string) written(action: (X64) => void) {
+    let m = X64 { };
     action(m);
     return m.code.map(b => b.toHex(2)).join(" ");
 }
@@ -418,7 +429,7 @@ test "atteint ce qui appartient à la tâche en cours" {
 
 test "sous Windows, un registre désigne la tâche en cours" {
     let own = Memory { block: 0, offset: 8, isLocal: true };
-    let written = (action: (Machine) => void) => { let m = Machine { hasOwner: true }; action(m); return m.code.map(b => b.toHex(2)).join(" "); };
+    let written = (action: (X64) => void) => { let m = X64 { hasOwner: true }; action(m); return m.code.map(b => b.toHex(2)).join(" "); };
     check(written(m => m.load(RAX, own, 8)) == "49 8b 87 00 00 00 00");
     check(written(m => m.address(RDI, own)) == "49 8d bf 00 00 00 00");
 }

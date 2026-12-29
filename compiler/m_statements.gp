@@ -4,7 +4,7 @@ import declarations;
 import m_ir;
 import m_layout;
 import m_writer;
-import m_x64;
+import m_machine;
 import ownership;
 import source;
 import type;

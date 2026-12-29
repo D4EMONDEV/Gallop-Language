@@ -1,13 +1,13 @@
 // Le programme sous forme d'instructions simples, entre l'arbre typé et le code machine.
 //
 // Chaque méthode devient une suite d'instructions sur des registres imaginaires, aussi nombreux que l'on veut : m_registers.gp
-// leur donne ensuite de vrais registres, et m_x64.gp écrit les octets. Rien ici ne dépend du processeur.
+// leur donne ensuite de vrais registres, puis m_select.gp les traduit. Rien ici ne dépend du processeur.
 //
 // Un registre contient un nombre, une adresse, ou un nombre à virgule. Ce qui est plus grand (struct, tableau de taille fixe,
 // int?) reste en mémoire, dans un emplacement de la méthode, et le registre en contient l'adresse.
 
 import carried;
-import m_x64;
+import m_machine;
 
 enum Step {
     Nothing,
@@ -39,6 +39,7 @@ enum Step {
     AddNumber,              // ajoute le nombre c à la mémoire
     Exchange,               // to = la mémoire à a + n, qui devient c, sur 4 octets ; aucune autre tâche ne passe entre les deux
     AddTogether,            // ajoute c aux 8 octets rangés à a + n, même si d'autres tâches le font en même temps
+    Order,                  // les autres processeurs voient ce qui a été écrit avant, puis ce qui l'est après ; de même pour ce qu'on lit
     CountDown,              // enlève 1 au nombre rangé à a + n, et va à l'étiquette c s'il vaut alors 0
     Address,                // to = a + b × scale + n
     Function,               // to = l'adresse de la fonction n
@@ -140,7 +141,9 @@ class Routine {
     let id: int;
     let isWindows: bool = false;    // pour appeler une fonction du système : voir CallC
     let hasOwner: bool = false;     // OWNER donne ce qui appartient à la tâche en cours
+    var isFromC: bool = false;      // c'est peut-être le C qui l'appelle, et ce registre ne contient alors plus rien de tel
     let params: int[] = [];         // les registres imaginaires qui les reçoivent
+    var isAsked: bool = false;      // le premier est l'adresse où ranger une grande struct, que le C donne dans un registre à part
     var stacked: int = 0;           // les derniers, que le C donne sur la pile même s'il reste des registres
     var code: Ins[] = [];
     var coldAt: int = 0x7FFFFFFFFFFF;   // où commence, dans `code`, ce qui était à l'écart
@@ -306,9 +309,10 @@ class Routine {
     method call(to: int, function: int, args: int[]) { emit(Ins { step: Step.Call, to: to, n: function, c: list(args) }); }
     method callAt(to: int, code: int, args: int[]) { emit(Ins { step: Step.CallAt, to: to, a: code, c: list(args) }); }
 
-    // Une fonction du C. `stacked` : ce qu'elle attend sur la pile. `results` : un emplacement de 32 octets, ou NONE.
-    method callC(to: int, code: int, args: int[], stacked: int[], results: int) {
-        emit(Ins { step: Step.CallC, to: to, a: code, c: list(args + stacked), scale: stacked.length, n: results + 1 });
+    // Une fonction du C. `stacked` : ce qu'elle attend sur la pile. `results` : un emplacement pour tous les registres où elle rend une struct, ou
+    // NONE. `asked` : là où elle doit en ranger une grande, si un registre à part le dit ; ou NONE.
+    method callC(to: int, code: int, args: int[], stacked: int[], results: int, asked: int) {
+        emit(Ins { step: Step.CallC, to: to, a: code, b: asked, c: list(args + stacked), scale: stacked.length, n: results + 1 });
     }
 
     // --- Sauts ---

@@ -48,6 +48,7 @@ extern "machine" {
     // Seulement avec des tâches : voir tasks.gp.
     private method(int) exchange(at: int, value: int);              // range ces 4 octets, et renvoie ceux qu'ils remplacent, d'un seul geste
     private method addTogether(at: int, n: int);                    // ajoute n aux 8 octets rangés là, d'un seul geste
+    private method inOrder();                                       // les autres processeurs voient ce qui précède avant ce qui suit
     private method(int) ownPlace();                                 // où commence ce qui appartient au fil en cours
     private method(int) spawn(top: int, life: int, code: int, argument: int, size: int);
     private method(int) stoppedError();                             // l'erreur qui arrête une tâche

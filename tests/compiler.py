@@ -1950,6 +1950,8 @@ LINES = [
     (["build", "pont.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": ""}), (["run", "pont.gp"], {"GALLOP_CC": "false"}), ["build", "sans_lien.gp"],
     ["run", "appel.gp"], ["types", "appel.gp"], (["run", "appel.gp"], {"GALLOP_CC": "false"}), (["build", "--debug", "pont.gp"], {"GALLOP_CC": "echo", "GALLOP_CFLAGS": "  -DA  -DB "}),
     (["run", "pont.gp"], {"GALLOP_CC": "absent"}), (["run", "pont.gp"], {"GALLOP_CC": "", "PATH": "/absent"}), (["run", "pont.gp"], {"TMPDIR": "/absent"}),
+    ["build", "--arm64", "bon.gp"], ["build", "--arm64", "--windows", "bon.gp"], ["run", "--arm64", "bon.gp"], (["build", "--arm64", "pont.gp"], {"PATH": "/absent"}),
+    (["build", "--arm64", "pont.gp"], {"GALLOP_CC": "gcc"}),
     ["check", "sous/importe.gp"], ["emit-c", "bon.gp"], ["run", "--native", "bon.gp"],
     ["build", "bon.gp"], ["build", "mon jeu.gp"], ["build", "bon.gp", "-o", "-x"], ["build", "bon.gp", "-o", "sous/y z"], ["build", "bon.gp", "-o", "absent/y"],
     ["build", "./-tiret.gp"], ["check", "-tiret.gp"], ["build", "bon.gp", "-o", ""], ["build", "--debug", "sous/../lit.gp"],

@@ -4,7 +4,7 @@
 // bibliothèque, et range leurs adresses là où on le lui demande, avant de le lancer.
 import m_image;
 import m_ir;
-import m_x64;
+import m_machine;
 
 private let ORIGIN = 0x400000;      // l'adresse où commence le programme : son code compte dessus, et Windows ne le mettra pas ailleurs
 private let PAGE = 4096;

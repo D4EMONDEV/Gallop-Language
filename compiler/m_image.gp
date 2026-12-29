@@ -2,7 +2,7 @@
 // connaît qu'une fois tout rangé. Ce que Linux et Windows veulent autour est dans m_elf.gp et m_pe.gp.
 import carried;
 import m_ir;
-import m_x64;
+import m_machine;
 
 method align(o: int[], n: int) { while (o.length % n != 0) { o.push(0); } }
 
@@ -71,9 +71,8 @@ class Image {
         let own = if (locals.length > 0) locals[0].place else 0;
         for (let h in machine.holes) {
             let at = codeAt + h.at;
-            if (h.block >= 0) { write(at, blocks[h.block].place + h.offset - (if (h.isLocal) own else 0), 4); }
-            else if (h.offset == 1) { write(at, starts[h.function] - h.at - 4, 4); }     // un appel : la distance à parcourir
-            else { write(at, codeAddress + starts[h.function], 4); }
+            let address = if (h.block >= 0) blocks[h.block].place + h.offset - (if (h.isLocal) own else 0) else codeAddress + starts[h.function];
+            write(at, machine.filled(h, file.littleIntAt(at, 4), address, codeAddress + h.at), 4);
         }
         for (let b in blocks) {
             let from = placeInFile(b);

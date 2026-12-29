@@ -43,16 +43,16 @@ private method(int) findSymbol(library: int, file: string, name: string, where: 
 // Linux sait la charger depuis un fichier qui n'existe qu'en mémoire. Celui-ci reste ouvert, pour que gdb puisse la lire.
 private method(int) loadBridge(block: int) {
     let size = peek(block);
-    let me = system(39, 0, 0, 0);
-    var file = system(319, addressOf("pont") + 40, 1, 0);       // memfd_create
+    let me = system(CALL_ME, 0, 0, 0);
+    var file = system(CALL_IN_MEMORY, addressOf("pont") + 40, 1, 0);       // memfd_create
     var library = 0;
     if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf("/proc/${me}/fd/${file}") + 40, 2, 0, 0); }
     if (library == 0) {
         let why = lastFailure();
         let path = "/tmp/gallop-${me}.so";                      // certains systèmes refusent les programmes en mémoire
-        file = system(2, addressOf(path) + 40, 0x800C2, 448);
+        file = systemLong(CALL_OPEN, HERE, addressOf(path) + 40, 0x800C2, 448, 0, 0);
         if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf(path) + 40, 2, 0, 0); }
-        if (file >= 0) { system(3, file, 0, 0); system(87, addressOf(path) + 40, 0, 0); }
+        if (file >= 0) { system(CALL_CLOSE, file, 0, 0); system(CALL_REMOVE, HERE, addressOf(path) + 40, 0); }
         if (library == 0) { reportBridge(if (why == "") lastFailure() else why); }
     }
     return callLibc(C_DLSYM, library, addressOf("gp_table") + 40, 0, 0);

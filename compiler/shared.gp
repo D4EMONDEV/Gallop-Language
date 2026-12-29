@@ -19,15 +19,16 @@ method(string?) findShared(name: string) {
     let places = (getEnv("LD_LIBRARY_PATH") ?? "").split(':').filter(p => p != "").map(p => "${p}/${name}");
     // Les chemins de toutes les bibliothèques installées sont dans ce fichier, au milieu d'autres octets.
     let known = (readFile("/etc/ld.so.cache") ?? "").split('\0').filter(p => p.startsWith("/") && p.endsWith("/${name}"));
-    let usual = ["/lib64", "/usr/lib64", "/lib", "/usr/lib", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu"].map(p => "${p}/${name}");
+    let usual = ["/lib64", "/usr/lib64", "/lib", "/usr/lib", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu"]
+        .map(p => "${p}/${name}");
     return (places + known + usual).find(isShared);
 }
 
-// Une bibliothèque pour ce processeur, de 64 bits. Il y en a parfois une autre version, pour les programmes de 32 bits.
+// Une bibliothèque pour les programmes de 64 bits, et non de 32 : ses noms sont alors les mêmes avec chaque processeur.
 private method(bool) isShared(path: string) {
     let head = readBytes(path, 0, 20);
     return head != null && head.length == 20 && head.littleIntAt(0, 4) == 0x464C457F && head[4] == 2 && head.littleIntAt(16, 2) == 3
-        && head.littleIntAt(18, 2) == 62;
+        && head.littleIntAt(18, 2) is 62 or 183;
 }
 
 // Les noms que cette bibliothèque met à la disposition des programmes ; null si on ne peut pas les lire.

@@ -1,9 +1,11 @@
 // Appelle les bibliothèques déjà compilées, comme extern "libz.so.1" { ... }, sans compilateur C.
 //
 // Chaque fonction annoncée est appelée par une petite fonction, qui range ses arguments comme le C les attend et rend son résultat à
-// Gallop. Les règles sont celles de tous les programmes pour Linux et les processeurs x86-64 : six registres pour les entiers et les
+// Gallop. Les règles sont celles de tous les programmes pour Linux. Avec un processeur x86-64 : six registres pour les entiers et les
 // adresses, huit pour les nombres à virgule, le reste sur la pile. Une struct de 16 octets au plus voyage dans des registres, morceau par
-// morceau ; une plus grande, sur la pile. Les fonctions de Gallop suivent déjà les mêmes règles pour le reste.
+// morceau ; une plus grande, sur la pile. Avec un ARM64 : huit registres de chaque sorte. Une struct faite d'un à quatre nombres à virgule de même
+// taille en prend un pour chacun ; de même les autres, morceau par morceau, si elles ont 16 octets au plus ; et d'une plus grande, seule
+// l'adresse voyage. Les fonctions de Gallop suivent déjà les mêmes règles pour le reste.
 //
 // Un bloc qui nomme un fichier .h ou .c passe aussi par ici : le compilateur C en fait une telle bibliothèque. Voir bridge.gp.
 import ast;
@@ -19,17 +21,26 @@ let NEEDED = ["dlopen", "dlsym", "dlerror", "exit", "fork", "fwrite", "fflush", 
 let NEEDED_BY_TASKS = ["pthread_create", "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_setdetachstate"];
 let STARTER = "__libc_start_main";
 
-let RESULTS = 32;               // rax, rdx, xmm0 et xmm1, l'un après l'autre
+private let RESULTS = 32;       // rax, rdx, xmm0 et xmm1, l'un après l'autre
+private let ARM_RESULTS = 48;   // x0, x1, puis d0 à d3
+
+// Ce que contient un registre, quand une struct y voyage.
+private struct Part {
+    offset: int;
+    size: int;
+    isReal: bool;               // c'est un registre pour nombres à virgule
+}
 
 // Comment voyage une struct.
 struct Travel {
     size: int;
     isInMemory: bool;           // sur la pile, ou là où l'appelant le demande
-    reals: bool[];              // sinon, pour chaque morceau de 8 octets : est-il dans un registre à virgule ?
+    parts: Part[];              // sinon, registre par registre
 }
 
 // Ce qui prend place dans les registres, puis sur la pile, du premier argument au dernier.
 class Seats {
+    let isArm: bool;
     let registers: int[] = [];
     let stack: int[] = [];
     private var wholes: int = 0;
@@ -37,7 +48,13 @@ class Seats {
 
     method(bool) hasRoom(kinds: bool[]) {
         let count = kinds.filter(isReal => isReal).length;
-        return reals + count <= 8 && wholes + kinds.length - count <= 6;
+        return reals + count <= 8 && wholes + kinds.length - count <= (if (isArm) 8 else 6);
+    }
+
+    // Cette struct n'a pas eu assez de registres. Sur un ARM64, ceux qui restaient ne servent alors plus à personne.
+    method refuse(kinds: bool[]) {
+        if (!isArm) { return; }
+        if (kinds[0]) { reals = 8; } else { wholes = 8; }
     }
 
     method add(r: int, isReal: bool) {
@@ -90,24 +107,30 @@ class ForeignCode {
 
     private method(Travel) travelOf(type: Type) {
         let size = sizeInC(type, null);
-        if (size > 16) { return Travel { size: size, isInMemory: true, reals: [] }; }
-        let reals = [true; (size + 7) / 8];
-        findWholes(type, null, 0, reals);
-        return Travel { size: size, isInMemory: false, reals: reals };
+        let inside: Part[] = [];
+        if (w.gen.isArm || size <= 16) { findParts(type, null, 0, inside); }
+        let isSame = inside.length > 0 && inside.length <= 4 && inside.all(p => p.isReal && p.size == inside[0].size);
+        if (w.gen.isArm && isSame) { return Travel { size: size, isInMemory: false, parts: inside }; }
+        if (size > 16) { return Travel { size: size, isInMemory: true, parts: [] }; }
+        // Un seul nombre entier, ou une adresse, et le morceau entier voyage dans un registre ordinaire.
+        let parts: Part[] = [];
+        for (var at = 0; at < size; at += 8) {
+            parts.push(Part { offset: at, size: 8, isReal: !w.gen.isArm && inside.all(p => p.offset / 8 != at / 8 || p.isReal) });
+        }
+        return Travel { size: size, isInMemory: false, parts: parts };
     }
-    // Un seul nombre entier, ou une adresse, et le morceau entier voyage dans un registre ordinaire.
-    private method findWholes(type: Type, ref: TypeRef?, at: int, reals: bool[]) {
+    // Les nombres et les adresses qui sont dans cette struct, l'un après l'autre.
+    private method findParts(type: Type, ref: TypeRef?, at: int, all: Part[]) {
         match (type.shape) {
-            Float, Double => {}
             Struct => {
                 let l = layoutInC(type.symbol!);
-                for (let i, f in type.symbol!.fields) { findWholes(f.type, f.decl.type, at + l.offsets[i], reals); }
+                for (let i, f in type.symbol!.fields) { findParts(f.type, f.decl.type, at + l.offsets[i], all); }
             }
             Fixed(element, count) => {
                 let size = sizeInC(element, elementRef(ref));
-                for (let i in 0..<count) { findWholes(element, elementRef(ref), at + i * size, reals); }
+                for (let i in 0..<count) { findParts(element, elementRef(ref), at + i * size, all); }
             }
-            else => reals[at / 8] = false;
+            else => all.push(Part { offset: at, size: sizeInC(type, ref), isReal: isReal(type) });
         }
     }
 
@@ -274,39 +297,45 @@ class ForeignCode {
         return p;
     }
 
-    // Les morceaux de la struct rangée à cette place.
-    private method(int[]) pieces(at: Spot, travel: Travel) {
-        let all: int[] = [];
-        for (let i in 0..<(travel.size + 7) / 8) { all.push(w.r.load(at.plus(i * 8), 8, !travel.isInMemory && travel.reals[i])); }
-        return all;
-    }
     // Une place pour cette struct, telle que le C la range : un nombre entier de morceaux.
     private method(Spot) roomFor(travel: Travel) { return w.slot(max(roundUp(travel.size, 8), 8)); }
 
+    // Une struct trop grande, dont seule l'adresse voyage.
+    private method(bool) isLent(travel: Travel) { return w.gen.isArm && travel.isInMemory; }
+
     private method seat(seats: Seats, at: Spot, travel: Travel) {
-        let isStacked = travel.isInMemory || !seats.hasRoom(travel.reals);
-        for (let i, piece in pieces(at, travel)) { if (isStacked) { seats.stack.push(piece); } else { seats.add(piece, travel.reals[i]); } }
+        let r = w.r;
+        if (isLent(travel)) { seats.add(r.address(at), false); return; }
+        let kinds = travel.parts.map(p => p.isReal);
+        if (!travel.isInMemory && seats.hasRoom(kinds)) {
+            for (let p in travel.parts) { seats.add(r.load(at.plus(p.offset), p.size, p.isReal), p.isReal); }
+            return;
+        }
+        if (!travel.isInMemory) { seats.refuse(kinds); }
+        for (var i = 0; i < travel.size; i += 8) { seats.stack.push(r.load(at.plus(i))); }
     }
+
+    private method(int) resultRoom() { return if (w.gen.isArm) ARM_RESULTS else RESULTS; }
 
     // Range les registres où le C a mis une struct.
     private method(Spot) gather(results: Spot, travel: Travel) {
         let at = roomFor(travel);
         var wholes = 0; var reals = 0;
-        for (let i, isReal in travel.reals) {
-            let from = results.plus(if (isReal) 16 + reals * 8 else wholes * 8);
-            if (isReal) { reals++; } else { wholes++; }
-            w.r.store(at.plus(i * 8), w.r.load(from));
+        for (let p in travel.parts) {
+            let from = results.plus(if (p.isReal) 16 + reals * 8 else wholes * 8);
+            if (p.isReal) { reals++; } else { wholes++; }
+            w.r.store(at.plus(p.offset), w.r.load(from, p.size), p.size);
         }
         return at;
     }
     // L'inverse, avant de rendre une struct au C.
     private method scatter(at: Spot, travel: Travel, results: Spot) {
-        w.clear(results, RESULTS);
+        w.clear(results, resultRoom());
         var wholes = 0; var reals = 0;
-        for (let i, isReal in travel.reals) {
-            let to = results.plus(if (isReal) 16 + reals * 8 else wholes * 8);
-            if (isReal) { reals++; } else { wholes++; }
-            w.r.store(to, w.r.load(at.plus(i * 8)));
+        for (let p in travel.parts) {
+            let to = results.plus(if (p.isReal) 16 + reals * 8 else wholes * 8);
+            if (p.isReal) { reals++; } else { wholes++; }
+            w.r.store(to, w.r.load(at.plus(p.offset), p.size), p.size);
         }
     }
 
@@ -325,15 +354,20 @@ class ForeignCode {
         let code = r.load(if (isBridged) w.gen.bridgeOf(w, w.gen.bridge.methods.indexOf(m)!) else w.gen.linkOf(m));
         if (isValue && !isBridged) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
 
-        let seats = Seats { };
+        let seats = Seats { isArm: w.gen.isArm };
         let lent: Lent?[] = [];
         let travel = if (type.shape is Struct) travelOf(type) else null;
         let returned = if (travel != null) roomFor(travel) else Spot { base: NONE };
-        if (travel != null && travel.isInMemory) { seats.add(r.address(returned), false); }
+        // Où ranger une grande struct : c'est le premier argument, ou un registre à part.
+        var asked = NONE;
+        if (travel != null && travel.isInMemory) {
+            asked = r.address(returned);
+            if (!w.gen.isArm) { seats.add(asked, false); asked = NONE; }
+        }
         for (let i, p in m.params) { lent.push(give(m, i, given[i], seats, where)); }
-        let results = if (travel != null && !travel.isInMemory) w.slot(RESULTS) else Spot { base: NONE };
+        let results = if (travel != null && !travel.isInMemory) w.slot(resultRoom()) else Spot { base: NONE };
         let to = if (isVoid(type) || travel != null) NONE else r.register(isReal(type));
-        r.callC(to, code, seats.registers, seats.stack, if (results.base == NONE) NONE else slotOf(results.base));
+        r.callC(to, code, seats.registers, seats.stack, if (results.base == NONE) NONE else slotOf(results.base), asked);
         // Le résultat peut désigner un élément d'un tableau : il est converti avant que le reste ne disparaisse.
         var got = Got { };
         if (travel != null) { got = load(type, null, if (travel.isInMemory) returned else gather(results, travel), what, where); }
@@ -445,12 +479,14 @@ class ForeignCode {
         let result = elementOf(type);
         let where = w.literal(place);
         let travel = if (result.shape is Struct) travelOf(result) else null;
-        let seats = Seats { };
+        let seats = Seats { isArm: w.gen.isArm };
         let isAsked = travel != null && travel.isInMemory;      // le C dit où ranger la struct qu'il attend
         let asked = if (isAsked) r.register() else NONE;
-        if (isAsked) { seats.add(asked, false); }
+        r.isAsked = isAsked && w.gen.isArm;
+        if (r.isAsked) { r.params.push(asked); } else if (isAsked) { seats.add(asked, false); }
         // D'abord ce qui arrive, puis ce que l'on en fait.
         let arrived: int[][] = [];
+        let areStacked: bool[] = [];        // pour chaque struct
         for (let p in params) {
             if (!(p.shape is Struct)) {
                 let v = r.register(isReal(p));
@@ -459,14 +495,12 @@ class ForeignCode {
                 continue;
             }
             let how = travelOf(p);
-            let isStacked = how.isInMemory || !seats.hasRoom(how.reals);
-            let all: int[] = [];
-            for (let i in 0..<(how.size + 7) / 8) {
-                let isReal = !how.isInMemory && how.reals[i];
-                let v = r.register(isReal);
-                if (isStacked) { seats.stack.push(v); } else { seats.add(v, isReal); }
-                all.push(v);
-            }
+            let kinds = if (isLent(how)) [false] else how.parts.map(p => p.isReal);
+            let isStacked = how.isInMemory && !isLent(how) || !seats.hasRoom(kinds);
+            if (isStacked && !how.isInMemory) { seats.refuse(kinds); }
+            let all = if (isStacked && !isLent(how)) [0; (how.size + 7) / 8].map(n => r.register()) else kinds.map(isReal => r.register(isReal));
+            for (let i, v in all) { if (isStacked) { seats.stack.push(v); } else { seats.add(v, kinds[i]); } }
+            areStacked.push(isStacked);
             arrived.push(all);
         }
         r.params.pushAll(seats.registers);
@@ -482,8 +516,13 @@ class ForeignCode {
             let what = "Le C a donné null à une fonction qui attend un « ${typeName(p)} ».\nSolution : écris « ${typeName(p)}? ».";
             var got = Got { };
             if (p.shape is Struct) {
-                let at = roomFor(travelOf(p));
-                for (let k, piece in arrived[i]) { r.store(at.plus(k * 8), piece); }
+                let how = travelOf(p);
+                let isStacked = areStacked.removeAt(0);
+                var at = Spot { base: arrived[i][0] };
+                if (!isLent(how)) {
+                    at = roomFor(how);
+                    for (let k, piece in arrived[i]) { if (isStacked) { r.store(at.plus(k * 8), piece); } else { r.store(at.plus(how.parts[k].offset), piece, how.parts[k].size); } }
+                }
                 got = load(p, null, at, what, where);
             } else { got = fromC(p, partRef(ref, i), arrived[i][0], what, where); }
             gots.push(got);
@@ -508,7 +547,7 @@ class ForeignCode {
         }
         let at = roomFor(travel);
         store(result, null, Got { at: room }, at, "", where);
-        let results = w.slot(RESULTS);
+        let results = w.slot(resultRoom());
         scatter(at, travel, results);
         r.leaveBlock(slotOf(results.base));
     }

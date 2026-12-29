@@ -5,16 +5,7 @@
 //
 // Un calcul dont personne ne lit le résultat est retiré.
 import m_ir;
-import m_x64;
-
-// L'ordre dans lequel les registres sont proposés : d'abord ceux qu'un appel peut changer, qui ne coûtent rien à prendre.
-private let WHOLES = [RAX, RCX, RDX, RSI, RDI, R8, R9, RBX, RBP, R12, R13, R14, R15];
-private let REALS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-let KEPT = [RBX, RBP, R12, R13, R14, R15];          // ceux qu'une fonction rend comme elle les a trouvés
-let GIVEN = [RDI, RSI, RDX, RCX, R8, R9];           // les arguments, dans l'ordre
-let WINDOWS = [RCX, RDX, R8, R9];                   // ceux d'une fonction de Windows ; les suivants vont sur la pile
-let SYSTEM = [RAX, RDI, RSI, RDX, R10, R8, R9];     // le numéro d'un appel du système, puis ses arguments
-// r10, r11, xmm14 et xmm15 ne sont jamais donnés : ils servent à m_select.gp.
+import m_machine;
 
 let NOWHERE = -1_000_000;
 let WRITTEN = -2_000_000;       // WRITTEN - n : un nombre à virgule écrit dans le programme, le n-ième de `written`, lu là où il est
@@ -36,13 +27,15 @@ method(bool) readsThird(s: Step) { return s is Store or MoveBytes or FillBytes o
 // Ce que l'on peut retirer si le résultat ne sert pas.
 private method(bool) isPure(s: Step) {
     return match (s) {
-        Call, CallAt, CallC, System, Store, StoreNumber, AddNumber, Exchange, AddTogether, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop, Mark => false;
+        Call, CallAt, CallC, System, Store, StoreNumber, AddNumber, Exchange, AddTogether, Order, CountDown, MoveBytes, FillBytes, Label, Jump, Branch, BranchReal, Return, Stop, Mark => false;
         else => true;
     };
 }
 
 class Allocator {
     let r: Routine;
+    let cpu: Cpu;
+    let windows: int[] = [];        // les registres des premiers arguments d'une fonction de Windows
     let homes: int[] = [];          // un registre, ou -1 - n : l'emplacement n de la mémoire
     let dead: bool[] = [];          // les instructions retirées
     let spills: int[] = [];         // pour chaque emplacement ajouté, ses moments occupés
@@ -76,7 +69,7 @@ class Allocator {
         let count = r.reals.length;
         homes.pushAll([NOWHERE; count]);
         dead.pushAll([false; r.code.length]);
-        used.pushAll([false; 16]);
+        used.pushAll([false; cpu.split]);
         ranks.pushAll([-1; count]);
         heads.pushAll([-1; count]);
         until.pushAll([-1; count]);
@@ -228,7 +221,7 @@ class Allocator {
                 if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
                 if (x.step is CallC && r.isWindows) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
-                    for (let k, v in r.lists[x.c]) { if (k < WINDOWS.length) { wishes[v] = WINDOWS[k]; } }
+                    for (let k, v in r.lists[x.c]) { if (k < windows.length) { wishes[v] = windows[k]; } }
                 }
                 else if (x.step is Call or CallAt or CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
@@ -236,7 +229,7 @@ class Allocator {
                     let all = r.lists[x.c];
                     for (let v in if (x.step is CallC) all.slice(0, all.length - x.scale) else all) {
                         if (r.reals[v]) { if (reals < 8) { wishes[v] = reals; } reals++; }
-                        else { if (wholes < 6) { wishes[v] = GIVEN[wholes]; } wholes++; }
+                        else { if (wholes < cpu.given.length) { wishes[v] = cpu.given[wholes]; } wholes++; }
                     }
                 }
                 if (x.step is Return && x.a >= 0) { wishes[x.a] = 0; }
@@ -248,8 +241,9 @@ class Allocator {
             if (until[p] >= 0) { occupy(p, 0); }        // lu dans la première zone seulement
             arrives.push(heads[p] >= 0 && starts[heads[p]] == 0 || isPinned[p]);        // sinon, son registre est peut-être à un autre
             if (k >= r.params.length - r.stacked) { continue; }
+            if (k == 0 && r.isAsked) { if (wishes[p] < 0) { wishes[p] = cpu.asked; } continue; }
             if (r.reals[p]) { if (reals < 8 && wishes[p] < 0) { wishes[p] = reals; } reals++; }
-            else { if (wholes < 6 && wishes[p] < 0) { wishes[p] = GIVEN[wholes]; } wholes++; }
+            else { if (wholes < cpu.given.length && wishes[p] < 0) { wishes[p] = cpu.given[wholes]; } wholes++; }
         }
     }
 
@@ -287,24 +281,24 @@ class Allocator {
     // --- Le choix ---
 
     private var words: int = 0;
-    private let busy: int[] = [];       // un bit par moment, pour chacun des 32 registres
+    private let busy: int[] = [];       // un bit par moment, pour chacun des registres
 
     private method choose() {
         words = r.code.length * 3 / 64 + 1;
-        busy.pushAll([0; words * 32]);
+        busy.pushAll([0; words * cpu.split * 2]);
         for (let i in 0..<r.code.length) {
             if (dead[i]) { continue; }
             let x = r.code[i];
             match (x.step) {
                 Call, CallAt, CallC => {
                     if (i >= r.coldAt) { continue; }        // voir saveAround
-                    for (let q in WHOLES) { if (!KEPT.contains(q)) { mark(q, i * 3 + 1); } }
-                    for (let q in REALS) { mark(16 + q, i * 3 + 1); }
+                    for (let q in cpu.wholes) { if (!cpu.kept.contains(q)) { mark(q, i * 3 + 1); } }
+                    for (let q in cpu.reals) { mark(cpu.split + q, i * 3 + 1); }
                 }
-                System => { for (let q in [RAX, RCX, RDX, RSI, RDI, R8, R9]) { mark(q, i * 3 + 1); } }
-                Divide, Modulo, DivideWhole, ModuloWhole, MultiplyHigh, MultiplySigned => { mark(RAX, i * 3 + 1); mark(RDX, i * 3 + 1); }
-                ShiftLeft, ShiftRight, ShiftZero => { if (x.b >= 0) { mark(RCX, i * 3 + 1); } }
-                MoveBytes, FillBytes => { mark(RCX, i * 3 + 1); mark(RSI, i * 3 + 1); mark(RDI, i * 3 + 1); mark(RAX, i * 3 + 1); }
+                System => spoil(cpu.bySystem, i);
+                Divide, Modulo, DivideWhole, ModuloWhole, MultiplyHigh, MultiplySigned => spoil(cpu.byDivision, i);
+                ShiftLeft, ShiftRight, ShiftZero => { if (x.b >= 0) { spoil(cpu.byShift, i); } }
+                MoveBytes, FillBytes => spoil(cpu.byCopy, i);
                 else => {}
             }
         }
@@ -345,7 +339,7 @@ class Allocator {
     }
 
     // Un appel à l'écart est rare : plutôt que d'interdire ses registres à tout le reste, il range ceux qui servent et les reprend ensuite.
-    let around: int[][int] = [];        // pour ces appels, les registres à ranger ; 16 + q pour ceux des nombres à virgule
+    let around: int[][int] = [];        // pour ces appels, les registres à ranger ; cpu.split + q pour ceux des nombres à virgule
     var aroundCount: int = 0;
     private method saveAround() {
         for (let i in r.coldAt..<r.code.length) {
@@ -353,13 +347,14 @@ class Allocator {
             if (dead[i] || !(s is Call or CallAt or CallC)) { continue; }
             let at = i * 3 + 1;
             let all: int[] = [];
-            for (let q in 0..<32) { if (!(q < 16 && KEPT.contains(q)) && (busy[q * words + (at >> 6)] >> (at & 63) & 1) == 1) { all.push(q); } }
+            for (let q in 0..<cpu.split * 2) { if (!(q < cpu.split && cpu.kept.contains(q)) && (busy[q * words + (at >> 6)] >> (at & 63) & 1) == 1) { all.push(q); } }
             if (all.length == 0) { continue; }
             around[i] = all;
             aroundCount = max(aroundCount, all.length);
         }
     }
 
+    private method spoil(all: int[], i: int) { for (let q in all) { mark(q, i * 3 + 1); } }
     private method mark(q: int, at: int) { busy[q * words + (at >> 6)] |= 1 << (at & 63); }
 
     private method(bool) isFree(base: int, bits: int[], v: int) {
@@ -402,11 +397,12 @@ class Allocator {
         // Ce qui répond avant que la fonction n'ait fait de la place se passe de ceux qu'il faudrait d'abord ranger.
         let isEarly = heads[v] >= 0 && starts[heads[v]] < r.entry * 3;
         for (let friend in [friends[v], others[v]]) {
-            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && KEPT.contains(homes[friend])) && take(v, homes[friend], isReal)) { return true; }
+            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && cpu.kept.contains(homes[friend])) && take(v, homes[friend], isReal)) { return true; }
         }
         // Un ami qui n'a pas encore choisi aimerait peut-être un registre précis.
         if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return true; }
-        for (let q in if (isReal) REALS.copy() else WHOLES.slice(0, WHOLES.length - (if (r.hasOwner) 1 else 0))) { if (take(v, q, isReal)) { return true; } }
+        let all = if (isReal) cpu.reals else cpu.wholes;
+        for (let i in 0..<all.length - (if (r.hasOwner && !isReal) 1 else 0)) { if (take(v, all[i], isReal)) { return true; } }
         return false;
     }
 
@@ -429,8 +425,8 @@ class Allocator {
     }
 
     private method(bool) take(v: int, q: int, isReal: bool) {
-        let base = (if (isReal) 16 + q else q) * words;
-        if (!isFree(base, busy, v) || q == RBP && !isReal && r.file != NONE) { return false; }      // --debug : voir m_select.gp
+        let base = (if (isReal) cpu.split + q else q) * words;
+        if (!isFree(base, busy, v) || q == cpu.frame && !isReal && r.file != NONE) { return false; }      // --debug : voir m_select.gp
         fill(base, busy, v);
         homes[v] = q;
         if (!isReal) { used[q] = true; }

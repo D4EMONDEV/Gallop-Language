@@ -69,15 +69,15 @@ private method(int) callTls(s: int, which: int, at: int, count: int) {
     poke(masks, 0x1000);
     poke(masks + 24, 0);
     poke(masks + 32, 0);
-    system(127, masks + 16, 8, 0);
+    system(CALL_HELD_SIGNALS, masks + 16, 8, 0);
     let wasWaiting = peek(masks + 16) & 0x1000 != 0;
-    systemLong(14, 0, masks, masks + 8, 8, 0, 0);
+    systemLong(CALL_HOLD_SIGNALS, 0, masks, masks + 8, 8, 0, 0);
     openSsl(CLEAR_ERRORS, 0, 0, 0, 0);
     let result = openSsl(which, tls, at, count, 0) << 32 >> 32;
     let error = if (result > 0) 0 else openSsl(SSL_ERROR, tls, result, 0, 0) << 32 >> 32;
-    system(127, masks + 16, 8, 0);
-    if (!wasWaiting && peek(masks + 16) & 0x1000 != 0) { systemLong(128, masks, 0, masks + 24, 8, 0, 0); }
-    systemLong(14, 2, masks + 8, 0, 8, 0, 0);
+    system(CALL_HELD_SIGNALS, masks + 16, 8, 0);
+    if (!wasWaiting && peek(masks + 16) & 0x1000 != 0) { systemLong(CALL_TAKE_SIGNAL, masks, 0, masks + 24, 8, 0, 0); }
+    systemLong(CALL_HOLD_SIGNALS, 2, masks + 8, 0, 8, 0, 0);
     return if (result > 0) result else -error;
 }
 

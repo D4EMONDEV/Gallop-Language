@@ -100,7 +100,7 @@ class Optimizer {
         return match (x.step) {
             Call => !isReader[x.n];
             Store, StoreNumber, AddNumber, CountDown => !isSlot(x.a);
-            CallAt, CallC, System, MoveBytes, FillBytes, Exchange, AddTogether => true;
+            CallAt, CallC, System, MoveBytes, FillBytes, Exchange, AddTogether, Order => true;
             Load => x.about is Fresh;
             else => false;
         };

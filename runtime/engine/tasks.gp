@@ -448,6 +448,7 @@ private method finishTasks() {
 // Comme une tâche, un canal et un partage commencent par le nombre de ceux qui les désignent.
 // Un canal a deux verrous à lui, pour que celui qui envoie et celui qui reçoit ne s'attendent pas l'un l'autre. Celui des tâches ne sert que si
 // quelqu'un dort. Qui en prend plusieurs prend d'abord celui des tâches, puis SEND_GATE, puis RECEIVE_GATE.
+// Chacun lit donc le compte de l'autre sans tenir son verrou : inOrder() fait que l'on ne voie jamais ce compte avant les messages qu'il annonce.
 private let MOST = 8;                       // messages en attente au plus ; 0 : sans limite
 private let LIST_TYPE = 16;                 // le type d'un tableau de tels messages
 private let MESSAGES = 24;                  // en rond, rangés comme dans un tableau ; change en tenant les deux verrous, comme les deux suivants
@@ -503,6 +504,7 @@ private method channelFree(c: int) {
 private method(bool) isFull(c: int, most: int) {
     if (peek(c + SENT) - peek(c + KNOWN_TAKEN) < most) { return false; }
     poke(c + KNOWN_TAKEN, peek(c + TAKEN));
+    inOrder();
     return peek(c + SENT) - peek(c + KNOWN_TAKEN) >= most;
 }
 private method(bool) mustWait(c: int) { return peek(c + MOST) > 0 && isFull(c, peek(c + MOST)) && peek(c + IS_CLOSED) == 0; }
@@ -511,6 +513,7 @@ private method(bool) mustWait(c: int) { return peek(c + MOST) > 0 && isFull(c, p
 private method(bool) hasMessage(c: int) {
     if (peek(c + KNOWN_SENT) != peek(c + TAKEN)) { return true; }
     poke(c + KNOWN_SENT, peek(c + SENT));
+    inOrder();
     return peek(c + KNOWN_SENT) != peek(c + TAKEN);
 }
 
@@ -532,6 +535,7 @@ private method(bool) sendMessage(c: int, at: int) {
     if (isGood) {
         if (isFull(c, peek(c + ROOM))) { widenChannel(c, size); }
         copyWords(placeOfMessage(c, peek(c + SENT), size), at, size);
+        inOrder();
         poke(c + SENT, peek(c + SENT) + 1);
     }
     unlockAt(c + SEND_GATE);
@@ -577,6 +581,7 @@ private method(bool) takeMessage(c: int, to: int) {
     if (!hasMessage(c)) { return false; }
     let size = sizeOfMessage(c);
     copyWords(to, placeOfMessage(c, peek(c + TAKEN), size), size);
+    inOrder();
     poke(c + TAKEN, peek(c + TAKEN) + 1);
     return true;
 }

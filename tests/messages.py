@@ -46,7 +46,7 @@ RUNNING, COMMANDS = "Quand le programme tourne", "La commande gallop, les projet
 RARE = "Plus rares, sans exemple"
 
 # Les parties du compilateur qui ne montrent pas de message : l'aide de l'éditeur, les pages de la documentation, ce que Gallop écrit pour le C...
-SILENT = "builtins lookup completion hints fixes dap lsp imports library_page bridge debug_values engine engine_linux engine_windows engine_graphics".split() + [
+SILENT = "builtins lookup completion hints fixes dap lsp imports library_page bridge debug_values engine engine_linux engine_linux_arm64 engine_linux_x64 engine_windows engine_graphics".split() + [
     "graphics", "library", "network", "ranges", "server", "tasks", "json_text", "secrets", "tests", "zip"]
 
 

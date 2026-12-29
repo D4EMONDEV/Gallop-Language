@@ -1,8 +1,9 @@
 // Fabrique l'installateur, un seul fichier : installer/start.sh, puis une archive de tout ce qu'il installe.
 //
-//   gallop run installer/pack.gp dossier sortie
+//   gallop run installer/pack.gp dossier sortie processeur
 //
-// Le dossier contient « gallop » et « setup » déjà construits, et « gallop.vsix » ; « make installer » s'en occupe.
+// Le dossier contient « gallop » et « setup » déjà construits pour ce processeur, x86_64 ou arm64, « gallop.vsix », et « version », ce que répond
+// « gallop --version » ; « make installer » et « make arm64-installer » s'en occupent.
 
 // Exécute une commande du terminal ; arrête tout si elle échoue.
 method shell(command: string, args: string[]) {
@@ -30,15 +31,15 @@ let UNINSTALL = """
     """;
 
 method(int) main(args: string[]) {
-    if (args.length != 2) {
-        eprintln("usage : gallop run installer/pack.gp dossier sortie");
+    if (args.length != 3 || !(args[2] is "x86_64" or "arm64")) {
+        eprintln("usage : gallop run installer/pack.gp dossier sortie x86_64|arm64");
         return 2;
     }
     let build = args[0];
     let output = args[1];
-    shell("\"$1/gallop\" --version > \"$1/version\"", [build]);
+    let machine = args[2];
     let name = read("${build}/version").trim();                         // Gallop 0.2.0
-    let file = "${name.toLower().replace(" ", "-")}-linux-x86_64.sh";   // gallop-0.2.0-linux-x86_64.sh
+    let file = "${name.toLower().replace(" ", "-")}-linux-${machine}.sh";   // gallop-0.2.0-linux-x86_64.sh
 
     // Ce qui ira dans le dossier choisi, à la même place.
     let inside = "${build}/inside";
@@ -55,7 +56,9 @@ method(int) main(args: string[]) {
     let archive = "${build}/archive.gz";
     shell("tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C \"$1\" -cf - . | gzip -9n > \"$2\"", [inside, archive]);
     let start = read("installer/start.sh");
-    writeFile("${build}/start.sh", start.replace("@NAME@", name).replace("@FILE@", file).replace("@LINE@", "${start.split('\n').length}"));
+    writeFile("${build}/start.sh", start.replace("@NAME@", name).replace("@FILE@", file)
+        .replace("@ACCEPTED@", if (machine == "arm64") "aarch64 | arm64" else "x86_64 | amd64").replace("@WANTED@", if (machine == "arm64") "ARM64" else "x86-64")
+        .replace("@LINE@", "${start.split('\n').length}"));
     createFolder(output);
     shell("cat \"$1/start.sh\" \"$2\" > \"$3\"; chmod 755 \"$3\"", [build, archive, "${output}/${file}"]);
     shell("printf '%s : %s octets\\n' \"$1\" \"$(wc -c < \"$1\")\"", ["${output}/${file}"]);

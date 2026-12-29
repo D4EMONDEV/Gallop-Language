@@ -5,6 +5,8 @@ import externs;
 import lexer;
 import engine;
 import engine_linux;
+import engine_linux_arm64;
+import engine_linux_x64;
 import engine_network;
 import engine_network_linux;
 import engine_network_windows;
@@ -24,6 +26,7 @@ import server;
 import shared;
 import source;
 import system;
+import target;
 import tasks;
 import token;
 
@@ -46,7 +49,7 @@ class Loader {
     let modules: Module[] = [];
     var needsLibrary: bool = false;
     var needsEngine: bool = false;      // pour en faire un exécutable : le moteur fait aussi partie du programme
-    var isWindows: bool = false;        // un .exe
+    var target: Target = Target.Linux;  // la machine à laquelle le programme est destiné
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -99,10 +102,19 @@ class Loader {
         let text = (if (needsLibrary) libraryText() else "") + (if (usesRanges) rangesText() else "") + (if (usesNetwork) networkText() else "")
             + (if (usesTasks) tasksText() else if (usesNetwork) "private method stopHere() { }\n" else "")
             + (if (isServer) serverText() else "") + (if (usesGraphics) graphicsText() else "")
-            + (if (used.any(isJson)) jsonText() else "") + (if (used.any(isSecrets)) secretsText() else "") + (if (needsEngine) engineText() + (if (isWindows) engineWindowsText() else engineLinuxText()) else "")
-            + (if (needsEngine && usesNetwork) engineNetworkText() + (if (isWindows) engineNetworkWindowsText() else engineNetworkLinuxText()) else "") + (if (needsEngine && usesGraphics) engineGraphicsText() + (if (isWindows) engineGraphicsWindowsText() else engineGraphicsLinuxText()) else "");
+            + (if (used.any(isJson)) jsonText() else "") + (if (used.any(isSecrets)) secretsText() else "") + (if (needsEngine) engineText() + systemText() else "")
+            + (if (needsEngine && usesNetwork) engineNetworkText() + (if (target is Windows) engineNetworkWindowsText() else engineNetworkLinuxText()) else "") + (if (needsEngine && usesGraphics) engineGraphicsText() + (if (target is Windows) engineGraphicsWindowsText() else engineGraphicsLinuxText()) else "");
         if (text != "") { addLibrary(text); }
         return modules;
+    }
+
+    // La moitié du moteur qui parle au système, avec les numéros que lui donne ce processeur.
+    private method(string) systemText() {
+        return match (target) {
+            Windows => engineWindowsText();
+            Linux => engineLinuxText() + engineLinuxX64Text();
+            LinuxArm => engineLinuxText() + engineLinuxArm64Text();
+        };
     }
 
     // Un fichier C est d'abord cherché à côté de celui qui l'annonce. Sinon, un « .h » est fourni par le système ; un « .c »,

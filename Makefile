@@ -16,19 +16,32 @@
 PREFIX  ?= $(HOME)/.local
 # Le numéro de Gallop n'est écrit qu'une fois pour de bon, dans le compilateur ; make check-version dit où il reste à changer.
 VERSION := $(shell sed -n 's/^private let VERSION = "Gallop \(.*\)";$$/\1/p' compiler/gallop.gp)
-SEED    := bootstrap/gallop
+# Sur un ordinateur à processeur ARM64, quelques fichiers de compiler/ sont remplacés par ceux de compiler/arm64/, et c'est le Gallop déjà installé qui
+# construit le nouveau : celui de bootstrap/ ne s'y lance pas.
+ifeq ($(shell uname -m),aarch64)
+COMPILER := build/arm64/compiler
+SEED     := $(shell command -v gallop)
+SEEDED   :=
+MACHINE  := arm64
+else
+COMPILER := compiler
+SEED     := bootstrap/gallop
+SEEDED   := $(SEED)
+MACHINE  := x86_64
+endif
 EMBEDDED := compiler/library.gp compiler/ranges.gp compiler/network.gp compiler/graphics.gp compiler/tasks.gp compiler/server.gp \
-            compiler/json_text.gp compiler/secrets.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_windows.gp compiler/engine_network.gp \
+            compiler/json_text.gp compiler/secrets.gp compiler/engine.gp compiler/engine_linux.gp compiler/engine_linux_x64.gp compiler/engine_linux_arm64.gp \
+            compiler/engine_windows.gp compiler/engine_network.gp \
             compiler/engine_network_linux.gp compiler/engine_network_windows.gp compiler/engine_graphics.gp \
             compiler/engine_graphics_linux.gp compiler/engine_graphics_windows.gp
 SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp compiler/m_random.gp,$(wildcard compiler/*.gp))
 
 # Le compilateur est écrit en Gallop : il faut donc un compilateur Gallop pour le construire. C'est celui de bootstrap/, une version
 # précédente. Le résultat se construit ensuite lui-même : ./gallop ne doit ainsi plus rien à l'ancien générateur.
-gallop: $(SEED) $(SOURCES) $(EMBEDDED)
+gallop: $(SEEDED) $(SOURCES) $(EMBEDDED) $(COMPILER)/gallop.gp
 	mkdir -p build
-	$(SEED) build compiler/gallop.gp -o build/first
-	build/first build compiler/gallop.gp -o $@
+	$(SEED) build $(COMPILER)/gallop.gp -o build/first
+	build/first build $(COMPILER)/gallop.gp -o $@
 
 # Ce que le langage fournit et qui s'écrit en Gallop : le compilateur le contient, sous la forme d'un texte.
 compiler/library.gp: runtime/library.gp tools/embed.gp
@@ -72,7 +85,7 @@ compiler/json_text.gp: runtime/json.gp tools/embed.gp
 	mv build/json_text.gp $@
 
 # Le moteur : ses fichiers s'ajoutent l'un à l'autre, machine.gp d'abord. Le réseau et les dessins n'y sont que si le programme s'en sert, et chaque
-# système a sa moitié. $(1) : le nom du morceau ; $(2) : son dossier ; $(3) : la méthode qui donnera son texte.
+# système a sa moitié ; pour Linux, chaque processeur y ajoute ses numéros. $(1) : le nom du morceau ; $(2) : son dossier ; $(3) : la méthode qui donnera son texte.
 define ENGINE_PART
 compiler/$(1).gp: $(sort $(wildcard $(2)/*.gp)) tools/embed.gp
 	mkdir -p build
@@ -82,6 +95,8 @@ compiler/$(1).gp: $(sort $(wildcard $(2)/*.gp)) tools/embed.gp
 endef
 $(eval $(call ENGINE_PART,engine,runtime/engine,engineText))
 $(eval $(call ENGINE_PART,engine_linux,runtime/engine/linux,engineLinuxText))
+$(eval $(call ENGINE_PART,engine_linux_x64,runtime/engine/linux/x64,engineLinuxX64Text))
+$(eval $(call ENGINE_PART,engine_linux_arm64,runtime/engine/linux/arm64,engineLinuxArm64Text))
 $(eval $(call ENGINE_PART,engine_windows,runtime/engine/windows,engineWindowsText))
 $(eval $(call ENGINE_PART,engine_network,runtime/engine/network,engineNetworkText))
 $(eval $(call ENGINE_PART,engine_network_linux,runtime/engine/network/linux,engineNetworkLinuxText))
@@ -139,19 +154,19 @@ check-system: gallop
 
 # Les blocs test "..." { } du compilateur.
 unit: gallop
-	./gallop test --leak-check compiler/tests.gp
+	./gallop test --leak-check $(COMPILER)/tests.gp
 
 # Le compilateur se construit lui-même, et le résultat doit être le même que lui, à l'octet près.
 self: gallop
-	./gallop build compiler/gallop.gp -o build/again
+	./gallop build $(COMPILER)/gallop.gp -o build/again
 	cmp gallop build/again
 
 # Le générateur et le moteur, éprouvés par des programmes, des bibliothèques et des textes tirés au hasard ; puis les débogueurs.
 machine: check-random check-debuggers
 
 check-random: gallop
-	./gallop run compiler/m_random.gp 300
-	./gallop run compiler/m_random_counts.gp 40000
+	./gallop run $(COMPILER)/m_random.gp 300
+	./gallop run $(COMPILER)/m_random_counts.gp 40000
 	./gallop run tests/moving.gp ./gallop
 	python3 tests/hasard_json.py ./gallop 200
 	python3 tests/hasard_bibliotheques.py ./gallop 100
@@ -181,6 +196,12 @@ windows: gallop build/windows/gallop.exe
 	$(MAKE) windows-installer
 	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-$(VERSION)-windows-x86_64-setup.exe
 
+# Chaque programme de tests/, fait pour x86-64 puis pour ARM64 et lancé par QEMU, doit faire la même chose : voir le début de l'essai.
+arm64: gallop
+	./gallop run compiler/m_random.gp 100 1 60 arm64
+	python3 tests/arm64.py ./gallop
+	python3 tests/arm64.py ./gallop --debug
+
 # Tous les messages d'erreur dans une page à relire, build/messages.html.
 messages: gallop
 	python3 tests/messages.py ./gallop
@@ -205,6 +226,16 @@ build/windows/gallop.exe: gallop compiler/tests.gp $(wildcard compiler/windows/*
 	cp compiler/windows/*.gp build/windows/compiler
 	cd build/windows && ../../gallop build --windows compiler/gallop.gp -o gallop.exe
 
+# De même la commande pour les ordinateurs à processeur ARM64, avec ceux de compiler/arm64/.
+arm64-command: build/arm64/gallop
+build/arm64/gallop: gallop build/arm64/compiler/gallop.gp
+	./gallop build --arm64 build/arm64/compiler/gallop.gp -o $@
+build/arm64/compiler/gallop.gp: $(SOURCES) $(EMBEDDED) compiler/tests.gp $(wildcard compiler/m_random*.gp compiler/arm64/*.gp)
+	rm -rf build/arm64/compiler
+	mkdir -p build/arm64/compiler
+	cp compiler/*.gp build/arm64/compiler
+	cp compiler/arm64/*.gp build/arm64/compiler
+
 compare: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED) --strict
 
@@ -219,17 +250,30 @@ install-vscode: gallop
 	code --install-extension build/gallop.vsix --force
 
 # Un seul fichier, dans dist/, qui installe Gallop sur un autre ordinateur sans rien y compiler. Les deux programmes qu'il contient
-# n'ont besoin d'aucune bibliothèque : ils se lancent sur n'importe quel Linux x86-64.
-installer: gallop
+# n'ont besoin que de la bibliothèque du C : ils se lancent sur n'importe quel Linux qui a ce processeur.
+installer: gallop packages
 	mkdir -p build/installer
 	cp gallop build/installer/gallop
+	./gallop --version > build/installer/version
 	./gallop build installer/setup.gp -o build/installer/setup
 	./gallop run tools/vsix.gp editors/vscode build/installer/gallop.vsix
+	./gallop run installer/pack.gp build/installer dist $(MACHINE)
+
+# De même pour ARM64, depuis un ordinateur qui a un autre processeur.
+arm64-installer: build/arm64/gallop packages
+	mkdir -p build/installer/arm64
+	cp build/arm64/gallop build/installer/arm64/gallop
+	./gallop --version > build/installer/arm64/version
+	./gallop build --arm64 installer/setup.gp -o build/installer/arm64/setup
+	./gallop run tools/vsix.gp editors/vscode build/installer/arm64/gallop.vsix
+	./gallop run installer/pack.gp build/installer/arm64 dist arm64
+
+# Ceux dont se servent les applications, que les installateurs emportent.
+packages: gallop
 	cd applications/budget && ../../gallop packages > /dev/null
 	cd applications/photos && ../../gallop packages > /dev/null
 	cd applications/maison && ../../gallop packages > /dev/null
 	cd applications/site && ../../gallop packages > /dev/null
-	./gallop run installer/pack.gp build/installer dist
 
 # La commande pour Windows, l'extension, le guide et les exemples, dans une archive de dist/ à déballer où l'on veut. Les mêmes fichiers donnent
 # toujours la même archive.
@@ -256,11 +300,11 @@ windows-installer: windows-archive
 
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer
-	$(SEED) run tests/installer.gp dist/gallop-$(VERSION)-linux-x86_64.sh
+	$(SEED) run tests/installer.gp dist/gallop-$(VERSION)-linux-$(MACHINE).sh
 
-# Wine, s'il est dans build/wine, reste là : le refaire est long.
+# Wine et QEMU, s'ils sont dans build/wine et build/arm, restent là : les refaire est long.
 clean:
 	rm -rf dist gallop
-	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
+	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine ! -name arm -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine check-programs check-version check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers messages benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine check-programs check-version check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers messages benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer arm64-command arm64-installer packages arm64 test-installer clean

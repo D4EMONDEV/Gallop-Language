@@ -11,6 +11,7 @@ import modules;
 import parser;
 import project;
 import source;
+import target;
 import token;
 import type;
 import typed;
@@ -496,16 +497,16 @@ test "distingue un type choisi d'une comparaison" {
 
 // --- Exécutable ---------------------------------------------------------------------
 
-private method(int[]) built(text: string, isTest: bool) { return built(text, isTest, false); }
-private method(int[]) built(text: string, isTest: bool, isWindows: bool) {
+private method(int[]) built(text: string, isTest: bool) { return built(text, isTest, Target.Linux); }
+private method(int[]) built(text: string, isTest: bool, target: Target) {
     let source = sourceOf(text);
     let loader = Loader(source, plainProject("", source.report), [], false);
     loader.needsEngine = true;
-    loader.isWindows = isWindows;
+    loader.target = target;
     let program = Declarations(loader.run());
     let checker = Checker(program);
     program.run();
-    return Generator(program, checker.run(), false, isTest, false, isWindows, isTest, code => []).run();
+    return Generator(program, checker.run(), false, isTest, false, target, isTest, code => []).run();
 }
 
 private method(bool) holds(bytes: int[], text: string) {
@@ -573,14 +574,14 @@ private method(string[]) problemsOf(b: int[], hasWindow: bool) {
 
 test "un programme pour Windows suit les règles de ses fichiers" {
     let text = "method main() { println(\"bonjour\"); }";
-    let bytes = built(text, false, true);
+    let bytes = built(text, false, Target.Windows);
     check(problemsOf(bytes, false) == []);
     check(holds(bytes, "kernel32.dll"));
     check(!holds(bytes, "gdi32.dll"));         // il n'ouvre pas de fenêtre
-    check(bytes == built(text, false, true));
-    let game = built("method main() { Window(\"Jeu\", 100, 100).show(); }", false, true);
+    check(bytes == built(text, false, Target.Windows));
+    let game = built("method main() { Window(\"Jeu\", 100, 100).show(); }", false, Target.Windows);
     check(problemsOf(game, true) == []);
     check(holds(game, "gdi32.dll"));
-    let tasks = built("method main() { println(start(() => 1).wait()); }", false, true);
+    let tasks = built("method main() { println(start(() => 1).wait()); }", false, Target.Windows);
     check(problemsOf(tasks, false) == []);
 }

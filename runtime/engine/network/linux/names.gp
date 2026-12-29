@@ -105,7 +105,7 @@ private method(Place[]?) askBook(book: Book, name: string) {
 
 // La question « quelle est l'adresse de ce nom ? », telle qu'elle s'envoie. `kind` : 1 pour l'IPv4, 28 pour l'IPv6. Vide si ce nom ne peut pas exister.
 private method(int[]) writeQuestion(name: string, kind: int) {
-    system(318, room() + SCRATCH, 2, 0);    // un numéro au hasard : personne d'autre ne peut répondre à la place du serveur
+    system(CALL_RANDOM, room() + SCRATCH, 2, 0);    // un numéro au hasard : personne d'autre ne peut répondre à la place du serveur
     let bytes = [peek1(room() + SCRATCH), peek1(room() + SCRATCH + 1), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
     for (let part in name.split('.')) {
         let letters = part.toBytes();

@@ -107,7 +107,7 @@ class Plan {
     // Peut changer la mémoire n'importe où.
     method(bool) isWild(x: Ins) {
         if (x.step is Call) { return x.n >= isReader.length || !isReader[x.n]; }
-        return hasList(x.step) || x.step is MoveBytes or FillBytes or Exchange or AddTogether;
+        return hasList(x.step) || x.step is MoveBytes or FillBytes or Exchange or AddTogether or Order;
     }
 
     method prepare() {
