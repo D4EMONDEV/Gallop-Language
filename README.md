@@ -31,17 +31,17 @@ sans rien importer.
 
 ## Installer
 
-Sur un ordinateur sous Linux (x86-64), un seul fichier suffit :
+Sur un ordinateur sous Linux, un seul fichier suffit :
 
 ```bash
 sh gallop-0.2.0-linux-x86_64.sh
 ```
 
-`make installer` le fabrique, dans `dist/`. Ce qu'il fait, et comment l'enlever, est dans [la référence](docs/decisions.md#installer).
+`make installer` le fabrique, dans `dist/`, et `make arm64-installer` celui d'un ordinateur à [processeur ARM64](docs/decisions.md#pour-un-processeur-arm64), comme un Raspberry Pi. Ce qu'il fait, et comment l'enlever, est dans [la référence](docs/decisions.md#installer).
 
 ## Démarrer depuis les sources
 
-Il faut Linux, un processeur x86-64 et `make` (Python 3 et GCC ou Clang pour les tests, et git pour les paquets).
+Il faut Linux et `make` (Python 3 et GCC ou Clang pour les tests, et git pour les paquets). Sur un processeur ARM64, [installez](#installer) d'abord Gallop : c'est lui qui construira le nouveau.
 
 ```bash
 git clone https://github.com/D4EMONDEV/Gallop-Language.git
@@ -111,6 +111,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 | `gallop run x.gp [arguments]` | compile et exécute |
 | `gallop build x.gp -o nom` | produit un exécutable |
 | `gallop build --windows x.gp` | produit [un programme pour Windows](docs/decisions.md#pour-windows), `x.exe` |
+| `gallop build --arm64 x.gp` | produit [un programme pour un processeur ARM64](docs/decisions.md#pour-un-processeur-arm64), sous Linux |
 | `gallop test x.gp` | lance [ses tests](docs/decisions.md#tests) et ceux des fichiers qu'il importe |
 | `gallop check x.gp` | vérifie sans compiler |
 | `gallop tokens x.gp` | affiche le découpage en mots et symboles |
@@ -125,7 +126,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 
 Avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou 11, sans rien à installer là-bas. La commande elle-même marche sous Linux et [sous Windows](docs/decisions.md#la-commande-gallop-sous-windows) :
 `make windows-installer` fabrique [un installateur](docs/decisions.md#installer-sous-windows), un seul fichier à lancer d'un double-clic, et `make windows-archive` une archive à
-déballer. À chaque envoi, tout cela est essayé sur un vrai Windows.
+déballer. À chaque envoi, tout cela est essayé sur un vrai Windows. Avec `--arm64`, elle fait un programme pour un ordinateur sous Linux à processeur ARM64, où la commande marche aussi ; c'est essayé sur un vrai également.
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
 [dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés et ce qui les retient. `make install` copie `gallop` dans
@@ -172,7 +173,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [la référence](docs
 | Dossier | Rôle |
 |---|---|
 | `compiler/` | le compilateur, écrit en Gallop : [ses étapes](docs/decisions.md#un-compilateur-écrit-en-gallop) ; `compiler/windows/` a ce qui change dans `gallop.exe` |
-| `runtime/engine/` | le [moteur](docs/decisions.md#du-programme-au-processeur) : mémoire, textes, affichage, fichiers, réseau, dessin ; chaque programme en emporte ce qui lui sert. Ce qui change d'un système à l'autre est dans ses dossiers `linux/` et `windows/` |
+| `runtime/engine/` | le [moteur](docs/decisions.md#du-programme-au-processeur) : mémoire, textes, affichage, fichiers, réseau, dessin ; chaque programme en emporte ce qui lui sert. Ce qui change d'un système ou d'un processeur à l'autre est dans ses dossiers `linux/` et `windows/` |
 | `runtime/library.gp` | la partie du langage écrite en Gallop : la date et l'heure ; ajoutée aux programmes qui s'en servent |
 | `runtime/network.gp`, `runtime/graphics.gp`, `runtime/json.gp` | de même, le réseau, puis le dessin, les fenêtres et les sons, et le [JSON](docs/decisions.md#json) |
 | `runtime/tasks.gp`, `runtime/server.gp` | les tâches, et le serveur web qui s'en sert |
@@ -195,12 +196,14 @@ make machine
 make test
 make test-installer
 make windows
+make arm64
 ```
 
 `make unit` lance en quelques secondes les tests du compilateur, eux aussi écrits en Gallop, et `make machine` ceux du
 [code machine](docs/decisions.md#du-programme-au-processeur). `make test` lance les uns et les autres, vérifie que le compilateur se reconstruit à l'identique, lance les programmes de `tests/`, puis met
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi, et chaque exemple de la [référence](docs/decisions.md) est compilé.
 `make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe` et son installateur.
+`make arm64` les fabrique pour un processeur ARM64 et les lance avec [QEMU](https://www.qemu.org), à installer aussi.
 Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
 [tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_paires.py](tests/hasard_paires.py), de [tests/hasard_comptes.py](tests/hasard_comptes.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/libraries.gp](tests/libraries.gp), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
 

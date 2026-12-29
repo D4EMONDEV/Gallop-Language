@@ -39,11 +39,12 @@ method main() {
 ## Ce qu'il sait faire
 
 Un programme Gallop lit et écrit des fichiers, parle à Internet, répond à un navigateur, dessine dans une fenêtre, joue des sons et fait plusieurs choses à la
-fois : tout cela fait partie du langage, et se trouve dans sa [bibliothèque standard](library.md). Il devient un seul fichier, avec ses [images et ses sons](decisions.md#emporter-des-fichiers), que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) :
+fois : tout cela fait partie du langage, et se trouve dans sa [bibliothèque standard](library.md). Il devient un seul fichier, avec ses [images et ses sons](decisions.md#emporter-des-fichiers), que l'on peut copier sur un autre ordinateur, même [sous Windows](decisions.md#pour-windows) ou sur [un Raspberry Pi](decisions.md#pour-un-processeur-arm64) :
 
 ```bash
 gallop build jeu.gp              # jeu, pour Linux
 gallop build --windows jeu.gp    # jeu.exe, pour Windows
+gallop build --arm64 jeu.gp      # jeu, pour Linux sur un processeur ARM64
 ```
 
 ![Mon budget, un programme écrit en Gallop](budget.png)
@@ -52,7 +53,7 @@ gallop build --windows jeu.gp    # jeu.exe, pour Windows
 
 ## L'essayer
 
-La commande `gallop` marche sous Linux, et [sous Windows](decisions.md#installer-sous-windows), où elle est encore toute neuve. Pour la construire sous Linux, il faut un processeur x86-64, `git` et `make` :
+La commande `gallop` marche sous Linux, et [sous Windows](decisions.md#installer-sous-windows), où elle est encore toute neuve. Pour la construire sous Linux, avec un processeur x86-64, il faut `git` et `make` ([avec un ARM64](decisions.md#installer), un installateur) :
 
 ```bash
 git clone https://github.com/D4EMONDEV/Gallop-Language.git

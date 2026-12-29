@@ -74,6 +74,7 @@ Trois commandes suffisent pour commencer :
 | `gallop check bonjour.gp` | cherche les erreurs, sans le lancer |
 | `gallop build bonjour.gp` | en fait un programme à part, `bonjour`, qui se lance sans Gallop par `./bonjour` |
 | `gallop build --windows bonjour.gp` | de même pour quelqu'un qui a Windows : `bonjour.exe` |
+| `gallop build --arm64 bonjour.gp` | de même pour un ordinateur sous Linux à [processeur ARM64](decisions.md#pour-un-processeur-arm64), comme un Raspberry Pi |
 
 Une erreur dit où elle se trouve, et souvent comment la corriger. Oublions un point-virgule :
 
@@ -1278,7 +1279,7 @@ gallop build pommes.gp
 gallop build --windows pommes.gp
 ```
 
-La première commande fait `pommes`, pour un ordinateur sous Linux ; la seconde `pommes.exe`, pour Windows 10 ou 11. Chacun est un seul fichier, qui se lance sans Gallop.
+La première commande fait `pommes`, pour un ordinateur sous Linux ; la seconde `pommes.exe`, pour Windows 10 ou 11. Chacun est un seul fichier, qui se lance sans Gallop. Pour un Raspberry Pi, c'est [`--arm64`](decisions.md#pour-un-processeur-arm64).
 
 Si le jeu se sert d'images ou de sons, `inside` les range dans ce même fichier. Le chemin part du dossier du programme `.gp`, et une image qui manque est signalée avant même de le
 construire :

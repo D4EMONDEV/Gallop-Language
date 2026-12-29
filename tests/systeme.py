@@ -5,6 +5,7 @@
 """
 import ctypes
 import os
+import platform
 import shlex
 import shutil
 import stat
@@ -32,6 +33,11 @@ def runs_windows():
 def seen(path):
     """Le chemin de ce fichier, comme Gallop l'écrit sous Windows : « C:/jeux/a.gp »."""
     return DISK + Path(path).as_posix()
+
+
+def previous():
+    """Une version précédente de Gallop : celle de bootstrap/ ou, avec un processeur ARM64 où elle ne se lance pas, celle de l'ordinateur."""
+    return shutil.which("gallop") if platform.machine() == "aarch64" else str(Path(__file__).resolve().parent.parent / "bootstrap/gallop")
 
 
 def skipped(why):

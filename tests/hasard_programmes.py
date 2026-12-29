@@ -16,6 +16,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from systeme import previous
+
 env = dict(os.environ, NO_COLOR="1")
 
 TYPES = """struct Q { x: int; y: int; }
@@ -396,7 +398,7 @@ def run(number):
 
 
 args = sys.argv[1:]
-old = Path(__file__).resolve().parent.parent / "bootstrap/gallop"
+old = previous()
 if "--avant" in args:
     i = args.index("--avant")
     old = os.path.abspath(args[i + 1])
