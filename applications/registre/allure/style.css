@@ -3,11 +3,13 @@
     color-scheme: light dark;
     --fond: #fdfdfb; --encre: #20242c; --pale: #667080; --trait: #e3e5e8; --bloc: #f4f5f3; --lien: #9a3b26;
     --mot: #8a3ea8; --type: #1d6f8f; --texte: #2f7a3d; --nombre: #a8541a; --appel: #2a55a5;
+    --rate: #b42318; --conseil: #8a6100; --reussi: #2f7a3d; --pourquoi: #1d6f8f;
 }
 @media (prefers-color-scheme: dark) {
     :root {
         --fond: #16181d; --encre: #dfe2e7; --pale: #98a1af; --trait: #2c3038; --bloc: #1e2127; --lien: #e59a86;
         --mot: #cf9be6; --type: #7fc4de; --texte: #93cf9c; --nombre: #e6a673; --appel: #9dbcf5;
+        --rate: #f1877c; --conseil: #e3bd5b; --reussi: #93cf9c; --pourquoi: #7fc4de;
     }
 }
 * { box-sizing: border-box; }
@@ -51,6 +53,13 @@ pre code { background: none; padding: 0; font-size: inherit; line-height: inheri
 table { border-collapse: collapse; font-size: .95rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; vertical-align: top; padding: .5rem 1.2rem .5rem 0; border-bottom: 1px solid var(--trait); }
 .droite { text-align: right; } .centre { text-align: center; }
+/* Les messages de Gallop : leur bord est tracé ici, sans coupure, par-dessus ses signes. */
+.fort { font-weight: 600; } .rate { color: var(--rate); } .conseil { color: var(--conseil); } .reussi { color: var(--reussi); } .pourquoi { color: var(--pourquoi); }
+.bord { display: inline-block; position: relative; vertical-align: top; -webkit-text-fill-color: transparent; }
+.bord::before, .branche::after { content: ""; position: absolute; left: calc(.5ch - .75px); top: 0; bottom: -1px; border: 0 solid currentColor; border-left-width: 1.5px; }
+.haut::before { top: 50%; right: 0; border-top-width: 1.5px; border-top-left-radius: .5em; }
+.bas::before { bottom: 50%; right: 0; border-bottom-width: 1.5px; border-bottom-left-radius: .5em; }
+.branche::after { top: 50%; right: 0; border-left-width: 0; border-top-width: 1.5px; }
 
 form { display: flex; gap: .6rem; max-width: 34rem; }
 input, button { font: inherit; color: inherit; border: 1px solid var(--trait); border-radius: 8px; padding: .5rem .9rem; background: var(--bloc); }

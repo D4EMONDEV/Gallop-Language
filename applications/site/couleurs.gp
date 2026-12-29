@@ -1,4 +1,4 @@
-// Le code d'une page, en couleurs : Gallop, et les commandes d'un terminal. Le reste est montré tel quel.
+// Le code d'une page, en couleurs : Gallop, les commandes d'un terminal, et les messages que Gallop y encadre. Le reste est montré tel quel.
 
 private let MOTS = ["let", "var", "if", "else", "for", "while", "match", "return", "give", "break", "continue", "try", "catch", "finally", "throw", "in", "by", "with",
     "is", "or", "as", "method", "class", "struct", "enum", "interface", "exception", "extends", "implements", "constructor", "destructor", "private", "protected",
@@ -12,8 +12,8 @@ method(string) propre(texte: string) { return texte.replace("&", "&amp;").replac
 method(string) enCouleurs(langue: string, texte: string) {
     return match (langue) {
         "gallop" => Peintre { texte: texte }.peins();
-        "bash", "sh", "console" => texte.split('\n').map(l => commande(l)).join("\n");
-        else => propre(texte);
+        "bash", "sh", "console" => reponse(texte, l => commande(l));
+        else => reponse(texte, l => propre(l));
     };
 }
 
@@ -26,6 +26,56 @@ private method(string) commande(ligne: string) {
     let note = ligne.indexOf(" #") ?? return propre(ligne);
     return propre(ligne.substring(0, note)) + marque("note", ligne.substring(note));
 }
+
+// Ce qu'affiche un terminal : `autre` écrit une ligne ordinaire, et un message de Gallop retrouve son cadre et ses couleurs.
+private method(string) reponse(texte: string, autre: (string) => string) {
+    let lignes = texte.split('\n');
+    let faites: string[] = [];
+    while (faites.length < lignes.length) {
+        let l = lignes[faites.length];
+        let marge = l.substring(0, l.indexOf(l.trim()) ?? 0);
+        let dit = l.substring(marge.length);
+        if (dit.startsWith("╭─ ")) { faites.pushAll(cadre(marge, lignes.slice(faites.length))); }
+        else if (dit.startsWith("✓ ")) { faites.push(marge + marque("reussi", "✓") + propre(dit.substring(1))); }
+        else if (dit.startsWith("✗ ")) { faites.push(marge + marque("rate", "✗") + propre(dit.substring(1))); }
+        else { faites.push(autre(l)); }
+    }
+    return faites.join("\n");
+}
+
+// Le message encadré qui commence ces lignes, qui peuvent continuer après lui. Le bord est fait des mêmes signes que dans un terminal, pour qui copie le
+// message ; la feuille de style les cache, et trace à leur place un trait que rien ne coupe.
+private method(string[]) cadre(marge: string, lignes: string[]) {
+    let bas = rang(lignes, l => l.startsWith("${marge}╰─")) ?? return lignes.map(l => propre(l));
+    var fin = bas + 1;
+    if (lignes[bas] != "${marge}╰─") { while (fin < lignes.length && lignes[fin].startsWith("${marge}   ")) { fin++; } }       // une solution sur plusieurs lignes
+    let dites = lignes.slice(0, fin).map(l => l.substring(min(marge.length, l.length)));
+    let titre = dites[0].substring(3).split(" ── ");
+    let sorte = if (titre[0] == "Erreur") "rate" else "conseil";
+    let bord = (ou: string, signe: string) => marge + "<span class=\"bord ${ou} ${sorte}\">${signe}</span>";
+    let suite = (morceaux: string[]) => morceaux.map(m => " ${marque(sorte, "──")} ${propre(m)}").join("");
+    let estSouligne = (l: string) => l.contains("^") && l.replace("^", "").trim() == "│";
+    let premiere = rang(dites, l => l.startsWith("├─") || l.startsWith("╰─"))!;
+    // La phrase vient après la ligne du programme et ce qui la souligne, s'il y en a une.
+    let phrase = rang(dites, estSouligne) ?? 0;
+    let faites = [bord("haut", "╭─") + " ${marque("${sorte} fort", titre[0])}" + suite(titre.slice(1))];
+    for (let i in 1..<dites.length) {
+        let l = dites[i];
+        if (l.startsWith("│")) {
+            let dit = l.substring(1);
+            faites.push(bord("cote", "│") + (if (estSouligne(l)) marque("${sorte} fort", dit) else if (i < premiere && i > (if (phrase < premiere) phrase else 0)) marque("fort", dit) else propre(dit)));
+        } else if (l.startsWith("├─") || l.startsWith("╰─")) {
+            let dit = l.substring(2);
+            let mot = ["Solution", "Pourquoi"].find(m => dit.startsWith(" ${m} "));
+            let morceaux = dit.split(" ── ");
+            faites.push(bord(if (l.startsWith("├")) "branche" else "bas", l.substring(0, 2)) + (if (mot == null) propre(morceaux[0]) + suite(morceaux.slice(1))
+                else " ${marque(if (mot == "Solution") "reussi fort" else "pourquoi fort", mot)}" + propre(dit.substring(9))));
+        } else { faites.push(marge + propre(l)); }
+    }
+    return faites;
+}
+
+private method(int?) rang(lignes: string[], convient: (string) => bool) { return (0..<lignes.length).toArray().find(i => convient(lignes[i])); }
 
 private class Peintre {
     let texte: string;
@@ -115,6 +165,33 @@ test "suit les textes jusqu'au bout" {
     check(vu("gallop", "\"x \${f(\"}\", 2)} y\" + z") == "[texte|&quot;x \${f(&quot;}&quot;, 2)} y&quot;] + z");
     check(vu("gallop", "\"\"\"\n  \"a\"\n\"\"\"; b") == "[texte|&quot;&quot;&quot;\n  &quot;a&quot;\n&quot;&quot;&quot;]; b");
     check(vu("gallop", "\"pas fini\nlet") == "[texte|&quot;pas fini]\n[mot|let]");
+}
+
+test "encadre les messages" {
+    check(vu("text", "╭─ Erreur ── a.gp:2:1\n│\n│  a < b\n│  ^^^\n│  Non.\n│\n├─ a.gp:1:5 ── Ici\n│  let a\n│      ^\n╰─ Solution : l'une\n   ou l'autre.\n\n1 erreur") == """
+        [bord haut rate|╭─] [rate fort|Erreur] [rate|──] a.gp:2:1
+        [bord cote rate|│]
+        [bord cote rate|│]  a &lt; b
+        [bord cote rate|│][rate fort|  ^^^]
+        [bord cote rate|│][fort|  Non.]
+        [bord cote rate|│]
+        [bord branche rate|├─] a.gp:1:5 [rate|──] Ici
+        [bord cote rate|│]  let a
+        [bord cote rate|│][rate fort|      ^]
+        [bord bas rate|╰─] [reussi fort|Solution] : l'une
+           ou l'autre.
+
+        1 erreur
+        """.trim());
+    check(vu("console", "✗ un\n  ╭─ Conseil ── gallop\n  │\n  │  Deux.\n  ╰─\n✓ trois") == """
+        [rate|✗] un
+          [bord haut conseil|╭─] [conseil fort|Conseil] [conseil|──] gallop
+          [bord cote conseil|│]
+          [bord cote conseil|│][fort|  Deux.]
+          [bord bas conseil|╰─]
+        [reussi|✓] trois
+        """.trim());
+    check(vu("text", "╭─ pas\nfini") == "╭─ pas\nfini");
 }
 
 test "colorie un terminal" {

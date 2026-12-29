@@ -33,6 +33,7 @@ method main() {
 - **[Bibliothèque standard](library.md)** : tout ce que l'on peut écrire sans rien importer, un chapitre par sujet
 - **[Référence](decisions.md)** : ce que fait chaque partie du langage, et pourquoi
 - **[Des exemples](../examples)** : une cinquantaine de petits programmes, à lire et à changer
+- **[Des paquets](https://gallop-packages.darklash.fr)** : du code déjà écrit, à ajouter à un projet avec `gallop add`
 
 ## Ce qu'il sait faire
 
@@ -46,7 +47,7 @@ gallop build --windows jeu.gp    # jeu.exe, pour Windows
 
 ![Mon budget, un programme écrit en Gallop](budget.png)
 
-« Mon budget », « Mes photos » et ce site lui-même sont faits [en Gallop](../applications).
+« Mon budget », « Mes photos », « Ma maison » et ce site lui-même sont faits [en Gallop](../applications).
 
 ## L'essayer
 

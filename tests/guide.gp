@@ -8,7 +8,7 @@
 //
 //   <!-- fichier: x.gp -->    ce bloc est le contenu de ce fichier, que les commandes du chapitre utilisent
 //   <!-- saisie: a|b -->     ce que l'on tape, ligne par ligne ; le guide le montre, comme un terminal, alors que le programme ne l'affiche pas
-//   <!-- refusé -->          le compilateur doit le refuser, avec les cadres du bloc ```text, sans leur endroit
+//   <!-- refusé -->          le compilateur doit le refuser, avec les cadres du bloc ```text ; ce fichier s'y appelle essai.gp
 //   <!-- à lire -->          il est seulement vérifié : une fenêtre, un tirage au hasard ou le réseau n'affiche jamais la même chose
 //   <!-- extrait -->         seule son écriture est vérifiée : il lui manque un paquet, ou un fichier C
 //   <!-- avec: ... -->       ce qu'il faut ajouter à cet exemple pour qu'il soit complet, sans le montrer ; une ligne par commentaire
@@ -87,15 +87,25 @@ method(int?) endOf(lines: string[], open: int) {
     return null;
 }
 
-// Les cadres d'un exemple refusé, sans le nom de fichier et les numéros que lui donne ce vérificateur, ni leur compte.
-method(string) withoutPlace(said: string) {
+// Les cadres d'un exemple refusé, sans leur compte. L'endroit y est celui que le lecteur voit : la ligne de l'exemple, sans ce que ce vérificateur a mis autour.
+method(string) asShown(said: string, source: string, body: string) {
+    let rows = source.split('\n');
+    let own = body.split('\n');
     let lines = said.split('\n').map(l => {
         let parts = l.split(" ── ");
-        return if (parts.length != 2) l else if (l.startsWith("╭─ ")) parts[0] else if (l.startsWith("├─ ")) "├─ ${parts[1]}" else l;
+        let isTitle = l.startsWith("╭─ ");
+        if (parts.length != 2 || !isTitle && !l.startsWith("├─ ")) { return l; }
+        let place = (if (isTitle) parts[1] else parts[0].substring(3)).split(':');
+        let row = place[1].toInt()! - 1;
+        let same = (0..<own.length).toArray().filter(i => own[i] == rows[row]);
+        let before = rows.slice(0, row).filter(r => r == rows[row]).length;         // la même ligne peut y être plusieurs fois
+        let shown = "${SHOWN_NAME}:${(if (before < same.length) same[before] else row) + 1}:${place[2]}";
+        return if (isTitle) "${parts[0]} ── ${shown}" else "├─ ${shown} ── ${parts[1]}";
     });
     while (lines.length > 0 && !lines.last().startsWith("╰─") && !lines.last().startsWith("   ")) { let _ = lines.pop(); }
     return lines.join("\n") + "\n";
 }
+let SHOWN_NAME = "essai.gp";
 
 // Un programme fait de cet exemple : ce qui se déclare reste dehors, et les instructions vont dans main().
 method(string) programOf(b: Block) {
@@ -175,7 +185,7 @@ struct Guide {
             } else if (b.note == "refusé") {
                 let r = run(folder, [gallop, "check", name], null);
                 if (r.code == 0) { problem("il devrait être refusé"); }
-                output = withoutPlace(r.out);
+                output = asShown(r.out, source, b.body);
             } else {
                 writeFile("${folder}/saisie", b.typed().map(l => l + "\n").join(""));
                 let r = run(folder, [gallop, "run", "--debug", "--leak-check", name], "${folder}/saisie");

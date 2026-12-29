@@ -6,6 +6,7 @@ import markdown;
 import site.couleurs;
 
 private let DEPOT = "https://github.com/D4EMONDEV/Gallop-Language";
+private let SITE = "https://d4emondev.github.io/Gallop-Language/";
 
 private method(string) page(titre: string, contenu: string, resume: string) {
     return """
@@ -22,7 +23,7 @@ private method(string) page(titre: string, contenu: string, resume: string) {
         <body>
         <header>
         <a class="site" href="/"><img src="/-/logo.png" alt="">Paquets Gallop</a>
-        <nav><a href="/-/aide">Aide</a> <a href="${DEPOT}">Gallop</a></nav>
+        <nav><a href="/-/aide">Aide</a> <a href="${DEPOT}" title="Le code de Gallop, sur GitHub">Gallop</a> <a href="${SITE}" title="Le site de Gallop : le guide et la référence">Site</a></nav>
         </header>
         <main>
         ${contenu}

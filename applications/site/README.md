@@ -63,7 +63,7 @@ résumé : trois jours à pied
 - `[[pages]]`, seul sur sa ligne, donne la liste des autres pages du dossier, la plus récente d'abord. C'est ainsi que se fait un journal.
 - Les liens s'écrivent vers les textes : `[Rome](rome.md)`, ou `[le deuxième jour](rome.md#jour-2)`. Un lien vers une page, une image ou un titre qui n'existe pas
   est signalé avec son fichier et sa ligne, en bas de l'aperçu et par `faire`.
-- Le code Gallop et les commandes d'un terminal sont en couleurs.
+- Le code Gallop, les commandes d'un terminal et les messages d'erreur de Gallop sont en couleurs.
 - Dans `modele.html`, `{{titre}}`, `{{site}}`, `{{logo}}`, `{{icone}}`, `{{menu}}`, `{{contenu}}` et `{{sommaire}}` sont remplacés par ce qu'ils disent. Un nom inconnu est laissé tel quel.
 
 `faire` ne remplace qu'un dossier qu'il a lui-même écrit : jamais vos autres fichiers. Le site est préparé à part, puis mis en place une fois complet.
