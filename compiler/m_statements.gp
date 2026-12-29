@@ -250,7 +250,9 @@ class StatementWriter {
     }
 
     // Une adresse calculée une seule fois, si l'on s'en sert deux fois.
-    private method(Spot) keptSpot(at: Spot) { return if (at.index == NONE) at else Spot { base: w.r.address(at) }; }
+    private method(Spot) keptSpot(at: Spot) {
+        return if (at.index == NONE) at else Spot { base: w.r.address(at), about: if (at.about is Head) About.Any else aboutPart(at.about) };
+    }
 
     // cible ??= valeur : la cible est calculée une fois, et la valeur seulement si elle contient null.
     method writeFill(target: Value, value: Value) {
@@ -467,7 +469,7 @@ class StatementWriter {
             w.house(x, Home { got: Got { r: r.copyOf(at) } });
             r.applyTo(at, Step.Add, at, r.number(1));
         }
-        hold(second ?? x, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), About.Item), element));
+        hold(second ?? x, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), w.aboutItem(element)), element));
         r.applyTo(i, Step.Add, i, r.number(1));
         writeAll(body);
         r.jump(top);
@@ -530,7 +532,7 @@ class StatementWriter {
                 w.house(item, Home { got: Got { r: c } });
             } else {
                 let start = if (count != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA, about: About.Head });
-                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(elementOf(type)), if (count != null) About.Any else About.Item), elementOf(type));
+                let got = w.loadFrom(w.elementAt(start, i, w.sizeOf(elementOf(type)), if (count != null) About.Any else w.aboutItem(elementOf(type))), elementOf(type));
                 hold(item, got);
                 r.applyTo(i, Step.Add, i, r.number(1));
             }

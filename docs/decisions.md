@@ -3611,11 +3611,54 @@ l'explique. Deux choses y ont mis fin. En microsecondes, pour la même boucle pl
 | le crible des nombres premiers | 458 à 535 | 461 à 522 |
 
 - **Une petite boucle commence à une adresse ronde.** Le processeur lit les instructions par paquets de 32 octets. Une boucle à cheval sur un paquet de trop en demande un de plus à
-  chaque tour. Le compilateur la décale alors de quelques octets, qui ne font rien. L'exécutable grossit de 1 à 3 %.
+  chaque tour. Le compilateur la décale alors de quelques octets, qui ne font rien. L'exécutable grossit de 1 à 3 %. Jusqu'au 29 décembre 2026, une fois sur deux, selon la taille des
+  textes du programme, l'ensemble était décalé de 16 octets et ces boucles tombaient de travers : chercher le plus grand pouvait alors prendre un tiers de temps en plus.
 - **Une addition sous condition se fait sans saut.** Pour `if (c) { n++; }`, le processeur parie sur la réponse avant de la connaître, et se tromper lui coûte cher. Le compilateur
   ajoute maintenant 1 ou 0. Il fait de même pour `n += x`, `n--` et deux conditions réunies par `&&` ou `||`.
 - **Ce n'est pas toujours mieux.** Si la réponse est presque toujours la même, le pari est gagné d'avance, et compter ainsi prend jusqu'à deux fois plus de temps. Si elle est
   imprévisible, c'est près de six fois moins. Une simple égalité, comme `x == 3`, est rarement vraie : elle garde son saut.
+
+### Deux nombres à la fois
+
+Un registre du processeur fait pour les nombres à virgule a de la place pour deux nombres, et une seule instruction calcule alors sur les deux. Le compilateur s'en sert pour les petites boucles qui
+parcourent des tableaux, entiers ou à virgule. Rien n'est à écrire :
+
+```gallop
+method melange(a: double[], b: double[], c: double[]) {
+    for (let i in 0..<a.length) { c[i] = a[i] * 0.3 + b[i] * 0.7; }
+}
+```
+
+En millisecondes, sur le même ordinateur, branché et au repos, pour 20 millions d'éléments, ou 8 millions pour la ligne de matrice :
+
+| | Avant | Maintenant | C, `gcc -O2` | C, `gcc -O3` | C, `clang -O2` |
+|---|---:|---:|---:|---:|---:|
+| additionner des entiers, `s += x` | 7,1 | 2,1 | 7,1 | 3,5 | 2,1 |
+| `c[i] = a[i] * 0.3 + b[i] * 0.7` | 12,8 | 5,2 | 11,1 | 6,3 | 5,2 |
+| `c[i] += a[i] * 0.001` | 16,1 | 5,0 | 9,1 | 6,0 | 4,9 |
+| `c[i] *= 0.999` | 9,9 | 2,3 | 6,5 | 3,5 | 2,3 |
+| `f[i] = e[i] + f[i] * 2`, en entiers | 11,2 | 4,4 | 7,7 | 7,8 | 4,8 |
+| `c[i] = sqrt(a[i])` | 28,1 | 14,4 | 28,0 | 14,4 | 14,4 |
+| remplir, `f[i] = 7` | 4,8 | 1,3 | 2,7 | 1,4 | 1,4 |
+| une ligne de matrice, `k[i][j] += x * h[m][j]` | 12,4 | 1,9 | 2,9 | 1,4 | 1,9 |
+| additionner des nombres à virgule, `s += x` | 19,2 | 19,2 | 19,2 | 19,2 | 19,3 |
+
+C ne vérifie aucun indice. Gallop les vérifie tous, en une fois, avant de commencer.
+
+- **Les réponses sont exactement les mêmes**, au dernier chiffre près. Une somme de nombres à virgule dépend de l'ordre où on les ajoute : elle reste donc faite un par un, comme en C et en Rust.
+  Une somme d'entiers n'en dépend pas.
+- **Les arrêts aussi.** La nouvelle boucle s'arrête avant le premier indice qui sortirait d'un tableau. La boucle de départ, gardée telle quelle, fait les derniers tours, et c'est elle qui arrête
+  le programme au bon endroit, avec le bon message.
+- **Deux fois le même tableau.** Dans `t[i] += t[i - 1]`, chaque tour attend le précédent : rien ne change. Si cela dépend des tableaux que reçoit la méthode, leurs adresses sont
+  comparées avant de commencer.
+- **Quelles boucles ?** Celles qui n'ont ni `if`, ni appel qui reste un appel, et qui avancent d'un en un : `for (let x in t)`, `0..<n`, ou un `while` qui en fait autant. Pas encore `0..n - 1`,
+  ni `by 2`. Les octets gardent aussi leur boucle, de même qu'une division ou une multiplication entre deux entiers inconnus.
+- **Sans rien demander de plus au processeur** : ces instructions existent sur tous ceux où Gallop fonctionne. D'autres vont par quatre ou par huit, mais un ordinateur un peu ancien ne les a pas.
+
+Une autre cause de lenteur a disparu en chemin : écrire dans un tableau de nombres obligeait à relire où commencent les lignes d'un `double[][]`, au cas où l'on viendrait de les changer. Un
+nombre ne peut pas prendre la place de l'adresse d'une ligne : le compilateur le sait maintenant.
+
+`tests/ok/par_deux.gp` et [tests/hasard_paires.py](../tests/hasard_paires.py) comparent ces boucles à celles de `--debug`, où rien n'est amélioré.
 
 ### Objets, tableaux et textes
 
@@ -4277,14 +4320,15 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
 | les récursions | [m_recursion.gp](../compiler/m_recursion.gp) | change le dernier appel d'une fonction à elle-même en boucle, et choisit combien de fois faire les autres sur place |
 | ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
+| deux à la fois | [m_pairs.gp](../compiler/m_pairs.gp) | calcule [deux éléments en une instruction](#deux-nombres-à-la-fois) dans les petites boucles sur des tableaux |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
 | code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
 | exécutable | [m_image.gp](../compiler/m_image.gp), [m_elf.gp](../compiler/m_elf.gp), [m_pe.gp](../compiler/m_pe.gp), [carried.gp](../compiler/carried.gp) | les range dans un fichier que Linux sait lancer, ou Windows ; le dernier y ajoute les fichiers de `inside` |
 | avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
 
-Pour savoir si une valeur déjà lue est encore bonne, chaque lecture et chaque écriture dit ce qu'elle regarde : le début d'un tableau, un élément, un champ, un compteur
-de références. Remplir un élément ne change ni une longueur ni un champ. Deux tableaux, eux, sont peut-être le même : écrire dans l'un oblige à relire l'autre. Et rien de
+Pour savoir si une valeur déjà lue est encore bonne, chaque lecture et chaque écriture dit ce qu'elle regarde : le début d'un tableau, un nombre qu'il contient, l'adresse d'un objet qu'il
+contient, un champ, un compteur de références. Remplir un élément ne change ni une longueur ni un champ. Deux tableaux, eux, sont peut-être le même : écrire dans l'un oblige à relire l'autre. Et rien de
 ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
@@ -4311,6 +4355,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   serrés ou non, ils doivent donner la même chose, avec `--debug` et avec la version précédente de Gallop.
 - [tests/hasard_sauts.py](../tests/hasard_sauts.py) invente des boucles qui comptent sous toutes sortes de conditions : écrites [sans saut](#des-boucles-plus-régulières) ou non, elles
   doivent compter pareil.
+- [tests/hasard_paires.py](../tests/hasard_paires.py) invente des boucles sur des tableaux, parfois deux fois le même, avec des indices décalés et des arrêts en route : faites
+  [deux éléments à la fois](#deux-nombres-à-la-fois) ou non, elles doivent donner les mêmes nombres.
 - [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher
   la même chose que si une méthode refaisait le tableau à chaque fois : une constante ne change donc jamais.
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et

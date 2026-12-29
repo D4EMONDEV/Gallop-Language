@@ -201,9 +201,9 @@ private method sleepForever() { while (true) { ask("Sleep", [0xFFFFFFFF]); } }
 // Lancé d'un double-clic, un programme a un terminal pour lui seul, qui se fermerait avant que l'on ait pu lire ce qu'il affiche.
 private method keepOpen() {
     if (askShort("GetConsoleProcessList", [room() + SCRATCH, 1]) != 1 || ask("GetConsoleWindow", []) == 0 || !isScreen(IN) || !isScreen(OUT)) { return; }
+    askShort("FlushConsoleInputBuffer", [handleOf(IN)]);        // d'abord : une touche tapée dès que la question s'affiche compte
     let text = "\nAppuie sur Entrée pour fermer.";
     writeBytesTo(OUT, addressOf(text) + 40, peek(addressOf(text) + 16));
-    askShort("FlushConsoleInputBuffer", [handleOf(IN)]);
     let part = take(1024);
     readKeyboard(part, 1024);
     give(part, 1024);

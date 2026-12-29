@@ -27,6 +27,12 @@ enum Step {
     ToWhole,                // l'inverse, sans la virgule ; hors limites, le plus petit entier
     Resize,                 // d'un nombre à virgule de `size` octets à l'autre taille
     BitsToReal, RealToBits, // les mêmes bits, vus autrement
+    // Deux nombres à la fois, entiers ou à virgule, dans un registre fait pour ces derniers. Les calculs, `Load` et `Store` le font aussi avec un
+    // `size` de 16. Voir m_pairs.gp.
+    Pair,                   // to = a, puis b
+    Half,                   // to = le premier nombre de a, ou le second si n vaut 1 ; un entier
+    PairAdd, PairSubtract, PairAnd, PairOr, PairXor,
+    PairLeft, PairRight,    // de n bits, sans signe
     Load,                   // to = la mémoire à a + b × scale + n, sur `size` octets ; négatif : avec son signe
     Store,                  // la mémoire à a + b × scale + n = c, sur `size` octets
     StoreNumber,            // de même, avec le nombre c
@@ -76,7 +82,8 @@ method(Test) swapped(t: Test) {
 enum About {
     Any,                    // on ne sait pas
     Head,                   // le début d'un tableau, d'un dictionnaire ou d'un texte : sa longueur, l'adresse de ses éléments
-    Item,                   // un élément d'un tableau ou d'un dictionnaire
+    Item,                   // un élément d'un tableau ou d'un dictionnaire : un nombre, une struct
+    Link,                   // de même, mais c'est l'adresse d'un objet, d'un texte ou d'un autre tableau
     Field,                  // un champ d'un objet ; a est l'adresse de cet objet
     Part,                   // de même, mais a est une adresse à l'intérieur de l'objet
     Count,                  // le nombre de références d'un objet

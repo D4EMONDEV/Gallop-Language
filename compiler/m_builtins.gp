@@ -476,14 +476,16 @@ class Builtins {
         let top = r.label();
         r.place(top);
         r.branch(Test.GreaterEqual, i, end, stop);
-        w.retain(element, w.loadFrom(itemAt(list, i, w.sizeOf(element)), element));
+        w.retain(element, w.loadFrom(itemAt(list, i, element), element));
         r.applyTo(i, Step.Add, i, r.number(1));
         r.jump(top);
         r.depth--;
         r.place(stop);
     }
 
-    private method(Spot) itemAt(list: int, i: int, size: int) { return w.elementAt(w.r.load(w.headOf(list, LIST_DATA)), i, size, if (w.isLent(list)) About.Any else About.Item); }
+    private method(Spot) itemAt(list: int, i: int, element: Type) {
+        return w.elementAt(w.r.load(w.headOf(list, LIST_DATA)), i, w.sizeOf(element), if (w.isLent(list)) About.Any else w.aboutItem(element));
+    }
 
     // 1..5, donnée à pushAll : un tableau de ses valeurs.
     private method(Got) writeSteps(v: Value, args: Value[]) {
@@ -523,7 +525,7 @@ class Builtins {
             r.jump(ready);
         });
         r.place(ready);
-        w.storeTo(itemAt(list, length, size), got, type);
+        w.storeTo(itemAt(list, length, type), got, type);
         r.store(w.headOf(list, LIST_LENGTH), r.applyNumber(Step.Add, length, 1));      // le prochain push n'aura pas à la relire
     }
 
@@ -597,7 +599,7 @@ class Builtins {
                 let list = value(receiver, true);
                 checkNotEmpty(list, name, v);
                 r.addNumber(w.headOf(list, LIST_LENGTH), -1, 8);
-                let at = itemAt(list, r.load(w.headOf(list, LIST_LENGTH)), w.sizeOf(element));
+                let at = itemAt(list, r.load(w.headOf(list, LIST_LENGTH)), element);
                 return w.own(v.type, take(at, element));
             }
             "last", "pick" => {
@@ -606,7 +608,7 @@ class Builtins {
                 let length = r.load(w.headOf(list, LIST_LENGTH));
                 let last = r.applyNumber(Step.Subtract, length, 1);
                 let i = if (name == "last") last else w.engine("randomTo", [last]);
-                let got = take(itemAt(list, i, w.sizeOf(element)), element);
+                let got = take(itemAt(list, i, element), element);
                 w.retain(v.type, got);
                 return w.own(v.type, got);
             }
@@ -664,7 +666,7 @@ class Builtins {
         let size = w.sizeOf(element);
         let sum = r.copyOf(if (isReal(element)) r.real(0.0, size) else r.number(0));
         eachItem(list, 0, (i, end) => {
-            let x = r.load(itemAt(list, i, size), size, isReal(element));
+            let x = r.load(itemAt(list, i, element), size, isReal(element));
             if (isReal(element)) { r.copy(sum, r.applyReal(Step.RealAdd, sum, x, size)); } else { r.applyTo(sum, Step.Add, sum, x); }
         });
         return Got { r: sum };
@@ -679,7 +681,7 @@ class Builtins {
         r.branchNumber(Test.Equal, r.load(w.headOf(list, LIST_LENGTH)), 0, none);
         let best = r.copyOf(r.load(Spot { base: r.load(w.headOf(list, LIST_DATA)) }, size, isReal(element)));
         eachItem(list, 1, (i, end) => {
-            let x = r.load(itemAt(list, i, size), size, isReal(element));
+            let x = r.load(itemAt(list, i, element), size, isReal(element));
             if (isReal(element)) { r.copy(best, extremeReal(best, x, size, isMax)); return; }
             let next = r.label();
             r.branch(if (isMax) Test.GreaterEqual else Test.LessEqual, best, x, next);
@@ -701,11 +703,11 @@ class Builtins {
         if (name == "insert") {
             let got = w.writeOwned(args[1]);
             w.run("openList", [list, i, r.number(size), w.where(v.span)]);
-            w.storeTo(itemAt(list, i, size), got, element);
+            w.storeTo(itemAt(list, i, element), got, element);
             return nothing();
         }
         if (name == "removeAt") {       // la référence du tableau passe à l'appelant
-            let got = take(w.elementOfList(list, i, size, v.span), element);
+            let got = take(w.elementOfList(list, i, element, v.span), element);
             w.run("closeList", [list, i, r.number(size)]);
             return w.own(v.type, got);
         }
@@ -723,7 +725,7 @@ class Builtins {
         let found = r.copyOf(r.number(-1));
         let look = (i: int, end: int) => {
             let next = r.label();
-            let item = w.loadFrom(itemAt(list, i, w.sizeOf(element)), element);
+            let item = w.loadFrom(itemAt(list, i, element), element);
             r.branchNumber(Test.Equal, w.writeEqual(element, item, x), 0, next);
             r.copy(found, i);
             r.jump(end);
@@ -783,7 +785,7 @@ class Builtins {
         eachItem(list, 0, (i, end) => {
             last = i;
             let slots = w.markSlots();
-            let x = take(itemAt(list, i, w.sizeOf(element)), element);
+            let x = take(itemAt(list, i, element), element);
             w.retain(element, x);
             w.house(lambda.variables[0], Home { got: x });
             let kept = w.hold(element, x, false);
@@ -845,7 +847,7 @@ class Builtins {
             r.jump(ready);
         });
         r.place(ready);
-        w.storeTo(itemAt(list, length, size), got, type);
+        w.storeTo(itemAt(list, length, type), got, type);
     }
 
     // Chaque élément reçoit un critère, calculé une seule fois ; le moteur range ensuite les éléments d'après eux.
@@ -861,7 +863,7 @@ class Builtins {
         eachItem(list, 0, (i, end) => {
             let slots = w.markSlots();
             r.branch(Test.GreaterEqual, i, count, end);        // le tableau s'est allongé : signalé ensuite
-            let x = take(itemAt(list, i, w.sizeOf(element)), element);
+            let x = take(itemAt(list, i, element), element);
             w.retain(element, x);
             w.house(lambda.variables[0], Home { got: x });
             let kept = w.hold(element, x, false);

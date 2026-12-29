@@ -91,7 +91,7 @@ method openLocals(m: Machine, first: int) {
 // `describe` : avec --debug, ce qu'il faut ajouter pour gdb, selon l'adresse du code.
 method(int[]) executable(m: Machine, starts: int[], blocks: DataBlock[], first: int, linked: Linked?, describe: ((int) => Section[])?) {
     // Chaque partie a la même place dans le fichier et dans la mémoire, à quelques pages près.
-    let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: 16, page: PAGE, isSpread: false };
+    let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: LOOP, page: PAGE, isSpread: false };
     let carries = blocks.any(b => b.carried != null);
     image.file.pushAll([0; 64 + 56 * ((if (linked != null) 6 else 4) + (if (carries) 1 else 0))]);
     image.run([]);

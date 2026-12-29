@@ -77,7 +77,7 @@ class TypeWriter {
         if (hasRefs(element)) {
             let i = r.copyOf(r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head }));
             downward(i, () => {
-                w.release(element, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), About.Item), element));
+                w.release(element, w.loadFrom(w.elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, w.sizeOf(element), w.aboutItem(element)), element));
             });
         }
         w.run("freeList", [list, r.number(w.sizeOf(element))]);
@@ -193,8 +193,8 @@ class TypeWriter {
                 let top = r.label();
                 r.place(top);
                 r.branch(Test.GreaterEqual, i, r.load(Spot { base: a.r, offset: LIST_LENGTH, about: About.Head }), same);
-                differs(element, w.loadFrom(w.elementAt(r.load(Spot { base: a.r, offset: LIST_DATA, about: About.Head }), i, size, About.Item), element),
-                    w.loadFrom(w.elementAt(r.load(Spot { base: b.r, offset: LIST_DATA, about: About.Head }), i, size, About.Item), element), other);
+                differs(element, w.loadFrom(w.elementAt(r.load(Spot { base: a.r, offset: LIST_DATA, about: About.Head }), i, size, w.aboutItem(element)), element),
+                    w.loadFrom(w.elementAt(r.load(Spot { base: b.r, offset: LIST_DATA, about: About.Head }), i, size, w.aboutItem(element)), element), other);
                 r.applyTo(i, Step.Add, i, r.number(1));
                 r.jump(top);
                 r.depth--;

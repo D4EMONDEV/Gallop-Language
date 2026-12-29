@@ -139,10 +139,11 @@ class Selector {
         m.load(spare, spillOf(home), 8);
         return spare;
     }
+    private method(int) sizeIn(v: int) { return if (al.isWide[v]) 16 else 8; }
     private method(int) real(v: int, spare: int) {
         let home = homeOf(v);
         if (home >= 0) { return home; }
-        m.loadReal(spare, spillOf(home), 8);
+        m.loadReal(spare, spillOf(home), sizeIn(v));
         return spare;
     }
     private method(int) target(v: int, spare: int) { return if (homeOf(v) >= 0) homeOf(v) else spare; }
@@ -153,7 +154,7 @@ class Selector {
     }
     private method keepReal(v: int, from: int) {
         let home = homeOf(v);
-        if (home >= 0) { m.moveReal(home, from); } else if (home != NOWHERE) { m.storeReal(spillOf(home), from, 8); }
+        if (home >= 0) { m.moveReal(home, from); } else if (home != NOWHERE) { m.storeReal(spillOf(home), from, sizeIn(v)); }
     }
 
     // La mémoire que désigne cette instruction. Peut se servir de r11 et de r10.
@@ -329,6 +330,19 @@ class Selector {
                 let to = target(x.to, 15);
                 m.moveReal(to, real(x.a, to));
                 m.applyBits(if (isNegate) 0x57 else 0x54, to, Memory { block: reals.number, offset: reals.twinOf(if (isNegate) sign else ~sign) });
+                keepReal(x.to, to);
+            }
+            Pair => unite(x);
+            Half => { let to = target(x.to, R11); let a = real(x.a, 15); if (x.n == 1) { m.second(15, a); } m.realToBits(to, if (x.n == 1) 15 else a); keep(x.to, to); }
+            PairAdd => writePair(0xD4, x, true);
+            PairSubtract => writePair(0xFB, x, false);
+            PairAnd => writePair(0xDB, x, true);
+            PairOr => writePair(0xEB, x, true);
+            PairXor => writePair(0xEF, x, true);
+            PairLeft, PairRight => {
+                let to = target(x.to, 15);
+                m.moveReal(to, real(x.a, to));
+                m.shiftPair(if (x.step is PairLeft) 6 else 2, to, x.n);
                 keepReal(x.to, to);
             }
             SquareRoot => { let to = target(x.to, 15); m.applyReal(0x51, to, real(x.a, 15), x.size); keepReal(x.to, to); }
@@ -514,7 +528,29 @@ class Selector {
         keep(x.to, to);
     }
 
+    // Deux nombres à la fois. Une valeur gardée en mémoire passe par un registre : son adresse n'est pas toujours un multiple de 16.
+    private method writePair(op: int, x: Ins, isEither: bool) {
+        let a = real(x.a, 15); let b = real(x.b, 14);
+        var to = target(x.to, 15);
+        if (b == to && isEither) { m.applyReal(op, to, a, 16); keepReal(x.to, to); return; }
+        if (b == to) { to = 15; }
+        m.moveReal(to, a);
+        m.applyReal(op, to, b, 16);
+        keepReal(x.to, to);
+    }
+
+    private method unite(x: Ins) {
+        let put = (to: int, v: int) => { if (r.reals[v]) { m.moveReal(to, real(v, to)); } else { m.bitsToReal(to, whole(v, R11)); } };
+        let isTwice = x.a == x.b;
+        if (!isTwice) { put(14, x.b); }
+        let to = target(x.to, 15);
+        put(to, x.a);
+        m.applyReal(0x14, to, if (isTwice) to else 14, 16);
+        keepReal(x.to, to);
+    }
+
     private method writeReal(op: int, x: Ins, isEither: bool) {
+        if (x.size == 16) { writePair(op, x, isEither); return; }
         let b = homeOf(x.b);
         var to = target(x.to, 15);
         if (b == to && isEither) {

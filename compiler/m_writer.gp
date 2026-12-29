@@ -539,6 +539,8 @@ class Writer {
         return Spot { base: list, index: r.applyNumber(Step.Multiply, i, size) };
     }
 
+    // Ce que regarde un élément de ce type : tous les accès à un même tableau doivent dire la même chose.
+    method(About) aboutItem(element: Type) { return if (hasRefs(element) && !isBig(element)) About.Link else About.Item; }
     method(Spot) elementAt(list: int, i: int, size: int, about: About) { return elementAt(list, i, size) with { about: about }; }
 
     // Le tableau dont l'adresse est dans ce registre n'en est pas un : il désigne une struct ou un champ, rangé n'importe où. Voir viewOf.
@@ -567,7 +569,7 @@ class Writer {
                 if (count != null) { return placeInFixed(v, base, index, count, isHeld); }
                 let list = write(base, !isHeld && isSimple(index)).r;
                 let i = write(index, !isHeld).r;
-                return Place { isChecked: true, find: () => elementOfList(list, i, sizeOf(v.type), v.span) };
+                return Place { isChecked: true, find: () => elementOfList(list, i, v.type, v.span) };
             }
             Field(base, field) => {
                 if (isClass(base.type) || isException(base.type) && !isBig(base.type)) {
@@ -593,10 +595,10 @@ class Writer {
     method(int?) sizeOfRow(type: Type) { return if (type.shape is Fixed(_, count)) count else null; }
 
     // Où est l'élément i de ce tableau, une fois l'indice vérifié.
-    method(Spot) elementOfList(list: int, i: int, size: int, span: Span) {
+    method(Spot) elementOfList(list: int, i: int, element: Type, span: Span) {
         let length = r.load(Spot { base: list, offset: LIST_LENGTH, about: About.Head });
         panicIf(Test.AboveEqual, i, length, () => run("panicIndex", [i, length, where(span)]));
-        return elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, size, About.Item);
+        return elementAt(r.load(Spot { base: list, offset: LIST_DATA, about: About.Head }), i, sizeOf(element), aboutItem(element));
     }
 
     // L'élément d'un tableau de taille fixe, rangé là où l'est le tableau.
@@ -1073,7 +1075,7 @@ class Writer {
             let mark = temps.length;
             let got = writeOwned(value);
             let start = if (row != null) r.address(list.at) else r.load(Spot { base: list.r, offset: LIST_DATA, about: About.Head });
-            storeTo(elementAt(start, i, size, if (row != null) About.Any else About.Item), got, element);
+            storeTo(elementAt(start, i, size, if (row != null) About.Any else aboutItem(element)), got, element);
             releaseTemps(mark);
         });
         return kept;
@@ -1124,10 +1126,10 @@ class Writer {
     }
 
     method(Spot) valueAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES, about: About.Head }), i, sizeOf(elementOf(type)), About.Item);
+        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES, about: About.Head }), i, sizeOf(elementOf(type)), aboutItem(elementOf(type)));
     }
     method(Spot) keyAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), i, keySize(type), About.Item);
+        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), i, keySize(type), aboutItem(keyOf(type)));
     }
     // Une clé plus petite qu'un int en prend toute la place : le moteur les compare toutes de la même façon.
     private method(int) keySize(type: Type) { return if (isStruct(keyOf(type))) sizeOf(keyOf(type)) else 8; }

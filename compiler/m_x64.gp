@@ -52,7 +52,7 @@ let MARK_GUARD = 6;                     // le bloc que l'on vient d'ouvrir est c
 // Sous Windows, dans un programme qui lance des tâches : ce registre donne le début de ce qui appartient à celle en cours.
 let OWNER = R15;
 
-let LOOP = 32;                          // là où commence une petite boucle
+let LOOP = 32;                          // là où commence une petite boucle : à un multiple de ce nombre, comme tout le code dans m_elf.gp
 let SMALL_LOOP = 200;                   // en octets, avant de raccourcir les sauts
 
 class Machine {
@@ -218,7 +218,7 @@ class Machine {
 
     // --- Nombres à virgule, dans les registres xmm ---
 
-    private method(int) kindOf(size: int) { return if (size == 4) 0xF3 else 0xF2; }
+    private method(int) kindOf(size: int) { return if (size == 4) 0xF3 else if (size == 16) 0x66 else 0xF2; }        // 16 : deux à la fois
 
     method moveReal(to: int, from: int) { if (to != from) { pair(0, false, 0x0F28, to, from, false); } }
     method loadReal(to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F10, to, m, false); }
@@ -228,6 +228,9 @@ class Machine {
     method applyRealFrom(op: int, to: int, m: Memory, size: int) { at(kindOf(size), false, 0x0F00 | op, to, m, false); }
     method compareReal(a: int, b: int, size: int) { pair(if (size == 4) 0 else 0x66, false, 0x0F2E, a, b, false); }
     method compareRealFrom(a: int, m: Memory, size: int) { at(if (size == 4) 0 else 0x66, false, 0x0F2E, a, m, false); }
+    // De même avec deux entiers : décalés de n bits, 6 vers la gauche et 2 vers la droite ; le second, copié à la place du premier.
+    method shiftPair(kind: int, r: int, n: int) { pair(0x66, false, 0x0F73, kind, r, false); code.push(n); }
+    method second(to: int, from: int) { pair(0x66, false, 0x0F70, to, from, false); code.push(0xEE); }
     // and 0x54, xor 0x57 : sur les bits du registre entier ; m est à un multiple de 16
     method applyBits(op: int, to: int, m: Memory) { at(0, false, 0x0F00 | op, to, m, false); }
     method exclusiveReal(to: int, from: int) { pair(0, false, 0x0F57, to, from, false); }
@@ -389,6 +392,17 @@ test "écrit les instructions comme les attend le processeur" {
     check(written(m => m.multiplyNumber(RAX, RDX, 10)) == "48 6b c2 0a");
     check(written(m => m.applyReal(0x58, 1, 9, 8)) == "f2 41 0f 58 c9");
     check(written(m => m.toWhole(RAX, 0, 8)) == "f2 48 0f 2c c0");
+}
+
+test "calcule deux nombres à la fois" {
+    check(written(m => m.applyReal(0x58, 1, 9, 16)) == "66 41 0f 58 c9");
+    check(written(m => m.applyReal(0xD4, 2, 12, 16)) == "66 41 0f d4 d4");
+    check(written(m => m.applyReal(0x14, 8, 14, 16)) == "66 45 0f 14 c6");
+    check(written(m => m.loadReal(10, Memory { base: RSI, index: RDI, scale: 8, offset: 16 }, 16)) == "66 44 0f 10 54 fe 10");
+    check(written(m => m.storeReal(Memory { base: R11, index: R8, scale: 8 }, 3, 16)) == "66 43 0f 11 1c c3");
+    check(written(m => m.shiftPair(6, 9, 3)) == "66 41 0f 73 f1 03");
+    check(written(m => m.shiftPair(2, 2, 63)) == "66 0f 73 d2 3f");
+    check(written(m => m.second(15, 9)) == "66 45 0f 70 f9 ee");
 }
 
 test "atteint ce qui appartient à la tâche en cours" {

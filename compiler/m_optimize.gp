@@ -12,6 +12,7 @@
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
 import m_ir;
 import m_loops;
+import m_pairs;
 import m_recursion;
 import m_registers;
 
@@ -109,6 +110,7 @@ class Optimizer {
         turnLoops();
         reuse();
         if (Mover { r: f, isReader: isReader }.run()) { reuse(); }
+        Pairer { r: f, isReader: isReader }.run();
         Keeper { r: f, isReader: isReader }.run();
         arrange();
         clean();
@@ -902,6 +904,7 @@ class Optimizer {
             if (let label = afters[i]) { out.push(Ins { step: Step.Label, n: label }); }
         }
         r.setCode(main, cold);
+        clean();            // si le premier tour se fait toujours, on n'y entre plus par un saut : la boucle est d'un seul morceau
     }
 
     // Sort-on aussitôt des boucles de cette profondeur, à partir d'ici ?

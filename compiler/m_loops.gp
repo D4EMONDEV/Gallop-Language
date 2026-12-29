@@ -21,7 +21,7 @@ private let MOST_PARTS = 8;             // d'une struct rangée dans des registr
 // Change la mémoire à un endroit que l'on connaît.
 private method(bool) isWrite(s: Step) { return s is Store or StoreNumber or AddNumber or CountDown; }
 // Donne un résultat qui ne dépend que de ses opérandes, et ne peut pas arrêter le programme.
-private method(bool) isCalculation(s: Step) {
+method(bool) isCalculation(s: Step) {
     return match (s) {
         Real, Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero, MultiplyHigh, MultiplySigned, Negate, Invert,
         LowestBit, HighestBit, RealAdd, RealSubtract, RealMultiply, RealDivide, RealNegate, RealAbsolute, SquareRoot, ToReal, ToWhole, Resize, BitsToReal,
@@ -29,14 +29,14 @@ private method(bool) isCalculation(s: Step) {
         else => false;
     };
 }
-private method(bool) isDivision(s: Step) { return s is Divide or Modulo or DivideWhole or ModuloWhole; }
-private method(bool) isBranch(s: Step) { return s is Branch or BranchReal or CountDown; }
+method(bool) isDivision(s: Step) { return s is Divide or Modulo or DivideWhole or ModuloWhole; }
+method(bool) isBranch(s: Step) { return s is Branch or BranchReal or CountDown; }
 private method(bool) isEnd(s: Step) { return s is Jump or Return or Stop; }
 // Dit peut-être si une valeur est null, ou de quelle sorte elle est.
 private method(bool) isGuard(x: Ins) { return x.step is CountDown || x.step is Branch && x.test is Equal or NotEqual; }
 
 // Cette écriture peut-elle changer ce que donne cette lecture ?
-private method(bool) touches(w: Ins, l: Ins) {
+method(bool) touches(w: Ins, l: Ins) {
     if (l.step is Call) { return true; }                // cette fonction peut lire partout, même dans une struct d'ici dont on lui donne l'adresse
     let isTogether = () => {
         let size = abs(w.size); let other = abs(l.size);
@@ -64,13 +64,13 @@ private method(int[]) countFillings(r: Routine) {
     for (let x in r.code) { if (x.to >= 0) { count[x.to]++; } }
     return count;
 }
-private method eachRead(r: Routine, x: Ins, action: (int) => void) {
+method eachRead(r: Routine, x: Ins, action: (int) => void) {
     if (x.a >= 0) { action(x.a); }
     if (x.b >= 0) { action(x.b); }
     if (readsThird(x.step)) { action(x.c); }
     if (hasList(x.step)) { for (let v in r.lists[x.c]) { action(v); } }
 }
-private method(int[]) countReads(r: Routine) {
+method(int[]) countReads(r: Routine) {
     let reads = [0; r.reals.length];
     for (let x in r.code) { eachRead(r, x, v => { reads[v]++; }); }
     return reads;
@@ -79,7 +79,7 @@ private method(int[]) countReads(r: Routine) {
 // --- Le plan de la fonction ---
 
 // Des instructions qui se suivent, où l'on n'entre que par le début. Un saut vers l'arrêt du programme n'en termine pas un.
-private class Block {
+class CodeBlock {
     var code: Ins[] = [];
     let isCold: bool;
     let isGate: bool = false;       // vide au départ : on y passe pour entrer dans une boucle, et jamais pour y revenir
@@ -94,10 +94,10 @@ private class Block {
     let writes: Ins[] = [];         // ce qu'il y change d'autre
 }
 
-private class Plan {
+class Plan {
     let r: Routine;
     let isReader: bool[];           // cette fonction ne change rien
-    let blocks: Block[] = [];
+    let blocks: CodeBlock[] = [];
     let order: int[] = [];          // ceux où l'on peut arriver
     let isEnding: bool[] = [];      // cette étiquette mène, sans retour possible, à l'arrêt du programme
     let places: int[] = [];         // le bloc de chaque étiquette
@@ -136,6 +136,9 @@ private class Plan {
 
     private method cut() {
         let isStart = [false; r.depths.length];         // d'une boucle
+        // Une étiquette où personne ne va ne coupe rien en deux.
+        let isUsed = [false; r.depths.length];
+        for (let x in r.code) { if (x.step is Jump) { isUsed[x.n] = true; } else if (isBranch(x.step)) { isUsed[x.c] = true; } }
         places.pushAll([-1; r.depths.length]);
         for (let i, x in r.code) {
             if (i >= r.coldAt) { break; }
@@ -146,8 +149,8 @@ private class Plan {
         var isNew = true;
         for (let i, x in r.code) {
             let isCold = i >= r.coldAt;
-            if (x.step is Label && !isCold && isStart[x.n]) { blocks.push(Block { isCold: false, isGate: true }); isNew = true; }
-            if (isNew || x.step is Label || i == r.coldAt) { blocks.push(Block { isCold: isCold }); }
+            if (x.step is Label && !isCold && isStart[x.n]) { blocks.push(CodeBlock { isCold: false, isGate: true }); isNew = true; }
+            if (isNew || x.step is Label && isUsed[x.n] || i == r.coldAt) { blocks.push(CodeBlock { isCold: isCold }); }
             blocks.last().code.push(x);
             if (x.step is Label) { places[x.n] = blocks.length - 1; }
             isNew = isEnd(x.step) || isBranch(x.step) && !isEnding[x.c];
@@ -435,7 +438,7 @@ class Reuser {
         return x with { test: if (b.next[0] == i) opposite(x.test) else x.test, to: NONE, c: NONE };
     }
 
-    private method read(b: Block) {
+    private method read(b: CodeBlock) {
         let plan = this.plan!;
         for (let i, old in b.code) {
             let x = renamed(old);
@@ -470,7 +473,7 @@ class Reuser {
     }
 
     // Tout ce qui lit cette copie est-il ici, avant que l'original ne change ?
-    private method(bool) isReadHere(b: Block, from: int, copy: Ins) {
+    private method(bool) isReadHere(b: CodeBlock, from: int, copy: Ins) {
         var n = 0;
         for (let k in from + 1..<b.code.length) {
             let x = b.code[k];
@@ -589,7 +592,7 @@ private let UNSURE = 3;             // peut-être même pas
 class Mover {
     let r: Routine;
     let isReader: bool[];
-    private var blocks: Block[] = [];
+    private var blocks: CodeBlock[] = [];
     private var isEnding: bool[] = [];
     private var count: int[] = [];
     private var given: int[] = [];          // combien d'instructions de la boucle remplissent chaque registre
@@ -677,7 +680,7 @@ class Mover {
     }
 
     // Sort de ce bloc ce qui peut l'être, et dit de quoi l'on est encore sûr ensuite.
-    private method(int) follow(plan: Plan, at: int, gate: Block, start: int) {
+    private method(int) follow(plan: Plan, at: int, gate: CodeBlock, start: int) {
         let b = blocks[at];
         var trust = start;
         for (let i, x in b.code) {
@@ -709,7 +712,7 @@ class Mover {
         return isCalculation(x.step) || isDivision(x.step) && (trust <= CERTAIN || x.b == NONE);
     }
 
-    private method move(b: Block, i: int, gate: Block) {
+    private method move(b: CodeBlock, i: int, gate: CodeBlock) {
         let x = b.code[i];
         gate.code.push(x);
         b.code[i] = Ins { step: Step.Nothing };
@@ -736,7 +739,7 @@ class Keeper {
     let r: Routine;
     let isReader: bool[];
     private var plan: Plan? = null;
-    private var blocks: Block[] = [];
+    private var blocks: CodeBlock[] = [];
     private let ranks: int[] = [];          // le bit de chaque registre qui sert dans une telle boucle et ailleurs, ou -1
     private let shared: int[] = [];         // et l'inverse
     private let needs: int[][int] = [];     // de même pour ceux que lit un arrêt du programme

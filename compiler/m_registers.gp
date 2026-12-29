@@ -49,6 +49,7 @@ class Allocator {
     var spillCount: int = 0;
     let written: int[] = [];        // les bits de ces nombres
     let used: bool[] = [];          // les registres entiers qui servent
+    let isWide: bool[] = [];        // ce registre contient deux nombres : voir m_pairs.gp
 
     private let zones: Zone[] = [];
     private let zoneAt: int[] = []; // la zone de chaque étiquette
@@ -88,12 +89,28 @@ class Allocator {
         wishes.pushAll([-1; count]);
         isPinned.pushAll([false; count]);
         for (let v in r.pinned) { isPinned[v] = true; }
+        findWides();
         for (let p in r.params) { origins[p] = -2; }        // rempli dès le début
         findZones();
         findShared();
         findLives();
         cut();
         choose();
+    }
+
+    private method findWides() {
+        isWide.pushAll([false; r.reals.length]);
+        var isFound = false;
+        for (let x in r.code) {
+            if (x.step is Pair or PairAdd or PairSubtract or PairAnd or PairOr or PairXor or PairLeft or PairRight || x.size == 16 && x.to >= 0 && r.reals[x.to]) {
+                isWide[x.to] = true;
+                isFound = true;
+            }
+        }
+        while (isFound) {
+            isFound = false;
+            for (let x in r.code) { if (x.step is Copy && isWide[x.a] && !isWide[x.to]) { isWide[x.to] = true; isFound = true; } }
+        }
     }
 
     // --- Où chaque valeur sert ---
@@ -395,6 +412,12 @@ class Allocator {
 
     private method settle(v: int) {
         if (findRegister(v)) { return; }
+        if (isWide[v]) {            // deux places qui se suivent, pour elle seule
+            for (let _ in 1..2) { spills.pushAll([-1; words]); }
+            homes[v] = -1 - spillCount;
+            spillCount += 2;
+            return;
+        }
         // Plus de registre : une place en mémoire, que se partagent ceux qui ne servent pas en même temps.
         for (let n in 0..<min(spillCount, 40)) {
             if (isFree(n * words, spills, v)) { fill(n * words, spills, v); homes[v] = -1 - n; return; }
