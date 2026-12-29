@@ -1,16 +1,11 @@
 // Les fonctions que demande un type : relâcher ce que contient un objet, comparer deux valeurs, résumer une clé, afficher.
 //
 // Elles sont écrites seulement si le programme s'en sert, et reçoivent une grande valeur par son adresse.
-import declarations;
-import display;
 import m_builtins;
 import m_ir;
 import m_layout;
-import m_program;
 import m_writer;
-import ownership;
 import type;
-import typed;
 
 // Ce qu'il y a à relâcher à cette place d'un objet.
 private struct Part { type: Type; offset: int; isWeak: bool; }

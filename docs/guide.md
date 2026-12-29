@@ -717,7 +717,8 @@ method main() {
 ```
 
 Deux objets qui se désignent l'un l'autre ne disparaîtraient jamais. Dans ce cas, l'un des deux champs s'écrit `weak var` : il désigne l'autre sans le retenir.
-Le détail est dans [Mémoire](decisions.md#mémoire).
+`gallop run --leak-check jeu.gp` montre ces oublis, champ par champ : [Trouver une fuite](decisions.md#trouver-une-fuite). Le détail est dans
+[Mémoire](decisions.md#mémoire).
 
 ## 11. Une valeur parmi quelques-unes : enum
 

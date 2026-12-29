@@ -3,15 +3,11 @@
 //
 // Une fonction qui lit reçoit l'endroit où ranger la valeur, déjà rempli de zéros. Après une erreur, ce qui s'y trouve peut toujours être
 // relâché, même incomplet : c'est celui qui l'a demandée qui s'en charge.
-import ast;
-import declarations;
 import json_types;
 import m_builtins;
 import m_ir;
 import m_layout;
-import m_program;
 import m_writer;
-import ownership;
 import type;
 import typed;
 

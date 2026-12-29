@@ -10,7 +10,6 @@ import ast;
 import display;
 import source;
 import type;
-import typed;
 
 let BRIDGE_TABLE = "gp_table";      // les adresses de tout ce que le programme appelle
 

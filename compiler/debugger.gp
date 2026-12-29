@@ -3,10 +3,8 @@
 import debug_values;
 import m_debug;
 import m_x64;
-import source;
 import tracer;
 import type;
-import typed;
 
 // Une méthode en cours. Une fonction du moteur ou d'une bibliothèque en est une aussi, que l'on ne montre pas.
 struct Frame {

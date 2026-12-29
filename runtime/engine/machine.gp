@@ -154,6 +154,7 @@ private class Shared {
     static var carried: int = 0;            // le chemin de celui où le programme sort les fichiers qu'il emporte : voir files.gp
     static var readers: int = 0;            // les fichiers que des boucles lisent au fur et à mesure : voir readers.gp
     static var running: int = 0;            // les programmes que runProgram a lancés et attend
+    static var objects: int = 0;            // avec --leak-check, le dernier objet créé : voir leaks.gp
     static var chunks: int = 0;             // ce qui reste des morceaux de mémoire des fils disparus
     static var tls: int = 0;                // si une adresse https a servi, les fonctions d'OpenSSL ou les réglages de Windows : voir secure.gp
     static var isNetworkReady: bool = false;        // Windows sait que l'on se sert du réseau

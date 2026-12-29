@@ -1,5 +1,5 @@
 // Les corrections qu'un éditeur propose pour une erreur : l'import qui manque, un nom à préciser, les cas d'un « match », les
-// méthodes que demande une interface ou une classe « abstract ».
+// méthodes que demande une interface ou une classe « abstract ». Et pour un conseil de advice.gp : un import à retirer, un « let » à écrire.
 import analysis;
 import ast;
 import checker;
@@ -16,16 +16,17 @@ import workspace;
 
 struct Correction {
     title: string;
-    problem: Message;       // l'erreur qui disparaît
+    problem: Message;       // l'erreur ou le conseil qui disparaît
     edits: Edit[];          // dans ce fichier
 }
 
-// Celles des erreurs qui touchent cette portion du fichier.
+// Celles des messages qui touchent cette portion du fichier.
 method(Correction[]) corrections(w: Workspace, a: Analysis, area: Span) {
     let fixer = Fixer { workspace: w, analysis: a };
     for (let m in a.messages) {
         let isNear = m.span.start <= area.end() && area.start <= m.span.end();
-        if (m.severity == Severity.Error && m.path == a.path && isNear) { fixer.fix(m); }
+        if (m.path != a.path || !isNear) { continue; }
+        if (m.severity == Severity.Error) { fixer.fix(m); } else if (m.severity != Severity.Note) { fixer.tidy(m); }
     }
     return fixer.found;
 }
@@ -53,6 +54,25 @@ private class Fixer {
         }
         addMethods(m);
     }
+
+    // Retire l'import inutile, ou écrit « let » pour ce qui ne change jamais. Une variable que rien ne lit reste là : sa valeur fait peut-être
+    // autre chose, comme lire un fichier.
+    method tidy(m: Message) {
+        let i = analysis.names().rankAt(m.span.start) ?? return;
+        if (i == 0) { return; }
+        let before = tokens()[i - 1];
+        if (before.kind == Kind.Var && m.severity == Severity.Warning) { add(m, "Écrire « let »", [write(before.span(), "let")]); }
+        if (before.kind != Kind.Import || m.severity != Severity.Unused) { return; }
+        var last = i;
+        while (!(kindAt(last) is Semicolon or End)) { last++; }
+        let start = before.start;
+        var end = tokens()[last].span().end();
+        let line = endOfLine(analysis.text, end);
+        if (analysis.text.substring(end, line).trim() == "" && startsLine(start)) { end = min(line + (if (analysis.text.substring(line).startsWith("\r\n")) 2 else 1), analysis.text.length); }
+        add(m, "Retirer cet import", [write(Span { start: start, length: end - start }, "")]);
+    }
+
+    private method(bool) startsLine(at: int) { return at == 0 || analysis.text[at - 1] == '\n'; }
 
     // --- Un nom que l'on ne trouve pas ---
 
@@ -295,6 +315,15 @@ test "ajoute les imports qui manquent" {
     check(corrected("method main() { \"a\".crie(); }") == "import plan;\n\nmethod main() { \"a\".crie(); }");
     let wrong = "method main() { 'a'.crie(); crie(); \"a\".double2(); }";
     check(corrected(wrong) == wrong);
+}
+
+test "retire ce qui ne sert pas" {
+    check(corrected("import plan;\nimport formes;\nmethod main() { println(COTE); }") == "import plan;\nmethod main() { println(COTE); }");
+    check(corrected("import plan; // là\nmethod main() { }") == " // là\nmethod main() { }");
+    check(corrected("import plan;\r\nimport plan;\r\nmethod main() { println(COTE); }") == "import plan;\r\nmethod main() { println(COTE); }");
+    check(corrected("method main() { var a = 1; for (var i = a; i < 3; i++) { } }") == "method main() { let a = 1; for (var i = a; i < 3; i++) { } }");
+    let same = "method main() { let a = readFile(\"x\"); var b = 1; b++; }";
+    check(corrected(same) == same);
 }
 
 test "ajoute les cas qui manquent" {

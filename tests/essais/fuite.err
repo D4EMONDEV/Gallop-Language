@@ -1,1 +1,4 @@
 fuite mémoire : 2 objet(s) « Noeud » jamais libéré(s)
+  ils se retiennent en rond :
+    Noeud.suivant → Noeud, et ainsi de suite
+      « weak var » pour Noeud.suivant l'éviterait

@@ -106,6 +106,7 @@ check-pages: gallop
 
 check-compiler: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED)
+	python3 tests/conseils.py ./gallop 400
 
 check-editor: gallop
 	python3 tests/editeur.py ./gallop
@@ -151,6 +152,7 @@ check-random: gallop
 	python3 tests/hasard_programmes.py ./gallop 200
 	python3 tests/hasard_sorties.py ./gallop 60
 	python3 tests/hasard_match.py ./gallop 100
+	python3 tests/hasard_fuites.py ./gallop 200
 
 check-debuggers: gallop
 	python3 tests/debogage.py ./gallop

@@ -13,7 +13,6 @@ import exemple;
 import french;
 import lecture;
 import paths;
-import photo;
 import reglages;
 import travail;
 

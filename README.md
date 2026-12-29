@@ -127,7 +127,7 @@ Avec `--windows`, elle fait un `.exe` à donner à quelqu'un qui a Windows 10 ou
 déballer. À chaque envoi, tout cela est essayé sur un vrai Windows.
 
 Avec `run`, les options se placent avant le fichier. `--debug` permet de déboguer le source `.gp`
-[dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés. `make install` copie `gallop` dans
+[dans gdb](docs/decisions.md#chercher-une-erreur-avec-gdb) ; dans VS Code, un bouton suffit. `--leak-check` signale les objets jamais libérés et ce qui les retient. `make install` copie `gallop` dans
 `~/.local/bin`.
 
 ## De vrais programmes

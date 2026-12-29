@@ -1,4 +1,5 @@
 // La commande « gallop » : ligne de commande et enchaînement des étapes.
+import advice;
 import ast;
 import bridge;
 import c_compiler;
@@ -267,6 +268,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
         let checker = Checker(program);
         program.run();
         typed = checker.run();
+        if (report.errors == 0 && command is "check" or "build") { advise(checker); }
     }
     if (!report.print()) { return null; }
     if (typed == null || report.errors > 0) { report.printCount(); return null; }

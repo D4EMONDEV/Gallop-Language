@@ -1,8 +1,5 @@
 // Ce que l'on peut dire d'une valeur sans la calculer : qui la garde en vie, et ce que sa lecture peut changer. Les deux générateurs,
 // celui de C et celui de code machine, s'en servent pour ne compter que les références nécessaires.
-import ast;
-import conversions;
-import declarations;
 import type;
 import typed;
 

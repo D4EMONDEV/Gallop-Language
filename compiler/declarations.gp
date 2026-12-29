@@ -34,6 +34,7 @@ class Scope {
     let constants: ConstantSymbol[] = [];
     let methods: MethodSymbol[] = [];
     let added: MethodSymbol[] = [];     // celles qui s'ajoutent à un type
+    let used: bool[int] = [];           // le rang des fichiers dont celui-ci utilise au moins un nom
     private let typeIndex: NameIndex<TypeSymbol>;
     private let constantIndex: NameIndex<ConstantSymbol>;
     private let methodIndex: NameIndex<MethodSymbol>;
@@ -58,17 +59,23 @@ class Scope {
 
     method(ConstantSymbol[]) constantsCalled(name: string) {
         let wanted = want(name);
-        return constantIndex.called(wanted.name).filter(c => wanted.fits(c.module));
+        return constantIndex.called(wanted.name).filter(c => wanted.fits(c.module) && use(c.module));
     }
 
     method(TypeSymbol[]) typesCalled(name: string) {
         let wanted = want(name);
-        return typeIndex.called(wanted.name).filter(t => wanted.fits(t.module));
+        return typeIndex.called(wanted.name).filter(t => wanted.fits(t.module) && use(t.module));
     }
 
     method(MethodSymbol[]) methodsCalled(name: string) {
         let wanted = want(name);
-        return methodIndex.called(wanted.name).filter(m => wanted.fits(m.module));
+        return methodIndex.called(wanted.name).filter(m => wanted.fits(m.module) && use(m.module));
+    }
+
+    // Ce fichier est donc bien importé pour quelque chose. Toujours vrai.
+    method(bool) use(from: Module) {
+        used[from.rank] = true;
+        return true;
     }
 
     method(ConstantSymbol?) findConstant(name: string) { return first(constantsCalled(name)); }
@@ -1206,7 +1213,6 @@ class Declarations {
 
     // La classe a-t-elle toutes les méthodes de cette interface, avec exactement les mêmes types ?
     method checkInterface(symbol: TypeSymbol, wanted: TypeSymbol) {
-        let source = symbol.module.source;
         let names = symbol.decl.interfaces;
         let rank = if (names.length == symbol.interfaces.length) symbol.interfaces.indexOf(wanted) else null;
         let at = if (rank != null) names[rank].span else names.find(i => i.text == wanted.name())!.span;

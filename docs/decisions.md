@@ -3334,12 +3334,47 @@ Le détail est dans [Null](#null).
 - `weak var parent: Node?;` ne garde pas l'objet en vie et se lit `null` quand il est mort.
 - **Un cycle de références fortes n'est pas libéré**, y compris à travers un tableau, un dictionnaire ou une
   fonction. Il faut rendre un des côtés `weak`.
-  `gallop run --leak-check` signale les objets oubliés.
+  `gallop run --leak-check` signale les objets oubliés, et dit [qui les retient](#trouver-une-fuite).
 - Le comptage n'est pas atomique, et n'a pas à l'être : deux [tâches](#tâches) ne partagent aucun objet.
 - Chaque taille d'objet, de chaîne ou de tableau a sa liste de places libres : créer un objet
   prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin.
 - Au-delà de 1 Mo, une place libérée est gardée elle aussi, jusqu'à 32 Mo en tout (16 Mo par tâche) : un programme qui crée et oublie de grands tableaux ne redemande
   pas chaque fois de la mémoire à Linux. Au-delà, tout est rendu aussitôt.
+
+### Trouver une fuite
+
+```gallop
+class Dossier {
+    let enfants: Dossier[] = [];
+    var parent: Dossier? = null;
+}
+
+method main() {
+    let photos = Dossier { };
+    photos.enfants.push(Dossier { parent: photos });
+}
+```
+
+`gallop run --leak-check` lance ce programme, puis dit ce qui n'a pas disparu, et pourquoi :
+
+```text
+fuite mémoire : 2 objet(s) « Dossier » jamais libéré(s)
+fuite mémoire : 2 objet(s) « Dossier[] » jamais libéré(s)
+  ils se retiennent en rond :
+    Dossier.enfants[...] → Dossier.parent → Dossier
+      « weak var » pour Dossier.parent l'éviterait
+```
+
+- Chaque ligne se lit dans l'ordre : le champ `enfants` d'un `Dossier` retient un autre `Dossier`, dont le champ `parent` retient le premier. `[...]` est le contenu
+  d'un tableau ou d'un dictionnaire, et `[clé]` l'une de ses clés.
+- Une fonction retient aussi ce dont elle se sert : `Bouton.clic → fonction (jeu.gp:12) qui garde « b » → Bouton`. Une variable `weak var moi: Bouton? = b;`, lue
+  dans la fonction à la place de `b`, l'évite.
+- « et ainsi de suite » : plusieurs objets se suivent par le même champ avant de revenir au premier.
+- Les ronds semblables sont comptés ensemble, et les six plus fréquents sont montrés. Les objets qui ne sont dans aucun, comme les textes d'un `Dossier`, ne sont
+  perdus que parce qu'un rond les retient : le défaire les libère aussi.
+- Le conseil dit seulement quels champs *peuvent* devenir `weak`. C'est à vous de choisir : dans une liste chaînée, un `suivant` qui ne retient plus rien laisserait
+  disparaître la suite. Remettre le champ à `null` avant la fin convient aussi.
+- Avec `--leak-check`, chaque objet prend 64 octets de plus. Sans lui, rien ne change.
 
 ### Destructeurs
 
@@ -3818,6 +3853,32 @@ method gagne(j: Joueur) { println(j.points); }  // change aussi, comme dans les 
 - Près d'une erreur, le compilateur ne sait plus toujours ce que désigne un nom : il demande alors de la corriger d'abord.
 - Un fichier ou un dossier renommé ou déplacé dans l'explorateur de VS Code reste importé : `import couleurs;` devient `import teintes;`, et `couleurs.Point`
   devient `teintes.Point`. Si le nouveau nom ne peut pas s'écrire après `import`, comme `mes-teintes.gp`, l'import reste tel quel et devient une erreur.
+
+### Conseils
+
+Un programme correct contient parfois une étourderie : une variable que l'on calcule et que l'on oublie d'afficher, un import qui ne sert plus. `gallop check`,
+`gallop build` et l'éditeur le disent, sans rien empêcher :
+
+```text
+attention: « total » n'est jamais lue
+  --> jeu.gp:5:9
+ 5 |     let total = prix * nombre;
+   |         ^~~~~
+```
+
+| Conseil | Que faire |
+|---|---|
+| « x » n'est jamais lue | s'en servir, ou l'effacer |
+| « x » reçoit des valeurs, mais n'est jamais lue | de même : `x = 3;` ou `x += 1;` ne la lisent pas |
+| « x » ne change jamais : « let » suffit | écrire `let` à la place de `var` |
+| « outils » est importé, mais ce fichier ne s'en sert pas | retirer l'import |
+
+- `gallop run` et `gallop test` n'en disent rien : pendant un essai, on laisse souvent une variable de côté.
+- `let _ = lire();` dit que l'on ne veut pas de cette valeur. Un objet qui a un [destructeur](#destructeurs) n'est pas signalé non plus : le garder jusqu'à la fin du
+  bloc est parfois tout ce que l'on veut.
+- Rien n'est dit des paramètres, des champs ni des méthodes : une interface les demande parfois, et un autre programme peut s'en servir. Rien non plus tant qu'il reste une
+  erreur, ni des paquets que l'on emploie.
+- Dans l'éditeur, ce qui ne sert à rien est grisé, et l'ampoule écrit `let` ou retire l'import.
 
 ### Corrections proposées
 

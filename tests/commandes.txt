@@ -379,7 +379,118 @@ gallop run --leak-check fuite.gp
     ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « variable compte » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « fonction (fuite.gp:11) » jamais libéré(s)
+    !   ils se retiennent en rond :
+    !     Bouton.clic → fonction (fuite.gp:11) qui garde « b » → Bouton
+    !       une variable « weak » dans la fonction l'éviterait
+    !     Arbre.Branche.fils[...] → lui-même
+    !       vider l'un d'eux avant la fin l'éviterait
+    !     Noeud.suivant → lui-même
+    !       « weak var » pour Noeud.suivant l'éviterait
     = 0
+
+gallop run --leak-check ronds.gp
+    ! fuite mémoire : 6 objet(s) « Dossier » jamais libéré(s)
+    ! fuite mémoire : 4 objet(s) « Maillon » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « Bouton » jamais libéré(s)
+    ! fuite mémoire : 1 objet(s) « fonction (ronds.gp:18) » jamais libéré(s)
+    ! fuite mémoire : 3 objet(s) « Ville » jamais libéré(s)
+    ! fuite mémoire : 3 objet(s) « int[Ville] » jamais libéré(s)
+    ! fuite mémoire : 3 objet(s) « Lien[] » jamais libéré(s)
+    ! fuite mémoire : 6 objet(s) « Dossier[] » jamais libéré(s)
+    !   ils se retiennent en rond :
+    !     Dossier.enfants[...] → Dossier.parent → Dossier (3 fois)
+    !       « weak var » pour Dossier.parent l'éviterait
+    !     Ville.notes[clé] → lui-même
+    !       vider l'un d'eux avant la fin l'éviterait
+    !     Ville.routes[...].vers → Ville, et ainsi de suite
+    !       « weak var » pour Ville.routes[...].vers l'éviterait
+    !     Bouton.clic → fonction (ronds.gp:18) qui garde « ok » → Bouton
+    !       une variable « weak » dans la fonction l'éviterait
+    !     Maillon.suivant → Maillon, et ainsi de suite
+    !       « weak var » pour Maillon.suivant l'éviterait
+    !     Maillon.avant → Maillon.suivant → Maillon
+    !       « weak var » pour Maillon.avant ou Maillon.suivant l'éviterait
+    = 0
+
+gallop check conseils.gp
+    ! attention: « sous.importe » est importé, mais ce fichier ne s'en sert pas
+    !   --> conseils.gp:1:8
+    !  1 | import sous.importe;
+    !    |        ^~~~~~~~~~~~
+    ! attention: « sous.porte » est importé, mais ce fichier ne s'en sert pas
+    !   --> conseils.gp:2:8
+    !  2 | import sous.porte;
+    !    |        ^~~~~~~~~~
+    ! attention: « jamais » n'est jamais lue
+    !   --> conseils.gp:5:9
+    !  5 |     let jamais = lire();
+    !    |         ^~~~~~
+    ! attention: « affectee » reçoit des valeurs, mais n'est jamais lue
+    !   --> conseils.gp:6:9
+    !  6 |     var affectee = 1;
+    !    |         ^~~~~~~~
+    ! attention: « fixe » ne change jamais : « let » suffit
+    !   --> conseils.gp:8:9
+    !  8 |     var fixe = lire();
+    !    |         ^~~~
+    ! attention: « x » ne change jamais : « let » suffit
+    !    --> conseils.gp:12:24
+    !  12 | test "à l'essai" { var x = 1; check(x == 1); }
+    !     |                        ^
+    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
+    !   --> sous/importe.gp:1:8
+    !  1 | import bon;
+    !    |        ^~~
+    = 0
+
+gallop build conseils.gp
+    ! attention: « sous.importe » est importé, mais ce fichier ne s'en sert pas
+    !   --> conseils.gp:1:8
+    !  1 | import sous.importe;
+    !    |        ^~~~~~~~~~~~
+    ! attention: « sous.porte » est importé, mais ce fichier ne s'en sert pas
+    !   --> conseils.gp:2:8
+    !  2 | import sous.porte;
+    !    |        ^~~~~~~~~~
+    ! attention: « jamais » n'est jamais lue
+    !   --> conseils.gp:5:9
+    !  5 |     let jamais = lire();
+    !    |         ^~~~~~
+    ! attention: « affectee » reçoit des valeurs, mais n'est jamais lue
+    !   --> conseils.gp:6:9
+    !  6 |     var affectee = 1;
+    !    |         ^~~~~~~~
+    ! attention: « fixe » ne change jamais : « let » suffit
+    !   --> conseils.gp:8:9
+    !  8 |     var fixe = lire();
+    !    |         ^~~~
+    ! attention: « x » ne change jamais : « let » suffit
+    !    --> conseils.gp:12:24
+    !  12 | test "à l'essai" { var x = 1; check(x == 1); }
+    !     |                        ^
+    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
+    !   --> sous/importe.gp:1:8
+    !  1 | import bon;
+    !    |        ^~~
+    + conseils
+    = 0
+
+gallop run conseils.gp
+    3
+    = 0
+
+gallop test conseils.gp
+    ✓ à l'essai
+    1 test réussi
+    = 0
+
+gallop check conseils_faux.gp
+    ! erreur: nom inconnu « absent »
+    !   --> conseils_faux.gp:1:41
+    !  1 | method main() { let jamais = 1; println(absent); }
+    !    |                                         ^~~~~~
+    ! 1 erreur
+    = 1
 
 gallop run lit.gp
     une ligne!
@@ -447,6 +558,10 @@ gallop check attention.gp
     ! attention: « bon » est déjà importé
     !   --> attention.gp:2:8
     !  2 | import bon;
+    !    |        ^~~
+    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
+    !   --> attention.gp:1:8
+    !  1 | import bon;
     !    |        ^~~
     = 0
 
@@ -1917,6 +2032,9 @@ gallop run --leak-check vivant.gp cycle
     fin de dedans
     ! fuite mémoire : 1 objet(s) « Porte[] » jamais libéré(s)
     ! fuite mémoire : 1 objet(s) « Porte » jamais libéré(s)
+    !   ils se retiennent en rond :
+    !     Porte.voisine → lui-même
+    !       « weak var » pour Porte.voisine l'éviterait
     = 4
 
 gallop run --leak-check vivant.gp panique

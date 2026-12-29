@@ -141,7 +141,7 @@ class Loader {
         }
         for (let i in 0..<from.imports.length) {
             if (from.tree.imports[i].text == name.text) {
-                from.source.warning(name.span, "« ${name.text} » est déjà importé");
+                from.source.add(Severity.Unused, name.span, "« ${name.text} » est déjà importé");
                 return from.imports[i];
             }
         }

@@ -73,7 +73,7 @@ class Added {
 
     // Les méthodes de ce nom ajoutées à ce type, que l'on voit d'ici. Celles du type passent devant : voir hasOwn.
     method(MethodSymbol[]) find(type: Type, name: string) {
-        let found = program.here.added.filter(m => m.decl.name.text == name && fits(m.host!, type));
+        let found = program.here.added.filter(m => m.decl.name.text == name && fits(m.host!, type) && program.here.use(m.module));
         // Une méthode dont le type est faux, déjà signalé, ne sert que s'il n'y en a pas d'autre.
         let sure = found.filter(m => m.host != program.types.error);
         return if (sure.length > 0) sure else found;

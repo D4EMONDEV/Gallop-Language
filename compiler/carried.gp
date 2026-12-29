@@ -5,7 +5,6 @@
 // dossier provisoire, et « inside » donne leur chemin : voir runtime/engine/files.gp.
 import externs;
 import modules;
-import project;
 import source;
 import system;
 

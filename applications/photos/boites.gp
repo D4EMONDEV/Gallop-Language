@@ -4,8 +4,6 @@ import doublons;
 import elements;
 import french;
 import paths;
-import photo;
-import reglages;
 import travail;
 
 interface Boite {

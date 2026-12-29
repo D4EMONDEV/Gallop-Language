@@ -329,9 +329,9 @@ private method(int) appendSlowly(s: int, from: int, count: int, chars: int, isFr
     let old = peek(s + 16);
     let total = if (peek(s + 24) >= 0 && chars >= 0) peek(s + 24) + chars else -1;
     var to = s;
-    if (isFree && peek4(s) == 1) {
-        let kind = peek1(s + 4);
-        let wanted = kindOf(old + count + 41);
+    let kind = peek1(s + 4);
+    let wanted = kindOf(old + count + 41);
+    if (isFree && peek4(s) == 1 && (kind == wanted || !isCounting())) {
         if (kind != wanted) {
             to = widen(s, sizeOfKind(kind), old + 40, old + count + 41);
             poke4(to + 4, peek4(to + 4) - kind + wanted);

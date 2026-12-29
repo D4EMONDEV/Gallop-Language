@@ -7,8 +7,6 @@
 // l'endroit où elle est. Une fonction reçoit l'adresse de celles qu'on lui donne, et celle où ranger son résultat s'il est grand.
 import ast;
 import conversions;
-import declarations;
-import display;
 import m_builtins;
 import m_debug;
 import m_ir;

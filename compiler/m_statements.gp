@@ -3,7 +3,6 @@ import ast;
 import declarations;
 import m_ir;
 import m_layout;
-import m_program;
 import m_writer;
 import m_x64;
 import ownership;

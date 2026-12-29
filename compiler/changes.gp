@@ -80,7 +80,11 @@ class Changes {
         match (home.kind) {
             This, Index, Static, Invalid => return; // les éléments d'un tableau se modifient sur place
             Local(variable) => {
-                if (variable.isVar) { variable.isChanged = true; return; }
+                if (variable.isVar) {
+                    variable.isChanged = true;
+                    if (let use = variable.use) { use.isChanged = true; }
+                    return;
+                }
                 why = whyFixed(variable, target);
                 if (!variable.isObject && !variable.isKnown) { declared = variable.span; }
             }

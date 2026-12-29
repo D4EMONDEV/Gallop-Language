@@ -898,7 +898,7 @@ def every_edit(server, first, amount):
             rnd = random.Random(f"{seed}:{number}")
             main = rnd.choice(mains)
             path = rnd.choice(copy.files_of(main))
-            action = [missing_import, missing_import, missing_line, missing_method, moved_file, written_types, called_method][number % 7]
+            action = [missing_import, missing_import, missing_line, missing_method, moved_file, written_types, called_method, useless][number % 8]
             uri, text = uri_of(path), path.read_text()
             e.open(uri, text)
             try:
@@ -990,7 +990,7 @@ def corrected(e, copy, main, path, uri, cut, message, rnd):
     expected = r"^expression attendue$|peut se terminer sans renvoyer de valeur"
     if turn > 1:    # une classe a pu être corrigée avant sa classe parente, qui vient de recevoir la même méthode
         expected += r"|a déjà une méthode .* ; pour la remplacer, écrivez « override method »$"
-    left = [m for m in (d["message"] for d in e.errors(uri)) if m not in before and not re.search(expected, m)]
+    left = [m for m in (d["message"] for d in e.errors(uri) if d["severity"] == 1) if m not in before and not re.search(expected, m)]
     assert turn < 19 and not left, f"{before}\n→ {left}\n{text}"
     return 1
 
@@ -1017,6 +1017,29 @@ def moved_file(e, rnd, copy, main, path, uri, text):
     # Un nom plus long, comme rangement.dessin.Point, décale ce qui le suit sur la ligne.
     plain = lambda text: without(re.sub(r"(?m), module .*$|\d+:\d+\+\d+", "", text), new_name, old_name)
     assert after and plain(after) == plain(before), f"vers {new_name} : {main.name} n'a plus le même sens"
+    return 1
+
+
+def useless(e, rnd, copy, main, path, uri, text):
+    """Ce qui ne sert à rien est signalé, et l'ampoule rend le texte d'avant : un « var » qui ne change jamais, un import en double."""
+    told = lambda: [d for d in e.errors(uri) if d["severity"] == 2]
+    if any(d["severity"] == 1 for d in e.errors(uri)):
+        return 0
+    known = len(told())
+    changes = [("Écrire « let »", text[:m.start(1)] + "var" + text[m.end(1):]) for m in re.finditer(r"^(?: {4})+(let) \w+ = (?!.*(=>|\{$))", text, re.M)]
+    changes += [("Retirer cet import", text[:m.end()] + m[0] + text[m.end():]) for m in re.finditer(r"^import [\w.]+;.*\n", text, re.M)]
+    if not changes:
+        return 0
+    title, worse = rnd.choice(changes)
+    e.change(uri, worse)
+    new = [d for d in told() if title in [a["title"] for a in actions_for(e, uri, worse, d)]]
+    if len(told()) == known:
+        assert "let" in title, f"rien n'est dit de l'import en double de {path}"
+        e.change(uri, text)
+        return 0        # ce « let » est un champ
+    results = [applied(worse, a["edit"]["changes"][uri]) for d in new for a in actions_for(e, uri, worse, d) if a["title"] == title]
+    assert text in results, f"{title} ne rend pas le texte d'avant : {path}\n{[d['message'] for d in told()]}"
+    e.change(uri, text)
     return 1
 
 

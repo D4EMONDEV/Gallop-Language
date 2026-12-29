@@ -319,7 +319,7 @@ private method(int) newObject(size: int, type: int) { return newOfKind(kindOf(si
 
 private method(int) newOfKind(kind: int, type: int) {
     if (isCounting()) { countObject(type, 1); }
-    let at = takeKind(kind);
+    let at = if (isCounting()) newNoted(kind) else takeKind(kind);
     poke(at, 1 | (ONE_WEAK + kind) << 32);
     poke(at + 8, type);
     return at;
@@ -348,7 +348,10 @@ private method weakRelease(o: int) {
     if (o == 0) { return; }
     let count = peek4(o + 4);
     if (count >= MANY_WEAK) { return; }
-    if (count < 2 * ONE_WEAK) { giveKind(o, count - ONE_WEAK); return; }
+    if (count < 2 * ONE_WEAK) {
+        if (isCounting()) { giveNoted(o, count - ONE_WEAK); } else { giveKind(o, count - ONE_WEAK); }
+        return;
+    }
     poke4(o + 4, count - ONE_WEAK);
 }
 
@@ -530,10 +533,13 @@ private method undo(o: int, full: int, done: int) {
 private method reportLeaks(types: int) {
     flushOutput();
     var at = types;
+    var isLost = false;
     while (peek(at) != 0) {
         let type = peek(at);
         let count = peek(type + 16);
+        if (count != 0) { isLost = true; }
         if (count != 0) { showError("fuite mémoire : ${count} objet(s) « ${nameOfType(type)} » jamais libéré(s)\n"); }
         at += 8;
     }
+    if (isLost) { explainLeaks(); }
 }

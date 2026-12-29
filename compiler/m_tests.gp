@@ -2,7 +2,6 @@
 // runtime/engine/linux/tests.gp.
 import ast;
 import flow;
-import m_ir;
 import m_types;
 import m_writer;
 import source;

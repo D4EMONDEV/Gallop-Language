@@ -15,6 +15,7 @@ import m_foreign;
 import m_ir;
 import m_json;
 import m_layout;
+import m_leaks;
 import m_optimize;
 import m_pe;
 import m_registers;
@@ -23,8 +24,6 @@ import m_statements;
 import m_types;
 import m_writer;
 import m_x64;
-import externs;
-import ownership;
 import risks;
 import rows;
 import source;
@@ -859,7 +858,7 @@ class Generator {
     // `drop` : la fonction qui relâche ce que contient un objet de ce type, ou NONE.
     private method(int) describe(name: string, drop: int, number: int) {
         let block = DataBlock { };
-        fill(block, if (hasTasks) TYPE_DEEP + 8 else TYPE_SIZE + 8, 0);
+        fill(block, if (isLeakCheck) TYPE_HELD + 8 else if (hasTasks) TYPE_DEEP + 8 else TYPE_SIZE + 8, 0);
         let at = add(block);
         described.push(at);
         if (drop != NONE) { block.links.push(Link { at: TYPE_DROP, function: drop }); }
@@ -884,12 +883,12 @@ class Generator {
                         put(blocks[at], TYPE_ITEM, layouts.size(element), 8);
                         put(blocks[at], TYPE_DEEP, if (!needsCopy(element)) 0 else if (isOneObject(element)) 2 else 1, 8);
                     }
-                    return describeCopy(at, LIST_SIZE, "${type.id}", c => c.writeList(type));
+                    return describeCopy(at, LIST_SIZE, "${type.id}", c => c.writeList(type), h => h.writeList(type));
                 }
-                Map => return describeCopy(made(t => t.writeDropMap(type)), MAP_SIZE, "${type.id}", c => c.writeMap(type));
+                Map => return describeCopy(made(t => t.writeDropMap(type)), MAP_SIZE, "${type.id}", c => c.writeMap(type), h => h.writeMap(type));
                 Enum => {
                     let s = type.symbol!;
-                    return describeCopy(made(t => t.writeDropCases(s)), layouts.objectSize(s), "${type.id}", c => c.writeCases(s));
+                    return describeCopy(made(t => t.writeDropCases(s)), layouts.objectSize(s), "${type.id}", c => c.writeCases(s), h => h.writeCases(s));
                 }
                 else => return classBlock(type.symbol!);
             }
@@ -897,8 +896,11 @@ class Generator {
     }
 
     // Ce qu'il faut savoir d'un objet de ce type pour le recopier dans une autre tâche. `write` : la fonction qui remplace ce que contient la
-    // copie par d'autres copies ; null s'il n'y a rien à remplacer. Renvoie `at`.
-    private method(int) describeCopy(at: int, size: int, key: string, write: ((CopyCode) => void)?) {
+    // copie par d'autres copies ; null s'il n'y a rien à remplacer. `hold` : avec --leak-check, celle qui dit ce qu'il retient. Renvoie `at`.
+    private method(int) describeCopy(at: int, size: int, key: string, write: ((CopyCode) => void)?, hold: ((HeldCode) => void)?) {
+        if (isLeakCheck && hold != null) {
+            blocks[at].links.push(Link { at: TYPE_HELD, function: function("tient ${key}", "ce que tient ${key}", r => hold(HeldCode { w: writer(r, 0) })) });
+        }
         if (!hasTasks) { return at; }
         put(blocks[at], TYPE_SIZE, size, 8);
         if (write != null) {
@@ -939,7 +941,8 @@ class Generator {
         let drop = if (!s.hasRefs) NONE else if (isInFamily) engine("dropParts") else part;
         let links = blocks[at].links;
         if (drop != NONE) { links.push(Link { at: TYPE_DROP, function: drop }); }
-        describeCopy(at, layouts.objectSize(s), "${s.type.id}", if (s.fields.any(f => f.isWeak() || needsCopy(f.type))) c => c.writeClass(s) else null);
+        describeCopy(at, layouts.objectSize(s), "${s.type.id}", if (s.fields.any(f => f.isWeak() || needsCopy(f.type))) c => c.writeClass(s) else null,
+            if (s.hasRefs) h => h.writeClass(s) else null);
         let owner = s.line().find(c => c.cleanup != null);
         if (owner != null && isWhole) {
             let cleanup = owner.cleanup!;
@@ -964,7 +967,8 @@ class Generator {
             let drop = if (!isCounted) NONE else function("boîte ${x.type.id} ${x.isWeak}", "fin de variable",
                 r => typeWriter(r).writeDropValue(x.type, HEAD, x.isWeak));
             return describeCopy(describe("variable ${x.name}", drop, 0), HEAD + roundUp(layouts.size(x.type), 8), "variable ${x.type.id} ${x.isWeak}",
-                if (x.isWeak || needsCopy(x.type)) c => c.writeValue(x.type, HEAD, x.isWeak) else null);
+                if (x.isWeak || needsCopy(x.type)) c => c.writeValue(x.type, HEAD, x.isWeak) else null,
+                if (isCounted) h => h.writeValue(x.type, HEAD, x.isWeak) else null);
         });
     }
 
@@ -978,7 +982,8 @@ class Generator {
             blocks[at].links.push(Link { at: TYPE_SHOW, function: function("montre erreur ${type.id}", "texte de ${typeName(type)}",
                 r => typeWriter(r).writeShowError(type)) });
             return describeCopy(at, ERROR_VALUE + roundUp(layouts.size(type), 8), "erreur ${type.id}",
-                if (needsCopy(type)) c => c.writeValue(type, ERROR_VALUE, false) else null);
+                if (needsCopy(type)) c => c.writeValue(type, ERROR_VALUE, false) else null,
+                if (hasRefs(type)) h => h.writeValue(type, ERROR_VALUE, false) else null);
         });
     }
 
@@ -1067,7 +1072,8 @@ class Generator {
         let hasDrop = kept.length > 0 || info.selfType != null && hasRefs(info.selfType!);
         info.type = describe(info.label, if (hasDrop) function("fonction ${info.code} fin", "fin de ${info.label}", r => writeLambdaDrop(r, l, info)) else NONE, 0);
         let isDeep = l.captures.any(c => c.isShared || needsCopy(c.type)) || info.selfType != null && needsCopy(info.selfType!);
-        return describeCopy(info.type, info.layout.size, info.label + " ${info.code}", if (isDeep) c => c.writeLambda(l, info.layout, info.selfType) else null);
+        return describeCopy(info.type, info.layout.size, info.label + " ${info.code}", if (isDeep) c => c.writeLambda(l, info.layout, info.selfType) else null,
+            if (hasDrop) h => h.writeLambda(l, info.layout, info.selfType) else null);
     }
 
     // La seule valeur d'une fonction qui ne garde rien.
@@ -1142,7 +1148,7 @@ class Generator {
         let used = writeStarts(w);
         let args: int[] = [];
         if (main.params.length > 0) { args.push(w.engine("programArgs", [w.typeBlock(main.params[0])])); }
-        var code = r.copyOf(r.number(0));
+        let code = r.copyOf(r.number(0));
         r.call(if (isInt(main.result)) code else NONE, body(main), args);
         if (main.risk.isReal && hasThrow) {
             let fine = r.label();

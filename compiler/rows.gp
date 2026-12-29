@@ -3,7 +3,6 @@
 // Le programme les lit sur place. S'il garde l'un d'eux, le donne ou le renvoie, quelqu'un pourrait le modifier : il en reçoit donc une copie,
 // et la constante ne change jamais. Cette passe cherche ces endroits, et y écrit la copie. Une variable « let » que l'on ne fait que lire
 // ensuite n'en demande pas.
-import ast;
 import conversions;
 import declarations;
 import type;

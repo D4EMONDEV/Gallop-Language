@@ -1,4 +1,5 @@
 // Ce que le compilateur sait d'un fichier ouvert dans un éditeur, même quand il contient des erreurs.
+import advice;
 import checker;
 import declarations;
 import display;
@@ -77,6 +78,7 @@ private method(Analysis) analyse(source: Source, openFiles: string[string], watc
     let known = if (report.errors > 0) report.messages.copy() else report.messages;
     program.run();
     let typed = checker.run();
+    if (report.errors == 0) { advise(checker); }
     return Analysis {
         path: path, text: text, tokens: tokens, messages: known, program: program, checker: checker, typed: typed,
         report: report

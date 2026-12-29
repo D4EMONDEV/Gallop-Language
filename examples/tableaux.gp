@@ -20,7 +20,7 @@ method(int) total(values: int[]) {
 
 // Crible d'Ératosthène.
 method(int[]) primes(limit: int) {
-    var composite: bool[] = [];
+    let composite: bool[] = [];
     for (let i in 0..limit) {
         composite.push(false);
     }

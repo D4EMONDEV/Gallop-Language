@@ -2,6 +2,7 @@
 // noms à ce qu'ils désignent, choisit les surcharges et écrit les conversions.
 // Les appels sont dans calls.gp, les instructions dans statements.gp.
 import added;
+import advice;
 import ast;
 import calls;
 import changes;
@@ -67,6 +68,8 @@ class Checker {
     var wanted: MethodSymbol[] = [];    // versions de méthodes à analyser
     let lacking: Lacking[] = [];
     let held: Held[] = [];              // les « ?. » dont on vérifie la suite
+    let uses: VariableUses = VariableUses { };  // ce que l'on fait de chaque variable : voir advice.gp
+    var isUnknown: bool = false;        // on analyse un corps générique sans rien savoir de T
     var conditionStart: int = 0;        // les variables déclarées depuis viennent de la condition en cours d'analyse
     var naming: Expr? = null;           // le test dont les noms resteront visibles après lui, ou plusieurs réunis par « && »
 
@@ -185,7 +188,9 @@ class Checker {
     method withUnknowns(name: Name, names: Name[], module: Module, action: () => void) {
         let calls = changes.calls.length;
         let kept = changes.kept.length;
+        isUnknown = true;
         let found = messagesOf(action);
+        isUnknown = false;
         while (changes.calls.length > calls) { changes.calls.pop(); }
         while (changes.kept.length > kept) { changes.kept.pop(); }
         asked = [];

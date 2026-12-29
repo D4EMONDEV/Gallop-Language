@@ -12,7 +12,6 @@ import m_ir;
 import m_layout;
 import m_writer;
 import type;
-import typed;
 
 // Les fonctions de la bibliothèque du C dont se sert le moteur, dans l'ordre de runtime/engine/linux/libraries.gp ; celles qu'il lui faut en plus
 // pour lancer des tâches ; puis celle qui lance un programme.

@@ -289,6 +289,7 @@ class Flow {
 
     method(Value) read(variable: Variable, span: Span) {
         use(variable);
+        if (let known = variable.use) { known.reads++; }
         return newValue(span, variable.type, ValueKind.Local(variable));
     }
 

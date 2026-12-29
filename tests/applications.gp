@@ -81,7 +81,7 @@ method(int) main(args: string[]) {
     let gallop = fullPath(words[0]) ?? words[0];
     let folder = createTempFolder()!;
     let checks = Checks { };
-    var settings = [
+    let settings = [
         "NO_COLOR=1", "LC_ALL=C.UTF-8", "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_FILE_DIALOG_DRIVER=zenity",
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/absent", "PATH=${folder}/faux:${getEnv("PATH") ?? ""}", "REPONSE=${folder}/reponse.txt", "ADRESSE=${folder}/adresse.txt",
         "HOME=${folder}/foyer"          // et avec lui sa corbeille : celle de l'utilisateur ne doit rien recevoir

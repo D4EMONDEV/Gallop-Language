@@ -1,5 +1,6 @@
 // L'arbre typé, construit par checker.gp et statements.gp : chaque nom y est relié à ce qu'il désigne, chaque
 // valeur a son type, et les conversions sont écrites. C'est tout ce dont la génération de C a besoin.
+import advice;
 import ast;
 import declarations;
 import generics;
@@ -146,6 +147,7 @@ class Variable {
     var isChanged: bool = false;        // une méthode de struct, ou le bloc d'un cas, la modifie peut-être au milieu d'une instruction
     let midway: int[] = [];             // où, dans le programme : seulement par le bloc d'un cas
     var number: int = 0;                // voir c_names.gp
+    var use: VariableUse? = null;       // ce que l'on en fait, si le programme la déclare avec « let » ou « var » : voir advice.gp
     // À l'endroit analysé :
     var isNonnull: bool = false;        // de type T?, mais on sait qu'elle n'est pas null
     var assignCount: int = 0;

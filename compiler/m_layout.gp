@@ -3,7 +3,6 @@
 // Un objet commence par 16 octets que le moteur connaît, voir runtime/engine/memory.gp ; ses champs suivent. Une valeur « T? » qui n'est pas
 // déjà une adresse est suivie d'un octet, qui dit si elle existe.
 import type;
-import typed;
 
 let HEAD = 16;              // le compteur de références, puis l'adresse de la description du type
 let CASE_TAG = 16;          // le numéro du cas, dans un enum avec données
@@ -23,6 +22,7 @@ let READER_LIST = 24;       // le morceau de fichier qu'une boucle parcourt : vo
 let TYPE_NAME = 0; let TYPE_DROP = 8; let TYPE_LIVE = 16; let TYPE_NUMBER = 24; let TYPE_DESTRUCTOR = 32; let TYPE_WHERE = 40;
 let TYPE_PARENT = 48; let TYPE_DROP_PART = 56; let TYPE_FINISH_PART = 64; let TYPE_TWIN = 72; let TYPE_SHOW = 80; let TYPE_SIZE = 88;
 let TYPE_COPY = 96; let TYPE_ITEM = 104; let TYPE_DEEP = 112;     // seulement dans un programme qui lance des tâches : voir m_copies.gp
+let TYPE_HELD = 120;        // avec --leak-check : voir m_leaks.gp
 
 class Layout {
     let offsets: int[] = [];    // de chaque champ

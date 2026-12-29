@@ -158,8 +158,10 @@ struct Guide {
                 for (let what in wrongRefusals(source, run(folder, [gallop, "check", name], null).out)) { problem(what); }
                 continue;
             } else if (b.note == "à lire" || isReference && shown == null) {
+                // Un extrait montre souvent une valeur sans s'en servir : ce conseil-là ne compte pas.
                 output = run(folder, [gallop, "check", name], null).out;
-                if (output != "") { problem(output); }
+                let told = output.split('\n').filter(l => l.startsWith("erreur") || l.startsWith("attention"));
+                if (told.any(l => l.startsWith("erreur") || !l.contains("n'est jamais lue") && !l.contains("« let » suffit"))) { problem(output); }
                 continue;
             } else if (b.note == "refusé") {
                 let r = run(folder, [gallop, "check", name], null);

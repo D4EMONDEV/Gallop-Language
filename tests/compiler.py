@@ -1757,6 +1757,44 @@ method main() {
     var compte = 0;
     b.clic = () => { compte += 1; b.clic(); };
 }""",
+    "ronds.gp": """class Dossier { let enfants: Dossier[] = []; var parent: Dossier? = null; }
+class Maillon { var suivant: Maillon? = null; var avant: Maillon? = null; let nom: string = "m"; }
+class Bouton { var clic: () => void = () => {}; var fois: int = 0; }
+struct Lien { vers: Ville; km: int; }
+class Ville { let routes: Lien[] = []; let notes: int[Ville] = []; }
+method main() {
+    for (let i in 1..3) {
+        let haut = Dossier { };
+        let bas = Dossier { parent: haut };
+        haut.enfants.push(bas);
+    }
+    let a = Maillon { };
+    let b = Maillon { avant: a };
+    a.suivant = b;
+    let c = Maillon { };
+    c.suivant = Maillon { suivant: c };
+    let ok = Bouton { };
+    ok.clic = () => { ok.fois++; };
+    let nice = Ville { };
+    let lyon = Ville { };
+    nice.routes.push(Lien { vers: lyon, km: 470 });
+    lyon.routes.push(Lien { vers: nice, km: 470 });
+    let seule = Ville { };
+    seule.notes[seule] = 3;
+}""",
+    "conseils.gp": """import sous.importe;
+import sous.porte;
+method(int) lire() { return 3; }
+method main() {
+    let jamais = lire();
+    var affectee = 1;
+    affectee = 2;
+    var fixe = lire();
+    let _ = lire();
+    println(fixe);
+}
+test "à l'essai" { var x = 1; check(x == 1); }""",
+    "conseils_faux.gp": 'method main() { let jamais = 1; println(absent); }',
     "vivant.gp": """import sous.porte;
 method(int) main(a: string[]) {
     let sac: Porte[] = [];
@@ -1897,7 +1935,8 @@ LINES = [
     ["build", "bon.gp", "-o"], ["-o"], ["run", "-o", "x", "bon.gp"], ["check", "-o", "x", "bon.gp"], ["check", "bon.gp", "lit.gp"], ["help", "bon.gp"],
     ["run", ".gp"], ["run", "sous/.gp"], ["run", "bon.txt"], ["run", "absent.gp"], ["run", "dossier.gp"], ["run", "ferme.gp"], ["run", "bon.gp/x.gp"],
     ["run", "bon.gp"], ["run", "./bon.gp"], ["run", "bon.gp", "--debug"], ["run", "bon.gp", "x"], ["--debug", "run", "bon.gp"], ["run", "bom.gp"],
-    ["run", "mon jeu.gp"], ["run", "mon jeu.gp", "deux mots", "", "--help", "é"], ["run", "--leak-check", "mon jeu.gp", "-o", "x"], ["run", "--leak-check", "fuite.gp"],
+    ["run", "mon jeu.gp"], ["run", "mon jeu.gp", "deux mots", "", "--help", "é"], ["run", "--leak-check", "mon jeu.gp", "-o", "x"], ["run", "--leak-check", "fuite.gp"], ["run", "--leak-check", "ronds.gp"],
+    ["check", "conseils.gp"], ["build", "conseils.gp"], ["run", "conseils.gp"], ["test", "conseils.gp"], ["check", "conseils_faux.gp"],
     ["run", "lit.gp"], ["run", "sans.gp"], ["check", "sans.gp"], ["types", "sans.gp"], ["build", "sans.gp"], ["tree", "faux.gp"],
     ["run", "faux.gp"], ["types", "faux.gp"], ["build", "faux.gp"], ["run", "attention.gp"], ["check", "attention.gp"], ["check", "pleins.gp"], ["check", "fige.gp"], ["check", "prive.gp"], ["check", "constantes.gp"], ["check", "static.gp"], ["check", "null.gp"], ["check", "suites.gp"], ["check", "egal.gp"], ["check", "affiche.gp"], ["check", "hasard.gp"], ["check", "calcul.gp"], ["check", "heure.gp"], ["types", "date.gp"], ["check", "dates.gp"], ["check", "aligner.gp"], ["check", "bloc.gp"], ["check", "bloc_ouvert.gp"], ["check", "bloc_fin.gp"], ["check", "bloc_double.gp"], ["check", "bloc_types.gp"], ["tokens", "bloc_arbre.gp"], ["tree", "bloc_arbre.gp"], ["check", "remplacer.gp"], ["check", "essais.gp"], ["check", "essais_types.gp"], ["check", "attrape.gp"], ["run", "lance.gp"], ["run", "--leak-check", "lance.gp", "x"], ["check", "versions.gp"], ["tree", "a_tester.gp"], ["types", "a_tester.gp"],
     ["test"], ["test", "a_tester.gp"], ["test", "teste.gp"], ["test", "a_tester.gp", "x"], ["test", "-o", "x", "a_tester.gp"], ["test", "bon.gp"], ["test", "essais.gp"], ["test", "absent.gp"],

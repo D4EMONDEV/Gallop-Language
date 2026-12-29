@@ -3,12 +3,10 @@ import elements;
 import paths;
 import photos.app;
 import photos.boites;
-import photos.doublons;
 import photos.exemple;
 import photos.lecture;
 import photos.photo;
 import photos.reglages;
-import photos.travail;
 import pousse;
 
 let ENTREE = 13;

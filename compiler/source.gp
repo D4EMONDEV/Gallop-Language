@@ -19,7 +19,7 @@ method(Span) join(first: Span, last: Span) {
 
 private let MAX_ERRORS = 20;
 
-enum Severity { Error, Warning, Note }  // une note complète le message qui la précède
+enum Severity { Error, Warning, Unused, Note }  // Unused : cela ne sert à rien ; une note complète le message qui la précède
 
 // Un message, et la portion de fichier dont il parle.
 struct Message {
@@ -88,8 +88,8 @@ class Report {
 
     // Le message, puis la ligne du fichier avec l'endroit souligné.
     method(string) render(message: Message) {
-        let label = match (message.severity) { Error => "erreur"; Warning => "attention"; Note => "note"; };
-        let color = match (message.severity) { Error => "31"; Warning => "33"; Note => "36"; };
+        let label = match (message.severity) { Error => "erreur"; Warning, Unused => "attention"; Note => "note"; };
+        let color = match (message.severity) { Error => "31"; Warning, Unused => "33"; Note => "36"; };
         let text = message.content;
         let span = message.span;
         let start = span.start;
@@ -128,7 +128,7 @@ class Source {
     method note(span: Span, message: string) { add(Severity.Note, span, message); }
 
     method add(severity: Severity, span: Span, message: string) {
-        if (isSilent && severity == Severity.Warning) { report.isRepeating = true; return; }    // ses notes non plus
+        if (isSilent && severity is Warning or Unused) { report.isRepeating = true; return; }    // ses notes non plus
         report.add(Message { severity: severity, path: path, content: text, span: span, text: message });
     }
 }

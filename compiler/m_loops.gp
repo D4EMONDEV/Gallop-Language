@@ -438,7 +438,7 @@ class Reuser {
     private method read(b: Block) {
         let plan = this.plan!;
         for (let i, old in b.code) {
-            var x = renamed(old);
+            let x = renamed(old);
             b.code[i] = x;
             if (hasList(x.step) && !(x.step is Call)) { forgetMemory(); }
             else if (plan.isWild(x)) { forgetMemory(); }

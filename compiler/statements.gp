@@ -241,6 +241,7 @@ class Statements {
         let variable = flow.add(name, known, start);
         variable.isVar = binding is Var or WeakVar;
         variable.isWeak = isWeak;
+        if (!isWeak) { variable.use = checker.uses.at(checker.program, name, known, variable.isVar, !checker.isUnknown); }
         variable.isNonnull = isNonnull && isNullable(known) && !isWeak;
         return TypedStmtKind.Let(variable, value);
     }
@@ -392,6 +393,7 @@ class Statements {
         let errors = checker.errorCount();
         let target = checker.checkValue(targetExpr);
         flow.initTarget = null;
+        if (homeOf(target).kind is Local(given) && let use = given.use) { use.reads--; }      // y ranger une valeur n'est pas la lire
         let isOtherwise = op != null && op == Op.Otherwise; // « ??= » : range la valeur si la place contient null
         let isValid = !isOtherwise || checker.checkMayBeNull(target, "« ??= » est inutile", errors);
         // « = » accepte tout le type déclaré, même si un test a prouvé que la variable n'est pas null ici.
@@ -548,7 +550,10 @@ class Statements {
     }
 
     method(bool) checkVariableWritable(span: Span, variable: Variable) {
-        if (variable.isVar) { return true; }
+        if (variable.isVar) {
+            if (let use = variable.use) { use.isChanged = true; }
+            return true;
+        }
         if (variable.isKnown) {
             error(span, "« ?. » donne ici une copie ; rangez-la dans une « var », modifiez-la, puis réaffectez-la");
             return false;

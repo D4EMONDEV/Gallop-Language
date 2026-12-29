@@ -1,6 +1,5 @@
 // Ce que l'application retient d'une fois sur l'autre.
 import paths;
-import photo;
 
 struct Reglages {
     dossier: string? = null;            // le dernier dossier ouvert

@@ -5,7 +5,7 @@ Pour les fichiers `.gp` :
 - les **couleurs**, et quelques morceaux de code tout prêts (`main`, `method`, `class`, `match`, `for`, `test`...) ;
 - les **erreurs** soulignées pendant la frappe, les mêmes que `gallop check` ;
 - le **survol** : le type d'un nom et le commentaire écrit au-dessus de sa déclaration ;
-- les **corrections**, par l'ampoule ou Ctrl+. : l'import qui manque, un nom à préciser, les cas d'un `match`, les méthodes d'une interface ;
+- les **corrections**, par l'ampoule ou Ctrl+. : l'import qui manque, un nom à préciser, les cas d'un `match`, les méthodes d'une interface, un import inutile à retirer ;
 - la **définition** : Ctrl+clic ou F12, aussi dans un autre fichier ;
 - les **utilisations** d'un nom dans tout le projet : Maj+F12 ;
 - **renommer** partout : F2. Un fichier renommé ou déplacé dans l'explorateur reste importé ;

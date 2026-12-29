@@ -284,6 +284,7 @@ private class Server {
 
     method(Json) diagnostic(range: Json, severity: Severity, text: string, related: Json[]) {
         return Json.Object([
+            "tags": Json.List(if (severity == Severity.Unused) [jsonOf(1)] else []),          // « Unnecessary » : l'éditeur le grise
             "range": range, "severity": jsonOf(if (severity == Severity.Error) 1 else 2),
             "source": Json.Text("gallop"), "message": Json.Text(text), "relatedInformation": Json.List(related)
         ]);
@@ -375,7 +376,7 @@ private class Server {
         let found = corrections(workspace, ready(d), d.positions.span(params.get("range")));
         return Json.List(found.map(c => Json.Object([
             "title": Json.Text(c.title), "kind": Json.Text(QUICK_FIX), "edit": changes(c.edits),
-            "diagnostics": Json.List([diagnostic(d.positions.underline(c.problem.span), Severity.Error, c.problem.text, [])]),
+            "diagnostics": Json.List([diagnostic(d.positions.underline(c.problem.span), c.problem.severity, c.problem.text, [])]),
             "isPreferred": Json.Bool(found.filter(other => other.problem.span == c.problem.span).length == 1)
         ])));
     }

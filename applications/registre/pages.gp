@@ -1,6 +1,5 @@
 // Les pages du registre, pour un navigateur. Tout ce qui vient d'un paquet passe par propre() ou par le paquet markdown, qui n'en gardent aucune balise.
 import french;
-import gallop.git;
 import gallop.project;
 import magasin;
 import markdown;

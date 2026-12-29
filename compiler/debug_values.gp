@@ -9,7 +9,6 @@ import source;
 import token;
 import tracer;
 import type;
-import typed;
 
 // Une valeur du programme, là où elle est.
 struct Place { type: Type; at: int; }
