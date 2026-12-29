@@ -33,6 +33,8 @@ Il faut un serveur Debian ou Ubuntu, où vous pouvez vous servir de `sudo`, et u
 sh serveur/envoie.sh -i ~/.ssh/ma_cle moi@mon-serveur
 ```
 
+Si l'envoi ne finit pas, votre clé attend son mot de passe, dans une fenêtre de votre bureau. `-o IdentityAgent=none`, juste après `envoie.sh`, le demande dans le terminal.
+
 **2. Sur le serveur** :
 
 ```bash
