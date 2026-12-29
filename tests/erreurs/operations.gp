@@ -6,21 +6,21 @@ method main() {
     let t = [3, 1];
     let js = [J { nom: "a", score: 1 }];
     let ps = [P { x: 1 }];
-    let x = t.sort(); //! cet appel ne renvoie aucune valeur
-    js.sort(); //! « sort » ne sait pas classer des « J » ; donnez un critère : sortBy(x => ...)
-    js.sortBy(j => j); //! un critère de tri est un nombre, un char, une string ou une date, pas « J »
-    js.sortBy(j => j.score > 1); //! pas « bool »
-    js.sortBy(j => j.age); //! « J » n'a pas de champ « age »
-    t.sortBy(); //! « sortBy » attend 1 argument, 0 reçu : sortBy(x => critère)
-    t.sortBy(3); //! « sortBy » attend une fonction à appeler pour chaque élément : sortBy(x => critère)
-    t.sort(x => x); //! « sort » attend 0 argument, 1 reçu
-    t.filter(x => x + 1); //! condition de « filter » : « bool » attendu, « int » reçu
-    let f = x => x + 1; //! impossible de deviner le type des paramètres ; précisez-le : (x: type) => ...
-    println(x => 1); //! une valeur de type « fonction » ne peut pas être affichée
-    ps.indexOf(1); //! « P » attendu, « int » reçu
-    t.contains("a"); //! argument de « contains » : « int » attendu, « string » reçu
-    t.insert(1); //! « insert » attend 2 arguments, 1 reçu : insert(position, valeur)
-    t.insert("a", 1); //! position de « insert » : « int » attendu
-    t.any(x => t.push(x)); //! ne renvoie aucune valeur
-    println(y); //! nom inconnu « y »
+    let x = t.sort(); //! Cet appel ne renvoie aucune valeur.
+    js.sort(); //! « sort » ne sait pas classer des « J ». Solution : donne un critère, « sortBy(x => ...) ».
+    js.sortBy(j => j); //! Un critère de tri est un nombre, un caractère, un texte ou une date, et tu donnes un « J ».
+    js.sortBy(j => j.score > 1); //! Un critère de tri est un nombre, un caractère, un texte ou une date, et tu donnes un « bool ».
+    js.sortBy(j => j.age); //! « J » n'a pas de champ « age ».
+    t.sortBy(); //! « sortBy » attend 1 argument, et tu n'en donnes pas. Solution : écris « sortBy(x => critère) ».
+    t.sortBy(3); //! « sortBy » attend une fonction à appeler pour chaque élément. Solution : écris « sortBy(x => critère) ».
+    t.sort(x => x); //! « sort » attend 0 argument, et tu en donnes 1. Solution : écris « sortBy(x => ...) ».
+    t.filter(x => x + 1); //! Pour la condition de « filter », j'attendais un « bool », et tu donnes un « int ».
+    let f = x => x + 1; //! Je n'arrive pas à deviner le type des paramètres. Solution : écris « (x: type) => ... ».
+    println(x => 1); //! Je ne sais pas afficher un « fonction ».
+    ps.indexOf(1); //! Pour l'argument de « indexOf », j'attendais un « P », et tu donnes un « int ».
+    t.contains("a"); //! Pour l'argument de « contains », j'attendais un « int », et tu donnes un « string ».
+    t.insert(1); //! « insert » attend 2 arguments, et tu en donnes 1. Solution : écris « insert(position, valeur) ».
+    t.insert("a", 1); //! Pour la position de « insert », j'attendais un « int », et tu donnes un « string ».
+    t.any(x => t.push(x)); //! Cet appel ne renvoie aucune valeur.
+    println(y); //! Je ne connais pas le nom « y ».
 }

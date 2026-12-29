@@ -114,7 +114,7 @@ class Loader {
             let place = findShared(header.file.text);
             header.names = if (place != null) exportedBy(place) else null;
             if (place == null) {
-                m.source.warning(header.file.span, "« ${header.file.text} » n'est pas installée sur cet ordinateur : ses noms ne sont pas vérifiés");
+                m.source.warning(header.file.span, "« ${header.file.text} » n'est pas installée sur cet ordinateur : je ne peux pas vérifier ses noms.");
             }
             return;
         }
@@ -136,12 +136,12 @@ class Loader {
         let place = placeOf(from, name) ?? return null;
         let path = place.path;
         if (path == from.source.path) {
-            from.source.error(name.span, "un fichier ne s'importe pas lui-même");
+            from.source.error(name.span, "Un fichier ne s'importe pas lui-même.\nSolution : retire cette ligne.");
             return null;
         }
         for (let i in 0..<from.imports.length) {
             if (from.tree.imports[i].text == name.text) {
-                from.source.add(Severity.Unused, name.span, "« ${name.text} » est déjà importé");
+                from.source.add(Severity.Unused, name.span, "« ${name.text} » est déjà importé plus haut.");
                 return from.imports[i];
             }
         }
@@ -156,7 +156,7 @@ class Loader {
             return modules.length - 1;
         }
         from.source.error(name.span, if (text == null && exists(path)) readProblem(path)
-            else "fichier introuvable : « ${path} »${suggest(from, place.home, name.text)}");
+            else "Je ne trouve pas le fichier « ${path} ».${suggest(from, place.home, name.text)}");
         return null;
     }
 
@@ -166,13 +166,13 @@ class Loader {
         let words = name.text.split('.');
         let need = from.home.need(words[0]) ?? return ImportPlace { home: from.home, path: own };
         if (exists(own)) {
-            from.source.error(name.span, "« ${own} » porte le même nom qu'un paquet de ${PROJECT_FILE} ; renommez ce fichier");
+            from.source.error(name.span, "« ${own} » porte le même nom qu'un paquet de ${PROJECT_FILE}.\nSolution : renomme ce fichier.");
             return null;
         }
         let rank = need.rank ?? return null;       // déjà signalé dans gallop.toml
         let home = project.packages[rank];
         if (home.isMissing) {
-            from.source.error(name.span, "le paquet « ${need.word} » n'est pas encore téléchargé ; lancez « gallop packages »");
+            from.source.error(name.span, "Le paquet « ${need.word} » n'est pas encore téléchargé.\nSolution : lance « gallop packages ».");
             return null;
         }
         return ImportPlace { home: home, path: home.pathOf(words) };
@@ -182,30 +182,30 @@ class Loader {
 
     // Fin de message pour un fichier introuvable, quand on devine ce qui était voulu.
     method(string) suggest(from: Module, home: Package, name: string) {
-        if (let real = otherCase(home.folder, fileOf(name))) { return caseHint(real); }
+        if (let real = otherCase(home.folder, fileOf(name))) { return caseHint(real, if (home == from.home) "import ${real.replaceFirst(".gp", "").replace("/", ".")};" else null); }
         if (home != from.home) {
             if (name.contains(".")) { return ""; }
             let files = (listFolder(home.folder) ?? []).filter(f => f.endsWith(".gp")).map(f => f.substring(0, f.length - 3));
-            return if (files.length == 0) " ; ce paquet ne contient aucun fichier .gp"
-                else " ; importez l'un des fichiers de ce paquet : « import ${name}.${files[0]}; »";
+            return if (files.length == 0) "\nPourquoi : ce paquet ne contient aucun fichier .gp."
+                else "\nSolution : importe l'un des fichiers de ce paquet, « import ${name}.${files[0]}; ».";
         }
-        if (CHAPTERS.contains(name)) { return " ; « ${name} » fait déjà partie de Gallop : enlevez cette ligne, il n'y a rien à importer"; }
+        if (CHAPTERS.contains(name)) { return "\nPourquoi : « ${name} » fait déjà partie de Gallop.\nSolution : retire cette ligne, il n'y a rien à importer."; }
         if (name.length > 3 && name.endsWith(".gp")) {
-            return " ; écrivez « import ${name.substring(0, name.length - 3)}; », sans « .gp »";
+            return "\nSolution : écris « import ${name.substring(0, name.length - 3)}; », sans « .gp ».";
         }
         let isProject = home.source != null;
         if (!isProject && exists("${home.folder}../${fileOf(name)}")) {
-            return " ; les imports partent du dossier de ${rootName} : donnez plutôt à gallop le fichier principal "
-                + "du programme";
+            return "\nPourquoi : les imports partent du dossier de ${rootName}.\nSolution : donne plutôt à gallop le fichier principal "
+                + "du programme.";
         }
         let parts = from.name.split('.');
         parts.pop();
         parts.push(name);
         let near = parts.join(".");
         if (exists(home.folder + fileOf(near))) {
-            return " ; les imports partent du dossier de ${if (isProject) PROJECT_FILE else rootName} : écrivez « import ${near}; »";
+            return "\nPourquoi : les imports partent du dossier de ${if (isProject) PROJECT_FILE else rootName}.\nSolution : écris « import ${near}; ».";
         }
-        return if (isProject && home == project.root() && !name.contains(".")) " ; si c'est un paquet, ajoutez-le avec « gallop add ${name} »"
+        return if (isProject && home == project.root() && !name.contains(".")) "\nSolution : si c'est un paquet, ajoute-le avec « gallop add ${name} »."
             else "";
     }
 }

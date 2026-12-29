@@ -1,4 +1,4 @@
-//! heritage.gp:8 : « z » est appelée sur un objet « Base » dont la création a échoué
+//! heritage.gp:8:21 « z » est appelée sur un objet « Base » dont la création a échoué.
 // La part de Base est complète, mais plus rien n'écrit z() quand son destructeur l'appelle.
 exception Rate { }
 

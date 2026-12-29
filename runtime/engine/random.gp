@@ -54,7 +54,7 @@ private method(int) randomIn(first: int, last: int, step: int, isExclusive: bool
     let count = countSteps(first, last, step, isExclusive, where);
     if (count == 0 && (first != last || isExclusive)) {
         if (if (step > 0) first > last || isExclusive && first == last else first < last || isExclusive && first == last) {
-            panic("« random » sur une suite vide", where);
+            panic("« random » n'a rien à tirer dans une suite vide.", where);
         }
     }
     while (true) {

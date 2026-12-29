@@ -164,7 +164,7 @@ private method packMap(map: int) {
 
 private method resizeMap(map: int, place: int) {
     let old = peek(map + 32);
-    if (place > 0x7FFFFFFF) { panic("dictionnaire trop grand", null); }
+    if (place > 0x7FFFFFFF) { panic("Ce dictionnaire est trop grand.", null); }
     if (place != old) {
         let used = peek(map + 24);
         for (let part in [48, 56]) {
@@ -199,7 +199,7 @@ private method unlink(map: int, i: int) {
 
 private method freeMap(map: int) {      // une fois ses clés et ses valeurs relâchées
     let place = peek(map + 32);
-    if (isCounting() && peek4(map + 88) != 0) { panic("erreur interne : parcours de dictionnaire jamais terminé", null); }
+    if (isCounting() && peek4(map + 88) != 0) { panic("Gallop s'est trompé : un parcours de dictionnaire ne s'est jamais terminé.", null); }
     if (place == 0) { return; }
     give(peek(map + 48), place * peek(map + 96));
     give(peek(map + 56), place * peek(map + 104));

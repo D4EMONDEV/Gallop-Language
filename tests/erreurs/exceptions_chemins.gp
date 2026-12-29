@@ -2,16 +2,16 @@
 exception Autre { }
 method(int) derniers() {
     while (true) {
-        try { println("a"); } finally { return 1; } //! « return » est interdit dans « finally » : il ferait oublier l'erreur en cours
-        try { println("a"); } finally { break; } //! ce code ne sera jamais exécuté | « break » ne peut pas sortir de « finally » : il ferait oublier l'erreur en cours
-        try { println("a"); } finally { continue; } //! « continue » ne peut pas sortir de « finally » : il ferait oublier l'erreur en cours
+        try { println("a"); } finally { return 1; } //! « return » est interdit dans « finally ». Pourquoi : il ferait oublier l'erreur en cours.
+        try { println("a"); } finally { break; } //! Ce code ne sera jamais exécuté. | « break » ne peut pas sortir de « finally ». Pourquoi : il ferait oublier l'erreur en cours.
+        try { println("a"); } finally { continue; } //! « continue » ne peut pas sortir de « finally ». Pourquoi : il ferait oublier l'erreur en cours.
         try { println("a"); } finally { while (true) { break; } }
     }
 }
 
 method(int) sansRetour(n: int) {
     try { if (n > 1) { return 1; } throw Autre { }; } catch (e: Autre) { println("a"); }
-} //! « sansRetour » peut se terminer sans renvoyer de valeur de type « int »
+} //! « sansRetour » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
 
 method(int) bon(n: int) {
     try { return 1; } catch (e) { return 2; }
@@ -22,21 +22,21 @@ method(int) bon2(n: int) {
 
 method inaccessible() {
     throw Autre { };
-    println("jamais"); //! ce code ne sera jamais exécuté
+    println("jamais"); //! Ce code ne sera jamais exécuté.
 }
 
 method oubli(p: string?) {
     var q = p;
     if (q != null) {
-        try { q = null; q = "a"; } catch (e) { println(q.length); } //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
-        println(q.length); //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
+        try { q = null; q = "a"; } catch (e) { println(q.length); } //! « q », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
+        println(q.length); //! « q », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
     }
 }
 class Champ {
     let a: int;
     let b: int;
     constructor() {
-        try { a = 1; } catch (e) { a = 2; } //! le champ « a », déclaré avec « let », a peut-être déjà reçu une valeur
+        try { a = 1; } catch (e) { a = 2; } //! « a » a peut-être déjà reçu une valeur. Pourquoi : il est déclaré avec « let », et n'en reçoit qu'une.
         try { println("x"); } finally { b = 1; }
     }
 }
@@ -44,7 +44,7 @@ class Champ2 {
     let a: int;
     constructor() {
         try { a = 1; } catch (e) { }
-    } //! le constructeur peut se terminer sans donner de valeur à : a
+    } //! Ce constructeur peut se terminer sans donner de valeur à : a.
 }
 class Champ3 {
     let a: int;
@@ -59,7 +59,7 @@ exception Pleine { n: int = 0; method plus() { n += 1; } }
 
 method modifier() {
     try { println("a"); } catch (e: Pleine) {
-        e.plus(); //! « plus » modifie la struct, mais l'erreur attrapée « e » n'est pas modifiable ; copiez-la dans une « var »
+        e.plus(); //! « plus » modifie la struct, mais « e » est l'erreur attrapée : tu ne peux pas la changer. Solution : copie-la dans une « var ».
         var copie = e;
         copie.plus();
     }
@@ -69,13 +69,13 @@ method modifier() {
 method finalement(p: string?) {
     var q = p;
     if (q == null) { return; }
-    try { q = null; } finally { println(q.length); } //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
+    try { q = null; } finally { println(q.length); } //! « q », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
     q = p;
     if (q == null) { return; }
     try { println("a"); } finally { println(q.length); }
     println(q.length);
     try { println("a"); } finally { q = null; }
-    println(q.length); //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
+    println(q.length); //! « q », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
     try { q = "b"; } finally { println("c"); }
     println(q.length);
 }
@@ -87,9 +87,9 @@ method tours(p: string?) {
     var s = p;
     if (q == null || r == null || s == null) { return; }
     for (let i in 1..2) {
-        println(q.length); //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
-        println(r.length); //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
-        println(s.length); //! cette valeur de type « string? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
+        println(q.length); //! « q », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
+        println(r.length); //! « r », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
+        println(s.length); //! « s », de type « string? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
         try { q = null; } catch (e) { r = null; } finally { s = null; }
     }
 }
@@ -105,13 +105,13 @@ method(int) toujours() {
 }
 method(int) unSeul(n: int) {
     try { if (n > 0) { throw Autre { }; } else { return 1; } } catch (e) { println("a"); }
-} //! « unSeul » peut se terminer sans renvoyer de valeur de type « int »
+} //! « unSeul » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
 
 class Boucle {
     let a: int;
     constructor() {
-        while (true) { try { a = 1; } catch (e) { break; } } //! le champ « a », déclaré avec « let », ne peut pas être affecté dans une boucle
-    } //! le constructeur peut se terminer sans donner de valeur à : a
+        while (true) { try { a = 1; } catch (e) { break; } } //! Tu ne peux pas donner sa valeur à « a » dans une boucle. Pourquoi : il est déclaré avec « let », et n'en reçoit qu'une.
+    } //! Ce constructeur peut se terminer sans donner de valeur à : a.
 }
 
 method main() { }

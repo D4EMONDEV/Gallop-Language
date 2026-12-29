@@ -1,2 +1,2 @@
-method main() { /* sans fin //! commentaire non terminé
+method main() { /* sans fin //! pour fermer ce commentaire.
 }

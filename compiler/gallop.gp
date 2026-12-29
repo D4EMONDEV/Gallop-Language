@@ -9,6 +9,7 @@ import commands;
 import dap;
 import declarations;
 import externs;
+import frame;
 import lexer;
 import lsp;
 import m_debug;
@@ -96,20 +97,20 @@ class CommandLine {
             if (a == "--debug") { isDebug = true; }
             else if (a == "--leak-check") { isLeakCheck = true; }
             else if (a == "--windows") { isWindows = true; }
-            else if (a == "--native") { return fail("« --native » ne sert plus : Gallop se passe maintenant toujours du C"); }
+            else if (a == "--native") { return fail("« --native » ne sert plus : Gallop se passe maintenant toujours du C.\nSolution : retire-le."); }
             else if (a == "-o") {
                 i++;
-                if (i == args.length || args[i] == "") { return fail("« -o » doit être suivi d'un nom"); }
+                if (i == args.length || args[i] == "") { return fail("Il manque un nom après « -o »."); }
                 output = plainPath(args[i]);
             }
             else if (a == "--editor" && command == "debug") {
                 i++;
-                if (i == args.length || args[i] == "") { return fail("« --editor » doit être suivi d'une adresse"); }
+                if (i == args.length || args[i] == "") { return fail("Il manque une adresse après « --editor »."); }
                 editor = args[i];
             }
             else if (a == "--stdio" && command == "lsp") { continue; }  // que beaucoup d'éditeurs ajoutent
             else if (a == "--" && isLaunched(command)) { isForProgram = true; }
-            else if (a.startsWith("-")) { return fail("option inconnue « ${a} » ; voir gallop --help"); }
+            else if (a.startsWith("-")) { return fail("Je ne connais pas l'option « ${a} ».\nSolution : « gallop --help » les montre toutes."); }
             else if (command == "") { command = a; }
             else {
                 // Dans un projet, « gallop run zoé » lance main.gp.
@@ -141,18 +142,18 @@ method(int) main(args: string[]) {
     let words = request.words;
     if (command == "") { eprintln(usage()); return 2; }
     let most = mostWords(command);
-    if (most == null) { return fail("commande inconnue « ${command} » ; voir gallop --help"); }
-    if (words.length > most) { return fail("argument en trop « ${words[most]} »"); }
+    if (most == null) { return fail("Je ne connais pas la commande « ${command} ».\nSolution : « gallop --help » les montre toutes."); }
+    if (words.length > most) { return fail("« ${words[most]} » est de trop."); }
     if (command == "lsp") { return runServer(VERSION); }
-    if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »"); }
+    if (request.output != null && command != "build") { return fail("« -o » ne s'utilise qu'avec « build »."); }
     if (request.isWindows) {
-        if (command != "build" && !ON_WINDOWS) { return fail("« --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici"); }
-        if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows"); }
+        if (command != "build" && !ON_WINDOWS) { return fail("« --windows » ne s'utilise qu'avec « build ».\nPourquoi : un programme pour Windows ne se lance pas ici."); }
+        if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows."); }
     }
     if (command == "debug") {
-        if (ON_WINDOWS) { return fail("suivre un programme pas à pas n'existe pas encore sous Windows"); }
+        if (ON_WINDOWS) { return fail("Suivre un programme pas à pas n'existe pas encore sous Windows."); }
         if (request.editor == null) {
-            return fail("c'est l'éditeur qui lance « gallop debug » : dans VS Code, cliquez dans la marge devant une ligne, puis sur « Déboguer »");
+            return fail("C'est l'éditeur qui lance « gallop debug ».\nSolution : dans VS Code, clique dans la marge devant une ligne, puis sur « Déboguer ».");
         }
         request.isDebug = true;
     }
@@ -160,7 +161,7 @@ method(int) main(args: string[]) {
     if (words.length == 0) { return runProject(request); }
 
     let path = words[0];
-    if (!path.endsWith(".gp") || path == ".gp" || path.endsWith("/.gp")) { return fail("« ${path} » n'est pas un fichier .gp"); }
+    if (!path.endsWith(".gp") || path == ".gp" || path.endsWith("/.gp")) { return fail("« ${path} » n'est pas un fichier .gp."); }
     let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text };
     if (command is "tokens" or "tree") { return showFile(source, command == "tree"); }
@@ -178,12 +179,12 @@ method(int) manage(command: string, words: string[]) {
     if (command == "update") { return updatePackages(first); }
     if (command == "search") { return searchPackages(first); }
     if (first == null) {
-        return fail("il manque ${match (command) {
-            "new" => "le nom du projet : gallop new mon-jeu";
-            "add" => "le nom du paquet, ou l'adresse de son dépôt git : gallop add maths";
-            "remove" => "le nom du paquet : gallop remove couleurs";
-            else => "la version : gallop publish 1.0.0";
-        }}");
+        return fail("Il manque ${match (command) {
+            "new" => "le nom du projet.\nSolution : écris « gallop new mon-jeu ».";
+            "add" => "le nom du paquet, ou l'adresse de son dépôt git.\nSolution : écris « gallop add maths ».";
+            "remove" => "le nom du paquet.\nSolution : écris « gallop remove couleurs ».";
+            else => "la version.\nSolution : écris « gallop publish 1.0.0 ».";
+            }}");
     }
     return match (command) {
         "new" => createProject(first);
@@ -210,15 +211,15 @@ method(int) testProject() {
 method(int) runProject(request: CommandLine) {
     let command = request.command;
     if (projectAround("") == null) {
-        return fail("fichier manquant : gallop ${command} fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »");
+        return fail("Il manque le fichier.\nPourquoi : on ne peut s'en passer que dans un projet, créé par « gallop new ».\nSolution : écris « gallop ${command} fichier.gp ».");
     }
     let project = openHere() ?? return 1;
     let isWhole = command is "test" or "check";
     let files = if (isWhole) project.files() else [];
     let path = project.mainFile() ?? (if (files.length > 0) files[0] else null);
     if (path == null) {
-        return fail("ce projet n'a pas de fichier principal : ajoutez ${project.folder}main.gp"
-            + (if (project.root().name == "") "" else " ou ${project.folder}${project.root().entryFile()}"));
+        return fail("Ce projet n'a pas de fichier principal.\nSolution : ajoute « ${project.folder}main.gp »"
+            + (if (project.root().name == "") "." else " ou « ${project.folder}${project.root().entryFile()} »."));
     }
     let text = readFile(path) ?? return fail(readProblem(path));
     let source = Source { path: path, text: text, report: project.report };
@@ -278,17 +279,17 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let main = program.main;
     let isTest = command == "test";
     if (isTest && typed.tests.length == 0) {
-        fail("${if (request.words.length > 0) path else "ce projet"} : aucun test ; ajoutez « ${TEST_USAGE} »");
+        fail("Il n'y a aucun test dans ${if (request.words.length > 0) "« ${path} »" else "ce projet"}.\nSolution : ajoute « ${TEST_USAGE} ».");
         return null;
     }
     if (!isTest && main == null) {
-        fail("${path} : aucun point d'entrée ; ajoutez « method main() { ... } »");
+        fail("« ${path} » ne dit pas par où commencer.\nSolution : ajoute « method main() { ... } ».");
         return null;
     }
     if (args.length > 0 && main != null && main.params.length == 0) {
-        fail("argument en trop « ${args[0]} » : " + (if (args[0].startsWith("-"))
-            "les options de gallop se placent avant le fichier"
-            else "pour en recevoir, déclarez « method main(args: string[]) »"));
+        fail("« ${args[0]} » est de trop.\nSolution : " + (if (args[0].startsWith("-"))
+            "place les options de gallop avant le fichier."
+            else "pour que le programme le reçoive, déclare « method main(args: string[]) »."));
         return null;
     }
     if (request.isWindows) {
@@ -296,7 +297,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             if (m.isLibrary) { continue; }
             for (let e in m.tree.externs) {
                 if (e.isMachine()) { continue; }
-                fail("${m.source.path} se sert de « ${e.file.text} » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C");
+                fail("${m.source.path} se sert de « ${e.file.text} ».\nPourquoi : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C.");
                 return null;
             }
         }
@@ -305,12 +306,12 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
     let links = linkOptions(program.modules);
     let isDebug = request.isDebug;
     try {
-        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.isWindows, code => compileBridge(code, links, isDebug));
+        let generator = Generator(program, typed, request.isLeakCheck, isTest, isDebug, request.isWindows, request.command != "build", code => compileBridge(code, links, isDebug));
         let bytes = generator.run();
         build.map = generator.map;
         build.carried.pushAll(generator.carried);
         if (generator.carried.map(f => carriedRoom(f.size)).sum() > CARRIED_MOST) {
-            fail("les fichiers que ce programme emporte avec « inside » font plus d'un gigaoctet ; laissez les plus gros à côté du programme");
+            fail("Les fichiers que ce programme emporte avec « inside » font plus d'un gigaoctet.\nSolution : laisse les plus gros à côté du programme.");
             return null;
         }
         return bytes;
@@ -337,7 +338,7 @@ class Build {
     method(int) run(bytes: int[], output: string, args: string[]?) {
         if (args == null) { return write(bytes, output); }
         let folder = createTempFolder();
-        if (folder == null) { return fail("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); }
+        if (folder == null) { return fail(NO_FOLDER); }
         let exe = "${folder}/programme${if (ON_WINDOWS) ".exe" else ""}";
         var exitCode = write(bytes, exe);
         if (exitCode == 0) { exitCode = if (let address = editor) follow(exe, args, address) else launch(exe, args); }
@@ -347,41 +348,41 @@ class Build {
     }
 
     private method(int) write(bytes: int[], exe: string) {
-        if (folderExists(exe)) { return fail("« ${exe} » est déjà un dossier ; donnez un autre nom avec -o"); }
+        if (folderExists(exe)) { return fail("« ${exe} » est déjà un dossier.\nSolution : donne un autre nom avec « -o »."); }
         let folder = folderOf(exe);
-        if (folder != "" && !folderExists(folder)) { return fail("impossible d'écrire « ${exe} » : le dossier « ${folder} » n'existe pas"); }
+        if (folder != "" && !folderExists(folder)) { return fail("Je n'arrive pas à écrire « ${exe} » : le dossier « ${folder} » n'existe pas."); }
         deleteFile(exe);        // un programme en cours garde son fichier : le nouveau en prend le nom, sans y toucher
-        if (!writeBytes(exe, bytes)) { return fail("impossible d'écrire « ${exe} » (${if (ON_WINDOWS) "est-il encore ouvert ?" else "disque plein ?"})"); }
+        if (!writeBytes(exe, bytes)) { return fail(cannotWrite(exe)); }
         if (let problem = carry(carried, exe)) { deleteFile(exe); return fail(problem); }
-        return if (makeExecutable(exe)) 0 else fail("impossible de rendre « ${exe} » exécutable");
+        return if (makeExecutable(exe)) 0 else fail("Je n'arrive pas à rendre « ${exe} » exécutable.");
     }
 
     private method(int) follow(exe: string, args: string[], address: string) {
-        return DebugSession(map!, exe, args).run(address) ?? fail("impossible d'attendre l'éditeur à l'adresse « ${address} »");
+        return DebugSession(map!, exe, args).run(address) ?? fail("Je n'arrive pas à attendre l'éditeur à l'adresse « ${address} ».");
     }
 
     method(int) launch(exe: string, args: string[]) {
         let exitCode = runProgram(exe, args);
         if (exitCode == null && usesC && !fileExists(LOADER)) {
-            fail("ce programme se sert d'une bibliothèque écrite en C : il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas");
+            fail("Je n'arrive pas à lancer ce programme.\nPourquoi : il se sert d'une bibliothèque écrite en C, et il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas.");
             return 127;
         }
-        if (exitCode == null) { fail("impossible de lancer « ${exe} » ; si ce dossier n'accepte pas les programmes, choisissez-en un autre avec TMPDIR"); return 127; }
+        if (exitCode == null) { fail("Je n'arrive pas à lancer « ${exe} ».\nSolution : si ce dossier n'accepte pas les programmes, choisis-en un autre avec TMPDIR."); return 127; }
         let reason = if (ON_WINDOWS) null else stopReason(exitCode);        // sous Windows, il l'a déjà dit lui-même
-        if (reason != null) { eprintln("gallop: programme interrompu : ${reason}"); }
+        if (reason != null) { showProblem("Erreur", "Le programme s'est arrêté d'un coup : ${reason}"); }
         return exitCode;
     }
 
     // Pourquoi un programme s'est arrêté brusquement ; null si cela ne mérite pas de message, comme Ctrl-C.
     method(string?) stopReason(exitCode: int) {
         return match (exitCode - 128) { // le numéro du signal qui l'a arrêté
-            4 => "instruction inconnue du processeur";
-            6 => "arrêt d'urgence";
-            7 => "accès impossible à la mémoire";
-            8 => "calcul impossible";
-            9 => "arrêté par le système (mémoire insuffisante ?)";
-            11 => "accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)";
-            15 => "arrêt demandé par un autre programme";
+            4 => "le processeur ne connaît pas l'une de ses instructions.";
+            6 => "c'est lui qui l'a demandé.";
+            7 => "il a voulu lire une mémoire qui n'existe pas.";
+            8 => "il a fait un calcul impossible.";
+            9 => "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire.";
+            11 => "il a touché à une mémoire interdite.\nPourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand.";
+            15 => "un autre programme l'a demandé.";
             else => null;
         };
     }

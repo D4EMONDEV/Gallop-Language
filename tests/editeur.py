@@ -36,6 +36,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import systeme
+from cadres import avec_notes
 from systeme import seen, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -287,7 +288,7 @@ def conversation(server):
         typed = GAME.replace("zoé.salue();", 'println("😀" + zoé.);')
         e.change(game, typed)
         equal([(m["severity"], slice_of(typed, m["range"]), m["message"]) for m in e.errors(game)],
-              [(1, ")", "nom attendu après « . »")])
+              [(1, ")", "Il manque un nom après « . ».")])
         items = e.about("completion", game, at("+ zoé.", typed))
         equal([(i["label"], i["kind"], i["textEdit"]["newText"]) for i in items], [("nom", 5, "nom"), ("salue", 2, "salue()")])
         equal(items[0]["detail"], "let nom: string")
@@ -418,8 +419,7 @@ def project_conversation(server):
                 e.change(uri, text)
 
         # Les corrections : les méthodes d'une interface, et le cas d'un match
-        equal([m["message"].split(" : ")[0] for m in e.errors(main)], [
-            "il manque à « Chien » ce que demande « Animal »", "ce « match » ne traite pas"])
+        equal([m["message"].split(" : ")[0] for m in e.errors(main)], ["Il manque à « Chien » ce que demande « Animal »", "Ce « match » oublie"])
         only = {"diagnostics": [], "only": ["refactor"]}
         equal(e.about("codeAction", main, range={"start": place(text, 0), "end": place(text, len(text))}, context=only), [])
         good, titles = fixed(main, text)
@@ -486,13 +486,13 @@ def project_conversation(server):
         answer = e.about("rename", main, at("let p = Poi", good), newName="Endroit")
         equal(changed(answer, text=good), good.replace("Point", "Endroit"))
         equal(changed(answer, plan, plan_text), plan_text.replace("Point", "Endroit"))
-        for new, why in [("Sens", "« Sens » est déjà le nom d'un enum (plan.gp, ligne 3)"), ("if", "« if » est un mot du langage"),
+        for new, why in [("Sens", "« Sens » est déjà le nom d'un enum (plan.gp, ligne 3)."), ("if", "« if » est un mot de Gallop."),
                          ("2x", None)]:
             answer = e.reply("textDocument/rename", {"textDocument": {"uri": main}, "position": at("let p = Poi", good), "newName": new})
             assert why is None or answer["error"]["message"].startswith(why), answer
             equal(answer.get("error", {"code": -32803})["code"], -32803)
         answer = e.reply("textDocument/prepareRename", {"textDocument": {"uri": main}, "position": at("    print", good)})
-        equal(answer["error"]["message"], "« println » fait partie du langage")
+        equal(answer["error"]["message"], "« println » fait partie de Gallop.")
 
         # Un fichier, puis un dossier, qui changent de nom
         moved = lambda old, new: e.ask("workspace/willRenameFiles", {
@@ -506,30 +506,21 @@ def project_conversation(server):
 
 # --- 2. Les mêmes messages que « gallop check » ------------------------------------------
 
-MESSAGE = re.compile(r"^(erreur|attention|note): (.*)\n +--> (.*):(\d+):(\d+)$", re.M)
-
-
 def expected_messages(path, text):
     result = subprocess.run([gallop, "check", str(path)], env=env, capture_output=True, timeout=TIMEOUT)
     lines = text.split("\n")
     found, others = [], {}
-    is_here = False
-    for label, message, file, line, column in MESSAGE.findall(result.stderr.decode()):
-        if label == "note":
-            if is_here:
-                found[-1][-1].append(message)
-            continue
-        is_here = file == str(path)
-        if is_here:
-            row, before = int(line) - 1, int(column) - 1
+    for title, file, line, column, message, notes in avec_notes(result.stderr.decode()):
+        if file == str(path):
+            row, before = line - 1, column - 1
             content = lines[row].rstrip("\r")
             if before > 0 and (before >= len(content) or content[before] == " "):
                 before = min(before, len(content)) - 1   # rien à souligner là : le caractère d'avant
-            found.append((label, message, row, units(content[:before]), []))
-        elif label == "erreur":
+            found.append(("Erreur" if title == "Erreur" else "Attention", message, row, units(content[:before]), notes))
+        elif title == "Erreur":
             others[Path(file).name] = others.get(Path(file).name, 0) + 1
     summaries = [f"« {name} » contient {number} erreur{'s' if number > 1 else ''}" for name, number in others.items()]
-    return found, summaries, "fichier introuvable" in result.stderr.decode()
+    return found, summaries, any(m[1].startswith("Je ne trouve pas le fichier") for m in found)
 
 
 def same_messages(server, paths):
@@ -539,13 +530,13 @@ def same_messages(server, paths):
         expected, summaries, is_missing = expected_messages(path, text)
         uri = uri_of(path)
         e.open(uri, text)
-        found = [("erreur" if m["severity"] == 1 else "attention", m["message"], m["range"]["start"]["line"],
+        found = [("Erreur" if m["severity"] == 1 else "Attention", m["message"].replace("\n", " "), m["range"]["start"]["line"],
                   m["range"]["start"]["character"], [r["message"] for r in m["relatedInformation"]]) for m in e.errors(uri)]
         cut = len(found) - len(summaries)
         equal((path, [m[1] for m in found[cut:]]), (path, summaries))
         found = found[:cut]
         # Il cherche les imports aussi dans les dossiers qui contiennent celui-ci.
-        is_better = is_missing and not any("fichier introuvable" in m[1] for m in found)
+        is_better = is_missing and not any(m[1].startswith("Je ne trouve pas le fichier") for m in found)
         if found != expected and not is_better:
             wrong = next((i for i, pair in enumerate(zip(found, expected)) if pair[0] != pair[1]), -1)
             equal((path, len(found), found[wrong]), (path, len(expected), expected[wrong]))
@@ -739,7 +730,7 @@ def without(text, new, old):
 
 
 FRESH, ACCENTS = "bcdfghjklmnpqrstvwxz", "ñöüïëß"
-KEPT = re.compile(r"fait partie du langage|garde ce nom|n'est pas un nom : il dit|le nom d'un fichier|, un fichier C|on ne sait pas ce que désigne")
+KEPT = re.compile(r"fait partie de Gallop|garde ce nom|n'est pas un nom : il dit|le nom d'un fichier|, un fichier C|Je ne sais pas ce que désigne")
 
 
 def places_of(edits):
@@ -842,7 +833,7 @@ def random_renames(server, first, amount):
             answer = e.reply("textDocument/rename", params | {"newName": new})
             e.close(uri)
             problem = answer.get("error", {}).get("message", "")
-            if problem != f"« {old} » fait partie du langage":      # ses utilisations ne se cherchent que dans ce programme
+            if problem != f"« {old} » fait partie de Gallop.":      # ses utilisations ne se cherchent que dans ce programme
                 check_uses(e, rnd, where, uri, at, uses)
             if KEPT.search(problem) and not problem.startswith(f"« {new} »"):
                 continue
@@ -922,7 +913,7 @@ def missing_import(e, rnd, copy, main, path, uri, text):
     line = rnd.choice(lines)
     cut = text[:line.start()] + text[line.end():]
     e.change(uri, cut)
-    unknown = [d for d in e.errors(uri) if re.match(r"(nom|type|méthode) inconnue? «|un motif sur .* n'en est pas un", d["message"])]
+    unknown = [d for d in e.errors(uri) if re.match(r"Je ne connais pas (le nom|le type|la méthode) «|Pour un « .* », un cas est le nom d'une classe, et « .* » n'en est pas une", d["message"])]
     if not unknown:
         return 0            # un import inutile, ou une autre erreur
     error = rnd.choice(unknown)
@@ -952,7 +943,7 @@ def missing_line(e, rnd, copy, main, path, uri, text):
         return 0
     line = rnd.choice(lines)
     cut = text[:line.start()] + text[line.end():]
-    return corrected(e, copy, main, path, uri, cut, r"ce « match » ne traite pas|un « match » sur .* doit se terminer", rnd)
+    return corrected(e, copy, main, path, uri, cut, r"Ce « match » oublie|Un « match » sur .* doit se terminer", rnd)
 
 
 def missing_method(e, rnd, copy, main, path, uri, text):
@@ -966,7 +957,7 @@ def missing_method(e, rnd, copy, main, path, uri, text):
     cut = text
     for start, end in sorted(spans, reverse=True):
         cut = cut[:start] + cut[end:]
-    return corrected(e, copy, main, path, uri, cut, r"il manque à ", rnd)
+    return corrected(e, copy, main, path, uri, cut, r"Il manque à ", rnd)
 
 
 def corrected(e, copy, main, path, uri, cut, message, rnd):
@@ -987,9 +978,9 @@ def corrected(e, copy, main, path, uri, cut, message, rnd):
         text = applied(text, actions[0]["edit"]["changes"][uri])
         e.change(uri, text)
     # La valeur à renvoyer reste parfois à écrire.
-    expected = r"^expression attendue$|peut se terminer sans renvoyer de valeur"
+    expected = r"^Il manque une valeur ici\.$|peut se terminer sans renvoyer de"
     if turn > 1:    # une classe a pu être corrigée avant sa classe parente, qui vient de recevoir la même méthode
-        expected += r"|a déjà une méthode .* ; pour la remplacer, écrivez « override method »$"
+        expected += r"|a déjà une méthode .*\nSolution : pour la remplacer, écris « override method »\.$"
     left = [m for m in (d["message"] for d in e.errors(uri) if d["severity"] == 1) if m not in before and not re.search(expected, m)]
     assert turn < 19 and not left, f"{before}\n→ {left}\n{text}"
     return 1

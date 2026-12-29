@@ -7,7 +7,7 @@ method avant() {
     let vide = () => { j = null; };
     let k = j;
     if (k != null) { println(k.nom); }
-    if (j != null) { println(j.nom); } //! peut être null, et une fonction « => » la modifie ; testez-la en la nommant
+    if (j != null) { println(j.nom); } //! « j », de type « J? », est peut-être null, et une fonction « => » change cette variable. Solution : teste-le en le nommant, « if (let x = ...) », ou utilise « ?. », « ?? » ou « ! ».
     println(j!.nom);
     let s: string? = null;
     vide();
@@ -19,7 +19,7 @@ method boucle(n: int) {
     for (var i = 0; i < n; i++) {
         if (j != null) {
             for (let f in fs) { f(); }
-            println(j.nom); //! peut redevenir null : une fonction « => » écrite plus loin la modifie
+            println(j.nom); //! Cette valeur de type « J? » peut redevenir null. Pourquoi : une fonction « => » écrite plus loin la change. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ! ».
             println(j!.nom);
         }
         fs.push(() => { j = null; });
@@ -29,12 +29,12 @@ method boucle(n: int) {
 
 method tableau() {
     var j: J? = J { nom: "a" };
-    println([1, 2].any(x => lance(j.nom, () => { j = null; }))); //! peut redevenir null
+    println([1, 2].any(x => lance(j.nom, () => { j = null; }))); //! Cette valeur de type « J? » peut redevenir null. Pourquoi : une fonction « => » écrite plus loin la change. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ! ».
 }
 
 method autre() {
     var j: J? = J { nom: "a" };
-    let lit = () => { if (j != null) { println(j.nom); } }; //! peut redevenir null
+    let lit = () => { if (j != null) { println(j.nom); } }; //! Cette valeur de type « J? » peut redevenir null. Pourquoi : une fonction « => » écrite plus loin la change. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ! ».
     let vide = () => { j = null; };
     lit();
     vide();
@@ -42,7 +42,7 @@ method autre() {
 
 method sur(c: J?) {
     var j: J? = J { nom: "a" };
-    let direct = () => j.nom; //! cette valeur de type « J? » peut être null ; testez-la
+    let direct = () => j.nom; //! « j », de type « J? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
     let lit = () => { if (j != null) { println(j.nom); } };
     j = null; // seulement ici, jamais pendant que lit() s'exécute
     lit();

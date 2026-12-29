@@ -151,8 +151,8 @@ enum PatternKind {
 
 let TEST_USAGE = "test \"ce qu'il vérifie\" { check(...); }";
 
-let MISPLACED_LET = "« let » nomme une valeur au début de la condition d'un « if » ou d'un « while », ou juste après « && » : "
-    + "if (let x = valeur && x > 0)";
+let MISPLACED_LET = "« let » nomme ici une valeur au mauvais endroit.\nPourquoi : il s'écrit au début de la condition d'un « if » ou d'un « while », "
+    + "ou juste après « && ».\nSolution : écris « if (let x = valeur && x > 0) ».";
 
 // Ces appels acceptent une suite entre leurs parenthèses.
 method(bool) takesRange(name: string) { return name is "random" or "pushAll" or "insertAll"; }
@@ -393,8 +393,8 @@ method(bool) isShift(op: Op) { return match (op) { ShiftLeft, ShiftRight, ShiftR
 
 // Pourquoi ce décalage est refusé.
 method(string) negativeShift(op: Op, count: int) {
-    return "« ${opText(op)} » attend un nombre de bits positif, ${count} reçu ; pour décaler à "
-        + (if (op == Op.ShiftLeft) "droite : >>" else "gauche : <<");
+    return "« ${opText(op)} » attend un nombre de bits positif, et tu donnes ${count}.\nSolution : pour décaler à "
+        + (if (op == Op.ShiftLeft) "droite, écris « >> »." else "gauche, écris « << ».");
 }
 
 // Un calcul sur les bits, entre deux int ; « & », « | » et « ^ » valent aussi entre deux bool.

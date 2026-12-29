@@ -225,8 +225,8 @@ class Flow {
 
     method checkNarrowed(n: Narrowed) {
         if (n.isSettled || !n.variable.writtenByLambda) { return; }
-        program.error(n.span, "cette valeur de type « ${typeName(n.variable.type)} » peut redevenir null : une "
-            + "fonction « => » écrite plus loin la modifie ; testez-la en la nommant, if (let x = ...), ou utilisez « ! »");
+        program.error(n.span, "Cette valeur de type « ${typeName(n.variable.type)} » peut redevenir null.\nPourquoi : une "
+            + "fonction « => » écrite plus loin la change.\nSolution : teste-la en la nommant, « if (let x = ...) », ou utilise « ! ».");
         n.isSettled = true;
     }
 
@@ -255,8 +255,8 @@ class Flow {
     method(Variable) add(name: Name, type: Type, start: int) {
         for (let i in start..<scope.length) {
             if (scope[i].name == name.text) {
-                program.error(name.span, "« ${name.text} » est déjà déclarée dans ce bloc");
-                program.here.module.source.note(scope[i].span, "première déclaration ici");
+                program.error(name.span, "« ${name.text} » est déjà déclaré dans ce bloc.\nSolution : choisis un autre nom.");
+                program.here.module.source.note(scope[i].span, "La première est ici");
             }
         }
         let variable = Variable { name: name.text, span: name.span, type: type, owner: lambda };
@@ -322,22 +322,22 @@ class Flow {
 
     // Ce qu'il faut faire avant de pouvoir se servir de l'objet ; null s'il est complet.
     method(string?) whatMissing() {
-        if (needsSuper) { return "appelez d'abord le constructeur de « ${owner!.parent!.name()} » : super(...)"; }
+        if (needsSuper) { return "\nSolution : appelle d'abord le constructeur de « ${owner!.parent!.name()} », « super(...) »."; }
         let missing = missingFields();
-        return if (missing != null) "donnez d'abord une valeur à : ${missing}" else null;
+        return if (missing != null) "\nSolution : donne d'abord une valeur à : ${missing}." else null;
     }
 
     // Pendant le constructeur d'une classe « abstract », l'objet n'a pas encore les méthodes qu'elle demande.
     method checkAbstract(span: Span) {
         let wanted = owner!.callable().find(m => m.decl.isAbstract) ?? return;
-        program.error(span, "« ${owner!.name()} » est « abstract » : dans son constructeur, l'objet ne sait pas encore faire "
-            + "« ${signature(wanted)} » ; seuls ses champs sont utilisables");
+        program.error(span, "Tu ne peux te servir ici que des champs de l'objet.\nPourquoi : « ${owner!.name()} » est « abstract » ; dans son constructeur, l'objet ne sait pas encore faire "
+            + "« ${signature(wanted)} ».");
     }
 
     method checkComplete(span: Span) {
         if (!inConstructor()) { return; }
         let missing = whatMissing();
-        if (missing != null) { program.error(span, "l'objet n'est pas encore complet ; ${missing}"); } else { checkAbstract(span); }
+        if (missing != null) { program.error(span, "L'objet n'est pas encore complet.${missing}"); } else { checkAbstract(span); }
     }
 
     // Une fonction x => ... qui utilise « this » garde l'objet : il doit déjà être complet.
@@ -351,19 +351,19 @@ class Flow {
         if (!isConstructor) { return; }
         let missing = whatMissing();
         if (missing == null) { checkAbstract(span); }
-        else { program.error(span, "l'objet n'est pas encore complet et une fonction « => » l'utilise ; ${missing}"); }
+        else { program.error(span, "L'objet n'est pas encore complet, et une fonction « => » s'en sert.${missing}"); }
     }
 
     // `source` : l'expression qui lit ce champ de « this ».
     method checkFieldRead(source: Expr?, field: FieldSymbol, span: Span) {
         if (!inConstructor() || isSet[field.index]) { return; }
         if (isFromParent(field)) {
-            program.error(span, "« ${field.decl.name.text} » vient de « ${owner!.parent!.name()} » ; appelez d'abord son constructeur : "
-                + "super(...)");
+            program.error(span, "« ${field.decl.name.text} » vient de « ${owner!.parent!.name()} », qui n'est pas encore construite.\nSolution : appelle d'abord son constructeur, "
+                + "« super(...) ».");
             return;
         }
         if (source != null && source == initTarget) { return; }
-        program.error(span, "le champ « ${field.decl.name.text} » est lu avant d'avoir reçu une valeur");
+        program.error(span, "Tu lis le champ « ${field.decl.name.text} » avant de lui avoir donné une valeur.");
     }
 }
 

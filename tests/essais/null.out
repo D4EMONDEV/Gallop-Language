@@ -1,38 +1,83 @@
 ✓ réussi
 ✗ nombre
-    essais/null.gp:16 : check(["Zoé": 12]["Zoé"] == 13)
-    à gauche : 12
-    à droite : 13
+  ╭─ Erreur ── essais/null.gp:16:17
+  │
+  │  test "nombre" { check(["Zoé": 12]["Zoé"] == 13); }
+  │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 12
+  │  À droite : 13
+  ╰─
 ✗ absent
-    essais/null.gp:17 : check(["Zoé": 12]["Max"] == 13)
-    à gauche : null
-    à droite : 13
+  ╭─ Erreur ── essais/null.gp:17:17
+  │
+  │  test "absent" { check(["Zoé": 12]["Max"] == 13); }
+  │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : null
+  │  À droite : 13
+  ╰─
 ✗ différent
-    essais/null.gp:18 : check(id<string>("a") != "a")
-    à gauche : "a"
-    à droite : "a"
+  ╭─ Erreur ── essais/null.gp:18:20
+  │
+  │  test "différent" { check(id<string>("a") != "a"); }
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : "a"
+  │  À droite : "a"
+  ╰─
 ✗ deux null
-    essais/null.gp:19 : check(id<string>(null) != id<string>(null))
-    à gauche : null
-    à droite : null
+  ╭─ Erreur ── essais/null.gp:19:20
+  │
+  │  test "deux null" { check(id<string>(null) != id<string>(null)); }
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : null
+  │  À droite : null
+  ╰─
 ✗ décimal
-    essais/null.gp:20 : check(id<int>(3) == 3.5)
-    à gauche : 3.0
-    à droite : 3.5
+  ╭─ Erreur ── essais/null.gp:20:18
+  │
+  │  test "décimal" { check(id<int>(3) == 3.5); }
+  │                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 3.0
+  │  À droite : 3.5
+  ╰─
 ✗ struct
-    essais/null.gp:21 : check(id<Point>(Point { x: 1 }) == Point { x: 2 })
-    à gauche : Point { x: 1 }
-    à droite : Point { x: 2 }
+  ╭─ Erreur ── essais/null.gp:21:17
+  │
+  │  test "struct" { check(id<Point>(Point { x: 1 }) == Point { x: 2 }); }
+  │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : Point { x: 1 }
+  │  À droite : Point { x: 2 }
+  ╰─
 ✗ tableau
-    essais/null.gp:22 : check([1] == id<int[]>(null))
-    à gauche : [1]
-    à droite : null
+  ╭─ Erreur ── essais/null.gp:22:18
+  │
+  │  test "tableau" { check([1] == id<int[]>(null)); }
+  │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : [1]
+  │  À droite : null
+  ╰─
 ✗ chaîne
-    essais/null.gp:23 : check(Objet { }.ami?.nom.length == 3)
-    à gauche : null
-    à droite : 3
+  ╭─ Erreur ── essais/null.gp:23:17
+  │
+  │  test "chaîne" { check(Objet { }.ami?.nom.length == 3); }
+  │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : null
+  │  À droite : 3
+  ╰─
 ✗ suite
-    essais/null.gp:24 : check(id<Objet>(Objet { })?.liste.length == 3)
-    à gauche : 1
-    à droite : 3
+  ╭─ Erreur ── essais/null.gp:24:16
+  │
+  │  test "suite" { check(id<Objet>(Objet { })?.liste.length == 3); }
+  │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 1
+  │  À droite : 3
+  ╰─
 1 test réussi, 9 échecs

@@ -412,7 +412,7 @@ private method(int) roundReal(x: double) {
 }
 
 private method(int) powerInt(x: int, n: int, where: string) {
-    if (n < 0) { panic("exposant négatif (${n}) dans un « pow » de deux int", where); }
+    if (n < 0) { panic("Avec deux int, « pow » donne un int : l'exposant ne peut pas être ${n}.\nSolution : pour un résultat à virgule, écris « pow(2.0, n) ».", where); }
     var result = 1;
     var base = x;
     var left = n;
@@ -435,6 +435,6 @@ private method addRealBytes(list: int, x: double, size: int, isLittle: bool, whe
 }
 private method(int) bitsFor(x: double, size: int, where: string) {
     checkRealWidth(size, where);
-    if (size == 4 && abs(x) <= MAX_REAL && abs(double(float(x))) > MAX_REAL) { panic("${x} ne tient pas sur 4 octets", where); }
+    if (size == 4 && abs(x) <= MAX_REAL && abs(double(float(x))) > MAX_REAL) { panic("${x} ne tient pas sur 4 octets.\nSolution : écris-le sur 8 octets.", where); }
     return if (size == 8) bitsOf(x) else shortBitsOf(x);
 }

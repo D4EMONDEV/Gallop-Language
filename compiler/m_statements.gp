@@ -439,7 +439,7 @@ class StatementWriter {
         w.releaseTemps(mark);
         let end = r.label();
         match (values.kind) {
-            Unwrap => w.panicIf(Test.Equal, reader, r.number(0), () => w.run("panic", [w.literal("valeur null utilisée avec « ! »"), w.where(values.span)]));
+            Unwrap => w.panicIf(Test.Equal, reader, r.number(0), () => w.run("panic", [w.literal(NULL_USED), w.where(values.span)]));
             OrLeave(_, _, _, exit) => {
                 let no = r.label();
                 r.branchNumber(Test.Equal, reader, 0, no);

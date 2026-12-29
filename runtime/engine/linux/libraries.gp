@@ -28,14 +28,14 @@ private method(int) loadLibrary(name: string, where: string) {
     if (library != 0) { return library; }
     let at = callLibc(C_DLERROR, 0, 0, 0, 0);
     let why = if (at == 0) "" else textAt(textFromC(at));
-    if (at == 0 || why.startsWith(name) && why.contains("No such file")) { panic("la bibliothèque « ${name} » n'est pas installée sur cet ordinateur", where); }
-    panic("la bibliothèque « ${name} » ne peut pas être chargée : ${why}", where);
+    if (at == 0 || why.startsWith(name) && why.contains("No such file")) { panic("La bibliothèque « ${name} » n'est pas installée sur cet ordinateur.", where); }
+    panic("Je n'arrive pas à charger la bibliothèque « ${name} ».\nPourquoi : ${why}", where);
     return 0;
 }
 
 private method(int) findSymbol(library: int, file: string, name: string, where: string) {
     let at = callLibc(C_DLSYM, library, addressOf(name) + 40, 0, 0);
-    if (at == 0) { panic("la bibliothèque « ${file} » de cet ordinateur n'a pas « ${name} »", where); }
+    if (at == 0) { panic("La bibliothèque « ${file} » de cet ordinateur ne contient pas « ${name} ».", where); }
     return at;
 }
 
@@ -65,15 +65,15 @@ private method(string) lastFailure() {
 
 private method reportBridge(why: string) {
     let name = why.split(':')[0];
-    if (name.contains(".so") && why.contains("No such file")) { panic("la bibliothèque « ${name} » n'est pas installée sur cet ordinateur", null); }
-    panic("le code C de ce programme ne peut pas être chargé${if (why == "") "" else " : " + why}", null);
+    if (name.contains(".so") && why.contains("No such file")) { panic("La bibliothèque « ${name} » n'est pas installée sur cet ordinateur.", null); }
+    panic("Je n'arrive pas à charger le code C de ce programme.${if (why == "") "" else "\nPourquoi : " + why}", null);
 }
 
 private method(int) textFromC(at: int) { return textFromBytes(at, lengthOfC(at)); }
 
 // `size` : le nombre d'octets, négatif s'il a un signe.
 private method panicFit(v: int, size: int, what: string, where: string) {
-    panic("${what} : ${v} n'entre pas dans un « ${if (size < 0) "int" else "uint"}${abs(size) * 8} »", where);
+    panic("Pour ${what}, ${v} n'entre pas dans un « ${if (size < 0) "int" else "uint"}${abs(size) * 8} ».", where);
 }
 
 // Une copie de ce tableau de nombres, chacun sur moins de 8 octets.
@@ -106,7 +106,7 @@ private method widenItems(list: int, from: int, given: int, size: int) {
 
 // Ce qui vient du C ne se recopie pas : la tâche a reçu null à la place.
 private method panicLost(name: string) {
-    panic("cette tâche n'a pas reçu ce « ${name} » : ce qui vient du C reste à la tâche qui l'a créé", siteText());
+    panic("Cette tâche n'a pas reçu ce « ${name} ».\nPourquoi : ce qui vient du C reste à la tâche qui l'a créé.", siteText());
 }
 
 // De la place pour `count` valeurs, à zéro ; il y en a toujours un peu, comme le veut le C.

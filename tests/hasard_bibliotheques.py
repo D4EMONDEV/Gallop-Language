@@ -15,6 +15,8 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+from cadres import a_plat
+
 WHOLES = {"int8": "int8_t", "int16": "int16_t", "int32": "int32_t", "int64": "int64_t", "uint8": "uint8_t", "uint16": "uint16_t", "uint32": "uint32_t"}
 SCALARS = [*WHOLES, "bool", "float", "double"]
 WORDS = ["", "a", "Zoé", "bonjour", "un texte un peu plus long", "€"]
@@ -290,17 +292,17 @@ def check_changes(gallop, options, folder):
 
     def expect(code, out, err):
         done = subprocess.run([exe], env=env, capture_output=True, text=True)
-        if done.returncode != code or done.stdout != out or err not in done.stderr:
+        if done.returncode != code or done.stdout != out or err not in a_plat(done.stderr):
             faults.append(f"autre version : attendu {code} « {out}{err} », obtenu {done.returncode} « {done.stdout}{done.stderr} »")
     expect(0, "3\n", "")
     make("int un(void) { return 1; }", library)
-    expect(101, "", f"erreur d'exécution à {source}:3 : la bibliothèque « libautre.so.1 » de cet ordinateur n'a pas « deux »\n")
+    expect(101, "", f"Erreur, {source}:3 : La bibliothèque « libautre.so.1 » de cet ordinateur ne contient pas « deux ».\n")
     make("int trois(void) { return 3; }", os.path.join(here, "libtrois.so"))
     make("int trois(void); int un(void) { return trois(); } int deux(void) { return 2; }", library, f"-L{here}", "-ltrois")
     os.remove(os.path.join(here, "libtrois.so"))
-    expect(101, "", f"erreur d'exécution à {source}:1 : la bibliothèque « libautre.so.1 » ne peut pas être chargée : libtrois.so: cannot open")
+    expect(101, "", f"Erreur, {source}:1 : Je n'arrive pas à charger la bibliothèque « libautre.so.1 ». Pourquoi : libtrois.so: cannot open")
     os.remove(library)
-    expect(101, "", f"erreur d'exécution à {source}:1 : la bibliothèque « libautre.so.1 » n'est pas installée sur cet ordinateur\n")
+    expect(101, "", f"Erreur, {source}:1 : La bibliothèque « libautre.so.1 » n'est pas installée sur cet ordinateur.\n")
     return faults
 
 

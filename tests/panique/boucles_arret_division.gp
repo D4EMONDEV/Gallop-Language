@@ -5,7 +5,7 @@ method(int) partage(x: int, y: int, fois: int) {
     var s = 0;
     for (let i in 1..fois) {
         montre(i);
-        s += x / y;             //! boucles_arret_division.gp:8 : division par zéro
+        s += x / y;             //! boucles_arret_division.gp:8:14 On ne peut pas diviser par zéro.
         // De quoi rendre cette méthode trop longue pour être recopiée là où on l'appelle.
         if (i % 3 == 0) { s ^= i * 7; }
         if (i % 5 == 1) { s = s * 3 + (i << 2); }

@@ -1,8 +1,8 @@
 // Une image et un son se lisent avec loadImage et loadSound.
 method main() {
-    let i = Image("chat.png"); //! argument « raw » de « Image » : « GpImage » attendu, « string » reçu ; pour lire un fichier, écrivez loadImage(...)
-    let s = Sound("a.wav"); //! argument « raw » de « Sound » : « GpSound » attendu, « string » reçu ; pour lire un fichier, écrivez loadSound(...)
-    let c = Canvas("a"); //! « Canvas(int, int) » attend 2 arguments, 1 reçu
-    let k = Color.Rgb(1, 2, 3); //! « Rgb » attend 4 valeurs, 3 reçues : Color.Rgb(red: int, green: int, blue: int, alpha: int)
-    loadImage("a.png").save(); //! « save(string) » attend 1 argument, 0 reçu
+    let i = Image("chat.png"); //! Pour l'argument « raw » de « Image », j'attendais un « GpImage », et tu donnes un « string ». Solution : pour lire un fichier, écris « loadImage(...) ».
+    let s = Sound("a.wav"); //! Pour l'argument « raw » de « Sound », j'attendais un « GpSound », et tu donnes un « string ». Solution : pour lire un fichier, écris « loadSound(...) ».
+    let c = Canvas("a"); //! « Canvas(int, int) » attend 2 arguments, et tu en donnes 1.
+    let k = Color.Rgb(1, 2, 3); //! « Rgb » attend 4 valeurs, et tu en donnes 3. Solution : écris « Color.Rgb(red: int, green: int, blue: int, alpha: int) ».
+    loadImage("a.png").save(); //! « save(string) » attend 1 argument, et tu n'en donnes pas.
 }

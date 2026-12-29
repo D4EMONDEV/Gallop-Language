@@ -1,4 +1,4 @@
-//! so_rappel_grand.gp:6 : la fonction donnée au C : 5000000000 n'entre pas dans un « int32 »
+//! so_rappel_grand.gp:6:40 Pour la fonction donnée au C, 5000000000 n'entre pas dans un « int32 ».
 extern "libc.so.6" {
     struct Nombre { n: int32; }
     method qsort(t: int32[], n: int, taille: int, f: (Nombre?, Nombre?) => int32);

@@ -10,7 +10,7 @@ Les exemples de cette page sont compilés à chaque vérification de Gallop, et 
 
 ## En un coup d'œil
 
-Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 27 décembre 2026. Le détail est dans les chapitres qui suivent.
+Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 29 décembre 2026. Le détail est dans les chapitres qui suivent.
 
 | Sujet | Décision |
 |---|---|
@@ -94,6 +94,8 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 2
 | Décalage de ce texte | celui des `"""` de fin est retiré de chaque ligne ; le reste est gardé |
 | Fin de ce texte | sans retour à la ligne ; une ligne vide avant la fin en ajoute un |
 | `${nom}` et `\n` dans ce texte | comme dans un texte ordinaire |
+| Montrer une erreur | dans un cadre, avec la ligne du programme ; de même quand `gallop run` ou `gallop test` s'arrête en route |
+| Ce que dit une erreur | une phrase qui dit « tu », puis à part la solution, et la raison quand la règle surprend : [des exemples](#messages-derreur) |
 | Écrire un test | `test "calcule une aire" { ... }`, à côté du code ; `gallop run` et `gallop build` ne le lancent pas |
 | Vérifier un résultat | `check(aire(3, 4) == 12);`, pour toute condition ; les deux valeurs comparées s'affichent en cas d'échec |
 | Après une vérification fausse | ce test s'arrête, les autres continuent |
@@ -676,12 +678,16 @@ method(Resultat<int>) lis(s: string) {
   programme se sert. `a > b` est donc permis dans `method(T) max2<T>(a: T, b: T)`, et refusé si on l'appelle avec deux textes :
 
 ```text
-erreur: « > » ne s'applique pas à « string » et « string »
- 3 | method(T) max2<T>(a: T, b: T) { return if (a > b) a else b; }
-   |                                            ^~~~~
-note: avec T = string, demandé ici
- 7 | println(max2("a", "b"));
-   |         ^~~~~~~~~~~~~~
+╭─ Erreur ── g.gp:3:44
+│
+│  method(T) max2<T>(a: T, b: T) { return if (a > b) a else b; }
+│                                             ^^^^^
+│  « > » ne s'applique pas à un « string » et un « string ».
+│
+├─ g.gp:7:13 ── Avec T = string, demandé ici
+│  println(max2("a", "b"));
+│          ^^^^^^^^^^^^^^
+╰─
 ```
 
 - Une méthode n'est vérifiée et traduite que pour les types avec lesquels on l'appelle. Une `Pile<Joueur>` peut donc exister même si
@@ -714,7 +720,7 @@ println(p.texte());     // 4, 2
 
 let fixe = p;           // une copie
 println(fixe.texte());
-fixe.avance(1);         // erreur : « avance » modifie la struct, mais « fixe » est déclarée avec « let »
+fixe.avance(1);         // erreur : « avance » modifie la struct, mais « fixe » est déclaré avec « let »
 ```
 
 - Le compilateur trouve lui-même les méthodes qui modifient la struct : celles qui affectent un de ses champs, ou
@@ -1446,8 +1452,14 @@ method payer(compte: Compte, prix: int) {
 - Une erreur que rien n'attrape arrête le programme avec le code 101. `gallop test` la montre sous le nom du test, et passe au suivant :
 
 ```text
-erreur non attrapée à compte.gp:11 :
-SoldeInsuffisant { manque: 5 }
+╭─ Erreur ── compte.gp:6:26
+│
+│  if (n > solde) { throw SoldeInsuffisant { manque: n - solde }; }
+│                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+│  Personne n'attrape cette erreur : SoldeInsuffisant { manque: 5 }
+│
+╰─ Solution : attrape-la avec
+   « try { ... } catch (e: SoldeInsuffisant) { ... } ».
 ```
 
 - Pour une erreur attendue tout de suite par l'appelant, comme un texte qui n'est pas un nombre, renvoyer `null` reste plus simple :
@@ -2082,7 +2094,7 @@ Changer une variable extérieure est refusé, puisque ce changement serait perdu
 
 ```gallop
 var total = 0;
-start(() => { total++; });      // erreur : une tâche n'a qu'une copie de « total », et ce changement serait perdu
+start(() => { total++; });      // erreur : Ce changement serait perdu. Pourquoi : une tâche n'a qu'une copie de « total »
 ```
 
 De même pour une struct, un tableau de taille fixe, un champ de `this` ou un champ `static`. Il vaut mieux renvoyer le résultat, ou l'envoyer dans un canal.
@@ -2135,8 +2147,15 @@ while (w.isOpen()) {
 Si plus aucune tâche ne peut avancer, le programme s'arrête et dit pourquoi, au lieu d'attendre toujours :
 
 ```text
-erreur d'exécution à mots.gp:9 : le programme est bloqué : ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à
-envoyer, fermez le canal avec close()
+╭─ Erreur ── mots.gp:8:19
+│
+│  for (let m in mots) { println(m); }
+│                ^^^^
+│  Le programme est bloqué : ce message n'arrivera jamais.
+│
+├─ Pourquoi : plus personne ne peut l'envoyer.
+╰─ Solution : quand il n'y a plus rien à envoyer, ferme le canal avec
+   « close() ».
 ```
 
 ### Tout un tableau à la fois
@@ -2621,8 +2640,13 @@ Un paquet peut aussi venir d'un dépôt git, sur GitHub ou ailleurs : `gallop ad
 en télécharge un :
 
 ```text
-gallop: couleurs 1.2.0 téléchargé
-gallop: attention, ce n'est pas sécurisé : « couleurs » ne vient pas du registre de Gallop, mais de https://github.com/zoe/couleurs ; ne vous en servez que si vous avez confiance en son auteur
+couleurs 1.2.0 téléchargé
+╭─ Attention ── gallop
+│
+│  Ce n'est pas sécurisé : « couleurs » ne vient pas du registre de Gallop,
+│  mais de https://github.com/zoe/couleurs.
+│
+╰─ Solution : ne t'en sers que si tu as confiance en son auteur.
 ```
 
 - Dans le registre, seules des personnes invitées publient, une version ne change plus et chaque archive est contrôlée. Ailleurs, rien de tout cela : n'importe qui a pu écrire ce code, le
@@ -2678,9 +2702,14 @@ test "accepte un côté négatif" {
 ```text
 ✓ calcule une aire
 ✗ accepte un côté négatif
-    aire.gp:9 : check(area(-2, 3) == 6)
-    à gauche : -6
-    à droite : 6
+  ╭─ Erreur ── aire.gp:8:5
+  │
+  │  check(area(-2, 3) == 6);
+  │  ^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : -6
+  │  À droite : 6
+  ╰─
 1 test réussi, 1 échec
 ```
 
@@ -2689,7 +2718,7 @@ test "accepte un côté négatif" {
 - `check` attend une condition, comme `if`. Si elle est fausse, le test s'arrête là ; la suite peut donc compter sur elle : après
   `check(joueur != null);`, `joueur.nom` s'utilise sans autre précaution.
 - Pour une comparaison (`==`, `!=`, `<`...), les deux valeurs s'affichent comme on les écrit dans un programme, si
-  [elles s'affichent](#afficher) : `à gauche : "Zoé\n"`. Chacune n'est calculée qu'une fois.
+  [elles s'affichent](#afficher) : `À gauche : "Zoé\n"`. Chacune n'est calculée qu'une fois.
 - Une erreur d'exécution fait échouer le test, pas les autres : indice hors limites, `!` sur `null`, récursion sans fin. Pour une valeur
   `T?`, écrire donc simplement `check(ages["Zoé"]! == 12);`.
 - Chaque test part de zéro : ce qu'un autre a rangé dans un champ [`static`](#membres-static) a disparu. Les fichiers qu'il a écrits,
@@ -2703,6 +2732,74 @@ test "accepte un côté négatif" {
 - `test` et `check` ne sont pas des mots réservés : un champ, une variable ou une méthode peut porter ces noms. Dans un fichier qui a sa
   propre méthode `check`, c'est elle qui est appelée.
 - Un test qui tourne sans fin bloque les suivants : Ctrl-C arrête tout.
+
+## Messages d'erreur
+
+Partout, une erreur se présente de la même façon : où elle se trouve, la ligne du programme, ce qui ne va pas, puis comment le corriger.
+
+<!-- fichier: joueur.gp -->
+```gallop
+class Joueur {
+    let nom: string;
+}
+
+method main() {
+    let zoe = Joueur { nom: "Zoé" };
+    zoe.nom = "Léa";
+    println(zoe.nom);
+}
+```
+
+```console
+$ gallop check joueur.gp
+╭─ Erreur ── joueur.gp:7:9
+│
+│  zoe.nom = "Léa";
+│      ^^^
+│  Tu ne peux plus changer « nom » : il est déclaré avec « let ».
+│
+├─ joueur.gp:2:9 ── Déclaré ici
+│  let nom: string;
+│      ^^^
+╰─ Solution : déclare-le avec « var ».
+
+1 erreur
+```
+
+- Gallop dit « tu », comme quelqu'un qui aide : « J'attendais un « int », et tu donnes un « string ». »
+- **`Solution`** dit quoi écrire à la place, quand Gallop le sait. **`Pourquoi`** donne la raison d'une règle, quand elle surprend. Ni l'un ni l'autre n'est
+  toujours là : une faute de frappe n'a pas besoin d'explication.
+- Une ligne trop longue est coupée autour de l'endroit fautif. Les autres endroits utiles, comme une déclaration, sont montrés sous la phrase.
+- Une erreur est rouge ; un avertissement (`Attention`) et un [conseil](#conseils) (`Conseil`) sont jaunes et n'empêchent rien. Les couleurs disparaissent dans un
+  fichier, ou si la variable `NO_COLOR` existe.
+- Un éditeur montre la même phrase sous le code, sans le cadre.
+- `make messages` rassemble toutes ces phrases dans une page, `build/messages.html`, où l'on peut les relire et noter des corrections. Quand l'une d'elles a changé
+  dans le compilateur, `python3 tests/marques.py ./gallop` met les vérifications d'accord avec elle.
+
+Un programme qui s'arrête en route le dit de la même façon. Avec `gallop run` et `gallop test`, la ligne est là aussi :
+
+<!-- fichier: notes.gp -->
+```gallop
+method main() {
+    let notes = [12, 15, 9];
+    println(notes[3]);
+}
+```
+
+```console
+$ gallop run notes.gp
+╭─ Erreur ── notes.gp:3:13
+│
+│  println(notes[3]);
+│          ^^^^^^^^
+│  La place 3 n'existe pas : le tableau a 3 éléments, de 0 à 2.
+╰─
+```
+
+Un exécutable fait par `gallop build` n'emporte pas les lignes de son programme : il donne seulement le nom du fichier et le numéro, `notes.gp:3`. Il reste ainsi plus petit, et
+celui à qui on le donne ne lit pas son code.
+
+Ces erreurs-là ne s'attrapent pas : ce sont des fautes à corriger. Celles qui peuvent arriver à un programme juste sont des [exceptions](#exceptions).
 
 ## Enums et match
 
@@ -3845,7 +3942,7 @@ method gagne(j: Joueur) { println(j.points); }  // change aussi, comme dans les 
 - Le programme garde le même sens, ou rien ne change. Avant de répondre, le compilateur relit chaque fichier avec le nouveau nom, et vérifie que
   chaque nom désigne la même chose qu'avant.
 - Un nom déjà pris est refusé, et l'erreur dit par quoi : « score » est déjà le nom d'un champ de « Joueur » (jeu.gp, ligne 3).
-- Ce qui fait partie du langage, d'un paquet téléchargé ou d'un fichier C ne se renomme pas, ni une fonction d'une bibliothèque.
+- Ce qui fait partie de Gallop, d'un paquet téléchargé ou d'un fichier C ne se renomme pas, ni une fonction d'une bibliothèque.
 - Renommer une méthode change aussi celles qui la remplacent, et celle de l'interface qui la demande.
 - Une seule surcharge change à la fois : `aire(c: Cercle)` peut devenir `surface(c: Cercle)` pendant que `aire(r: Rect)` reste. À l'inverse, une méthode peut
   prendre le nom d'une autre si leurs paramètres diffèrent : elle en devient une surcharge.
@@ -3860,18 +3957,20 @@ Un programme correct contient parfois une étourderie : une variable que l'on ca
 `gallop build` et l'éditeur le disent, sans rien empêcher :
 
 ```text
-attention: « total » n'est jamais lue
-  --> jeu.gp:5:9
- 5 |     let total = prix * nombre;
-   |         ^~~~~
+╭─ Conseil ── jeu.gp:5:9
+│
+│  let total = prix * nombre;
+│      ^^^^^
+│  Tu ne te sers jamais de « total ».
+╰─
 ```
 
 | Conseil | Que faire |
 |---|---|
-| « x » n'est jamais lue | s'en servir, ou l'effacer |
-| « x » reçoit des valeurs, mais n'est jamais lue | de même : `x = 3;` ou `x += 1;` ne la lisent pas |
-| « x » ne change jamais : « let » suffit | écrire `let` à la place de `var` |
-| « outils » est importé, mais ce fichier ne s'en sert pas | retirer l'import |
+| Tu ne te sers jamais de « x ». | s'en servir, ou l'effacer |
+| « x » reçoit des valeurs, mais personne ne les lit. | de même : `x = 3;` ou `x += 1;` ne la lisent pas |
+| « x » ne change jamais. | écrire `let` à la place de `var` |
+| Tu importes « outils », mais ce fichier ne s'en sert pas. | retirer l'import |
 
 - `gallop run` et `gallop test` n'en disent rien : pendant un essai, on laisse souvent une variable de côté.
 - `let _ = lire();` dit que l'on ne veut pas de cette valeur. Un objet qui a un [destructeur](#destructeurs) n'est pas signalé non plus : le garder jusqu'à la fin du
@@ -3925,6 +4024,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | La recopie de chaque type, pour une autre tâche | [m_copies.gp](../compiler/m_copies.gp) |
 | Le rangement serré des tableaux d'octets | [bytes.gp](../compiler/bytes.gp) |
 | La lecture et l'écriture de chaque type en JSON | [json_types.gp](../compiler/json_types.gp), [m_json.gp](../compiler/m_json.gp) |
+| Les messages reçoivent leur cadre | [frame.gp](../compiler/frame.gp), et [engine/frame.gp](../runtime/engine/frame.gp) pour un programme qui tourne |
 | Les tests, pour `gallop test` | [m_tests.gp](../compiler/m_tests.gp) |
 | Ce qu'un programme échange avec une bibliothèque en C | [externs.gp](../compiler/externs.gp), [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp), [c_compiler.gp](../compiler/c_compiler.gp) |
 | La ligne de commande enchaîne ces étapes | [gallop.gp](../compiler/gallop.gp) |
@@ -4035,7 +4135,7 @@ Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide
 programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
 - L'exécutable est un seul fichier, pour Linux et les processeurs x86-64 ; [une option](#pour-windows) en fait un pour Windows. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
-  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 9 Ko.
+  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 13 Ko.
 - **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous macOS.
 - Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
@@ -4068,7 +4168,7 @@ processeur x86-64.
 | une fin de ligne fait deux signes | un fichier garde ce que le programme y écrit ; le presse-papiers, lui, est traduit |
 
 **Lancé d'un double-clic**, un programme sans fenêtre ouvre un terminal, qui se fermerait aussitôt à la fin : il attend donc que l'on appuie sur Entrée. Un programme qui ouvre des
-fenêtres n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
+fenêtres n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte, sans son cadre. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
 terminal n'attend pas sa fin : c'est la règle de Windows pour ces programmes.
 
 **Ce que Windows dira.** La première fois, il affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur de ce fichier. Il faut cliquer sur
@@ -4132,9 +4232,13 @@ Gallop essaie `cc`, puis `gcc`, puis `clang`. `GALLOP_CC` en impose un autre, qu
 aucun, le message donne la commande à taper sur ce système :
 
 ```text
-gallop: il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; pour en installer un :
-
-    sudo apt install gcc libc6-dev
+╭─ Erreur ── gallop
+│
+│  Il te manque un compilateur C.
+│
+├─ Pourquoi : l'un des blocs « extern » de ce programme nomme un fichier .h ou
+│  .c.
+╰─ Solution : installe-en un avec « sudo apt install gcc libc6-dev ».
 ```
 
 Il en va de même si le compilateur est là, mais pas les fichiers de la bibliothèque C, comme `stdio.h`. Les systèmes reconnus sont les familles de Debian et d'Ubuntu, de

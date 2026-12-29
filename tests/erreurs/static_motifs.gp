@@ -7,9 +7,9 @@ class Joueur {
         match (3) {
             MAX => {}
             CACHE => {}
-            4 => {} //! ce cas est déjà traité plus haut
-            total => {} //! un motif sur « int » est une valeur ou une constante ; « total » n'en est pas une
-            NOM => {} //! ce motif est de type « string », mais la valeur examinée est de type « int »
+            4 => {} //! Ce cas est déjà traité plus haut.
+            total => {} //! Ici, un cas est une valeur de type « int » ou une constante, et « total » n'en est pas une.
+            NOM => {} //! Ce cas est de type « string », mais la valeur examinée est de type « int ».
             else => {}
         }
     }
@@ -20,10 +20,10 @@ enum Sens {
     method test() {
         match (this) {
             DEPART => {}
-            Sens.Nord => {} //! ce cas est déjà traité plus haut
+            Sens.Nord => {} //! Ce cas est déjà traité plus haut.
             Sud => {}
         }
-        match (this) { //! ce « match » ne traite pas : Sud
+        match (this) { //! Ce « match » oublie : Sud. Solution : ajoute ces cas, ou « else ».
             Sens.DEPART => {}
         }
     }
@@ -31,18 +31,18 @@ enum Sens {
 class Cachee {
     static let MAX = 4;
     static method test(MAX: int) {
-        match (3) { MAX => {} else => {} } //! « MAX » n'en est pas une
+        match (3) { MAX => {} else => {} } //! Ici, un cas est une valeur de type « int » ou une constante, et « MAX » n'en est pas une.
     }
 }
 method main() {
     match (3) {
         Joueur.MAX => {}
-        4 => {} //! ce cas est déjà traité plus haut
-        Joueur.total => {} //! un motif sur « int » est une valeur ou une constante ; « Joueur.total » n'en est pas une
-        Joueur.CACHE => {} //! « CACHE » est « private »
-        Joueur.rien => {} //! « Joueur.rien » n'en est pas une
-        MAX => {} //! « MAX » n'en est pas une ; écrivez Joueur.MAX
+        4 => {} //! Ce cas est déjà traité plus haut.
+        Joueur.total => {} //! Ici, un cas est une valeur de type « int » ou une constante, et « Joueur.total » n'en est pas une.
+        Joueur.CACHE => {} //! « CACHE » est « private » : seules les méthodes de « Joueur » peuvent s'en servir.
+        Joueur.rien => {} //! Ici, un cas est une valeur de type « int » ou une constante, et « Joueur.rien » n'en est pas une.
+        MAX => {} //! Ici, un cas est une valeur de type « int » ou une constante, et « MAX » n'en est pas une. Solution : écris « Joueur.MAX ».
         else => {}
     }
-    match (Sens.Sud) { Joueur.MAX => {} else => {} } //! ce motif est de type « int », mais la valeur examinée est de type « Sens »
+    match (Sens.Sud) { Joueur.MAX => {} else => {} } //! Ce cas est de type « int », mais la valeur examinée est de type « Sens ».
 }

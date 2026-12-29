@@ -25,6 +25,8 @@ enum Kind {
     Amp, Pipe, Caret, Tilde,
 }
 
+let NUMBER_TOO_BIG = "Ce nombre est trop grand pour un « int ».";
+
 // Texte d'un mot-clé ou d'un symbole ; pour les autres jetons, ce qu'en disent les messages d'erreur.
 method(string) kindName(kind: Kind) {
     return match (kind) {
@@ -32,8 +34,8 @@ method(string) kindName(kind: Kind) {
         Name => "un nom";
         Integer, Decimal => "un nombre";
         Character => "un caractère";
-        StringStart => "une chaîne";
-        StringText, StringEnd => "la fin de la chaîne";
+        StringStart => "un texte";
+        StringText, StringEnd => "la fin du texte";
         InsertStart => "« \${ »";
         InsertEnd => "« } »";
 

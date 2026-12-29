@@ -1,22 +1,22 @@
 method essais(mots: string[], nombres: int[]) {
-    eprintf(); //! « eprintf » attend une seule valeur ; pour en afficher plusieurs
-    eprintln(1, 2); //! « eprintln » attend une seule valeur
-    eprintln(getEnv("HOME")); //! ne peut pas être affichée ; testez d'abord qu'elle n'est pas null
-    let a: string = getEnv("HOME"); //! « string » attendu, mais cette valeur peut être null
-    getEnv(); //! « getEnv » attend 1 argument, 0 reçu : getEnv(nom)
-    getEnv(1); //! nom de « getEnv » : « string » attendu, « int » reçu
-    let code: int = runProgram("ls", []); //! « int » attendu, mais cette valeur peut être null
-    runProgram("ls"); //! « runProgram » attend 2 arguments, 1 reçu : runProgram(programme, arguments)
-    runProgram("ls", "-l"); //! arguments de « runProgram » : « string[] » attendu, « string » reçu
-    runProgram("ls", nombres); //! arguments de « runProgram » : « string[] » attendu, « int[] » reçu
-    runProgram('l', mots); //! programme de « runProgram » : « string » attendu, « char » reçu
-    createTempFolder("/tmp"); //! « createTempFolder » n'attend aucun argument, 1 reçu : createTempFolder()
-    deleteFile(); //! « deleteFile » attend 1 argument, 0 reçu : deleteFile(chemin)
-    deleteFolder(createTempFolder()); //! chemin de « deleteFolder » : « string » attendu, mais cette valeur peut être null
-    let b = createTempFolder; //! « createTempFolder » n'est pas une valeur ; écrivez () => createTempFolder()
-    let c = runProgram; //! « runProgram » n'est pas une valeur ; écrivez (x, y) => runProgram(x, y)
-    let d = eprintln; //! « eprintln » n'est pas une valeur ; écrivez x => eprintln(x)
+    eprintf(); //! « eprintf » attend une seule valeur, et tu n'en donnes pas. Solution : pour en afficher plusieurs, écris « "${a} ${b}" ».
+    eprintln(1, 2); //! « eprintln » attend une seule valeur, et tu en donnes 2. Solution : pour en afficher plusieurs, écris « "${a} ${b}" ».
+    eprintln(getEnv("HOME")); //! Je ne sais pas afficher un « string? ». Solution : teste d'abord qu'il n'est pas null, ou donne une autre valeur avec « ?? ».
+    let a: string = getEnv("HOME"); //! Pour la variable « a », j'attendais un « string », mais cette valeur, de type « string? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    getEnv(); //! « getEnv » attend 1 argument, et tu n'en donnes pas. Solution : écris « getEnv(nom) ».
+    getEnv(1); //! Pour le nom de « getEnv », j'attendais un « string », et tu donnes un « int ». Solution : utilise « string(...) » ou « "${...}" ».
+    let code: int = runProgram("ls", []); //! Pour la variable « code », j'attendais un « int », mais cette valeur, de type « int? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    runProgram("ls"); //! « runProgram » attend 2 arguments, et tu en donnes 1. Solution : écris « runProgram(programme, arguments) ».
+    runProgram("ls", "-l"); //! Pour les arguments de « runProgram », j'attendais un « string[] », et tu donnes un « string ».
+    runProgram("ls", nombres); //! Pour les arguments de « runProgram », j'attendais un « string[] », et tu donnes un « int[] ».
+    runProgram('l', mots); //! Pour le programme de « runProgram », j'attendais un « string », et tu donnes un « char ». Solution : utilise « string(...) » ou « "${...}" ».
+    createTempFolder("/tmp"); //! « createTempFolder » n'attend aucun argument, et tu en donnes 1. Solution : écris « createTempFolder() ».
+    deleteFile(); //! « deleteFile » attend 1 argument, et tu n'en donnes pas. Solution : écris « deleteFile(chemin) ».
+    deleteFolder(createTempFolder()); //! Pour le chemin de « deleteFolder », j'attendais un « string », mais cette valeur, de type « string? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    let b = createTempFolder; //! « createTempFolder » n'est pas une valeur. Solution : écris « () => createTempFolder() ».
+    let c = runProgram; //! « runProgram » n'est pas une valeur. Solution : écris « (x, y) => runProgram(x, y) ».
+    let d = eprintln; //! « eprintln » n'est pas une valeur. Solution : écris « x => eprintln(x) ».
 }
 
-method getEnv() {} //! « getEnv » est une méthode intégrée et ne peut pas être redéfinie
-method eprintf(x: int) {} //! « eprintf » est une méthode intégrée et ne peut pas être redéfinie
+method getEnv() {} //! « getEnv » est déjà une méthode de Gallop. Solution : choisis un autre nom.
+method eprintf(x: int) {} //! « eprintf » est déjà une méthode de Gallop. Solution : choisis un autre nom.

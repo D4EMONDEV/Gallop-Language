@@ -1,4 +1,4 @@
-//! reseau.gp:7 :
+//! reseau.gp:7:5 Personne n'attrape cette erreur : NetworkError { message: "connexion refusée : localhost:1" }
 // Une panne que rien n'attrape montre la ligne du programme, et non celle de la bibliothèque.
 method essaie(port: int) {
     try { httpGet("http://localhost:1/"); } catch (e: NetworkError) { println(e.message); }

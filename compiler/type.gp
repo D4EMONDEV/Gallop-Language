@@ -339,7 +339,7 @@ method(bool) isInterface(type: Type) { return type.shape is Interface; }
 method(bool) isException(type: Type) { return type.symbol != null && type.symbol!.isException(); }
 // Pourquoi on ne peut pas `action` avec l'erreur que donne catch (e).
 method(string) reasonAnyException(action: string) {
-    return "cette erreur peut être de n'importe quel type ; pour ${action}, attrapez d'abord celui qui convient : catch (e: Type)";
+    return "Cette erreur peut être de n'importe quel type.\nSolution : pour ${action}, attrape d'abord celui qui convient, « catch (e: Type) ».";
 }
 
 method(bool) isAnyException(type: Type) { return type.shape is AnyException; }

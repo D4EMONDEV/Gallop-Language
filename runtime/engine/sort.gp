@@ -267,7 +267,7 @@ private method sortTexts(list: int, size: int, isDown: bool) {
 
 // Range les éléments selon les paires triées. Sur place : le tableau peut être de taille fixe.
 private method arrange(list: int, ranks: int, count: int, size: int, where: string) {
-    if (peek(list + 16) != count) { panic("le critère de tri a modifié le tableau", where); }
+    if (peek(list + 16) != count) { panic("Le critère de tri a modifié le tableau.\nPourquoi : ses éléments sont en train de changer de place.\nSolution : change-le avant ou après le tri.", where); }
     if (count < 2) { return; }
     let sorted = take(count * size);
     let data = peek(list + 32);

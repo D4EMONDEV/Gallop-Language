@@ -3,12 +3,15 @@
 // Un paquet vient du registre, d'un dépôt git ou d'un dossier de cet ordinateur. Les deux premiers sont téléchargés dans packages/, que git
 // ignore ; gallop.lock, lui, se garde : il retient la version exacte de chacun, pour que tout le monde ait les mêmes.
 import externs;
+import frame;
 import git;
 import lexer;
 import registry;
 import source;
 import system;
 import toml;
+
+private let BAD_VERSION = "Une version s'écrit avec trois nombres.\nSolution : écris par exemple « \"1.2.0\" ».";
 
 let PROJECT_FILE = "gallop.toml";
 let LOCK_FILE = "gallop.lock";
@@ -146,7 +149,7 @@ class Project {
 
     method load() {
         let path = folder + PROJECT_FILE;
-        let text = readFile(path) ?? { eprintln("gallop: ${readProblem(path)}"); report.errors++; loadPlain(); return; };
+        let text = readFile(path) ?? { showProblem("Erreur", readProblem(path)); report.errors++; loadPlain(); return; };
         load(text);
     }
 
@@ -180,20 +183,20 @@ class Project {
             match (e.name) {
                 "name" => {
                     if (isProjectName(text)) { p.name = text; }
-                    else { source.error(e.value.span, "un nom de projet s'écrit avec des lettres, des chiffres et « - », comme \"mon-jeu\""); }
+                    else { source.error(e.value.span, "Ce n'est pas un nom de projet.\nSolution : utilise des lettres, des chiffres et « - », comme « \"mon-jeu\" »."); }
                 }
                 "version" => {
                     let version = parseVersion(text);
-                    if (version == null) { source.error(e.value.span, "une version s'écrit avec trois nombres, comme \"1.2.0\""); }
+                    if (version == null) { source.error(e.value.span, BAD_VERSION); }
                     else if (p.address == "") { p.version = version; }
                 }
                 "description", "author", "authors", "license" => {}
-                else => { if (p == root()) { source.warning(e.span, "« ${e.name} » ne sert à rien ici ; gallop lit « name », « version » et [packages]"); } }
+                else => { if (p == root()) { source.warning(e.span, "« ${e.name} » ne sert à rien ici.\nPourquoi : gallop lit « name », « version » et [packages]."); } }
             }
         }
         for (let i, t in read) {
             if (t.name == "packages") { for (let e in t.entries) { addNeed(p, source, e); } }
-            else if (i > 0 && p == root()) { source.warning(t.span, "le titre [${t.name}] ne sert à rien ici ; gallop lit [packages]"); }
+            else if (i > 0 && p == root()) { source.warning(t.span, "Le titre [${t.name}] ne sert à rien ici.\nPourquoi : gallop lit [packages]."); }
         }
     }
 
@@ -201,36 +204,36 @@ class Project {
         let model = "${e.name} = { git = \"https://...\", version = \"1.2.0\" }";
         let simple = "${e.name} = \"1.2.0\"";
         if (wordOf(e.name) != e.name || !isProjectName(e.name)) {
-            source.error(e.span, "« ${e.name} » ne peut pas s'écrire après « import » ; "
-                + (if (isProjectName(e.name)) "appelez ce paquet ${wordOf(e.name)}" else "un nom contient des lettres, des chiffres et « _ »"));
+            source.error(e.span, "« ${e.name} » ne peut pas s'écrire après « import ».\nSolution : "
+                + (if (isProjectName(e.name)) "appelle ce paquet « ${wordOf(e.name)} »." else "utilise des lettres, des chiffres et « _ »."));
             return;
         }
         if (let text = e.value.text()) {         // maths = "1.0.0" : du registre
-            let wanted = parseVersion(text) ?? { source.error(e.value.span, "une version s'écrit avec trois nombres, comme ${simple}"); return; };
+            let wanted = parseVersion(text) ?? { source.error(e.value.span, "Une version s'écrit avec trois nombres.\nSolution : écris « ${simple} »."); return; };
             p.needs.push(Need { word: e.name, entry: e, address: registeredAddress(e.name), path: "", version: wanted });
             return;
         }
-        let given = e.value.entries() ?? { source.error(e.value.span, "écrivez la version de ce paquet : ${simple}"); return; };
+        let given = e.value.entries() ?? { source.error(e.value.span, "Il manque la version de ce paquet.\nSolution : écris « ${simple} »."); return; };
         for (let one in given) {
             if (!["git", "version", "path"].contains(one.name)) {
-                source.error(one.span, "« ${one.name} » est inconnu ici ; un paquet a « git » et « version », ou « path »");
+                source.error(one.span, "Je ne connais pas « ${one.name} » ici.\nPourquoi : un paquet a « git » et « version », ou « path ».");
                 return;
             }
-            if (one.value.text() == null) { source.error(one.value.span, "texte attendu, entre guillemets"); return; }
+            if (one.value.text() == null) { source.error(one.value.span, "Il faut un texte ici, entre guillemets."); return; }
         }
         let address = entryNamed(given, "git");
         let path = entryNamed(given, "path");
         let version = entryNamed(given, "version");
         if (address == null && path == null) {
-            source.error(e.value.span, if (version != null) "un paquet du registre s'écrit sans accolades : ${simple}"
-                else "écrivez sa version s'il vient du registre, ${simple}, ou d'où il vient : ${model}");
+            source.error(e.value.span, if (version != null) "Un paquet du registre s'écrit sans accolades.\nSolution : écris « ${simple} »."
+                else "Je ne sais pas d'où vient ce paquet.\nSolution : écris « ${simple} » s'il vient du registre, ou « ${model} ».");
             return;
         }
-        if (address != null && path != null) { source.error(path.span, "un paquet vient d'un dépôt git ou d'un dossier, pas des deux"); return; }
-        if (path != null && version != null) { source.error(version.span, "un dossier n'a pas de version : on se sert de ce qu'il contient"); return; }
-        if (address != null && version == null) { source.error(e.value.span, "il manque la version de ce paquet : ${model}"); return; }
+        if (address != null && path != null) { source.error(path.span, "Un paquet vient d'un dépôt git ou d'un dossier, pas des deux.\nSolution : garde « git » ou « path »."); return; }
+        if (path != null && version != null) { source.error(version.span, "Un dossier n'a pas de version : on se sert de ce qu'il contient.\nSolution : retire « version »."); return; }
+        if (address != null && version == null) { source.error(e.value.span, "Il manque la version de ce paquet.\nSolution : écris « ${model} »."); return; }
         let wanted = if (version != null) parseVersion(version.value.text()!) else null;
-        if (version != null && wanted == null) { source.error(version.value.span, "une version s'écrit avec trois nombres, comme \"1.2.0\""); return; }
+        if (version != null && wanted == null) { source.error(version.value.span, BAD_VERSION); return; }
         let why = if (address != null) whyNotAddress(address.value.text()!) else null;
         if (why != null) { source.error(address!.value.span, why); return; }
         p.needs.push(Need {
@@ -260,8 +263,8 @@ class Project {
             if (p.address == "" || !isSameRepository(p.address, n.address)) { continue; }
             let known = p.version!;
             if (known.major != wanted.major) {
-                error(from, n, "« ${titleOf(from)} » demande la version ${wanted} de ce paquet, et « ${p.askedBy} » la ${known} : un programme "
-                    + "n'en contient qu'une, et quand le premier nombre change, l'une ne remplace pas l'autre");
+                error(from, n, "« ${titleOf(from)} » demande la version ${wanted} de ce paquet, et « ${p.askedBy} » la ${known}.\nPourquoi : un programme "
+                    + "n'en contient qu'une, et quand le premier nombre change, l'une ne remplace pas l'autre.");
                 return;
             }
             n.rank = i;
@@ -285,13 +288,13 @@ class Project {
 
     method meetFolder(from: Package, n: Need) {
         if (from.address != "") {
-            error(from, n, "« ${from.name} » a besoin d'un dossier qui n'est que sur l'ordinateur de son auteur ; il doit en faire un "
-                + "paquet du registre, ou un dépôt git");
+            error(from, n, "« ${from.name} » a besoin d'un dossier qui n'est que sur l'ordinateur de son auteur.\nSolution : il doit en faire un "
+                + "paquet du registre, ou un dépôt git.");
             return;
         }
         let short = shortPath(if (isWholePath(n.path)) n.path else from.folder + n.path);
         let folder = if (short == "") "" else "${short}/";
-        if (short != "" && !folderExists(short)) { error(from, n, "dossier introuvable : « ${n.path} »"); return; }
+        if (short != "" && !folderExists(short)) { error(from, n, "Je ne trouve pas le dossier « ${n.path} »."); return; }
         for (let i, p in packages) { if (p.folder == folder) { n.rank = i; return; } }
         let p = Package { rank: packages.length, folder: folder, askedBy: titleOf(from), name: n.word };
         n.rank = packages.length;
@@ -331,12 +334,12 @@ class Project {
         let ready = fetched.find(f => f.version == version && isSameRepository(f.address, p.address));
         let problems: string[] = [];
         let folder = ready?.folder ?? bring(p.address, version, expected, problems);
-        if (folder == null) { error(from, n, "impossible de télécharger ${title} : ${problems.join(" ; ")}"); return false; }
+        if (folder == null) { error(from, n, "Je n'arrive pas à télécharger ${title} : ${problems.join(" ; ")}."); return false; }
         p.commit = identityOf(p.address, "${folder}/") ?? "";
         if (expected != "" && p.commit != expected) {
-            error(from, n, "${title} n'est plus le même : gallop.lock retient le commit ${expected.substring(0, 10)}, et le dépôt donne "
-                + "${p.commit.substring(0, 10)} ; si vous faites confiance à ce changement, lancez « gallop update"
-                + (if (from == root()) " ${n.word} »" else " »"));
+            error(from, n, "${title} n'est plus le même.\nPourquoi : gallop.lock retient le commit ${expected.substring(0, 10)}, et le dépôt donne "
+                + "${p.commit.substring(0, 10)}.\nSolution : si tu fais confiance à ce changement, lance « gallop update"
+                + (if (from == root()) " ${n.word} »." else " »."));
             deleteWholeFolder(folder);
             return false;
         }
@@ -347,13 +350,13 @@ class Project {
         // Un autre gallop a pu faire de même en même temps : le sien reste alors, et celui-ci ne sert plus.
         if (!moveFolder(folder, place)) { deleteWholeFolder(folder); }
         if (p.commit != (identityOf(p.address, p.folder) ?? "")) {
-            error(from, n, "impossible d'écrire dans « ${place} »");
+            error(from, n, "Je n'arrive pas à écrire dans « ${place} ».");
             return false;
         }
-        eprintln("gallop: ${title} téléchargé");
+        eprintln("${title} téléchargé");
         if (let other = otherSource(p.address)) {
-            eprintln("gallop: attention, ce n'est pas sécurisé : « ${n.word} » ne vient pas du registre de Gallop, mais de ${other} ; ne vous en servez que si "
-                + "vous avez confiance en son auteur");
+            showProblem("Attention", "Ce n'est pas sécurisé : « ${n.word} » ne vient pas du registre de Gallop, mais de ${other}.\nSolution : ne t'en sers que si "
+                + "tu as confiance en son auteur.");
         }
         return true;
     }
@@ -413,7 +416,7 @@ class Project {
             let name = if (read("name") != "") read("name") else t.name;
             let commit = if (isRegistered) read("sha256") else read("commit");
             if (version == null || !isProjectName(t.name) || !isCommit(commit) || (if (isRegistered) !isProjectName(name) else addressOf(read("git")) == null)) {
-                source.error(t.span, "ce paquet est mal décrit");
+                source.error(t.span, "Ce paquet est mal décrit.");
                 break;
             }
             locks.push(Lock { folder: t.name, address: if (isRegistered) registeredAddress(name) else read("git"), version: version, commit: commit });
@@ -421,7 +424,7 @@ class Project {
         if (source.report.errors > 0) {
             let first = source.report.messages[0];
             Source { path: path, text: text, report: report }
-                .error(first.span, "${first.text} ; ce fichier est écrit par gallop : supprimez-le, et il le refera");
+                .error(first.span, "${first.text.split('\n')[0]}\nSolution : c'est gallop qui écrit ce fichier ; supprime-le, et il le refera.");
         }
     }
 
@@ -452,7 +455,7 @@ class Project {
         let path = folder + LOCK_FILE;
         let text = "${LOCK_START}\n\n${parts.join("\n")}";
         if (kept.length == 0) { if (locks.length > 0) { deleteFile(path); } }
-        else if ((readFile(path) ?? "") != text && !writeFile(path, text)) { eprintln("gallop: impossible d'écrire « ${path} »"); }
+        else if ((readFile(path) ?? "") != text && !writeFile(path, text)) { showProblem("Attention", "Je n'arrive pas à écrire « ${path} »."); }
         for (let name in listFolder(storage()) ?? []) {
             let old = storage() + name;
             if (!name.startsWith(".") && !names.contains(name) && folderExists(old) && whyKeep(old) == null) { deleteWholeFolder(old); }
@@ -485,12 +488,12 @@ private method(string?) identityOf(address: string, folder: string) { return if 
 private method(string?) whyKeep(place: string) {
     let commit = readFile("${place}/.git/gallop");
     if (commit == null && sumIn("${place}/") != null) {
-        return if (isUntouched(place)) null else "« ${place} » contient des modifications, qui seraient perdues ; déplacez ce dossier";
+        return if (isUntouched(place)) null else "« ${place} » contient des modifications, qui seraient perdues.\nSolution : déplace ce dossier.";
     }
-    if (commit == null) { return "« ${place} » existe déjà et ne vient pas de gallop ; déplacez ce dossier"; }
+    if (commit == null) { return "« ${place} » existe déjà, et ce n'est pas gallop qui l'a fait.\nSolution : déplace ce dossier."; }
     let changes = gitIn(place, ["status", "--porcelain"]);
     if (changes.isOk && changes.text == "" && commit == (commitIn("${place}/") ?? "")) { return null; }
-    return "« ${place} » contient des modifications, qui seraient perdues ; déplacez ce dossier";
+    return "« ${place} » contient des modifications, qui seraient perdues.\nSolution : déplace ce dossier.";
 }
 
 test "trouve le dossier parent" {
@@ -517,23 +520,23 @@ private method(string[]) messagesFor(text: string) {
 
 test "vérifie gallop.toml" {
     check(messagesFor("name = \"mon-jeu\"\nversion = \"1.0.0\"\nlicense = \"MIT\"\n[packages]\na = { git = \"exemple.fr/a/b\", version = \"1.0.0\" }") == []);
-    check(messagesFor("name = \"mon jeu\"")[0].startsWith("\"mon jeu\" : un nom de projet s'écrit"));
-    check(messagesFor("version = 1")[0].startsWith("1 : une version s'écrit avec trois nombres"));
-    check(messagesFor("nom = \"a\"")[0].startsWith("nom : « nom » ne sert à rien ici"));
-    check(messagesFor("[package]")[0].startsWith("[package] : le titre [package] ne sert à rien ici"));
+    check(messagesFor("name = \"mon jeu\"")[0] == "\"mon jeu\" : Ce n'est pas un nom de projet.\nSolution : utilise des lettres, des chiffres et « - », comme « \"mon-jeu\" ».");
+    check(messagesFor("version = 1")[0] == "1 : Une version s'écrit avec trois nombres.\nSolution : écris par exemple « \"1.2.0\" ».");
+    check(messagesFor("nom = \"a\"")[0] == "nom : « nom » ne sert à rien ici.\nPourquoi : gallop lit « name », « version » et [packages].");
+    check(messagesFor("[package]")[0] == "[package] : Le titre [package] ne sert à rien ici.\nPourquoi : gallop lit [packages].");
     let need = (line: string) => messagesFor("[packages]\n${line}")[0];
     check(messagesFor("[packages]\na = \"1.0.0\"") == []);
-    check(need("a = \"1.0\"") == "\"1.0\" : une version s'écrit avec trois nombres, comme a = \"1.2.0\"");
-    check(need("a = 1") == "1 : écrivez la version de ce paquet : a = \"1.2.0\"");
-    check(need("a = { }").startsWith("{ } : écrivez sa version s'il vient du registre, a = \"1.2.0\", ou d'où il vient : a = { git"));
-    check(need("a = { version = \"1.0.0\" }") == "{ version = \"1.0.0\" } : un paquet du registre s'écrit sans accolades : a = \"1.2.0\"");
-    check(need("a-b = { path = \"x\" }") == "a-b : « a-b » ne peut pas s'écrire après « import » ; appelez ce paquet a_b");
-    check(need("a = { path = \"x\", tag = \"x\" }").startsWith("tag : « tag » est inconnu ici"));
-    check(need("a = { path = 1 }") == "1 : texte attendu, entre guillemets");
-    check(need("a = { path = \"x\", git = \"https://a.b/c\" }").startsWith("path : un paquet vient d'un dépôt git ou d'un dossier"));
-    check(need("a = { path = \"x\", version = \"1.0.0\" }").startsWith("version : un dossier n'a pas de version"));
-    check(need("a = { git = \"https://a.b/c\" }").endsWith("il manque la version de ce paquet : a = { git = \"https://...\", version = \"1.2.0\" }"));
-    check(need("a = { git = \"https://a.b/c\", version = \"1.0\" }").startsWith("\"1.0\" : une version s'écrit"));
-    check(need("a = { git = \"http://a.b/c\", version = \"1.0.0\" }").startsWith("\"http://a.b/c\" : cette adresse n'est pas protégée"));
-    check(need("a = { path = \"absent\" }") == "a : dossier introuvable : « absent »");
+    check(need("a = \"1.0\"") == "\"1.0\" : Une version s'écrit avec trois nombres.\nSolution : écris « a = \"1.2.0\" ».");
+    check(need("a = 1") == "1 : Il manque la version de ce paquet.\nSolution : écris « a = \"1.2.0\" ».");
+    check(need("a = { }") == "{ } : Je ne sais pas d'où vient ce paquet.\nSolution : écris « a = \"1.2.0\" » s'il vient du registre, ou « a = { git = \"https://...\", version = \"1.2.0\" } ».");
+    check(need("a = { version = \"1.0.0\" }") == "{ version = \"1.0.0\" } : Un paquet du registre s'écrit sans accolades.\nSolution : écris « a = \"1.2.0\" ».");
+    check(need("a-b = { path = \"x\" }") == "a-b : « a-b » ne peut pas s'écrire après « import ».\nSolution : appelle ce paquet « a_b ».");
+    check(need("a = { path = \"x\", tag = \"x\" }") == "tag : Je ne connais pas « tag » ici.\nPourquoi : un paquet a « git » et « version », ou « path ».");
+    check(need("a = { path = 1 }") == "1 : Il faut un texte ici, entre guillemets.");
+    check(need("a = { path = \"x\", git = \"https://a.b/c\" }") == "path : Un paquet vient d'un dépôt git ou d'un dossier, pas des deux.\nSolution : garde « git » ou « path ».");
+    check(need("a = { path = \"x\", version = \"1.0.0\" }") == "version : Un dossier n'a pas de version : on se sert de ce qu'il contient.\nSolution : retire « version ».");
+    check(need("a = { git = \"https://a.b/c\" }") == "{ git = \"https://a.b/c\" } : Il manque la version de ce paquet.\nSolution : écris « a = { git = \"https://...\", version = \"1.2.0\" } ».");
+    check(need("a = { git = \"https://a.b/c\", version = \"1.0\" }") == "\"1.0\" : Une version s'écrit avec trois nombres.\nSolution : écris par exemple « \"1.2.0\" ».");
+    check(need("a = { git = \"http://a.b/c\", version = \"1.0.0\" }") == "\"http://a.b/c\" : Cette adresse n'est pas protégée.\nSolution : écris « https:// ».");
+    check(need("a = { path = \"absent\" }") == "a : Je ne trouve pas le dossier « absent ».");
 }

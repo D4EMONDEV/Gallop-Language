@@ -1,4 +1,4 @@
-//! taches_plein.gp:7 : le programme est bloqué : ce canal est plein, et plus personne ne peut y recevoir
+//! taches_plein.gp:7:5 Le programme est bloqué : ce canal est plein.
 // Le canal ne garde que deux messages.
 method main() {
     let c = Channel<int>(2);

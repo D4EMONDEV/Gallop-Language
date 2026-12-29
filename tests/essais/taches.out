@@ -1,17 +1,47 @@
 ✓ une tâche
 ✗ échoue dans une tâche
-    essais/taches.gp:5 : check(1 == 2)
-    à gauche : 1
-    à droite : 2
+  ╭─ Erreur ── essais/taches.gp:5:46
+  │
+  │  test "échoue dans une tâche" { start(() => { check(1 == 2); }).wait(); }
+  │                                               ^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 1
+  │  À droite : 2
+  ╰─
 ✗ erreur dans une tâche
-    essais/taches.gp:6 : erreur non attrapée : Oups { a: 4 }
+  ╭─ Erreur ── essais/taches.gp:6:46
+  │
+  │  … erreur dans une tâche" { start(() => { throw Oups { a: 4 }; }).wait(); }
+  │                                           ^^^^^^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur : Oups { a: 4 }
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Oups) { ... } ».
 ✗ erreur jamais attendue
-    essais/taches.gp:7 : erreur non attrapée : Oups { a: 5 }
+  ╭─ Erreur ── essais/taches.gp:7:47
+  │
+  │  … jamais attendue" { start(() => { throw Oups { a: 5 }; }); sleep(0.05); }
+  │                                     ^^^^^^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur, lancée dans une tâche : Oups { a: 5 }
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Oups) { ... } ».
 ✗ faute dans une tâche
-    essais/taches.gp:8 : indice 5 hors limites (longueur 2)
+  ╭─ Erreur ── essais/taches.gp:8:67
+  │
+  │  … e dans une tâche" { let t = [1, 2]; println(start(() => t[5]).wait()); }
+  │                                                            ^^^^
+  │  La place 5 n'existe pas : le tableau a 2 éléments, de 0 à 1.
+  ╰─
 ✓ statiques
 ✓ encore
 ✗ bloqué
-    essais/taches.gp:11 : le programme est bloqué : ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à envoyer, fermez le canal avec close()
+  ╭─ Erreur ── essais/taches.gp:11:17
+  │
+  │  test "bloqué" { Channel<int>().receive(); }
+  │                  ^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Le programme est bloqué : ce message n'arrivera jamais.
+  │
+  ├─ Pourquoi : plus personne ne peut l'envoyer.
+  ╰─ Solution : quand il n'y a plus rien à envoyer, ferme le canal avec
+     « close() ».
 ✓ après
 4 tests réussis, 5 échecs

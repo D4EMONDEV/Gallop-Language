@@ -6,6 +6,7 @@ import checker;
 import conversions;
 import declarations;
 import externs;
+import frame;
 import shared;
 import source;
 import type;
@@ -21,8 +22,8 @@ class Constants {
     // La constante, utilisée à cet endroit.
     method(Value) read(c: ConstantSymbol, span: Span) {
         if (c.visit == Visit.Started) {
-            error(span, "« ${c.name()} » se calcule à partir d'elle-même");
-            c.module.source.note(c.decl.name.span, "déclarée ici");
+            error(span, "« ${c.name()} » se calcule à partir d'elle-même.");
+            c.module.source.note(c.decl.name.span, "Déclarée ici");
             return checker.invalid(span);
         }
         Constants { checker: checker }.evaluate(c);
@@ -78,7 +79,7 @@ class Constants {
                 c.value = value;
                 c.type = value.type;
             } else if (v.type != checker.types.error && report.found == errors) {
-                error(v.span, "cette valeur ne peut pas être calculée avant de lancer le programme ; donnez-la dans une méthode");
+                error(v.span, "Je ne peux pas calculer cette valeur avant de lancer le programme.\nSolution : donne-la dans une méthode.");
             }
         }
         program.here = here;
@@ -102,7 +103,7 @@ class Constants {
         let report = checker.program.here.module.source.report;
         let errors = report.found;
         var v = checker.checkValue(decl.value);
-        let what = if (isVar) "champ" else "constante";
+        let what = if (isVar) "le champ" else "la constante";
         if (type != null) { return if (checker.coerceOrError(v, type, "${what} « ${decl.name.text} »")) v else null; }
         // Une ligne d'une autre constante, ou l'un de deux tableaux : la longueur ne se voit pas dans ce qui est écrit.
         if ((v.kind is Index or If) && isList(v.type)) {
@@ -111,13 +112,13 @@ class Constants {
         }
         let empty = emptyIn([v]);
         if (empty != null) {
-            error(empty.span, "un tableau constant contient au moins une valeur, car sa taille ne change jamais");
+            error(empty.span, "Un tableau constant contient au moins une valeur.\nPourquoi : sa taille ne change jamais.");
             return null;
         }
         let counted = countedType([v], v.type, true);
         if (counted != v.type) {
             let found = WrittenType { type: counted, span: v.span, source: checker.program.here.module.source };
-            if (!checker.program.checkSize(found) || !checker.coerceOrError(v, counted, "constante « ${decl.name.text} »")) { return null; }
+            if (!checker.program.checkSize(found) || !checker.coerceOrError(v, counted, "la constante « ${decl.name.text} »")) { return null; }
         }
         return if (checkType(v.type, v.span)) v else null;
     }
@@ -127,7 +128,7 @@ class Constants {
         var inner = type;
         while (sizeOf(inner) != null || inner != type && isList(inner)) { inner = elementOf(inner); }
         if (isNullable(inner)) {
-            error(at, "une constante a toujours une valeur : son type ne peut pas être « ${typeName(type)} »");
+            error(at, "Une constante a toujours une valeur : son type ne peut pas être « ${typeName(type)} ».");
             return false;
         }
         match (inner.shape) {
@@ -135,21 +136,21 @@ class Constants {
             Struct => {
                 if (isRange(inner)) {
                     if (inner == type) { return true; }
-                    error(at, "une constante est une seule suite, pas un tableau de suites");
+                    error(at, "Une constante est une seule suite, pas un tableau de suites.");
                     return false;
                 }
                 error(at, notConstant(inner));
             }
-            List => error(at, "« ${typeName(inner)} » est un tableau extensible ; dans une constante, sa taille est fixe : "
-                + "${typeName(elementOf(inner))}[3], ou sans type, let NOM = [...], et elle est comptée${changeHint()}");
+            List => error(at, "« ${typeName(inner)} » est un tableau extensible, et une constante a une taille fixe.\nSolution : écris "
+                + "« ${typeName(elementOf(inner))}[3] », ou retire le type, et je compterai${changeHint()}.");
             else => error(at, notConstant(inner));
         }
         return false;
     }
 
     private method(string) notConstant(type: Type) {
-        return "une constante est un nombre, un texte, un char, un bool, une suite, un cas d'enum sans données ou un "
-            + "tableau de taille fixe de ces valeurs, pas « ${typeName(type)} »${changeHint()}";
+        return "Une constante ne contient pas de « ${typeName(type)} ».\nPourquoi : c'est un nombre, un texte, un char, un bool, une suite, un cas d'enum sans données ou un "
+            + "tableau de taille fixe de ces valeurs${changeHint()}.";
     }
 
     // Fin de message pour ce qu'un « static var » pourrait contenir.
@@ -208,7 +209,7 @@ class Constants {
             Integer, Decimal, Boolean, Character, Text, This, Super => return true;
             Null => {
                 if (isVar) { return true; }
-                error(e.span, "une constante a toujours une valeur, jamais null");
+                error(e.span, "Une constante a toujours une valeur, jamais null.");
             }
             Insert(parts) => return areKnown(parts);
             Variable(name) => {
@@ -247,12 +248,12 @@ class Constants {
             Is => refuse(e.span, "utiliser « is »");
             Leave => refuse(e.span, "s'en aller");
             Apply => refuse(e.span, "appeler de fonction");
-            Lambda, LambdaBlock => error(e.span, "${subject()} ne contient pas de fonction ; écrivez une méthode");
+            Lambda, LambdaBlock => error(e.span, "${capital(subject())} ne contient pas de fonction.\nSolution : écris une méthode.");
             Map(keys, values) => {
                 if (isVar) { return areKnown(keys) && areKnown(values); }
                 refuse(e.span, "contenir de dictionnaire, qui peut changer${changeHint()}");
             }
-            Match => refuse(e.span, "utiliser « match » ; écrivez if (condition) a else b");
+            Match => refuse(e.span, "utiliser « match »", "\nSolution : écris « if (condition) a else b ».");
             List(elements) => return areKnown(elements);
             Repeat(value, count) => return areKnown([value, count]);
             Index(base, index) => return areKnown([base, index]);
@@ -278,21 +279,23 @@ class Constants {
         return !field.isVar();
     }
 
-    method refuse(span: Span, what: string) {
-        error(span, "${subject()} est calculée avant de lancer le programme : elle ne peut pas ${what}");
+    method refuse(span: Span, what: string) { refuse(span, what, ""); }
+
+    method refuse(span: Span, what: string, solution: string) {
+        error(span, "${capital(subject())} ne peut pas ${what}.\nPourquoi : elle est calculée avant de lancer le programme.${solution}");
     }
 
     method refuseMethod(name: string, span: Span) {
-        error(span, "« ${name} » est une méthode ; ${subject()} ne contient pas de fonction");
+        error(span, "« ${name} » est une méthode, et ${subject()} ne contient pas de fonction.");
     }
 
     method refuseObject(name: Name) {
-        error(name.span, "${subject()} ne contient ni objet ni struct, pas même « ${name.text} »"
-            + (if (isVar) " ; partez de null, avec le type « ${name.text}? »" else ""));
+        error(name.span, "${capital(subject())} ne contient ni objet ni struct, pas même « ${name.text} »."
+            + (if (isVar) "\nSolution : pars de null, avec le type « ${name.text}? »." else ""));
     }
 
     method refuseData(name: Name) {
-        error(name.span, "« ${name.text} » transporte des données ; ${subject()} ne contient qu'un cas sans données");
+        error(name.span, "« ${name.text} » transporte des données, et ${subject()} ne contient qu'un cas sans données.");
     }
 
     // --- Calcul ---
@@ -381,7 +384,7 @@ class Constants {
                 let size = compute(count);
                 if (content == null || size == null) { return null; }
                 if (rankOf(size) < 0) {
-                    error(count.span, "la taille d'un tableau ne peut pas être négative");
+                    error(count.span, "La taille d'un tableau ne peut pas être négative.");
                     return null;
                 }
                 return literal(v, ValueKind.Repeat(content, size));
@@ -425,8 +428,8 @@ class Constants {
         if (value == null || count == null) { return null; }
         let size = rankOf(count);
         if (size < 0 || size > MAX_CELLS) {
-            error(count.span, if (size < 0) "la taille d'un tableau ne peut pas être négative"
-                else "un tableau constant contient au plus ${MAX_CELLS} valeurs");
+            error(count.span, if (size < 0) "La taille d'un tableau ne peut pas être négative."
+                else "Un tableau constant contient au plus ${MAX_CELLS} valeurs.");
             return null;
         }
         let values: Value[] = [];
@@ -439,7 +442,7 @@ class Constants {
         let i = rankOf(index);
         let length = lengthOf(base);
         if (i < 0 || i >= length) {
-            error(index.span, "indice ${i} hors limites (longueur ${length})");
+            error(index.span, "La place ${i} n'existe pas : il y a ${length} élément${plural(length)}, de 0 à ${length - 1}.");
             return null;
         }
         return match (base.kind) {
@@ -480,7 +483,7 @@ class Constants {
             return literal(v, if (isBool) ValueKind.Boolean(number == 1) else ValueKind.Integer(number));
         }
         if (op is Divide or Modulo) {
-            error(v.span, if (op == Op.Divide) "division par zéro" else "modulo par zéro");
+            error(v.span, "On ne peut pas diviser par zéro.\nPourquoi : ${if (op == Op.Divide) "une division par 0 n'a pas de résultat" else "le reste d'une division par 0 n'existe pas"}.");
             return null;
         }
         if (isShift(op)) {
@@ -522,7 +525,7 @@ class Constants {
             if (code >= 0 && code <= 0x10FFFF && (code < 0xD800 || code >= 0xE000)) {
                 return literal(v, ValueKind.Character(code));
             }
-            error(v.span, "${code} n'est pas le code d'un caractère Unicode");
+            error(v.span, "${code} n'est pas le numéro d'un caractère Unicode.");
             return null;
         }
         if (!isNumeric(v.type)) { return value; }

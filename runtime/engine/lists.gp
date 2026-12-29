@@ -91,16 +91,20 @@ private method(int) copyList(type: int, list: int, size: int) {
 }
 
 private method(int) sliceList(type: int, list: int, from: int, to: int, size: int, where: string) {
-    if (from < 0 || to < from || to > peek(list + 16)) { panic("slice(${from}, ${to}) hors limites (longueur ${peek(list + 16)})", where); }
+    if (from < 0 || to < from || to > peek(list + 16)) { panic("« slice(${from}, ${to}) » sort du tableau, qui ${sizeText(peek(list + 16), "élément")}.", where); }
     let part = newList(type, to - from, size);
     copyWords(peek(part + 32), peek(list + 32) + from * size, (to - from) * size);
     return part;
 }
 
+private method panicInsert(at: int, length: int, where: string) {
+    panic("Rien ne peut s'ajouter à la place ${at} : le tableau ${sizeText(length, "élément")}${if (length == 0) "" else ", et la dernière place libre est ${length}"}.", where);
+}
+
 // Glisse à la place `at` une copie des éléments de l'autre tableau, qui peut être le même, et renvoie leur nombre.
 private method(int) insertItems(list: int, at: int, other: int, size: int, where: string) {
     let length = peek(list + 16);
-    if (at < 0 || at > length) { panicIndex(at, length, where); }
+    if (at < 0 || at > length) { panicInsert(at, length, where); }
     let count = peek(other + 16);
     if (count == 0) { return 0; }
     if (length + count > peek(list + 24)) { widenList(list, count, size); }
@@ -114,7 +118,7 @@ private method(int) insertItems(list: int, at: int, other: int, size: int, where
 // Ouvre une place pour un élément, que l'appelant remplit.
 private method openList(list: int, i: int, size: int, where: string) {
     let length = peek(list + 16);
-    if (i < 0 || i > length) { panicIndex(i, length, where); }
+    if (i < 0 || i > length) { panicInsert(i, length, where); }
     if (i < length >> 1) {
         // Assez de places devant : y ajouter des éléments un par un reste rapide.
         if (peek(list + 40) == 0) { replaceList(list, max(length >> 1, 4), peek(list + 24), size); }
@@ -195,7 +199,7 @@ private method emptyList(list: int, size: int) {
 
 // Le nombre de tours d'une suite ; 0 s'il n'y en a aucun. Sans signe : il peut dépasser le plus grand des int.
 private method(int) countSteps(first: int, last: int, step: int, isExclusive: bool, where: string) {
-    if (step == 0) { panic("le pas d'une suite ne peut pas être 0", where); }
+    if (step == 0) { panic("Le pas d'une suite ne peut pas être 0.\nPourquoi : elle n'avancerait jamais.", where); }
     if (if (step > 0) first > last else first < last) { return 0; }
     var gap = if (step > 0) last - first else first - last;
     if (isExclusive) {
@@ -235,28 +239,29 @@ private method checkBytes(list: int, from: int, to: int, where: string) {
     let data = peek(list + 32);
     for (let i in from..<to) {
         let b = peek(data + i * 8);
-        if (!isBelow(b, 256)) { panic("${b} n'est pas un octet (place ${i}) : il faut un nombre de 0 à 255", where); }
+        if (!isBelow(b, 256)) { panic("${b} n'est pas un octet, à la place ${i} : il faut un nombre de 0 à 255.", where); }
     }
 }
 
 private method checkWidth(size: int, where: string) {
-    if (size < 1 || size > 8) { panic("un nombre occupe de 1 à 8 octets, pas ${size}", where); }
+    if (size < 1 || size > 8) { panic("Un nombre occupe de 1 à 8 octets, pas ${size}.", where); }
 }
 private method checkRealWidth(size: int, where: string) {
-    if (size != 4 && size != 8) { panic("un « double » occupe 4 ou 8 octets, pas ${size}", where); }
+    if (size != 4 && size != 8) { panic("Un « double » occupe 4 ou 8 octets, pas ${size}.", where); }
 }
 
 private method(string) plural(n: int) { return if (n > 1) "s" else ""; }
+private method(string) sizeText(n: int, item: string) { return if (n == 0) "est vide" else "a ${n} ${item}${plural(n)}"; }
 
 private method checkSpan(list: int, at: int, size: int, where: string) {
     let length = peek(list + 16);
     if (at < 0 || at > length - size) {
-        panic("pas de nombre de ${size} octet${plural(size)} à la place ${at} : le tableau en a ${length}", where);
+        panic("Un nombre de ${size} octet${plural(size)} ne tient pas à la place ${at} : le tableau ${sizeText(length, "octet")}.", where);
     }
 }
 private method checkFits(n: int, size: int, where: string) {
     checkWidth(size, where);
-    if (size < 8 && (if (n < 0) n < -(1 << 8 * size - 1) else n >> 8 * size != 0)) { panic("${n} ne tient pas sur ${size} octet${plural(size)}", where); }
+    if (size < 8 && (if (n < 0) n < -(1 << 8 * size - 1) else n >> 8 * size != 0)) { panic("${n} ne tient pas sur ${size} octet${plural(size)}.", where); }
 }
 
 private method(int) readInt(list: int, at: int, size: int, isLittle: bool, where: string) {

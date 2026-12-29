@@ -179,11 +179,19 @@ gallop run --version
     = 0
 
 gallop --absent
-    ! gallop: option inconnue « --absent » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas l'option « --absent ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop -
-    ! gallop: option inconnue « - » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas l'option « - ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop ''
@@ -230,35 +238,63 @@ gallop ''
     = 2
 
 gallop absent bon.gp
-    ! gallop: commande inconnue « absent » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas la commande « absent ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop run
-    ! gallop: fichier manquant : gallop run fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il manque le fichier.
+    ! │
+    ! ├─ Pourquoi : on ne peut s'en passer que dans un projet, créé par
+    ! │  « gallop new ».
+    ! ╰─ Solution : écris « gallop run fichier.gp ».
     = 1
 
 gallop run ''
-    ! gallop: «  » n'est pas un fichier .gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  «  » n'est pas un fichier .gp.
+    ! ╰─
     = 1
 
 gallop build bon.gp -o
-    ! gallop: « -o » doit être suivi d'un nom
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il manque un nom après « -o ».
+    ! ╰─
     = 1
 
 gallop -o
-    ! gallop: « -o » doit être suivi d'un nom
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il manque un nom après « -o ».
+    ! ╰─
     = 1
 
 gallop run -o x bon.gp
-    ! gallop: « -o » ne s'utilise qu'avec « build »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « -o » ne s'utilise qu'avec « build ».
+    ! ╰─
     = 1
 
 gallop check -o x bon.gp
-    ! gallop: « -o » ne s'utilise qu'avec « build »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « -o » ne s'utilise qu'avec « build ».
+    ! ╰─
     = 1
 
 gallop check bon.gp lit.gp
-    ! gallop: argument en trop « lit.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « lit.gp » est de trop.
+    ! ╰─
     = 1
 
 gallop help bon.gp
@@ -305,31 +341,53 @@ gallop help bon.gp
     = 0
 
 gallop run .gp
-    ! gallop: « .gp » n'est pas un fichier .gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « .gp » n'est pas un fichier .gp.
+    ! ╰─
     = 1
 
 gallop run sous/.gp
-    ! gallop: « sous/.gp » n'est pas un fichier .gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « sous/.gp » n'est pas un fichier .gp.
+    ! ╰─
     = 1
 
 gallop run bon.txt
-    ! gallop: « bon.txt » n'est pas un fichier .gp
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « bon.txt » n'est pas un fichier .gp.
+    ! ╰─
     = 1
 
 gallop run absent.gp
-    ! gallop: fichier introuvable : « absent.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne trouve pas le fichier « absent.gp ».
+    ! ╰─
     = 1
 
 gallop run dossier.gp
-    ! gallop: fichier introuvable : « dossier.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne trouve pas le fichier « dossier.gp ».
+    ! ╰─
     = 1
 
 gallop run ferme.gp
-    ! gallop: impossible de lire « ferme.gp » (droits d'accès ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à lire « ferme.gp ».
+    ! │
+    ! ╰─ Solution : vérifie que tu as le droit de le lire.
     = 1
 
 gallop run bon.gp/x.gp
-    ! gallop: fichier introuvable : « bon.gp/x.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne trouve pas le fichier « bon.gp/x.gp ».
+    ! ╰─
     = 1
 
 gallop run bon.gp
@@ -341,11 +399,20 @@ gallop run ./bon.gp
     = 0
 
 gallop run bon.gp --debug
-    ! gallop: argument en trop « --debug » : les options de gallop se placent avant le fichier
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --debug » est de trop.
+    ! │
+    ! ╰─ Solution : place les options de gallop avant le fichier.
     = 1
 
 gallop run bon.gp x
-    ! gallop: argument en trop « x » : pour en recevoir, déclarez « method main(args: string[]) »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « x » est de trop.
+    ! │
+    ! ╰─ Solution : pour que le programme le reçoive, déclare
+    !    « method main(args: string[]) ».
     = 1
 
 gallop --debug run bon.gp
@@ -413,65 +480,109 @@ gallop run --leak-check ronds.gp
     = 0
 
 gallop check conseils.gp
-    ! attention: « sous.importe » est importé, mais ce fichier ne s'en sert pas
-    !   --> conseils.gp:1:8
-    !  1 | import sous.importe;
-    !    |        ^~~~~~~~~~~~
-    ! attention: « sous.porte » est importé, mais ce fichier ne s'en sert pas
-    !   --> conseils.gp:2:8
-    !  2 | import sous.porte;
-    !    |        ^~~~~~~~~~
-    ! attention: « jamais » n'est jamais lue
-    !   --> conseils.gp:5:9
-    !  5 |     let jamais = lire();
-    !    |         ^~~~~~
-    ! attention: « affectee » reçoit des valeurs, mais n'est jamais lue
-    !   --> conseils.gp:6:9
-    !  6 |     var affectee = 1;
-    !    |         ^~~~~~~~
-    ! attention: « fixe » ne change jamais : « let » suffit
-    !   --> conseils.gp:8:9
-    !  8 |     var fixe = lire();
-    !    |         ^~~~
-    ! attention: « x » ne change jamais : « let » suffit
-    !    --> conseils.gp:12:24
-    !  12 | test "à l'essai" { var x = 1; check(x == 1); }
-    !     |                        ^
-    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
-    !   --> sous/importe.gp:1:8
-    !  1 | import bon;
-    !    |        ^~~
+    ! ╭─ Conseil ── conseils.gp:1:8
+    ! │
+    ! │  import sous.importe;
+    ! │         ^^^^^^^^^^^^
+    ! │  Tu importes « sous.importe », mais ce fichier ne s'en sert pas.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:2:8
+    ! │
+    ! │  import sous.porte;
+    ! │         ^^^^^^^^^^
+    ! │  Tu importes « sous.porte », mais ce fichier ne s'en sert pas.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:5:9
+    ! │
+    ! │  let jamais = lire();
+    ! │      ^^^^^^
+    ! │  Tu ne te sers jamais de « jamais ».
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:6:9
+    ! │
+    ! │  var affectee = 1;
+    ! │      ^^^^^^^^
+    ! │  « affectee » reçoit des valeurs, mais personne ne les lit.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:8:9
+    ! │
+    ! │  var fixe = lire();
+    ! │      ^^^^
+    ! │  « fixe » ne change jamais.
+    ! │
+    ! ╰─ Solution : « let » suffit.
+    !
+    ! ╭─ Conseil ── conseils.gp:12:24
+    ! │
+    ! │  test "à l'essai" { var x = 1; check(x == 1); }
+    ! │                         ^
+    ! │  « x » ne change jamais.
+    ! │
+    ! ╰─ Solution : « let » suffit.
+    !
+    ! ╭─ Conseil ── sous/importe.gp:1:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  Tu importes « bon », mais ce fichier ne s'en sert pas.
+    ! ╰─
     = 0
 
 gallop build conseils.gp
-    ! attention: « sous.importe » est importé, mais ce fichier ne s'en sert pas
-    !   --> conseils.gp:1:8
-    !  1 | import sous.importe;
-    !    |        ^~~~~~~~~~~~
-    ! attention: « sous.porte » est importé, mais ce fichier ne s'en sert pas
-    !   --> conseils.gp:2:8
-    !  2 | import sous.porte;
-    !    |        ^~~~~~~~~~
-    ! attention: « jamais » n'est jamais lue
-    !   --> conseils.gp:5:9
-    !  5 |     let jamais = lire();
-    !    |         ^~~~~~
-    ! attention: « affectee » reçoit des valeurs, mais n'est jamais lue
-    !   --> conseils.gp:6:9
-    !  6 |     var affectee = 1;
-    !    |         ^~~~~~~~
-    ! attention: « fixe » ne change jamais : « let » suffit
-    !   --> conseils.gp:8:9
-    !  8 |     var fixe = lire();
-    !    |         ^~~~
-    ! attention: « x » ne change jamais : « let » suffit
-    !    --> conseils.gp:12:24
-    !  12 | test "à l'essai" { var x = 1; check(x == 1); }
-    !     |                        ^
-    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
-    !   --> sous/importe.gp:1:8
-    !  1 | import bon;
-    !    |        ^~~
+    ! ╭─ Conseil ── conseils.gp:1:8
+    ! │
+    ! │  import sous.importe;
+    ! │         ^^^^^^^^^^^^
+    ! │  Tu importes « sous.importe », mais ce fichier ne s'en sert pas.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:2:8
+    ! │
+    ! │  import sous.porte;
+    ! │         ^^^^^^^^^^
+    ! │  Tu importes « sous.porte », mais ce fichier ne s'en sert pas.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:5:9
+    ! │
+    ! │  let jamais = lire();
+    ! │      ^^^^^^
+    ! │  Tu ne te sers jamais de « jamais ».
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:6:9
+    ! │
+    ! │  var affectee = 1;
+    ! │      ^^^^^^^^
+    ! │  « affectee » reçoit des valeurs, mais personne ne les lit.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── conseils.gp:8:9
+    ! │
+    ! │  var fixe = lire();
+    ! │      ^^^^
+    ! │  « fixe » ne change jamais.
+    ! │
+    ! ╰─ Solution : « let » suffit.
+    !
+    ! ╭─ Conseil ── conseils.gp:12:24
+    ! │
+    ! │  test "à l'essai" { var x = 1; check(x == 1); }
+    ! │                         ^
+    ! │  « x » ne change jamais.
+    ! │
+    ! ╰─ Solution : « let » suffit.
+    !
+    ! ╭─ Conseil ── sous/importe.gp:1:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  Tu importes « bon », mais ce fichier ne s'en sert pas.
+    ! ╰─
     + conseils
     = 0
 
@@ -485,10 +596,13 @@ gallop test conseils.gp
     = 0
 
 gallop check conseils_faux.gp
-    ! erreur: nom inconnu « absent »
-    !   --> conseils_faux.gp:1:41
-    !  1 | method main() { let jamais = 1; println(absent); }
-    !    |                                         ^~~~~~
+    ! ╭─ Erreur ── conseils_faux.gp:1:41
+    ! │
+    ! │  method main() { let jamais = 1; println(absent); }
+    ! │                                          ^^^^^^
+    ! │  Je ne connais pas le nom « absent ».
+    ! ╰─
+    !
     ! 1 erreur
     = 1
 
@@ -497,7 +611,11 @@ gallop run lit.gp
     = 0
 
 gallop run sans.gp
-    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « sans.gp » ne dit pas par où commencer.
+    ! │
+    ! ╰─ Solution : ajoute « method main() { ... } ».
     = 1
 
 gallop check sans.gp
@@ -511,7 +629,11 @@ gallop types sans.gp
     = 0
 
 gallop build sans.gp
-    ! gallop: sans.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « sans.gp » ne dit pas par où commencer.
+    ! │
+    ! ╰─ Solution : ajoute « method main() { ... } ».
     = 1
 
 gallop tree faux.gp
@@ -524,664 +646,1082 @@ gallop tree faux.gp
     = 0
 
 gallop run faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
+    ! ╭─ Erreur ── faux.gp:1:30
+    ! │
+    ! │  method main() { let x: int = 1.5; }
+    ! │                               ^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : convertis-le avec « int(...) ».
+    !
     ! 1 erreur
     = 1
 
 gallop types faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
+    ! ╭─ Erreur ── faux.gp:1:30
+    ! │
+    ! │  method main() { let x: int = 1.5; }
+    ! │                               ^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : convertis-le avec « int(...) ».
+    !
     ! 1 erreur
     = 1
 
 gallop build faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
+    ! ╭─ Erreur ── faux.gp:1:30
+    ! │
+    ! │  method main() { let x: int = 1.5; }
+    ! │                               ^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : convertis-le avec « int(...) ».
+    !
     ! 1 erreur
     = 1
 
 gallop run attention.gp
-    ! attention: « bon » est déjà importé
-    !   --> attention.gp:2:8
-    !  2 | import bon;
-    !    |        ^~~
+    ! ╭─ Conseil ── attention.gp:2:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  « bon » est déjà importé plus haut.
+    ! ╰─
     = 0
 
 gallop check attention.gp
-    ! attention: « bon » est déjà importé
-    !   --> attention.gp:2:8
-    !  2 | import bon;
-    !    |        ^~~
-    ! attention: « bon » est importé, mais ce fichier ne s'en sert pas
-    !   --> attention.gp:1:8
-    !  1 | import bon;
-    !    |        ^~~
+    ! ╭─ Conseil ── attention.gp:2:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  « bon » est déjà importé plus haut.
+    ! ╰─
+    !
+    ! ╭─ Conseil ── attention.gp:1:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  Tu importes « bon », mais ce fichier ne s'en sert pas.
+    ! ╰─
     = 0
 
 gallop check pleins.gp
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:2:5
-    !  2 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:3:5
-    !  3 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:4:5
-    !  4 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:5:5
-    !  5 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:6:5
-    !  6 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:7:5
-    !  7 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:8:5
-    !  8 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !   --> pleins.gp:9:5
-    !  9 |     absent();
-    !    |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:10:5
-    !  10 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:11:5
-    !  11 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:12:5
-    !  12 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:13:5
-    !  13 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:14:5
-    !  14 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:15:5
-    !  15 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:16:5
-    !  16 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:17:5
-    !  17 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:18:5
-    !  18 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:19:5
-    !  19 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:20:5
-    !  20 |     absent();
-    !     |     ^~~~~~
-    ! erreur: méthode inconnue « absent »
-    !    --> pleins.gp:21:5
-    !  21 |     absent();
-    !     |     ^~~~~~
-    ! gallop: trop d'erreurs, arrêt de la compilation
+    ! ╭─ Erreur ── pleins.gp:2:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:3:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:4:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:5:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:6:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:7:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:8:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:9:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:10:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:11:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:12:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:13:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:14:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:15:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:16:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:17:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:18:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:19:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:20:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pleins.gp:21:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! ╰─
+    !
+    ! 20 erreurs, et je m'arrête là : corrige d'abord celles-ci.
     = 1
 
 gallop check fige.gp
-    ! erreur: « deux » modifie la struct, mais « p » est déclarée avec « let »
-    !   --> fige.gp:4:7
-    !  4 |     p.deux();
-    !    |       ^~~~
-    ! note: déclarée ici
-    !   --> fige.gp:3:9
-    !  3 |     let p = Pas { n: 1 };
-    !    |         ^
-    ! note: « deux » la modifie ici
-    !   --> sous/pas.gp:4:21
-    !  4 |     method deux() { avance(); avance(); }
-    !    |                     ^~~~~~
-    ! erreur: « avance » modifie la struct : désignée ainsi, elle n'en modifierait qu'une copie ; écrivez () => valeur.avance()
-    !   --> fige.gp:5:13
-    !  5 |     let f = p.avance;
-    !    |             ^~~~~~~~
-    ! note: « avance » la modifie ici
-    !   --> sous/pas.gp:3:23
-    !  3 |     method avance() { n++; n = n * 2; }
-    !    |                       ^
-    ! erreur: « avance » modifie la struct, mais le champ « pas » est déclaré avec « let »
-    !   --> fige.gp:6:25
-    !  6 |     Pion { pas: p }.pas.avance();
-    !    |                         ^~~~~~
-    ! note: déclaré ici
-    !   --> sous/pas.gp:6:18
-    !  6 | class Pion { let pas: Pas; }
-    !    |                  ^~~
-    ! note: « avance » la modifie ici
-    !   --> sous/pas.gp:3:23
-    !  3 |     method avance() { n++; n = n * 2; }
-    !    |                       ^
+    ! ╭─ Erreur ── fige.gp:4:7
+    ! │
+    ! │  p.deux();
+    ! │    ^^^^
+    ! │  « deux » modifie la struct, mais « p » est déclaré avec « let ».
+    ! │
+    ! ├─ fige.gp:3:9 ── déclarée ici
+    ! │  let p = Pas { n: 1 };
+    ! │      ^
+    ! ├─ sous/pas.gp:4:21 ── « deux » la modifie ici
+    ! │  method deux() { avance(); avance(); }
+    ! │                  ^^^^^^
+    ! ╰─ Solution : déclare-le avec « var ».
+    !
+    ! ╭─ Erreur ── fige.gp:5:13
+    ! │
+    ! │  let f = p.avance;
+    ! │          ^^^^^^^^
+    ! │  « avance » modifie la struct : désignée ainsi, elle n'en modifierait qu'une
+    ! │  copie.
+    ! │
+    ! ├─ sous/pas.gp:3:23 ── « avance » la modifie ici
+    ! │  method avance() { n++; n = n * 2; }
+    ! │                    ^
+    ! ╰─ Solution : écris « () => valeur.avance() ».
+    !
+    ! ╭─ Erreur ── fige.gp:6:25
+    ! │
+    ! │  Pion { pas: p }.pas.avance();
+    ! │                      ^^^^^^
+    ! │  « avance » modifie la struct, mais le champ « pas » est déclaré avec
+    ! │  « let ».
+    ! │
+    ! ├─ sous/pas.gp:6:18 ── déclaré ici
+    ! │  class Pion { let pas: Pas; }
+    ! │                   ^^^
+    ! ├─ sous/pas.gp:3:23 ── « avance » la modifie ici
+    ! │  method avance() { n++; n = n * 2; }
+    ! │                    ^
+    ! ╰─
+    !
     ! 3 erreurs
     = 1
 
 gallop check prive.gp
-    ! erreur: « Coffre » a un constructeur ; créez l'objet avec Coffre(...)
-    !   --> prive.gp:3:13
-    !  3 |     let c = Coffre { code: 1 };
-    !    |             ^~~~~~
-    ! note: constructeur : Coffre(int)
-    !   --> sous/coffre.gp:3:5
-    !  3 |     constructor(code: int) { this.code = code; }
-    !    |     ^~~~~~~~~~~
-    ! note: constructeur : Coffre(string)
-    !   --> sous/coffre.gp:4:5
-    !  4 |     constructor(code: string) { this.code = code.length; }
-    !    |     ^~~~~~~~~~~
-    ! erreur: « code » est « private » : seules les méthodes de « Coffre » peuvent s'en servir
-    !   --> prive.gp:4:7
-    !  4 |     c.code = 2;
-    !    |       ^~~~
-    ! erreur: aucune surcharge de « essaie » n'accepte (char)
-    !   --> prive.gp:5:7
-    !  5 |     c.essaie('a');
-    !    |       ^~~~~~
-    ! note: candidate : essaie(int)
-    !   --> sous/coffre.gp:6:18
-    !  6 |     method(bool) essaie(n: int) { return n == code; }
-    !    |                  ^~~~~~
-    ! note: candidate : essaie(string)
-    !   --> sous/coffre.gp:7:18
-    !  7 |     method(bool) essaie(s: string) { return s.length == code; }
-    !    |                  ^~~~~~
-    ! erreur: variable « f » : « (bool) => bool » attendu, ce qui ne convient pas à « essaie »
-    !   --> prive.gp:6:29
-    !  6 |     let f: (bool) => bool = c.essaie;
-    !    |                             ^~~~~~~~
-    ! note: méthode : essaie(int), qui renvoie « bool »
-    !   --> sous/coffre.gp:6:18
-    !  6 |     method(bool) essaie(n: int) { return n == code; }
-    !    |                  ^~~~~~
-    ! note: méthode : essaie(string), qui renvoie « bool »
-    !   --> sous/coffre.gp:7:18
-    !  7 |     method(bool) essaie(s: string) { return s.length == code; }
-    !    |                  ^~~~~~
+    ! ╭─ Erreur ── prive.gp:3:13
+    ! │
+    ! │  let c = Coffre { code: 1 };
+    ! │          ^^^^^^
+    ! │  « Coffre » a un constructeur.
+    ! │
+    ! ├─ sous/coffre.gp:3:5 ── constructeur : Coffre(int)
+    ! │  constructor(code: int) { this.code = code; }
+    ! │  ^^^^^^^^^^^
+    ! ├─ sous/coffre.gp:4:5 ── constructeur : Coffre(string)
+    ! │  constructor(code: string) { this.code = code.length; }
+    ! │  ^^^^^^^^^^^
+    ! ╰─ Solution : crée l'objet avec « Coffre(...) ».
+    !
+    ! ╭─ Erreur ── prive.gp:4:7
+    ! │
+    ! │  c.code = 2;
+    ! │    ^^^^
+    ! │  « code » est « private » : seules les méthodes de « Coffre » peuvent s'en
+    ! │  servir.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── prive.gp:5:7
+    ! │
+    ! │  c.essaie('a');
+    ! │    ^^^^^^
+    ! │  Aucune méthode « essaie » n'accepte (char).
+    ! │
+    ! ├─ sous/coffre.gp:6:18 ── Possible : essaie(int)
+    ! │  method(bool) essaie(n: int) { return n == code; }
+    ! │               ^^^^^^
+    ! ├─ sous/coffre.gp:7:18 ── Possible : essaie(string)
+    ! │  method(bool) essaie(s: string) { return s.length == code; }
+    ! │               ^^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── prive.gp:6:29
+    ! │
+    ! │  let f: (bool) => bool = c.essaie;
+    ! │                          ^^^^^^^^
+    ! │  Pour la variable « f », j'attendais « (bool) => bool », ce qui ne convient
+    ! │  pas à « essaie ».
+    ! │
+    ! ├─ sous/coffre.gp:6:18 ── Cette méthode est essaie(int), et renvoie « bool »
+    ! │  method(bool) essaie(n: int) { return n == code; }
+    ! │               ^^^^^^
+    ! ├─ sous/coffre.gp:7:18 ── Cette méthode est essaie(string), et renvoie « bool »
+    ! │  method(bool) essaie(s: string) { return s.length == code; }
+    ! │               ^^^^^^
+    ! ╰─
+    !
     ! 4 erreurs
     = 1
 
 gallop check constantes.gp
-    ! erreur: la constante « NOMS » est déjà définie
-    !   --> constantes.gp:4:5
-    !  4 | let NOMS = 1;
-    !    |     ^~~~
-    ! note: première définition ici
-    !   --> constantes.gp:3:5
-    !  3 | let NOMS: string[2] = ["a", "b"];
-    !    |     ^~~~
-    ! erreur: « Forme » est déjà le nom d'un type
-    !   --> constantes.gp:5:5
-    !  5 | let Forme = 1;
-    !    |     ^~~~~
-    ! note: déclaré ici
-    !   --> constantes.gp:8:8
-    !  8 | struct Forme { x: int; }
-    !    |        ^~~~~
-    ! erreur: « trace » est déjà le nom d'une méthode
-    !   --> constantes.gp:6:5
-    !  6 | let trace = 1;
-    !    |     ^~~~~
-    ! note: déclarée ici
-    !   --> constantes.gp:9:8
-    !  9 | method trace() {}
-    !    |        ^~~~~
-    ! erreur: « A » se calcule à partir d'elle-même
-    !   --> sous/reglages.gp:2:9
-    !  2 | let B = A;
-    !    |         ^
-    ! note: déclarée ici
-    !   --> constantes.gp:2:5
-    !  2 | let A = B;
-    !    |     ^
-    ! erreur: « TAILLE » est une constante et n'est pas modifiable
-    !    --> constantes.gp:11:5
-    !  11 |     TAILLE = 4;
-    !     |     ^~~~~~
-    ! note: déclarée ici
-    !   --> sous/reglages.gp:3:5
-    !  3 | let TAILLE = 3;
-    !    |     ^~~~~~
-    ! erreur: « TOUCHES » est une constante et n'est pas modifiable
-    !    --> constantes.gp:12:5
-    !  12 |     TOUCHES[0] = 'c';
-    !     |     ^~~~~~~
-    ! note: déclarée ici
-    !   --> sous/reglages.gp:4:5
-    !  4 | let TOUCHES: char[2] = ['a', 'b'];
-    !    |     ^~~~~~~
-    ! erreur: « ICI » est déclaré dans constantes.gp et dans sous/reglages.gp ; renommez le vôtre, ou précisez pour l'autre : reglages.ICI
-    !    --> constantes.gp:14:16
-    !  14 |     println("${ICI}");
-    !     |                ^~~
-    ! note: dans constantes.gp
-    !   --> constantes.gp:7:5
-    !  7 | let ICI = 1;
-    !    |     ^~~
-    ! note: dans sous/reglages.gp
-    !   --> sous/reglages.gp:5:5
-    !  5 | let ICI = 2;
-    !    |     ^~~
-    ! erreur: « sort » modifie le tableau, mais « TOUCHES » est une constante
-    !    --> constantes.gp:13:13
-    !  13 |     TOUCHES.sort();
-    !     |             ^~~~
-    ! note: déclarée ici
-    !   --> sous/reglages.gp:4:5
-    !  4 | let TOUCHES: char[2] = ['a', 'b'];
-    !    |     ^~~~~~~
+    ! ╭─ Erreur ── constantes.gp:4:5
+    ! │
+    ! │  let NOMS = 1;
+    ! │      ^^^^
+    ! │  La constante « NOMS » existe déjà.
+    ! │
+    ! ├─ constantes.gp:3:5 ── La première est ici
+    ! │  let NOMS: string[2] = ["a", "b"];
+    ! │      ^^^^
+    ! ╰─ Solution : donne un autre nom à celle-ci.
+    !
+    ! ╭─ Erreur ── constantes.gp:5:5
+    ! │
+    ! │  let Forme = 1;
+    ! │      ^^^^^
+    ! │  « Forme » est déjà le nom d'un type.
+    ! │
+    ! ├─ constantes.gp:8:8 ── Déclaré ici
+    ! │  struct Forme { x: int; }
+    ! │         ^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── constantes.gp:6:5
+    ! │
+    ! │  let trace = 1;
+    ! │      ^^^^^
+    ! │  « trace » est déjà le nom d'une méthode.
+    ! │
+    ! ├─ constantes.gp:9:8 ── Déclarée ici
+    ! │  method trace() {}
+    ! │         ^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── sous/reglages.gp:2:9
+    ! │
+    ! │  let B = A;
+    ! │          ^
+    ! │  « A » se calcule à partir d'elle-même.
+    ! │
+    ! ├─ constantes.gp:2:5 ── Déclarée ici
+    ! │  let A = B;
+    ! │      ^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── constantes.gp:11:5
+    ! │
+    ! │  TAILLE = 4;
+    ! │  ^^^^^^
+    ! │  Tu ne peux pas changer « TAILLE » : c'est une constante.
+    ! │
+    ! ├─ sous/reglages.gp:3:5 ── Déclarée ici
+    ! │  let TAILLE = 3;
+    ! │      ^^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── constantes.gp:12:5
+    ! │
+    ! │  TOUCHES[0] = 'c';
+    ! │  ^^^^^^^
+    ! │  Tu ne peux pas changer « TOUCHES » : c'est une constante.
+    ! │
+    ! ├─ sous/reglages.gp:4:5 ── Déclarée ici
+    ! │  let TOUCHES: char[2] = ['a', 'b'];
+    ! │      ^^^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── constantes.gp:14:16
+    ! │
+    ! │  println("${ICI}");
+    ! │             ^^^
+    ! │  « ICI » est déclaré dans constantes.gp et dans sous/reglages.gp : je ne sais
+    ! │  pas lequel choisir.
+    ! │
+    ! ├─ constantes.gp:7:5 ── Dans constantes.gp
+    ! │  let ICI = 1;
+    ! │      ^^^
+    ! ├─ sous/reglages.gp:5:5 ── Dans sous/reglages.gp
+    ! │  let ICI = 2;
+    ! │      ^^^
+    ! ╰─ Solution : renomme le tien, ou écris « reglages.ICI » pour l'autre.
+    !
+    ! ╭─ Erreur ── constantes.gp:13:13
+    ! │
+    ! │  TOUCHES.sort();
+    ! │          ^^^^
+    ! │  « sort » modifie le tableau, mais « TOUCHES » est une constante.
+    ! │
+    ! ├─ sous/reglages.gp:4:5 ── déclarée ici
+    ! │  let TOUCHES: char[2] = ['a', 'b'];
+    ! │      ^^^^^^^
+    ! ╰─
+    !
     ! 8 erreurs
     = 1
 
 gallop check static.gp
-    ! erreur: « A » se calcule à partir d'elle-même
-    !   --> static.gp:5:20
-    !  5 |     static let B = A + 1;
-    !    |                    ^
-    ! note: déclarée ici
-    !   --> static.gp:4:16
-    !  4 |     static let A = Joueur.B;
-    !    |                ^
-    ! erreur: « Joueur » a déjà un champ « total »
-    !   --> static.gp:7:16
-    !  7 |     static var total: int = 0;
-    !    |                ^~~~~
-    ! erreur: « f » existe avec et sans « static » ; donnez un autre nom à l'une des deux
-    !    --> static.gp:10:12
-    !  10 |     method f(x: int) {}
-    !     |            ^
-    ! note: l'autre est ici
-    !   --> static.gp:9:19
-    !  9 |     static method f() {}
-    !    |                   ^
-    ! erreur: « g() » est déjà définie avec ces paramètres
-    !    --> static.gp:17:19
-    !  17 |     static method g() {}
-    !     |                   ^
-    ! note: première définition ici
-    !    --> static.gp:16:19
-    !  16 |     static method g() {}
-    !     |                   ^
-    ! erreur: un motif sur « int » est une valeur ou une constante ; « total » n'en est pas une
-    !    --> static.gp:11:49
-    !  11 |     private static method cache() { match (1) { total => {} else => {} } }
-    !     |                                                 ^~~~~
-    ! erreur: « total » est « private » : seules les méthodes de « Joueur » peuvent s'en servir
-    !    --> static.gp:20:20
-    !  20 |     println(Joueur.total);
-    !     |                    ^~~~~
-    ! erreur: « nom » n'est pas « static » : chaque « Joueur » a le sien ; écrivez objet.nom
-    !    --> static.gp:21:20
-    !  21 |     println(Joueur.nom);
-    !     |                    ^~~
-    ! erreur: « Balle.X » est déclaré avec « let » et n'est pas modifiable
-    !    --> static.gp:22:5
-    !  22 |     Balle.X = 2;
-    !     |     ^~~~~~~
-    ! note: déclaré ici
-    !    --> static.gp:14:16
-    !  14 |     static let X = 1;
-    !     |                ^
-    ! erreur: « g » est « static » : ce membre appartient au type ; écrivez Balle.g
-    !    --> static.gp:23:15
-    !  23 |     Balle { }.g();
-    !     |               ^
-    ! erreur: nom inconnu « X » ; écrivez Balle.X
-    !    --> static.gp:24:13
-    !  24 |     println(X);
-    !     |             ^
-    ! erreur: nom inconnu « SECRET »
-    !    --> static.gp:25:13
-    !  25 |     println(SECRET);
-    !     |             ^~~~~~
-    ! erreur: méthode inconnue « cache »
-    !    --> static.gp:26:5
-    !  26 |     cache();
-    !     |     ^~~~~
+    ! ╭─ Erreur ── static.gp:5:20
+    ! │
+    ! │  static let B = A + 1;
+    ! │                 ^
+    ! │  « A » se calcule à partir d'elle-même.
+    ! │
+    ! ├─ static.gp:4:16 ── Déclarée ici
+    ! │  static let A = Joueur.B;
+    ! │             ^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:7:16
+    ! │
+    ! │  static var total: int = 0;
+    ! │             ^^^^^
+    ! │  « Joueur » a déjà un champ « total ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:10:12
+    ! │
+    ! │  method f(x: int) {}
+    ! │         ^
+    ! │  « f » existe avec et sans « static ».
+    ! │
+    ! ├─ static.gp:9:19 ── L'autre est ici
+    ! │  static method f() {}
+    ! │                ^
+    ! ╰─ Solution : donne un autre nom à l'une des deux.
+    !
+    ! ╭─ Erreur ── static.gp:17:19
+    ! │
+    ! │  static method g() {}
+    ! │                ^
+    ! │  « g() » existe déjà avec ces paramètres.
+    ! │
+    ! ├─ static.gp:16:19 ── La première est ici
+    ! │  static method g() {}
+    ! │                ^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:11:49
+    ! │
+    ! │  private static method cache() { match (1) { total => {} else => {} } }
+    ! │                                              ^^^^^
+    ! │  Ici, un cas est une valeur de type « int » ou une constante, et « total »
+    ! │  n'en est pas une.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:20:20
+    ! │
+    ! │  println(Joueur.total);
+    ! │                 ^^^^^
+    ! │  « total » est « private » : seules les méthodes de « Joueur » peuvent s'en
+    ! │  servir.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:21:20
+    ! │
+    ! │  println(Joueur.nom);
+    ! │                 ^^^
+    ! │  « nom » n'est pas « static » : chaque « Joueur » a le sien.
+    ! │
+    ! ╰─ Solution : écris « objet.nom ».
+    !
+    ! ╭─ Erreur ── static.gp:22:5
+    ! │
+    ! │  Balle.X = 2;
+    ! │  ^^^^^^^
+    ! │  Tu ne peux plus changer « Balle.X » : il est déclaré avec « let ».
+    ! │
+    ! ├─ static.gp:14:16 ── Déclaré ici
+    ! │  static let X = 1;
+    ! │             ^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:23:15
+    ! │
+    ! │  Balle { }.g();
+    ! │            ^
+    ! │  « g » est « static » : il appartient au type, pas à un objet.
+    ! │
+    ! ╰─ Solution : écris « Balle.g ».
+    !
+    ! ╭─ Erreur ── static.gp:24:13
+    ! │
+    ! │  println(X);
+    ! │          ^
+    ! │  Je ne connais pas le nom « X ».
+    ! │
+    ! ╰─ Solution : écris « Balle.X ».
+    !
+    ! ╭─ Erreur ── static.gp:25:13
+    ! │
+    ! │  println(SECRET);
+    ! │          ^^^^^^
+    ! │  Je ne connais pas le nom « SECRET ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── static.gp:26:5
+    ! │
+    ! │  cache();
+    ! │  ^^^^^
+    ! │  Je ne connais pas la méthode « cache ».
+    ! ╰─
+    !
     ! 12 erreurs
     = 1
 
 gallop check null.gp
-    ! erreur: variable « a » : « string » attendu, « int » reçu ; utilisez string(...) ou "${...}"
-    !   --> null.gp:6:21
-    !  6 |     let a: string = n ?? 3;
-    !    |                     ^
-    ! erreur: « + » se calcule avant « ?? » ; ajoutez des parenthèses : a + (b ?? c)
-    !   --> null.gp:7:13
-    !  7 |     let b = 1 + n ?? 2;
-    !    |             ^~~~~
-    ! erreur: les deux côtés de « ?? » doivent avoir le même type : « int » et « string »
-    !   --> null.gp:8:26
-    !  8 |     let c = t?.length ?? "a";
-    !    |                          ^~~
-    ! erreur: une valeur de type « int? » ne peut pas être affichée ; testez d'abord qu'elle n'est pas null, ou donnez une autre valeur avec « ?? »
-    !   --> null.gp:9:13
-    !  9 |     println(r?.q?.x);
-    !    |             ^~~~~~~
-    ! erreur: le paramètre « n » n'est pas modifiable ; copiez-le dans une « var »
-    !    --> null.gp:10:5
-    !  10 |     n ??= 2;
-    !     |     ^
-    ! note: déclarée ici
-    !   --> null.gp:3:21
-    !  3 | method essai(q: Q?, n: int?, t: string?, r: R?) {
-    !    |                     ^
-    ! erreur: « R » n'a pas de champ « absent »
-    !    --> null.gp:11:8
-    !  11 |     r?.absent ?? 1;
-    !     |        ^~~~~~
-    ! erreur: une valeur de type « int? » ne peut pas être affichée ; testez d'abord qu'elle n'est pas null, ou donnez une autre valeur avec « ?? »
-    !    --> null.gp:12:13
-    !  12 |     println(t?.trim().length);
-    !     |             ^~~~~~~~~~~~~~~~
-    ! erreur: « avance » modifie la struct, mais « ?. » donne ici une copie ; rangez-la dans une « var », modifiez-la, puis réaffectez-la
-    !   --> null.gp:4:8
-    !  4 |     q?.avance();
-    !    |        ^~~~~~
-    ! note: « avance » la modifie ici
-    !   --> null.gp:1:39
-    !  1 | struct Q { x: int?; method avance() { x ??= 1; } }
-    !    |                                       ^
-    ! erreur: « avance » modifie la struct, mais « ?. » donne ici une copie ; rangez-la dans une « var », modifiez-la, puis réaffectez-la
-    !   --> null.gp:5:11
-    !  5 |     r?.q?.avance();
-    !    |           ^~~~~~
-    ! note: « avance » la modifie ici
-    !   --> null.gp:1:39
-    !  1 | struct Q { x: int?; method avance() { x ??= 1; } }
-    !    |                                       ^
+    ! ╭─ Erreur ── null.gp:6:21
+    ! │
+    ! │  let a: string = n ?? 3;
+    ! │                  ^
+    ! │  Pour la variable « a », j'attendais un « string », et tu donnes un « int ».
+    ! │
+    ! ╰─ Solution : utilise « string(...) » ou « "${...}" ».
+    !
+    ! ╭─ Erreur ── null.gp:7:13
+    ! │
+    ! │  let b = 1 + n ?? 2;
+    ! │          ^^^^^
+    ! │  « + » se calcule avant « ?? ».
+    ! │
+    ! ╰─ Solution : ajoute des parenthèses, « a + (b ?? c) ».
+    !
+    ! ╭─ Erreur ── null.gp:8:26
+    ! │
+    ! │  let c = t?.length ?? "a";
+    ! │                       ^^^
+    ! │  Les deux côtés de « ?? » doivent avoir le même type, et tu mélanges « int »
+    ! │  et « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── null.gp:9:13
+    ! │
+    ! │  println(r?.q?.x);
+    ! │          ^^^^^^^
+    ! │  Je ne sais pas afficher un « int? ».
+    ! │
+    ! ╰─ Solution : teste d'abord qu'il n'est pas null, ou donne une autre valeur
+    !    avec « ?? ».
+    !
+    ! ╭─ Erreur ── null.gp:10:5
+    ! │
+    ! │  n ??= 2;
+    ! │  ^
+    ! │  Tu ne peux pas changer le paramètre « n ».
+    ! │
+    ! ├─ null.gp:3:21 ── Déclaré ici
+    ! │  method essai(q: Q?, n: int?, t: string?, r: R?) {
+    ! │                      ^
+    ! ╰─ Solution : copie-le dans une « var ».
+    !
+    ! ╭─ Erreur ── null.gp:11:8
+    ! │
+    ! │  r?.absent ?? 1;
+    ! │     ^^^^^^
+    ! │  « R » n'a pas de champ « absent ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── null.gp:12:13
+    ! │
+    ! │  println(t?.trim().length);
+    ! │          ^^^^^^^^^^^^^^^^
+    ! │  Je ne sais pas afficher un « int? ».
+    ! │
+    ! ╰─ Solution : teste d'abord qu'il n'est pas null, ou donne une autre valeur
+    !    avec « ?? ».
+    !
+    ! ╭─ Erreur ── null.gp:4:8
+    ! │
+    ! │  q?.avance();
+    ! │     ^^^^^^
+    ! │  « avance » modifie la struct, mais « ?. » donne ici une copie.
+    ! │
+    ! ├─ null.gp:1:39 ── « avance » la modifie ici
+    ! │  struct Q { x: int?; method avance() { x ??= 1; } }
+    ! │                                        ^
+    ! ╰─ Solution : range-la dans une « var », change-la, puis remets-la à sa place.
+    !
+    ! ╭─ Erreur ── null.gp:5:11
+    ! │
+    ! │  r?.q?.avance();
+    ! │        ^^^^^^
+    ! │  « avance » modifie la struct, mais « ?. » donne ici une copie.
+    ! │
+    ! ├─ null.gp:1:39 ── « avance » la modifie ici
+    ! │  struct Q { x: int?; method avance() { x ??= 1; } }
+    ! │                                        ^
+    ! ╰─ Solution : range-la dans une « var », change-la, puis remets-la à sa place.
+    !
     ! 9 erreurs
     = 1
 
 gallop check suites.gp
-    ! attention: cette boucle ne fait aucun tour ; pour reculer, ajoutez « by -1 »
-    !   --> suites.gp:4:19
-    !  4 |     for (let i in 10..1) {}
-    !    |                   ^~~~~
-    ! attention: cette boucle ne fait aucun tour : son pas va dans l'autre sens
-    !   --> suites.gp:5:19
-    !  5 |     for (let i in 1..DIX by -2) {}
-    !    |                   ^~~~~~~~~~~~
-    ! attention: cette boucle ne fait aucun tour
-    !   --> suites.gp:6:19
-    !  6 |     for (let i in UN..<UN) {}
-    !    |                   ^~~~~~~
-    ! erreur: « for ... in » parcourt un tableau, un dictionnaire, une chaîne ou une suite, pas une valeur de type « int » ; pour compter, écrivez 0..<n
-    !   --> suites.gp:7:19
-    !  7 |     for (let i in n) {}
-    !    |                   ^
-    ! erreur: le pas d'une suite ne peut pas être 0
-    !   --> suites.gp:8:27
-    !  8 |     for (let i in 0..n by DIX - 10) {}
-    !    |                           ^~~~~~~~
-    ! erreur: « x » est déclarée avec « let » et n'est pas modifiable
-    !   --> suites.gp:9:27
-    !  9 |     for (let i, x in t) { x = i; }
-    !    |                           ^
-    ! note: déclarée ici
-    !   --> suites.gp:9:17
-    !  9 |     for (let i, x in t) { x = i; }
-    !    |                 ^
-    ! erreur: « 4 » est déjà traité plus haut
-    !    --> suites.gp:10:28
-    !  10 |     match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    !     |                            ^~~~~~
-    ! erreur: cette suite est vide : son début dépasse sa fin
-    !    --> suites.gp:10:41
-    !  10 |     match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    !     |                                         ^~~~
-    ! erreur: la borne d'un motif est connue d'avance : un nombre, un caractère ou une constante
-    !    --> suites.gp:10:52
-    !  10 |     match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    !     |                                                    ^
-    ! erreur: cette borne est de type « char », mais la valeur examinée est de type « int »
-    !    --> suites.gp:10:64
-    !  10 |     match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    !     |                                                                ^~~
-    ! erreur: cette borne est de type « char », mais la valeur examinée est de type « int »
-    !    --> suites.gp:10:70
-    !  10 |     match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    !     |                                                                      ^~~
-    ! erreur: cette suite est vide : son début dépasse sa fin
-    !    --> suites.gp:11:32
-    !  11 |     match (c) { 'à'..'é' => {} 'é'..'z' => {} 'ç' => {} else => {} }
-    !     |                                ^~~~~~~~
-    ! erreur: ce cas est déjà traité plus haut
-    !    --> suites.gp:11:47
-    !  11 |     match (c) { 'à'..'é' => {} 'é'..'z' => {} 'ç' => {} else => {} }
-    !     |                                               ^~~
+    ! ╭─ Attention ── suites.gp:4:19
+    ! │
+    ! │  for (let i in 10..1) {}
+    ! │                ^^^^^
+    ! │  Cette boucle ne fait aucun tour.
+    ! │
+    ! ╰─ Solution : pour reculer, ajoute « by -1 ».
+    !
+    ! ╭─ Attention ── suites.gp:5:19
+    ! │
+    ! │  for (let i in 1..DIX by -2) {}
+    ! │                ^^^^^^^^^^^^
+    ! │  Cette boucle ne fait aucun tour.
+    ! │
+    ! ╰─ Pourquoi : son pas va dans l'autre sens.
+    !
+    ! ╭─ Attention ── suites.gp:6:19
+    ! │
+    ! │  for (let i in UN..<UN) {}
+    ! │                ^^^^^^^
+    ! │  Cette boucle ne fait aucun tour.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:7:19
+    ! │
+    ! │  for (let i in n) {}
+    ! │                ^
+    ! │  « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite,
+    ! │  pas un « int ».
+    ! │
+    ! ╰─ Solution : pour compter, écris « 0..<n ».
+    !
+    ! ╭─ Erreur ── suites.gp:8:27
+    ! │
+    ! │  for (let i in 0..n by DIX - 10) {}
+    ! │                        ^^^^^^^^
+    ! │  Le pas d'une suite ne peut pas être 0.
+    ! │
+    ! ╰─ Pourquoi : elle n'avancerait jamais.
+    !
+    ! ╭─ Erreur ── suites.gp:9:27
+    ! │
+    ! │  for (let i, x in t) { x = i; }
+    ! │                        ^
+    ! │  Tu ne peux plus changer « x » : il est déclaré avec « let ».
+    ! │
+    ! ├─ suites.gp:9:17 ── Déclaré ici
+    ! │  for (let i, x in t) { x = i; }
+    ! │              ^
+    ! ╰─ Solution : déclare-le avec « var ».
+    !
+    ! ╭─ Erreur ── suites.gp:10:28
+    ! │
+    ! │  match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' =>  …
+    ! │                         ^^^^^^
+    ! │  « 4 » est déjà traité plus haut.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:10:41
+    ! │
+    ! │  match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' =>  …
+    ! │                                      ^^^^
+    ! │  Cette suite ne contient rien : son début dépasse sa fin.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:10:52
+    ! │
+    ! │  … 5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
+    ! │                                    ^
+    ! │  Cette borne doit être connue d'avance.
+    ! │
+    ! ╰─ Solution : utilise un nombre, un caractère ou une constante.
+    !
+    ! ╭─ Erreur ── suites.gp:10:64
+    ! │
+    ! │  … 5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
+    ! │                                                ^^^
+    ! │  Cette borne est de type « char », mais la valeur examinée est de type
+    ! │  « int ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:10:70
+    ! │
+    ! │  … 5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
+    ! │                                                      ^^^
+    ! │  Cette borne est de type « char », mais la valeur examinée est de type
+    ! │  « int ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:11:32
+    ! │
+    ! │  match (c) { 'à'..'é' => {} 'é'..'z' => {} 'ç' => {} else => {} }
+    ! │                             ^^^^^^^^
+    ! │  Cette suite ne contient rien : son début dépasse sa fin.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── suites.gp:11:47
+    ! │
+    ! │  match (c) { 'à'..'é' => {} 'é'..'z' => {} 'ç' => {} else => {} }
+    ! │                                            ^^^
+    ! │  Ce cas est déjà traité plus haut.
+    ! ╰─
+    !
     ! 10 erreurs
     = 1
 
 gallop check egal.gp
-    ! erreur: « Mesure » ne peut pas servir de clé de dictionnaire : le champ « valeur » est de type « double »
-    !   --> egal.gp:6:63
-    !  6 | method f(t: Tournoi, m: Mesure, n: Mesure?, c: int[3], d: int[Mesure]) {
-    !    |                                                               ^~~~~~
-    ! erreur: tableau comparé : « int[3] » attend 3 valeurs, 2 reçues
-    !    --> egal.gp:10:13
-    !  10 |     println([1, 2] == c);
-    !     |             ^~~~~~
-    ! erreur: les éléments d'un tableau doivent avoir le même type : « int » et « char »
-    !    --> egal.gp:11:22
-    !  11 |     println(c == [1, 'a', 2]);
-    !     |                      ^~~
-    ! erreur: « Mesure » ne peut pas servir de clé de dictionnaire : le champ « valeur » est de type « double »
-    !    --> egal.gp:12:14
-    !  12 |     println([m: 1].length);
-    !     |              ^
-    ! erreur: « < » ne s'applique pas à « Mesure » et « Mesure »
-    !    --> egal.gp:13:13
-    !  13 |     println(m < m);
-    !     |             ^~~~~
+    ! ╭─ Erreur ── egal.gp:6:63
+    ! │
+    ! │  method f(t: Tournoi, m: Mesure, n: Mesure?, c: int[3], d: int[Mesure]) {
+    ! │                                                                ^^^^^^
+    ! │  Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ
+    ! │  « valeur » est de type « double ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── egal.gp:10:13
+    ! │
+    ! │  println([1, 2] == c);
+    ! │          ^^^^^^
+    ! │  Pour le tableau comparé, un « int[3] » attend 3 valeurs, et tu en donnes 2.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── egal.gp:11:22
+    ! │
+    ! │  println(c == [1, 'a', 2]);
+    ! │                   ^^^
+    ! │  Les éléments d'un tableau doivent avoir le même type, et tu mélanges « int »
+    ! │  et « char ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── egal.gp:12:14
+    ! │
+    ! │  println([m: 1].length);
+    ! │           ^
+    ! │  Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ
+    ! │  « valeur » est de type « double ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── egal.gp:13:13
+    ! │
+    ! │  println(m < m);
+    ! │          ^^^^^
+    ! │  « < » ne s'applique pas à un « Mesure » et un « Mesure ».
+    ! ╰─
+    !
     ! 5 erreurs
     = 1
 
 gallop check affiche.gp
-    ! erreur: une constante est calculée avant de lancer le programme : elle ne peut pas appeler « toString » de « Dir »
-    !   --> affiche.gp:9:20
-    !  9 | let NORD = "vers ${Dir.Nord}";
-    !    |                    ^~~~~~~~
-    ! erreur: « toString » donne le texte qu'affiche println ; elle s'écrit donc « method(string) toString() », sans « static » ni « private »
-    !   --> affiche.gp:4:37
-    !  4 | class Faux { private method(string) toString() { return "${this}"; } }
-    !    |                                     ^~~~~~~~
-    ! erreur: une valeur de type « Forme » ne peut pas être affichée : la donnée « n » de « Boite » est de type « Niche », dont le champ « chien » est de type « Chien » ; ajoutez « method(string) toString() » à « Chien »
-    !   --> affiche.gp:7:15
-    !  7 | let VIDE = "${Forme.Vide}";
-    !    |               ^~~~~~~~~~
-    ! erreur: afficher « this » ici rappellerait « toString » sans fin ; affichez plutôt ses champs
-    !   --> affiche.gp:4:60
-    !  4 | class Faux { private method(string) toString() { return "${this}"; } }
-    !    |                                                            ^~~~
-    ! erreur: une valeur de type « Niche » ne peut pas être affichée : le champ « chien » est de type « Chien » ; ajoutez « method(string) toString() » à « Chien »
-    !    --> affiche.gp:11:18
-    !  11 |     println("a ${n} b");
-    !     |                  ^
-    ! erreur: une valeur de type « Chien[] » ne peut pas être affichée ; ajoutez « method(string) toString() » à « Chien »
-    !    --> affiche.gp:12:13
-    !  12 |     println([c]);
-    !     |             ^~~
-    ! erreur: conversion impossible de « Bouton » vers « string » : le champ « clic » est de type « () => int »
-    !    --> affiche.gp:13:20
-    !  13 |     let s = string(b);
-    !     |                    ^
-    ! erreur: une valeur de type « Niche? » ne peut pas être affichée : le champ « chien » est de type « Chien » ; ajoutez « method(string) toString() » à « Chien »
-    !    --> affiche.gp:14:13
-    !  14 |     println(p);
-    !     |             ^
-    ! erreur: « Chien » n'a pas de méthode « toString »
-    !    --> affiche.gp:15:15
-    !  15 |     println(c.toString());
-    !     |               ^~~~~~~~
-    ! erreur: « int[] » n'a pas de méthode « toString » ; utilisez string(...)
-    !    --> affiche.gp:16:15
-    !  16 |     println(t.toString());
-    !     |               ^~~~~~~~
-    ! erreur: « toString » ne peut pas modifier la struct : println ne lui en donne qu'une copie
-    !   --> affiche.gp:5:40
-    !  5 | struct Compte { n: int; method(string) toString() { n++; return "a"; } }
-    !    |                                        ^~~~~~~~
-    ! note: « toString » la modifie ici
-    !   --> affiche.gp:5:53
-    !  5 | struct Compte { n: int; method(string) toString() { n++; return "a"; } }
-    !    |                                                     ^
+    ! ╭─ Erreur ── affiche.gp:9:20
+    ! │
+    ! │  let NORD = "vers ${Dir.Nord}";
+    ! │                     ^^^^^^^^
+    ! │  Une constante ne peut pas appeler « toString » de « Dir ».
+    ! │
+    ! ╰─ Pourquoi : elle est calculée avant de lancer le programme.
+    !
+    ! ╭─ Erreur ── affiche.gp:4:37
+    ! │
+    ! │  class Faux { private method(string) toString() { return "${this}"; } }
+    ! │                                      ^^^^^^^^
+    ! │  « toString » donne le texte qu'affiche println : elle se voit de partout.
+    ! │
+    ! ╰─ Solution : écris « method(string) toString() », sans « static » ni
+    !    « private ».
+    !
+    ! ╭─ Erreur ── affiche.gp:7:15
+    ! │
+    ! │  let VIDE = "${Forme.Vide}";
+    ! │                ^^^^^^^^^^
+    ! │  Je ne sais pas afficher un « Forme ».
+    ! │
+    ! ├─ Pourquoi : la donnée « n » de « Boite » est de type « Niche », dont le champ
+    ! │  « chien » est de type « Chien ».
+    ! ╰─ Solution : ajoute « method(string) toString() » à « Chien ».
+    !
+    ! ╭─ Erreur ── affiche.gp:4:60
+    ! │
+    ! │  class Faux { private method(string) toString() { return "${this}"; } }
+    ! │                                                             ^^^^
+    ! │  Afficher « this » ici rappellerait « toString » sans fin.
+    ! │
+    ! ╰─ Solution : affiche plutôt ses champs.
+    !
+    ! ╭─ Erreur ── affiche.gp:11:18
+    ! │
+    ! │  println("a ${n} b");
+    ! │               ^
+    ! │  Je ne sais pas afficher un « Niche ».
+    ! │
+    ! ├─ Pourquoi : le champ « chien » est de type « Chien ».
+    ! ╰─ Solution : ajoute « method(string) toString() » à « Chien ».
+    !
+    ! ╭─ Erreur ── affiche.gp:12:13
+    ! │
+    ! │  println([c]);
+    ! │          ^^^
+    ! │  Je ne sais pas afficher un « Chien[] ».
+    ! │
+    ! ╰─ Solution : ajoute « method(string) toString() » à « Chien ».
+    !
+    ! ╭─ Erreur ── affiche.gp:13:20
+    ! │
+    ! │  let s = string(b);
+    ! │                 ^
+    ! │  Je ne sais pas faire un texte avec un « Bouton ».
+    ! │
+    ! ╰─ Pourquoi : le champ « clic » est de type « () => int ».
+    !
+    ! ╭─ Erreur ── affiche.gp:14:13
+    ! │
+    ! │  println(p);
+    ! │          ^
+    ! │  Je ne sais pas afficher un « Niche? ».
+    ! │
+    ! ├─ Pourquoi : le champ « chien » est de type « Chien ».
+    ! ╰─ Solution : ajoute « method(string) toString() » à « Chien ».
+    !
+    ! ╭─ Erreur ── affiche.gp:15:15
+    ! │
+    ! │  println(c.toString());
+    ! │            ^^^^^^^^
+    ! │  « Chien » n'a pas de méthode « toString ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── affiche.gp:16:15
+    ! │
+    ! │  println(t.toString());
+    ! │            ^^^^^^^^
+    ! │  « int[] » n'a pas de méthode « toString ».
+    ! │
+    ! ╰─ Solution : utilise « string(...) ».
+    !
+    ! ╭─ Erreur ── affiche.gp:5:40
+    ! │
+    ! │  struct Compte { n: int; method(string) toString() { n++; return "a"; } }
+    ! │                                         ^^^^^^^^
+    ! │  « toString » ne peut pas modifier la struct.
+    ! │
+    ! ├─ affiche.gp:5:53 ── « toString » la modifie ici
+    ! │  struct Compte { n: int; method(string) toString() { n++; return "a"; } }
+    ! │                                                      ^
+    ! ╰─ Pourquoi : println ne lui en donne qu'une copie.
+    !
     ! 11 erreurs
     = 1
 
 gallop check hasard.gp
-    ! erreur: une constante est calculée avant de lancer le programme : elle ne peut pas appeler « random »
-    !   --> hasard.gp:1:10
-    !  1 | let DE = random(1..6);
-    !    |          ^~~~~~
-    ! erreur: « random » attend une suite, comme random(1..6), ou rien du tout pour un nombre à virgule entre 0 et 1
-    !   --> hasard.gp:3:13
-    !  3 |     println(random(1, 6));
-    !    |             ^~~~~~
-    ! erreur: « random » n'a rien à tirer dans une suite vide ; le plus petit s'écrit en premier
-    !   --> hasard.gp:4:20
-    !  4 |     println(random(6..1));
-    !    |                    ^~~~
-    ! erreur: « random » tire dans une suite de nombres entiers ; pour un nombre à virgule : début + random() * (fin - début)
-    !   --> hasard.gp:5:20
-    !  5 |     println(random(0.5..2.5));
-    !    |                    ^~~~~~~~
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; pour un nombre entier : random(1..6)
-    !   --> hasard.gp:6:18
-    !  6 |     let x: int = random();
-    !    |                  ^~~~~~~~
-    ! erreur: « int[] » n'a pas de méthode « random » ; utilisez pick()
-    !   --> hasard.gp:7:15
-    !  7 |     println(t.random() + random(n..n + 5 by 0));
-    !    |               ^~~~~~
-    ! erreur: le pas d'une suite ne peut pas être 0
-    !   --> hasard.gp:7:45
-    !  7 |     println(t.random() + random(n..n + 5 by 0));
-    !    |                                             ^
-    ! erreur: « random » n'est pas une valeur ; écrivez () => random(1..6)
-    !   --> hasard.gp:9:16
-    !  9 |     let tire = random;
-    !    |                ^~~~~~
-    ! erreur: « shuffle » modifie le tableau, mais le paramètre « fixe » n'est pas modifiable ; copiez-le dans une « var »
-    !   --> hasard.gp:8:10
-    !  8 |     fixe.shuffle();
-    !    |          ^~~~~~~
-    ! note: déclarée ici
-    !   --> hasard.gp:2:32
-    !  2 | method essai(n: int, t: int[], fixe: int[2]) {
-    !    |                                ^~~~
+    ! ╭─ Erreur ── hasard.gp:1:10
+    ! │
+    ! │  let DE = random(1..6);
+    ! │           ^^^^^^
+    ! │  Une constante ne peut pas appeler « random ».
+    ! │
+    ! ╰─ Pourquoi : elle est calculée avant de lancer le programme.
+    !
+    ! ╭─ Erreur ── hasard.gp:3:13
+    ! │
+    ! │  println(random(1, 6));
+    ! │          ^^^^^^
+    ! │  « random » attend une suite, ou rien du tout.
+    ! │
+    ! ╰─ Solution : écris « random(1..6) », ou « random() » pour un nombre à virgule
+    !    entre 0 et 1.
+    !
+    ! ╭─ Erreur ── hasard.gp:4:20
+    ! │
+    ! │  println(random(6..1));
+    ! │                 ^^^^
+    ! │  « random » n'a rien à tirer dans une suite vide.
+    ! │
+    ! ╰─ Solution : le plus petit s'écrit en premier.
+    !
+    ! ╭─ Erreur ── hasard.gp:5:20
+    ! │
+    ! │  println(random(0.5..2.5));
+    ! │                 ^^^^^^^^
+    ! │  « random » tire dans une suite de nombres entiers.
+    ! │
+    ! ╰─ Solution : pour un nombre à virgule, écris
+    !    « début + random() * (fin - début) ».
+    !
+    ! ╭─ Erreur ── hasard.gp:6:18
+    ! │
+    ! │  let x: int = random();
+    ! │               ^^^^^^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : pour un nombre entier, écris « random(1..6) ».
+    !
+    ! ╭─ Erreur ── hasard.gp:7:15
+    ! │
+    ! │  println(t.random() + random(n..n + 5 by 0));
+    ! │            ^^^^^^
+    ! │  « int[] » n'a pas de méthode « random ».
+    ! │
+    ! ╰─ Solution : utilise « pick() ».
+    !
+    ! ╭─ Erreur ── hasard.gp:7:45
+    ! │
+    ! │  println(t.random() + random(n..n + 5 by 0));
+    ! │                                          ^
+    ! │  Le pas d'une suite ne peut pas être 0.
+    ! │
+    ! ╰─ Pourquoi : elle n'avancerait jamais.
+    !
+    ! ╭─ Erreur ── hasard.gp:9:16
+    ! │
+    ! │  let tire = random;
+    ! │             ^^^^^^
+    ! │  « random » n'est pas une valeur.
+    ! │
+    ! ╰─ Solution : écris « () => random(1..6) ».
+    !
+    ! ╭─ Erreur ── hasard.gp:8:10
+    ! │
+    ! │  fixe.shuffle();
+    ! │       ^^^^^^^
+    ! │  « shuffle » modifie le tableau, mais « fixe » est un paramètre : tu ne peux
+    ! │  pas le changer.
+    ! │
+    ! ├─ hasard.gp:2:32 ── déclarée ici
+    ! │  method essai(n: int, t: int[], fixe: int[2]) {
+    ! │                                 ^^^^
+    ! ╰─ Solution : copie-le dans une « var ».
+    !
     ! 9 erreurs
     = 1
 
 gallop check calcul.gp
-    ! erreur: une constante est calculée avant de lancer le programme : elle ne peut pas appeler « sqrt »
-    !   --> calcul.gp:2:9
-    !  2 | let R = sqrt(2.0);
-    !    |         ^~~~
-    ! erreur: argument « a » de « max » : « int » attendu, « string » reçu
-    !   --> calcul.gp:5:17
-    !  5 |     println(max("a", 2));
-    !    |                 ^~~
-    ! erreur: cet appel ne renvoie aucune valeur
-    !   --> calcul.gp:5:13
-    !  5 |     println(max("a", 2));
-    !    |             ^~~~~~~~~~~
-    ! erreur: « min » compare deux nombres ; pour un tableau, écrivez tableau.min()
-    !   --> calcul.gp:6:13
-    !  6 |     println(min(t));
-    !    |             ^~~
-    ! erreur: « round » arrondit un nombre à virgule, et ce nombre est déjà un « int » : « / » entre deux int coupe la virgule ; écrivez double(a) / b
-    !   --> calcul.gp:7:19
-    !  7 |     println(round(n / 2));
-    !    |                   ^~~~~
-    ! erreur: « pow » de deux int donne un int : l'exposant ne peut pas être négatif ; avec un nombre à virgule, comme pow(2.0, -1), le résultat en a une aussi
-    !   --> calcul.gp:8:20
-    !  8 |     println(pow(n, -2));
-    !    |                    ^~
-    ! erreur: argument « texte » de « log » : « string » attendu, « double » reçu ; utilisez string(...) ou "${...}"
-    !   --> calcul.gp:9:17
-    !  9 |     println(log(2.0));
-    !    |                 ^~~
-    ! erreur: cet appel ne renvoie aucune valeur
-    !   --> calcul.gp:9:13
-    !  9 |     println(log(2.0));
-    !    |             ^~~~~~~~
-    ! erreur: « tan » attend un nombre, pas « string »
-    !    --> calcul.gp:10:17
-    !  10 |     println(tan("a"));
-    !     |                 ^~~
-    ! erreur: « sqrt » n'est pas une valeur ; écrivez x => sqrt(x)
-    !    --> calcul.gp:11:18
-    !  11 |     let racine = sqrt;
-    !     |                  ^~~~
-    ! erreur: nom inconnu « Math » ; les fonctions de calcul s'écrivent directement : sqrt(2.0)
-    !    --> calcul.gp:12:13
-    !  12 |     println(Math.sqrt(2.0));
-    !     |             ^~~~
+    ! ╭─ Erreur ── calcul.gp:2:9
+    ! │
+    ! │  let R = sqrt(2.0);
+    ! │          ^^^^
+    ! │  Une constante ne peut pas appeler « sqrt ».
+    ! │
+    ! ╰─ Pourquoi : elle est calculée avant de lancer le programme.
+    !
+    ! ╭─ Erreur ── calcul.gp:5:17
+    ! │
+    ! │  println(max("a", 2));
+    ! │              ^^^
+    ! │  Pour l'argument « a » de « max », j'attendais un « int », et tu donnes un
+    ! │  « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── calcul.gp:5:13
+    ! │
+    ! │  println(max("a", 2));
+    ! │          ^^^^^^^^^^^
+    ! │  Cet appel ne renvoie aucune valeur.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── calcul.gp:6:13
+    ! │
+    ! │  println(min(t));
+    ! │          ^^^
+    ! │  « min » compare deux nombres.
+    ! │
+    ! ╰─ Solution : pour un tableau, écris « tableau.min() ».
+    !
+    ! ╭─ Erreur ── calcul.gp:7:19
+    ! │
+    ! │  println(round(n / 2));
+    ! │                ^^^^^
+    ! │  « round » arrondit un nombre à virgule, et ce nombre est déjà un « int ».
+    ! │
+    ! ├─ Pourquoi : « / » entre deux int coupe la virgule.
+    ! ╰─ Solution : écris « double(a) / b ».
+    !
+    ! ╭─ Erreur ── calcul.gp:8:20
+    ! │
+    ! │  println(pow(n, -2));
+    ! │                 ^^
+    ! │  Avec deux int, « pow » donne un int : l'exposant ne peut pas être négatif.
+    ! │
+    ! ╰─ Solution : pour un résultat à virgule, écris « pow(2.0, -1) ».
+    !
+    ! ╭─ Erreur ── calcul.gp:9:17
+    ! │
+    ! │  println(log(2.0));
+    ! │              ^^^
+    ! │  Pour l'argument « texte » de « log », j'attendais un « string », et tu
+    ! │  donnes un « double ».
+    ! │
+    ! ╰─ Solution : utilise « string(...) » ou « "${...}" ».
+    !
+    ! ╭─ Erreur ── calcul.gp:9:13
+    ! │
+    ! │  println(log(2.0));
+    ! │          ^^^^^^^^
+    ! │  Cet appel ne renvoie aucune valeur.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── calcul.gp:10:17
+    ! │
+    ! │  println(tan("a"));
+    ! │              ^^^
+    ! │  « tan » attend un nombre, et tu donnes un « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── calcul.gp:11:18
+    ! │
+    ! │  let racine = sqrt;
+    ! │               ^^^^
+    ! │  « sqrt » n'est pas une valeur.
+    ! │
+    ! ╰─ Solution : écris « x => sqrt(x) ».
+    !
+    ! ╭─ Erreur ── calcul.gp:12:13
+    ! │
+    ! │  println(Math.sqrt(2.0));
+    ! │          ^^^^
+    ! │  Je ne connais pas le nom « Math ».
+    ! │
+    ! ╰─ Solution : les fonctions de calcul s'écrivent directement, comme
+    !    « sqrt(2.0) ».
+    !
     ! 11 erreurs
     = 1
 
 gallop check heure.gp
-    ! erreur: secondes de « sleep » : « double » attendu, « string » reçu
-    !   --> heure.gp:3:11
-    !  3 |     sleep("a");
-    !    |           ^~~
-    ! erreur: « now » n'est pas une valeur ; écrivez () => now()
-    !   --> heure.gp:4:13
-    !  4 |     let n = now;
-    !    |             ^~~
-    ! erreur: le paramètre « t » n'est pas modifiable ; copiez-le dans une « var »
-    !   --> heure.gp:5:5
-    !  5 |     t.year = 1;
-    !    |     ^
-    ! note: déclarée ici
-    !   --> heure.gp:2:14
-    !  2 | method essai(t: DateTime) {
-    !    |              ^
-    ! erreur: « padded » est « private » : seules les méthodes de « DateTime » peuvent s'en servir
-    !   --> heure.gp:6:22
-    !  6 |     println(DateTime.padded(1, 2));
-    !    |                      ^~~~~~
-    ! erreur: « < » ne s'applique pas à « DateTime (Gallop) » et « int »
-    !   --> heure.gp:7:13
-    !  7 |     println(t < 3);
-    !    |             ^~~~~
-    ! erreur: argument « t » de « quand » : « DateTime (autre.gp) » attendu, « DateTime (Gallop) » reçu
-    !   --> heure.gp:8:19
-    !  8 |     println(quand(t));
-    !    |                   ^
-    ! erreur: « == » ne s'applique pas à « DateTime (Gallop) » et « DateTime (autre.gp) »
-    !   --> autre.gp:2:42
-    !  2 | method(int) quand(t: DateTime) { println(now() == t); return t.x; }
-    !    |                                          ^~~~~~~~~~
+    ! ╭─ Erreur ── heure.gp:3:11
+    ! │
+    ! │  sleep("a");
+    ! │        ^^^
+    ! │  Pour les secondes de « sleep », j'attendais un « double », et tu donnes un
+    ! │  « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── heure.gp:4:13
+    ! │
+    ! │  let n = now;
+    ! │          ^^^
+    ! │  « now » n'est pas une valeur.
+    ! │
+    ! ╰─ Solution : écris « () => now() ».
+    !
+    ! ╭─ Erreur ── heure.gp:5:5
+    ! │
+    ! │  t.year = 1;
+    ! │  ^
+    ! │  Tu ne peux pas changer le paramètre « t ».
+    ! │
+    ! ├─ heure.gp:2:14 ── Déclaré ici
+    ! │  method essai(t: DateTime) {
+    ! │               ^
+    ! ╰─ Solution : copie-le dans une « var ».
+    !
+    ! ╭─ Erreur ── heure.gp:6:22
+    ! │
+    ! │  println(DateTime.padded(1, 2));
+    ! │                   ^^^^^^
+    ! │  « padded » est « private » : seules les méthodes de « DateTime » peuvent
+    ! │  s'en servir.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── heure.gp:7:13
+    ! │
+    ! │  println(t < 3);
+    ! │          ^^^^^
+    ! │  « < » ne s'applique pas à un « DateTime (Gallop) » et un « int ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── heure.gp:8:19
+    ! │
+    ! │  println(quand(t));
+    ! │                ^
+    ! │  Pour l'argument « t » de « quand », j'attendais un « DateTime (autre.gp) »,
+    ! │  et tu donnes un « DateTime (Gallop) ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── autre.gp:2:42
+    ! │
+    ! │  method(int) quand(t: DateTime) { println(now() == t); return t.x; }
+    ! │                                           ^^^^^^^^^^
+    ! │  « == » ne s'applique pas à un « DateTime (Gallop) » et un
+    ! │  « DateTime (autre.gp) ».
+    ! ╰─
+    !
     ! 7 erreurs
     = 1
 
@@ -1207,154 +1747,273 @@ gallop types date.gp
     = 0
 
 gallop check dates.gp
-    ! erreur: date impossible : le jour 30 n'est pas entre 1 et 28
-    !   --> dates.gp:2:27
-    !  2 |     println(date(2026, 2, 30));
-    !    |                           ^~
-    ! erreur: « date » attend une année, un mois et un jour, puis au besoin l'heure : date(2026, 12, 25) ou date(2026, 12, 25, 20, 30, 0)
-    !   --> dates.gp:3:13
-    !  3 |     println(date(2026));
-    !    |             ^~~~
-    ! erreur: « - » ne s'applique pas à « DateTime » et « DateTime » ; écrivez début.daysUntil(fin)
-    !   --> dates.gp:4:13
-    !  4 |     println(a - a);
-    !    |             ^~~~~
-    ! erreur: « + » ne s'applique pas à « DateTime » et « DateTime »
-    !   --> dates.gp:5:13
-    !  5 |     println(a + a);
-    !    |             ^~~~~
-    ! erreur: « + » ne s'applique pas à « DateTime » et « int » ; écrivez date.addDays(nombre)
-    !   --> dates.gp:6:13
-    !  6 |     println(a + 1);
-    !    |             ^~~~~
-    ! erreur: « < » : cette valeur de type « DateTime? » peut être null ; testez-la d'abord avec « != null », ou donnez une autre valeur avec « ?? »
-    !   --> dates.gp:7:17
-    !  7 |     println(a < b);
-    !    |                 ^
-    ! erreur: « addDays » ne change pas la date, elle en donne une nouvelle ; écrivez : t = t.addDays(...)
-    !   --> dates.gp:8:5
-    !  8 |     a.addDays(3);
-    !    |     ^~~~~~~~~~~~
-    ! erreur: argument « n » de « addDays » : « int » attendu, « string » reçu
-    !    --> dates.gp:10:29
-    !  10 |     t.sortBy(x => x.addDays("a"));
-    !     |                             ^~~
-    ! erreur: « date » n'est pas une valeur ; écrivez date(2026, 12, 25) ou date(2026, 12, 25, 20, 30, 0)
-    !    --> dates.gp:11:13
-    !  11 |     let f = date;
-    !     |             ^~~~
+    ! ╭─ Erreur ── dates.gp:2:27
+    ! │
+    ! │  println(date(2026, 2, 30));
+    ! │                        ^^
+    ! │  Cette date n'existe pas : le jour 30 n'est pas entre 1 et 28.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── dates.gp:3:13
+    ! │
+    ! │  println(date(2026));
+    ! │          ^^^^
+    ! │  « date » attend une année, un mois et un jour, puis au besoin l'heure.
+    ! │
+    ! ╰─ Solution : écris « date(2026, 12, 25) », ou
+    !    « date(2026, 12, 25, 20, 30, 0) ».
+    !
+    ! ╭─ Erreur ── dates.gp:4:13
+    ! │
+    ! │  println(a - a);
+    ! │          ^^^^^
+    ! │  « - » ne s'applique pas à un « DateTime » et un « DateTime ».
+    ! │
+    ! ╰─ Solution : écris « début.daysUntil(fin) ».
+    !
+    ! ╭─ Erreur ── dates.gp:5:13
+    ! │
+    ! │  println(a + a);
+    ! │          ^^^^^
+    ! │  « + » ne s'applique pas à un « DateTime » et un « DateTime ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── dates.gp:6:13
+    ! │
+    ! │  println(a + 1);
+    ! │          ^^^^^
+    ! │  « + » ne s'applique pas à un « DateTime » et un « int ».
+    ! │
+    ! ╰─ Solution : écris « date.addDays(nombre) ».
+    !
+    ! ╭─ Erreur ── dates.gp:7:17
+    ! │
+    ! │  println(a < b);
+    ! │              ^
+    ! │  « < » ne marche pas avec null, et cette valeur de type « DateTime? » peut
+    ! │  l'être.
+    ! │
+    ! ╰─ Solution : teste-la d'abord avec « != null », ou donne une autre valeur avec
+    !    « ?? ».
+    !
+    ! ╭─ Erreur ── dates.gp:8:5
+    ! │
+    ! │  a.addDays(3);
+    ! │  ^^^^^^^^^^^^
+    ! │  « addDays » ne change pas la date, elle en donne une nouvelle.
+    ! │
+    ! ╰─ Solution : écris « t = t.addDays(...) ».
+    !
+    ! ╭─ Erreur ── dates.gp:10:29
+    ! │
+    ! │  t.sortBy(x => x.addDays("a"));
+    ! │                          ^^^
+    ! │  Pour l'argument « n » de « addDays », j'attendais un « int », et tu donnes
+    ! │  un « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── dates.gp:11:13
+    ! │
+    ! │  let f = date;
+    ! │          ^^^^
+    ! │  « date » n'est pas une valeur.
+    ! │
+    ! ╰─ Solution : écris « date(2026, 12, 25) », ou
+    !    « date(2026, 12, 25, 20, 30, 0) ».
+    !
     ! 9 erreurs
     = 1
 
 gallop check aligner.gp
-    ! erreur: « alignLeft » attend une largeur, puis au besoin le caractère qui complète : alignLeft(10) ou alignLeft(10, '.')
-    !   --> aligner.gp:4:15
-    !  4 |     println(s.alignLeft());
-    !    |               ^~~~~~~~~
-    ! erreur: « alignLeft » complète avec un seul caractère, entre apostrophes : alignLeft(10, '.')
-    !   --> aligner.gp:5:29
-    !  5 |     println(s.alignLeft(10, "."));
-    !    |                             ^~~
-    ! erreur: largeur de « alignLeft » : « int » attendu, mais cette valeur peut être null ; testez-la avec « != null », ou utilisez « ?? » ou « ! »
-    !   --> aligner.gp:6:25
-    !  6 |     println(s.alignLeft(m, 0));
-    !    |                         ^
-    ! erreur: caractère qui complète, dans « alignLeft » : « char » attendu, « int » reçu
-    !   --> aligner.gp:6:28
-    !  6 |     println(s.alignLeft(m, 0));
-    !    |                            ^
-    ! erreur: « P » n'a pas de méthode « alignRight » ; écrivez "${...}".alignRight(...)
-    !   --> aligner.gp:7:15
-    !  7 |     println(p.alignRight(4));
-    !    |               ^~~~~~~~~~
-    ! erreur: « string » n'a pas de méthode « padLeft » ; utilisez alignRight(largeur)
-    !   --> aligner.gp:8:15
-    !  8 |     println(s.padLeft(4));
-    !    |               ^~~~~~~
-    ! erreur: « - » ne s'applique pas à « string » ; pour un nombre négatif : (-5).alignRight(...)
-    !   --> aligner.gp:9:13
-    !  9 |     println(-5.alignRight(4));
-    !    |             ^~~~~~~~~~~~~~~~
-    ! erreur: « - » ne s'applique pas à « string »
-    !    --> aligner.gp:10:13
-    !  10 |     println(-s.trim());
-    !     |             ^~~~~~~~~
-    ! erreur: « C » n'a pas de méthode « alignLeft »
-    !    --> aligner.gp:11:15
-    !  11 |     println(c.alignLeft(4));
-    !     |               ^~~~~~~~~
-    ! erreur: cette valeur de type « int? » peut être null ; testez-la avec « != null », ou utilisez « ?. », « ?? » ou « ! »
-    !    --> aligner.gp:12:13
-    !  12 |     println(m.alignCenter(4));
-    !     |             ^
-    ! erreur: « alignRight » ne change pas le texte, elle en donne un nouveau ; écrivez par exemple : println(nom.alignRight(...))
-    !    --> aligner.gp:13:5
-    !  13 |     n.alignRight(4);
-    !     |     ^~~~~~~~~~~~~~~
+    ! ╭─ Erreur ── aligner.gp:4:15
+    ! │
+    ! │  println(s.alignLeft());
+    ! │            ^^^^^^^^^
+    ! │  « alignLeft » attend une largeur, puis au besoin le caractère qui complète.
+    ! │
+    ! ╰─ Solution : écris « alignLeft(10) » ou « alignLeft(10, '.') ».
+    !
+    ! ╭─ Erreur ── aligner.gp:5:29
+    ! │
+    ! │  println(s.alignLeft(10, "."));
+    ! │                          ^^^
+    ! │  « alignLeft » complète avec un seul caractère, entre apostrophes.
+    ! │
+    ! ╰─ Solution : écris « alignLeft(10, '.') ».
+    !
+    ! ╭─ Erreur ── aligner.gp:6:25
+    ! │
+    ! │  println(s.alignLeft(m, 0));
+    ! │                      ^
+    ! │  Pour la largeur de « alignLeft », j'attendais un « int », mais cette valeur,
+    ! │  de type « int? », est peut-être null.
+    ! │
+    ! ╰─ Solution : teste-la d'abord avec « != null », ou utilise « ?? » ou « ! ».
+    !
+    ! ╭─ Erreur ── aligner.gp:6:28
+    ! │
+    ! │  println(s.alignLeft(m, 0));
+    ! │                         ^
+    ! │  Pour le caractère qui complète, dans « alignLeft », j'attendais un « char »,
+    ! │  et tu donnes un « int ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── aligner.gp:7:15
+    ! │
+    ! │  println(p.alignRight(4));
+    ! │            ^^^^^^^^^^
+    ! │  « P » n'a pas de méthode « alignRight ».
+    ! │
+    ! ╰─ Solution : écris « "${...}".alignRight(...) ».
+    !
+    ! ╭─ Erreur ── aligner.gp:8:15
+    ! │
+    ! │  println(s.padLeft(4));
+    ! │            ^^^^^^^
+    ! │  « string » n'a pas de méthode « padLeft ».
+    ! │
+    ! ╰─ Solution : utilise « alignRight(largeur) ».
+    !
+    ! ╭─ Erreur ── aligner.gp:9:13
+    ! │
+    ! │  println(-5.alignRight(4));
+    ! │          ^^^^^^^^^^^^^^^^
+    ! │  « - » ne s'applique pas à un « string ».
+    ! │
+    ! ╰─ Solution : pour un nombre négatif, écris « (-5).alignRight(...) ».
+    !
+    ! ╭─ Erreur ── aligner.gp:10:13
+    ! │
+    ! │  println(-s.trim());
+    ! │          ^^^^^^^^^
+    ! │  « - » ne s'applique pas à un « string ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── aligner.gp:11:15
+    ! │
+    ! │  println(c.alignLeft(4));
+    ! │            ^^^^^^^^^
+    ! │  « C » n'a pas de méthode « alignLeft ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── aligner.gp:12:13
+    ! │
+    ! │  println(m.alignCenter(4));
+    ! │          ^
+    ! │  Cette valeur, de type « int? », est peut-être null.
+    ! │
+    ! ╰─ Solution : teste-la d'abord avec « != null », ou utilise « ?. », « ?? » ou
+    !    « ! ».
+    !
+    ! ╭─ Erreur ── aligner.gp:13:5
+    ! │
+    ! │  n.alignRight(4);
+    ! │  ^^^^^^^^^^^^^^^
+    ! │  « alignRight » ne change pas le texte, elle en donne un nouveau.
+    ! │
+    ! ╰─ Solution : écris par exemple « println(nom.alignRight(...)) ».
+    !
     ! 11 erreurs
     = 1
 
 gallop check bloc.gp
-    ! erreur: après « """ », le texte commence à la ligne suivante
-    !   --> bloc.gp:1:13
-    !  1 | let A = """ Bonjour
-    !    |             ^
-    ! erreur: « \ » en fin de ligne ; pour écrire ce signe : \\
-    !   --> bloc.gp:5:8
-    !  5 |     un \
-    !    |        ^
-    ! erreur: cette ligne est moins décalée que les « """ » de fin ; déplacez-la vers la droite, ou eux vers la gauche
-    !    --> bloc.gp:10:1
-    !  10 |   moins
-    !     | ^~
-    ! erreur: les « """ » de fin se placent seuls au début d'une ligne ; pour les écrire dans le texte : \"""
-    !    --> bloc.gp:13:8
-    !  13 |     un """;
-    !     |        ^~~
-    ! erreur: cette ligne et les « """ » de fin ne sont pas décalés par les mêmes espaces et tabulations
-    !    --> bloc.gp:15:1
-    !  15 | 	un
-    !     | ^
-    ! erreur: interpolation « ${ » non terminée : « } » manquant
-    !    --> bloc.gp:19:9
-    !  19 |         ${A
-    !     |         ^~
-    ! erreur: texte non terminé : « """ » manquant
-    !    --> bloc.gp:21:13
-    !  21 |     println("""
-    !     |             ^~~
+    ! ╭─ Erreur ── bloc.gp:1:13
+    ! │
+    ! │  let A = """ Bonjour
+    ! │              ^
+    ! │  Après « """ », le texte commence à la ligne suivante.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── bloc.gp:5:8
+    ! │
+    ! │  un \
+    ! │     ^
+    ! │  « \ » ne peut pas finir une ligne.
+    ! │
+    ! ╰─ Solution : pour écrire ce signe, écris « \\ ».
+    !
+    ! ╭─ Erreur ── bloc.gp:10:1
+    ! │
+    ! │    moins
+    ! │  ^^
+    ! │  Cette ligne est moins décalée que les « """ » de fin.
+    ! │
+    ! ╰─ Solution : déplace-la vers la droite, ou eux vers la gauche.
+    !
+    ! ╭─ Erreur ── bloc.gp:13:8
+    ! │
+    ! │  un """;
+    ! │     ^^^
+    ! │  Les « """ » de fin se placent seuls au début d'une ligne.
+    ! │
+    ! ╰─ Solution : pour les écrire dans le texte, écris « \""" ».
+    !
+    ! ╭─ Erreur ── bloc.gp:15:1
+    ! │
+    ! │  	un
+    ! │  ^
+    ! │  Cette ligne et les « """ » de fin ne sont pas décalés par les mêmes espaces
+    ! │  et tabulations.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── bloc.gp:19:9
+    ! │
+    ! │  ${A
+    ! │  ^^
+    ! │  Il manque « } » pour fermer « ${ ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── bloc.gp:21:13
+    ! │
+    ! │  println("""
+    ! │          ^^^
+    ! │  Il manque « """ » pour fermer ce texte.
+    ! ╰─
+    !
     ! 7 erreurs
     = 1
 
 gallop check bloc_ouvert.gp
-    ! erreur: chaîne non terminée : « " » manquant
-    !   --> bloc_ouvert.gp:2:11
-    !  2 |     ${1 + "a
-    !    |           ^
+    ! ╭─ Erreur ── bloc_ouvert.gp:2:11
+    ! │
+    ! │  ${1 + "a
+    ! │        ^
+    ! │  Il manque « " » pour fermer ce texte.
+    ! ╰─
+    !
     ! 1 erreur
     = 1
 
 gallop check bloc_fin.gp
-    ! erreur: texte non terminé : « """ » manquant
-    !   --> bloc_fin.gp:1:9
-    !  1 | let A = """
-    !    |         ^~~
+    ! ╭─ Erreur ── bloc_fin.gp:1:9
+    ! │
+    ! │  let A = """
+    ! │          ^^^
+    ! │  Il manque « """ » pour fermer ce texte.
+    ! ╰─
+    !
     ! 1 erreur
     = 1
 
 gallop check bloc_double.gp
-    ! erreur: texte non terminé : « """ » manquant
-    !   --> bloc_double.gp:2:14
-    !  2 |     un ${1 + """
-    !    |              ^~~
+    ! ╭─ Erreur ── bloc_double.gp:2:14
+    ! │
+    ! │  un ${1 + """
+    ! │           ^^^
+    ! │  Il manque « """ » pour fermer ce texte.
+    ! ╰─
+    !
     ! 1 erreur
     = 1
 
 gallop check bloc_types.gp
-    ! erreur: variable « n » : « int » attendu, « string » reçu
-    !   --> bloc_types.gp:6:18
-    !  6 |     let n: int = """
-    !    |                  ^~~
+    ! ╭─ Erreur ── bloc_types.gp:6:18
+    ! │
+    ! │  let n: int = """
+    ! │               ^^^
+    ! │  Pour la variable « n », j'attendais un « int », et tu donnes un « string ».
+    ! ╰─
+    !
     ! 1 erreur
     = 1
 
@@ -1399,130 +2058,226 @@ gallop tree bloc_arbre.gp
     = 0
 
 gallop check remplacer.gp
-    ! erreur: « replace » attend 2 arguments, 1 reçu : replace(avant, après)
-    !   --> remplacer.gp:2:15
-    !  2 |     println(s.replace("a"));
-    !    |               ^~~~~~~
-    ! erreur: argument de « replaceFirst » : « string » attendu, « int » reçu ; utilisez string(...) ou "${...}"
-    !   --> remplacer.gp:3:33
-    !  3 |     println(s.replaceFirst("a", 1));
-    !    |                                 ^
-    ! erreur: « string » n'a pas de méthode « replaceAll » ; utilisez replace(avant, après), qui remplace partout
-    !   --> remplacer.gp:4:15
-    !  4 |     println(s.replaceAll("a", "b"));
-    !    |               ^~~~~~~~~~
-    ! erreur: « split » attend 1 argument, 0 reçu
-    !   --> remplacer.gp:5:15
-    !  5 |     println(s.split().length);
-    !    |               ^~~~~
-    ! erreur: argument de « replace » : « string » attendu, mais cette valeur peut être null ; testez-la avec « != null », ou utilisez « ?? » ou « ! »
-    !   --> remplacer.gp:6:28
-    !  6 |     println(s.replace("a", t));
-    !    |                            ^
-    ! erreur: « replace » ne change pas le texte, elle en donne un nouveau ; écrivez par exemple : texte = texte.replace(...)
-    !   --> remplacer.gp:7:5
-    !  7 |     s.replace("a", "b");
-    !    |     ^~~~~~~~~~~~~~~~~~~
+    ! ╭─ Erreur ── remplacer.gp:2:15
+    ! │
+    ! │  println(s.replace("a"));
+    ! │            ^^^^^^^
+    ! │  « replace » attend 2 arguments, et tu en donnes 1.
+    ! │
+    ! ╰─ Solution : écris « replace(avant, après) ».
+    !
+    ! ╭─ Erreur ── remplacer.gp:3:33
+    ! │
+    ! │  println(s.replaceFirst("a", 1));
+    ! │                              ^
+    ! │  Pour l'argument de « replaceFirst », j'attendais un « string », et tu donnes
+    ! │  un « int ».
+    ! │
+    ! ╰─ Solution : utilise « string(...) » ou « "${...}" ».
+    !
+    ! ╭─ Erreur ── remplacer.gp:4:15
+    ! │
+    ! │  println(s.replaceAll("a", "b"));
+    ! │            ^^^^^^^^^^
+    ! │  « string » n'a pas de méthode « replaceAll ».
+    ! │
+    ! ╰─ Solution : utilise « replace(avant, après) », qui remplace partout.
+    !
+    ! ╭─ Erreur ── remplacer.gp:5:15
+    ! │
+    ! │  println(s.split().length);
+    ! │            ^^^^^
+    ! │  « split » attend 1 argument, et tu n'en donnes pas.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── remplacer.gp:6:28
+    ! │
+    ! │  println(s.replace("a", t));
+    ! │                         ^
+    ! │  Pour l'argument de « replace », j'attendais un « string », mais cette
+    ! │  valeur, de type « string? », est peut-être null.
+    ! │
+    ! ╰─ Solution : teste-la d'abord avec « != null », ou utilise « ?? » ou « ! ».
+    !
+    ! ╭─ Erreur ── remplacer.gp:7:5
+    ! │
+    ! │  s.replace("a", "b");
+    ! │  ^^^^^^^^^^^^^^^^^^^
+    ! │  « replace » ne change pas le texte, elle en donne un nouveau.
+    ! │
+    ! ╰─ Solution : écris par exemple « texte = texte.replace(...) ».
+    !
     ! 6 erreurs
     = 1
 
 gallop check essais.gp
-    ! erreur: le nom d'un test est un simple texte, sans ${...}
-    !   --> essais.gp:2:6
-    !  2 | test "a ${1} b" { }
-    !    |      ^~~~~~~~~~
-    ! erreur: « private » est inutile devant un test : rien ne peut l'appeler
-    !   --> essais.gp:5:1
-    !  5 | private test "caché" { check; }
-    !    | ^~~~~~~
-    ! erreur: un test s'écrit en dehors des types ; il manque peut-être « } » avant
-    !   --> essais.gp:7:5
-    !  7 |     test "dedans" { }
-    !    |     ^~~~
-    ! erreur: « test » dans le corps d'une méthode ; il manque sans doute « } » avant
-    !    --> essais.gp:11:5
-    !  11 |     test "dans f" { }
-    !     |     ^~~~
-    ! erreur: « let », « method », « class », « struct », « enum », « interface », « exception » ou « test » attendu ici
-    !    --> essais.gp:12:1
-    !  12 | }
-    !     | ^
+    ! ╭─ Erreur ── essais.gp:2:6
+    ! │
+    ! │  test "a ${1} b" { }
+    ! │       ^^^^^^^^^^
+    ! │  Le nom d'un test est un simple texte.
+    ! │
+    ! ╰─ Solution : retire « ${...} ».
+    !
+    ! ╭─ Erreur ── essais.gp:5:1
+    ! │
+    ! │  private test "caché" { check; }
+    ! │  ^^^^^^^
+    ! │  « private » est de trop devant un test : rien ne peut l'appeler.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── essais.gp:7:5
+    ! │
+    ! │  test "dedans" { }
+    ! │  ^^^^
+    ! │  Un test s'écrit en dehors des types.
+    ! │
+    ! ╰─ Solution : il manque peut-être « } » un peu plus haut.
+    !
+    ! ╭─ Erreur ── essais.gp:11:5
+    ! │
+    ! │  test "dans f" { }
+    ! │  ^^^^
+    ! │  « test » n'a rien à faire dans une méthode.
+    ! │
+    ! ╰─ Solution : il manque sans doute « } » un peu plus haut.
+    !
+    ! ╭─ Erreur ── essais.gp:12:1
+    ! │
+    ! │  }
+    ! │  ^
+    ! │  Je ne comprends pas ce que tu déclares ici.
+    ! │
+    ! ╰─ Solution : commence par « let », « method », « class », « struct »,
+    !    « enum », « interface », « exception » ou « test ».
+    !
     ! 5 erreurs
     = 1
 
 gallop check essais_types.gp
-    ! erreur: un autre test de ce fichier porte déjà ce nom
-    !   --> essais_types.gp:4:6
-    !  4 | test "déjà" { check("un", 1 == 1); return 3; }
-    !    |      ^~~~~~
-    ! note: premier test ici
-    !   --> essais_types.gp:3:6
-    !  3 | test "déjà" { check(1 + 1 == 2); }
-    !    |      ^~~~~~
-    ! erreur: « check » ne sert que dans un test : test "ce qu'il vérifie" { check(...); }
-    !   --> essais_types.gp:2:14
-    !  2 | method f() { check(1 == 1); }
-    !    |              ^~~~~
-    ! erreur: « check » attend une seule condition, 2 reçues ; pour comparer deux valeurs : check(a == b)
-    !   --> essais_types.gp:4:15
-    !  4 | test "déjà" { check("un", 1 == 1); return 3; }
-    !    |               ^~~~~
-    ! erreur: un test ne renvoie pas de valeur ; pour vérifier une condition, écrivez check(...)
-    !   --> essais_types.gp:4:43
-    !  4 | test "déjà" { check("un", 1 == 1); return 3; }
-    !    |                                           ^
-    ! erreur: « check » n'est pas une valeur ; écrivez check(condition)
-    !   --> essais_types.gp:5:25
-    !  5 | test "un autre" { check(check); assertEqual(double(2), 2.0); }
-    !    |                         ^~~~~
-    ! erreur: méthode inconnue « assertEqual » ; dans un test, écrivez check(a == b)
-    !   --> essais_types.gp:5:33
-    !  5 | test "un autre" { check(check); assertEqual(double(2), 2.0); }
-    !    |                                 ^~~~~~~~~~~
+    ! ╭─ Erreur ── essais_types.gp:4:6
+    ! │
+    ! │  test "déjà" { check("un", 1 == 1); return 3; }
+    ! │       ^^^^^^
+    ! │  Un autre test de ce fichier porte déjà ce nom.
+    ! │
+    ! ├─ essais_types.gp:3:6 ── Le premier est ici
+    ! │  test "déjà" { check(1 + 1 == 2); }
+    ! │       ^^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── essais_types.gp:2:14
+    ! │
+    ! │  method f() { check(1 == 1); }
+    ! │               ^^^^^
+    ! │  « check » ne sert que dans un test.
+    ! │
+    ! ╰─ Solution : écris « test "ce qu'il vérifie" { check(...); } ».
+    !
+    ! ╭─ Erreur ── essais_types.gp:4:15
+    ! │
+    ! │  test "déjà" { check("un", 1 == 1); return 3; }
+    ! │                ^^^^^
+    ! │  « check » attend une seule condition, et tu en donnes 2.
+    ! │
+    ! ╰─ Solution : pour comparer deux valeurs, écris « check(a == b) ».
+    !
+    ! ╭─ Erreur ── essais_types.gp:4:43
+    ! │
+    ! │  test "déjà" { check("un", 1 == 1); return 3; }
+    ! │                                            ^
+    ! │  Un test ne renvoie pas de valeur.
+    ! │
+    ! ╰─ Solution : pour vérifier une condition, écris « check(...) ».
+    !
+    ! ╭─ Erreur ── essais_types.gp:5:25
+    ! │
+    ! │  test "un autre" { check(check); assertEqual(double(2), 2.0); }
+    ! │                          ^^^^^
+    ! │  « check » n'est pas une valeur.
+    ! │
+    ! ╰─ Solution : écris « check(condition) ».
+    !
+    ! ╭─ Erreur ── essais_types.gp:5:33
+    ! │
+    ! │  test "un autre" { check(check); assertEqual(double(2), 2.0); }
+    ! │                                  ^^^^^^^^^^^
+    ! │  Je ne connais pas la méthode « assertEqual ».
+    ! │
+    ! ╰─ Solution : dans un test, écris « check(a == b) ».
+    !
     ! 6 erreurs
     = 1
 
 gallop check attrape.gp
-    ! erreur: « Point » est une struct ; pour la lancer, déclarez-la avec « exception »
-    !   --> attrape.gp:4:17
-    !  4 |     try { throw Point { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
-    !    |                 ^~~~~~~~~~~~~~
-    ! note: déclarée ici
-    !   --> attrape.gp:2:8
-    !  2 | struct Point { x: int; }
-    !    |        ^~~~~
-    ! erreur: « catch » attrape une exception, et « Point » n'en est pas une
-    !   --> attrape.gp:4:45
-    !  4 |     try { throw Point { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
-    !    |                                             ^~~~~
-    ! erreur: « Panne » serait ici le nom de l'erreur, quel que soit son type ; écrivez catch (e: Panne)
-    !   --> attrape.gp:4:63
-    !  4 |     try { throw Point { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
-    !    |                                                               ^~~~~
-    ! erreur: « return » est interdit dans « finally » : il ferait oublier l'erreur en cours
-    !   --> attrape.gp:4:84
-    !  4 |     try { throw Point { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
-    !    |                                                                                    ^~~~~~
-    ! attention: ce code ne sera jamais exécuté
-    !   --> attrape.gp:5:5
-    !  5 |     try { println(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
-    !    |     ^~~
-    ! erreur: l'erreur attrapée « e » n'est pas modifiable ; copiez-la dans une « var »
-    !   --> attrape.gp:5:37
-    !  5 |     try { println(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
-    !    |                                     ^
-    ! note: déclarée ici
-    !   --> attrape.gp:5:32
-    !  5 |     try { println(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
-    !    |                                ^
-    ! erreur: cette erreur peut être de n'importe quel type ; pour lire « code », attrapez d'abord celui qui convient : catch (e: Type)
-    !   --> attrape.gp:5:57
-    !  5 |     try { println(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
-    !    |                                                         ^~~~
-    ! erreur: « catch (e) » attrape toutes les erreurs : il doit être le dernier
-    !   --> attrape.gp:5:66
-    !  5 |     try { println(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
-    !    |                                                                  ^~~~~
+    ! ╭─ Erreur ── attrape.gp:4:17
+    ! │
+    ! │  try { throw Point { x: 1 }; } catch (e: Point) { } catch (Panne) { } fin …
+    ! │              ^^^^^^^^^^^^^^
+    ! │  « Point » est une struct, pas une exception.
+    ! │
+    ! ├─ attrape.gp:2:8 ── Déclarée ici
+    ! │  struct Point { x: int; }
+    ! │         ^^^^^
+    ! ╰─ Solution : pour la lancer, déclare-la avec « exception ».
+    !
+    ! ╭─ Erreur ── attrape.gp:4:45
+    ! │
+    ! │  … t { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
+    ! │                            ^^^^^
+    ! │  « catch » attrape une exception, et « Point » n'en est pas une.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── attrape.gp:4:63
+    ! │
+    ! │  … t { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
+    ! │                                              ^^^^^
+    ! │  « Panne » serait ici le nom de l'erreur, quel que soit son type.
+    ! │
+    ! ╰─ Solution : écris « catch (e: Panne) ».
+    !
+    ! ╭─ Erreur ── attrape.gp:4:84
+    ! │
+    ! │  … t { x: 1 }; } catch (e: Point) { } catch (Panne) { } finally { return; }
+    ! │                                                                   ^^^^^^
+    ! │  « return » est interdit dans « finally ».
+    ! │
+    ! ╰─ Pourquoi : il ferait oublier l'erreur en cours.
+    !
+    ! ╭─ Attention ── attrape.gp:5:5
+    ! │
+    ! │  try { println(1); } catch (e) { e = null; println(e.code); } catch (e: P …
+    ! │  ^^^
+    ! │  Ce code ne sera jamais exécuté.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── attrape.gp:5:37
+    ! │
+    ! │  try { println(1); } catch (e) { e = null; println(e.code); } catch (e: P …
+    ! │                                  ^
+    ! │  Tu ne peux pas changer l'erreur attrapée « e ».
+    ! │
+    ! ├─ attrape.gp:5:32 ── Déclaré ici
+    ! │  try { println(1); } catch (e) { e = null; println(e.code); } catch (e: P …
+    ! │                             ^
+    ! ╰─ Solution : copie-la dans une « var ».
+    !
+    ! ╭─ Erreur ── attrape.gp:5:57
+    ! │
+    ! │  … ntln(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
+    ! │                                               ^^^^
+    ! │  Cette erreur peut être de n'importe quel type.
+    ! │
+    ! ╰─ Solution : pour lire « code », attrape d'abord celui qui convient,
+    !    « catch (e: Type) ».
+    !
+    ! ╭─ Erreur ── attrape.gp:5:66
+    ! │
+    ! │  … ntln(1); } catch (e) { e = null; println(e.code); } catch (e: Panne) { }
+    ! │                                                        ^^^^^
+    ! │  « catch (e) » attrape toutes les erreurs : il doit être le dernier.
+    ! ╰─
+    !
     ! 7 erreurs
     = 1
 
@@ -1533,39 +2288,52 @@ gallop run lance.gp
 gallop run --leak-check lance.gp x
     b : Panne { code: 3 }
     fin de b
-    ! erreur non attrapée à lance.gp:3 :
-    ! Panne { code: 3 }
+    ! ╭─ Erreur ── lance.gp:3:33
+    ! │
+    ! │  method casser(b: Boite) { try { throw Panne { code: 3 }; } catch (e) { p …
+    ! │                                  ^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Personne n'attrape cette erreur : Panne { code: 3 }
+    ! │
+    ! ╰─ Solution : attrape-la avec « try { ... } catch (e: Panne) { ... } ».
     = 101
 
 gallop check versions.gp
-    ! erreur: « + » ne s'applique pas à « string » et « int » ; utilisez l'interpolation "${...}"
-    !   --> versions.gp:6:34
-    !  6 |     method(int) somme() { return t[0] + 1; }
-    !    |                                  ^~~~~~~~
-    ! note: avec T = string, demandé ici
-    !    --> versions.gp:11:13
-    !  11 |     println(Tas<string> { t: ["a"] }.somme());
-    !     |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    ! erreur: « > » ne s'applique pas à « string » et « string »
-    !   --> versions.gp:1:49
-    !  1 | method(T) plusGrand<T>(a: T, b: T) { return if (a > b) a else b; }
-    !    |                                                 ^~~~~
-    ! note: avec T = string, demandé ici
-    !   --> versions.gp:9:13
-    !  9 |     println(plusGrand("a", "b"));
-    !    |             ^~~~~~~~~~~~~~~~~~~
-    ! erreur: « < » ne s'applique pas à « bool » et « bool »
-    !   --> versions.gp:2:49
-    !  2 | method(T) plusPetit<T>(a: T, b: T) { return if (a < b) a else b; }
-    !    |                                                 ^~~~~
-    ! note: avec T = bool, demandé ici
-    !   --> versions.gp:5:30
-    !  5 |     method(T) bas() { return plusPetit(t[0], t[1]); }
-    !    |                              ^~~~~~~~~~~~~~~~~~~~~
-    ! note: avec T = bool, demandé ici
-    !    --> versions.gp:10:13
-    !  10 |     println(Tas<bool> { t: [true] }.bas());
-    !     |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ! ╭─ Erreur ── versions.gp:6:34
+    ! │
+    ! │  method(int) somme() { return t[0] + 1; }
+    ! │                               ^^^^^^^^
+    ! │  « + » ne s'applique pas à un « string » et un « int ».
+    ! │
+    ! ├─ versions.gp:11:13 ── Avec T = string, demandé ici
+    ! │  println(Tas<string> { t: ["a"] }.somme());
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! ╰─ Solution : mets la valeur dans le texte, « "${...}" ».
+    !
+    ! ╭─ Erreur ── versions.gp:1:49
+    ! │
+    ! │  method(T) plusGrand<T>(a: T, b: T) { return if (a > b) a else b; }
+    ! │                                                  ^^^^^
+    ! │  « > » ne s'applique pas à un « string » et un « string ».
+    ! │
+    ! ├─ versions.gp:9:13 ── Avec T = string, demandé ici
+    ! │  println(plusGrand("a", "b"));
+    ! │          ^^^^^^^^^^^^^^^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── versions.gp:2:49
+    ! │
+    ! │  method(T) plusPetit<T>(a: T, b: T) { return if (a < b) a else b; }
+    ! │                                                  ^^^^^
+    ! │  « < » ne s'applique pas à un « bool » et un « bool ».
+    ! │
+    ! ├─ versions.gp:5:30 ── Avec T = bool, demandé ici
+    ! │  method(T) bas() { return plusPetit(t[0], t[1]); }
+    ! │                           ^^^^^^^^^^^^^^^^^^^^^
+    ! ├─ versions.gp:10:13 ── Avec T = bool, demandé ici
+    ! │  println(Tas<bool> { t: [true] }.bas());
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! ╰─
+    !
     ! 3 erreurs
     = 1
 
@@ -1661,15 +2429,26 @@ gallop types a_tester.gp
     = 0
 
 gallop test
-    ! gallop: fichier manquant : gallop test fichier.gp ; sans fichier, il faut être dans un projet, créé par « gallop new »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il manque le fichier.
+    ! │
+    ! ├─ Pourquoi : on ne peut s'en passer que dans un projet, créé par
+    ! │  « gallop new ».
+    ! ╰─ Solution : écris « gallop test fichier.gp ».
     = 1
 
 gallop test a_tester.gp
     ✓ double un nombre
     ✗ se trompe
-        a_tester.gp:3 : check(n < 8)
-        à gauche : 8
-        à droite : 8
+      ╭─ Erreur ── a_tester.gp:3:64
+      │
+      │  … se trompe" { let n: int? = double_(4); check(n != null); check(n < 8); }
+      │                                                             ^^^^^^^^^^^^
+      │  Cette condition est fausse.
+      │  À gauche : 8
+      │  À droite : 8
+      ╰─
     1 test réussi, 1 échec
     = 1
 
@@ -1680,50 +2459,88 @@ gallop test teste.gp
     a_tester.gp
       ✓ double un nombre
       ✗ se trompe
-          a_tester.gp:3 : check(n < 8)
-          à gauche : 8
-          à droite : 8
+        ╭─ Erreur ── a_tester.gp:3:64
+        │
+        │  … se trompe" { let n: int? = double_(4); check(n != null); check(n < 8); }
+        │                                                             ^^^^^^^^^^^^
+        │  Cette condition est fausse.
+        │  À gauche : 8
+        │  À droite : 8
+        ╰─
     2 tests réussis, 1 échec
     = 1
 
 gallop test a_tester.gp x
-    ! gallop: argument en trop « x »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « x » est de trop.
+    ! ╰─
     = 1
 
 gallop test -o x a_tester.gp
-    ! gallop: « -o » ne s'utilise qu'avec « build »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « -o » ne s'utilise qu'avec « build ».
+    ! ╰─
     = 1
 
 gallop test bon.gp
-    ! gallop: bon.gp : aucun test ; ajoutez « test "ce qu'il vérifie" { check(...); } »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il n'y a aucun test dans « bon.gp ».
+    ! │
+    ! ╰─ Solution : ajoute « test "ce qu'il vérifie" { check(...); } ».
     = 1
 
 gallop test essais.gp
-    ! erreur: le nom d'un test est un simple texte, sans ${...}
-    !   --> essais.gp:2:6
-    !  2 | test "a ${1} b" { }
-    !    |      ^~~~~~~~~~
-    ! erreur: « private » est inutile devant un test : rien ne peut l'appeler
-    !   --> essais.gp:5:1
-    !  5 | private test "caché" { check; }
-    !    | ^~~~~~~
-    ! erreur: un test s'écrit en dehors des types ; il manque peut-être « } » avant
-    !   --> essais.gp:7:5
-    !  7 |     test "dedans" { }
-    !    |     ^~~~
-    ! erreur: « test » dans le corps d'une méthode ; il manque sans doute « } » avant
-    !    --> essais.gp:11:5
-    !  11 |     test "dans f" { }
-    !     |     ^~~~
-    ! erreur: « let », « method », « class », « struct », « enum », « interface », « exception » ou « test » attendu ici
-    !    --> essais.gp:12:1
-    !  12 | }
-    !     | ^
+    ! ╭─ Erreur ── essais.gp:2:6
+    ! │
+    ! │  test "a ${1} b" { }
+    ! │       ^^^^^^^^^^
+    ! │  Le nom d'un test est un simple texte.
+    ! │
+    ! ╰─ Solution : retire « ${...} ».
+    !
+    ! ╭─ Erreur ── essais.gp:5:1
+    ! │
+    ! │  private test "caché" { check; }
+    ! │  ^^^^^^^
+    ! │  « private » est de trop devant un test : rien ne peut l'appeler.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── essais.gp:7:5
+    ! │
+    ! │  test "dedans" { }
+    ! │  ^^^^
+    ! │  Un test s'écrit en dehors des types.
+    ! │
+    ! ╰─ Solution : il manque peut-être « } » un peu plus haut.
+    !
+    ! ╭─ Erreur ── essais.gp:11:5
+    ! │
+    ! │  test "dans f" { }
+    ! │  ^^^^
+    ! │  « test » n'a rien à faire dans une méthode.
+    ! │
+    ! ╰─ Solution : il manque sans doute « } » un peu plus haut.
+    !
+    ! ╭─ Erreur ── essais.gp:12:1
+    ! │
+    ! │  }
+    ! │  ^
+    ! │  Je ne comprends pas ce que tu déclares ici.
+    ! │
+    ! ╰─ Solution : commence par « let », « method », « class », « struct »,
+    !    « enum », « interface », « exception » ou « test ».
+    !
     ! 5 erreurs
     = 1
 
 gallop test absent.gp
-    ! gallop: fichier introuvable : « absent.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne trouve pas le fichier « absent.gp ».
+    ! ╰─
     = 1
 
 gallop run a_tester.gp x
@@ -1731,7 +2548,11 @@ gallop run a_tester.gp x
     = 0
 
 gallop run teste.gp
-    ! gallop: teste.gp : aucun point d'entrée ; ajoutez « method main() { ... } »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « teste.gp » ne dit pas par où commencer.
+    ! │
+    ! ╰─ Solution : ajoute « method main() { ... } ».
     = 1
 
 gallop test --debug teste.gp --leak-check
@@ -1741,9 +2562,14 @@ gallop test --debug teste.gp --leak-check
     a_tester.gp
       ✓ double un nombre
       ✗ se trompe
-          a_tester.gp:3 : check(n < 8)
-          à gauche : 8
-          à droite : 8
+        ╭─ Erreur ── a_tester.gp:3:64
+        │
+        │  … se trompe" { let n: int? = double_(4); check(n != null); check(n < 8); }
+        │                                                             ^^^^^^^^^^^^
+        │  Cette condition est fausse.
+        │  À gauche : 8
+        │  À droite : 8
+        ╰─
     2 tests réussis, 1 échec
     = 1
 
@@ -1773,18 +2599,27 @@ gallop types colonnes.gp
     = 0
 
 gallop check cache.gp
-    ! erreur: type inconnu « DateTime »
-    !   --> cache.gp:2:17
-    !  2 | method essai(t: DateTime) { println(now()); println(DAY); println(padded); }
-    !    |                 ^~~~~~~~
-    ! erreur: nom inconnu « DAY »
-    !   --> cache.gp:2:53
-    !  2 | method essai(t: DateTime) { println(now()); println(DAY); println(padded); }
-    !    |                                                     ^~~
-    ! erreur: nom inconnu « padded »
-    !   --> cache.gp:2:67
-    !  2 | method essai(t: DateTime) { println(now()); println(DAY); println(padded); }
-    !    |                                                                   ^~~~~~
+    ! ╭─ Erreur ── cache.gp:2:17
+    ! │
+    ! │  method essai(t: DateTime) { println(now()); println(DAY); println(padded …
+    ! │                  ^^^^^^^^
+    ! │  Je ne connais pas le type « DateTime ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── cache.gp:2:53
+    ! │
+    ! │  … od essai(t: DateTime) { println(now()); println(DAY); println(padded); }
+    ! │                                                    ^^^
+    ! │  Je ne connais pas le nom « DAY ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── cache.gp:2:67
+    ! │
+    ! │  … od essai(t: DateTime) { println(now()); println(DAY); println(padded); }
+    ! │                                                                  ^^^^^^
+    ! │  Je ne connais pas le nom « padded ».
+    ! ╰─
+    !
     ! 3 erreurs
     = 1
 
@@ -1834,138 +2669,206 @@ gallop types tri.gp
     = 0
 
 gallop check interfaces.gp
-    ! erreur: « Animal » demande cette méthode : elle ne peut pas être « private »
-    !   --> interfaces.gp:5:25
-    !  5 |     private method(int) age() { return 1; }
-    !    |                         ^~~
-    ! note: demandée ici
-    !   --> sous/animal.gp:4:17
-    !  4 |     method(int) age();
-    !    |                 ^~~
-    ! erreur: « poids() » renvoie « double » dans l'interface « Animal », pas « int »
-    !   --> interfaces.gp:6:17
-    !  6 |     method(int) poids() { return 1; }
-    !    |                 ^~~~~
-    ! note: demandée ici
-    !   --> sous/animal.gp:5:20
-    !  5 |     method(double) poids();
-    !    |                    ^~~~~
-    ! erreur: il manque à « Chien » ce que demande « Animal » : method(string) cri()
-    !   --> interfaces.gp:3:24
-    !  3 | class Chien implements Animal, Loin {
-    !    |                        ^~~~~~
-    ! note: « cri(int) » n'a pas les mêmes paramètres
-    !   --> interfaces.gp:4:20
-    !  4 |     method(string) cri(fois: int) { return ""; }
-    !    |                    ^~~
-    ! erreur: il manque à « Chien » ce que demande « Loin » : method f(x: string)
-    !   --> interfaces.gp:3:32
-    !  3 | class Chien implements Animal, Loin {
-    !    |                                ^~~~
-    ! note: « f(int) » n'a pas les mêmes paramètres
-    !   --> interfaces.gp:7:12
-    !  7 |     method f(x: int) {}
-    !    |            ^
+    ! ╭─ Erreur ── interfaces.gp:5:25
+    ! │
+    ! │  private method(int) age() { return 1; }
+    ! │                      ^^^
+    ! │  « Animal » demande cette méthode : elle ne peut pas être « private ».
+    ! │
+    ! ├─ sous/animal.gp:4:17 ── Demandée ici
+    ! │  method(int) age();
+    ! │              ^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── interfaces.gp:6:17
+    ! │
+    ! │  method(int) poids() { return 1; }
+    ! │              ^^^^^
+    ! │  Dans l'interface « Animal », « poids() » renvoie un « double », et ici, elle
+    ! │  renvoie un « int ».
+    ! │
+    ! ├─ sous/animal.gp:5:20 ── Demandée ici
+    ! │  method(double) poids();
+    ! │                 ^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── interfaces.gp:3:24
+    ! │
+    ! │  class Chien implements Animal, Loin {
+    ! │                         ^^^^^^
+    ! │  Il manque à « Chien » ce que demande « Animal » : « method(string) cri() ».
+    ! │
+    ! ├─ interfaces.gp:4:20 ── « cri(int) » n'a pas les mêmes paramètres
+    ! │  method(string) cri(fois: int) { return ""; }
+    ! │                 ^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── interfaces.gp:3:32
+    ! │
+    ! │  class Chien implements Animal, Loin {
+    ! │                                 ^^^^
+    ! │  Il manque à « Chien » ce que demande « Loin » : « method f(x: string) ».
+    ! │
+    ! ├─ interfaces.gp:7:12 ── « f(int) » n'a pas les mêmes paramètres
+    ! │  method f(x: int) {}
+    ! │         ^
+    ! ╰─
+    !
     ! 4 erreurs
     = 1
 
 gallop check melanges.gp
-    ! erreur: « S » n'est pas une interface
-    !   --> melanges.gp:3:25
-    !  3 | class Pierre implements S {}
-    !    |                         ^
-    ! erreur: « this » ne se remplace pas
-    !   --> melanges.gp:8:30
-    !  8 | interface Moi { method f() { this = this; } }
-    !    |                              ^~~~
-    ! erreur: les éléments d'un tableau doivent avoir le même type : « Pierre » et « Rocher »
-    !    --> melanges.gp:10:26
-    !  10 |     let a = [Pierre { }, Rocher { }];
-    !     |                          ^~~~~~~~~~
-    ! erreur: les éléments d'un tableau doivent avoir le même type : « Chien » et « Rocher », qui n'ont aucune interface en commun
-    !    --> melanges.gp:11:25
-    !  11 |     let b = [Chien { }, Rocher { }];
-    !     |                         ^~~~~~~~~~
-    ! erreur: le type commun à « Chien » et « Chat » ne se devine pas ; précisez-le : c: Vide[] = ...
-    !    --> melanges.gp:12:13
-    !  12 |     let c = [Chien { }, Chien { }, Chat { }, Loup { }];
-    !     |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    ! erreur: le type commun à « Chien » et « Chat » ne se devine pas ; précisez-le : d: Vide[][] = ...
-    !    --> melanges.gp:13:13
-    !  13 |     let d = [[Chien { }, Chat { }]; 2];
-    !     |             ^~~~~~~~~~~~~~~~~~~~~~~~~~
-    ! erreur: le type commun à « Chien » et « Chat » ne se devine pas ; précisez-le : e: int[Vide] = ...
-    !    --> melanges.gp:14:13
-    !  14 |     let e = [Chien { }: 1, Chat { }: 2];
-    !     |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ! ╭─ Erreur ── melanges.gp:3:25
+    ! │
+    ! │  class Pierre implements S {}
+    ! │                          ^
+    ! │  « S » n'est pas une interface.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── melanges.gp:8:30
+    ! │
+    ! │  interface Moi { method f() { this = this; } }
+    ! │                               ^^^^
+    ! │  « this » ne se remplace pas.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── melanges.gp:10:26
+    ! │
+    ! │  let a = [Pierre { }, Rocher { }];
+    ! │                       ^^^^^^^^^^
+    ! │  Les éléments d'un tableau doivent avoir le même type, et tu mélanges
+    ! │  « Pierre » et « Rocher ».
+    ! ╰─
+    !
+    ! ╭─ Erreur ── melanges.gp:11:25
+    ! │
+    ! │  let b = [Chien { }, Rocher { }];
+    ! │                      ^^^^^^^^^^
+    ! │  Les éléments d'un tableau doivent avoir le même type, et tu mélanges
+    ! │  « Chien » et « Rocher ».
+    ! │
+    ! ╰─ Pourquoi : ils n'ont aucune interface en commun.
+    !
+    ! ╭─ Erreur ── melanges.gp:12:13
+    ! │
+    ! │  let c = [Chien { }, Chien { }, Chat { }, Loup { }];
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Je n'arrive pas à deviner le type commun à « Chien » et « Chat ».
+    ! │
+    ! ╰─ Solution : écris-le, « c: Vide[] = ... ».
+    !
+    ! ╭─ Erreur ── melanges.gp:13:13
+    ! │
+    ! │  let d = [[Chien { }, Chat { }]; 2];
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Je n'arrive pas à deviner le type commun à « Chien » et « Chat ».
+    ! │
+    ! ╰─ Solution : écris-le, « d: Vide[][] = ... ».
+    !
+    ! ╭─ Erreur ── melanges.gp:14:13
+    ! │
+    ! │  let e = [Chien { }: 1, Chat { }: 2];
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Je n'arrive pas à deviner le type commun à « Chien » et « Chat ».
+    ! │
+    ! ╰─ Solution : écris-le, « e: int[Vide] = ... ».
+    !
     ! 7 erreurs
     = 1
 
 gallop check corps.gp
-    ! erreur: « Animal » donne déjà un corps à « salut() » ; pour le remplacer, écrivez « override method »
-    !   --> corps.gp:3:20
-    !  3 |     method(string) salut() { return "Ouaf"; }
-    !    |                    ^~~~~
-    ! note: donné ici
-    !   --> sous/corps.gp:3:20
-    !  3 |     method(string) salut() { return cadre(nom()); }
-    !    |                    ^~~~~
-    ! erreur: « override » est inutile : « Animal » ne donne pas de corps à « nom() »
-    !   --> corps.gp:4:29
-    !  4 |     override method(string) nom() { return "Rex"; }
-    !    |                             ^~~
-    ! note: déclarée ici
-    !   --> sous/corps.gp:2:20
-    !  2 |     method(string) nom();
-    !    |                    ^~~
-    ! erreur: « salut(int) » ne remplace rien : dans « Animal », c'est « salut() »
-    !   --> corps.gp:5:29
-    !  5 |     override method(string) salut(fois: int) { return "Ouaf"; }
-    !    |                             ^~~~~
-    ! note: déclarée ici
-    !   --> sous/corps.gp:3:20
-    !  3 |     method(string) salut() { return cadre(nom()); }
-    !    |                    ^~~~~
-    ! erreur: « cadre(string) » est « private » dans « Animal » et ne se remplace pas
-    !   --> corps.gp:6:29
-    !  6 |     override method(string) cadre(t: string) { return t; }
-    !    |                             ^~~~~
-    ! note: déclarée ici
-    !   --> sous/corps.gp:4:28
-    !  4 |     private method(string) cadre(t: string) { return t; }
-    !    |                            ^~~~~
-    ! erreur: « sallut » ne remplace rien : aucune interface de « Chien » n'a cette méthode
-    !   --> corps.gp:7:29
-    !  7 |     override method(string) sallut() { return "Ouaf"; }
-    !    |                             ^~~~~~
-    ! erreur: « Nageur » et « Oiseau » donnent chacune un corps à « bouge() » ; « Canard » doit écrire le sien : override method(string) bouge() { ... }
-    !   --> corps.gp:9:33
-    !  9 | class Canard implements Nageur, Oiseau {}
-    !    |                                 ^~~~~~
-    ! note: dans « Nageur »
-    !   --> sous/corps.gp:6:35
-    !  6 | interface Nageur { method(string) bouge() { return "nage"; } }
-    !    |                                   ^~~~~
-    ! note: dans « Oiseau »
-    !   --> sous/corps.gp:7:35
-    !  7 | interface Oiseau { method(string) bouge() { return "vole"; } }
-    !    |                                   ^~~~~
-    ! erreur: « bouge() » renvoie « string » dans « Nageur » et « void » dans « Machine » : une classe ne peut pas implémenter les deux
-    !    --> corps.gp:10:33
-    !  10 | class Truite implements Nageur, Machine {}
-    !     |                                 ^~~~~~~
-    ! note: dans « Nageur »
-    !   --> sous/corps.gp:6:35
-    !  6 | interface Nageur { method(string) bouge() { return "nage"; } }
-    !    |                                   ^~~~~
-    ! note: dans « Machine »
-    !   --> sous/corps.gp:8:28
-    !  8 | interface Machine { method bouge(); }
-    !    |                            ^~~~~
-    ! erreur: « Oiseau » donne déjà une méthode « bouge » à « Poule » ; ce champ doit porter un autre nom
-    !    --> corps.gp:11:37
-    !  11 | class Poule implements Oiseau { let bouge: int = 1; }
-    !     |                                     ^~~~~
+    ! ╭─ Erreur ── corps.gp:3:20
+    ! │
+    ! │  method(string) salut() { return "Ouaf"; }
+    ! │                 ^^^^^
+    ! │  « Animal » donne déjà un corps à « salut() ».
+    ! │
+    ! ├─ sous/corps.gp:3:20 ── Donné ici
+    ! │  method(string) salut() { return cadre(nom()); }
+    ! │                 ^^^^^
+    ! ╰─ Solution : pour le remplacer, écris « override method ».
+    !
+    ! ╭─ Erreur ── corps.gp:4:29
+    ! │
+    ! │  override method(string) nom() { return "Rex"; }
+    ! │                          ^^^
+    ! │  « override » est de trop : « Animal » ne donne pas de corps à « nom() ».
+    ! │
+    ! ├─ sous/corps.gp:2:20 ── Déclarée ici
+    ! │  method(string) nom();
+    ! │                 ^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── corps.gp:5:29
+    ! │
+    ! │  override method(string) salut(fois: int) { return "Ouaf"; }
+    ! │                          ^^^^^
+    ! │  « salut(int) » ne remplace rien : dans « Animal », c'est « salut() ».
+    ! │
+    ! ├─ sous/corps.gp:3:20 ── Déclarée ici
+    ! │  method(string) salut() { return cadre(nom()); }
+    ! │                 ^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── corps.gp:6:29
+    ! │
+    ! │  override method(string) cadre(t: string) { return t; }
+    ! │                          ^^^^^
+    ! │  « cadre(string) » est « private » dans « Animal » : elle ne se remplace pas.
+    ! │
+    ! ├─ sous/corps.gp:4:28 ── Déclarée ici
+    ! │  private method(string) cadre(t: string) { return t; }
+    ! │                         ^^^^^
+    ! ╰─
+    !
+    ! ╭─ Erreur ── corps.gp:7:29
+    ! │
+    ! │  override method(string) sallut() { return "Ouaf"; }
+    ! │                          ^^^^^^
+    ! │  « sallut » ne remplace rien : aucune interface de « Chien » n'a cette
+    ! │  méthode.
+    ! │
+    ! ╰─ Solution : retire « override ».
+    !
+    ! ╭─ Erreur ── corps.gp:9:33
+    ! │
+    ! │  class Canard implements Nageur, Oiseau {}
+    ! │                                  ^^^^^^
+    ! │  « Nageur » et « Oiseau » donnent chacune un corps à « bouge() » : je ne sais
+    ! │  pas lequel choisir.
+    ! │
+    ! ├─ sous/corps.gp:6:35 ── Dans « Nageur »
+    ! │  interface Nageur { method(string) bouge() { return "nage"; } }
+    ! │                                    ^^^^^
+    ! ├─ sous/corps.gp:7:35 ── Dans « Oiseau »
+    ! │  interface Oiseau { method(string) bouge() { return "vole"; } }
+    ! │                                    ^^^^^
+    ! ╰─ Solution : écris celui de « Canard »,
+    !    « override method(string) bouge() { ... } ».
+    !
+    ! ╭─ Erreur ── corps.gp:10:33
+    ! │
+    ! │  class Truite implements Nageur, Machine {}
+    ! │                                  ^^^^^^^
+    ! │  Une classe ne peut pas implémenter « Nageur » et « Machine » à la fois.
+    ! │
+    ! ├─ sous/corps.gp:6:35 ── Dans « Nageur »
+    ! │  interface Nageur { method(string) bouge() { return "nage"; } }
+    ! │                                    ^^^^^
+    ! ├─ sous/corps.gp:8:28 ── Dans « Machine »
+    ! │  interface Machine { method bouge(); }
+    ! │                             ^^^^^
+    ! ╰─ Pourquoi : « bouge() » renvoie un « string » dans l'une, et ne renvoie rien
+    !    dans l'autre.
+    !
+    ! ╭─ Erreur ── corps.gp:11:37
+    ! │
+    ! │  class Poule implements Oiseau { let bouge: int = 1; }
+    ! │                                      ^^^^^
+    ! │  « Oiseau » donne déjà une méthode « bouge » à « Poule ».
+    ! │
+    ! ╰─ Solution : donne un autre nom à ce champ.
+    !
     ! 8 erreurs
     = 1
 
@@ -1986,31 +2889,61 @@ gallop types tailles.gp
     = 0
 
 gallop run --debug tombe.gp
-    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │
+    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
+    !    de taille fixe est trop grand.
     = 139
 
 gallop run tombent.gp 1
-    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │
+    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
+    !    de taille fixe est trop grand.
     = 139
 
 gallop run tombent.gp 2
-    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │
+    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
+    !    de taille fixe est trop grand.
     = 139
 
 gallop run tombent.gp 3
-    ! gallop: programme interrompu : accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │
+    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
+    !    de taille fixe est trop grand.
     = 139
 
 gallop run tue.gp 9
-    ! gallop: programme interrompu : arrêté par le système (mémoire insuffisante ?)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : c'est le système qui l'a arrêté.
+    ! │
+    ! ╰─ Pourquoi : il n'y avait peut-être plus assez de mémoire.
     = 137
 
 gallop run tue.gp 15
-    ! gallop: programme interrompu : arrêt demandé par un autre programme
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : un autre programme l'a demandé.
+    ! ╰─
     = 143
 
 gallop run tue.gp 6
-    ! gallop: programme interrompu : arrêt d'urgence
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le programme s'est arrêté d'un coup : c'est lui qui l'a demandé.
+    ! ╰─
     = 134
 
 gallop run tue.gp 2
@@ -2020,7 +2953,12 @@ gallop run tue.gp 13
     = 141
 
 gallop run panique.gp
-    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
+    ! ╭─ Erreur ── panique.gp:1:44
+    ! │
+    ! │  method main() { let t: int[] = []; println(t[0]); }
+    ! │                                             ^^^^
+    ! │  La place 0 n'existe pas : le tableau est vide.
+    ! ╰─
     = 101
 
 gallop run --leak-check vivant.gp rien
@@ -2039,25 +2977,47 @@ gallop run --leak-check vivant.gp cycle
 
 gallop run --leak-check vivant.gp panique
     fin de dedans
-    ! erreur d'exécution à vivant.gp:7 : indice 3 hors limites (longueur 0)
+    ! ╭─ Erreur ── vivant.gp:7:38
+    ! │
+    ! │  if (a[0] == "panique") { println(sac[3].nom); }
+    ! │                                   ^^^^^^
+    ! │  La place 3 n'existe pas : le tableau est vide.
+    ! ╰─
     = 101
 
 gallop run --leak-check vivant.gp survie
     fin de dedans
     fin de garde
-    ! erreur d'exécution à sous/porte.gp:6 : un objet « Porte » est encore utilisé après son destructeur
+    ! ╭─ Erreur ── sous/porte.gp:6:5
+    ! │
+    ! │  destructor() {
+    ! │  ^^^^^^^^^^
+    ! │  Un objet « Porte » sert encore après son destructeur.
+    ! │
+    ! ╰─ Solution : dans « destructor », ne range « this » nulle part.
     = 101
 
 gallop lsp bon.gp
-    ! gallop: argument en trop « bon.gp »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « bon.gp » est de trop.
+    ! ╰─
     = 1
 
 gallop check --stdio bon.gp
-    ! gallop: option inconnue « --stdio » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas l'option « --stdio ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop lsp --stdio --absent
-    ! gallop: option inconnue « --absent » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas l'option « --absent ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop run pont.gp
@@ -2078,21 +3038,43 @@ gallop check sans_c.gp
 
 GALLOP_CC=echo GALLOP_CFLAGS='' gallop build pont.gp
     -std=gnu17 -fwrapv -shared -fPIC -pthread -fvisibility=hidden -Wl,-Bsymbolic -Wl,--no-undefined -w -O2 /provisoire/gallop-X/pont.c -o /provisoire/gallop-X/pont.so -lm -iquote.
-    ! gallop: impossible de relire « /provisoire/gallop-X/pont.so »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à relire
+    ! │  « /provisoire/gallop-X/pont.so ».
+    ! ╰─
     = 1
 
 GALLOP_CC=false gallop run pont.gp
-    ! gallop: le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus ; vérifiez aussi que les bibliothèques citées par « link » sont installées
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme :
+    ! │  son message est au-dessus.
+    ! │
+    ! ╰─ Solution : vérifie aussi que les bibliothèques citées par « link » sont
+    !    installées.
     = 1
 
 gallop build sans_lien.gp
-    ! gallop: le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus ; vérifiez aussi que les bibliothèques citées par « link » sont installées
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme :
+    ! │  son message est au-dessus.
+    ! │
+    ! ╰─ Solution : vérifie aussi que les bibliothèques citées par « link » sont
+    !    installées.
     = 1
 
 gallop run appel.gp
     %C3%A9
-    ! erreur non attrapée à appel.gp:1 :
-    ! NetworkError { message: "connexion refusée : localhost:1" }
+    ! ╭─ Erreur ── appel.gp:1:47
+    ! │
+    ! │  method main() { println("${urlEncode("é")}"); connect("localhost", 1); }
+    ! │                                                ^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Personne n'attrape cette erreur : NetworkError { message: "connexion
+    ! │  refusée : localhost:1" }
+    ! │
+    ! ╰─ Solution : attrape-la avec « try { ... } catch (e: NetworkError) { ... } ».
     = 101
 
 gallop types appel.gp
@@ -2131,41 +3113,78 @@ gallop types appel.gp
 
 GALLOP_CC=false gallop run appel.gp
     %C3%A9
-    ! erreur non attrapée à appel.gp:1 :
-    ! NetworkError { message: "connexion refusée : localhost:1" }
+    ! ╭─ Erreur ── appel.gp:1:47
+    ! │
+    ! │  method main() { println("${urlEncode("é")}"); connect("localhost", 1); }
+    ! │                                                ^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Personne n'attrape cette erreur : NetworkError { message: "connexion
+    ! │  refusée : localhost:1" }
+    ! │
+    ! ╰─ Solution : attrape-la avec « try { ... } catch (e: NetworkError) { ... } ».
     = 101
 
 GALLOP_CC=echo GALLOP_CFLAGS='  -DA  -DB ' gallop build --debug pont.gp
     -std=gnu17 -fwrapv -shared -fPIC -pthread -fvisibility=hidden -Wl,-Bsymbolic -Wl,--no-undefined -w -O0 -g -fdebug-prefix-map=/provisoire/gallop-X=. -DA -DB /provisoire/gallop-X/pont.c -o /provisoire/gallop-X/pont.so -lm -iquote.
-    ! gallop: impossible de relire « /provisoire/gallop-X/pont.so »
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à relire
+    ! │  « /provisoire/gallop-X/pont.so ».
+    ! ╰─
     = 1
 
 GALLOP_CC=absent gallop run pont.gp
-    ! gallop: impossible de lancer « absent », le compilateur C que demande GALLOP_CC ; corrigez cette variable, ou retirez-la
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à lancer « absent », le compilateur C que demande GALLOP_CC.
+    ! │
+    ! ╰─ Solution : corrige cette variable, ou retire-la.
     = 1
 
 GALLOP_CC='' PATH=/absent gallop run pont.gp
-    ! gallop: il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; (ce qu'il faut taper sur ce système)
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il te manque un compilateur C.
+    ! │
+    ! ├─ Pourquoi : l'un des blocs « extern » de ce programme nomme un fichier .h ou
+    ! │  .c.
+    ! ╰─ Solution : installe-en un avec « sudo apt install gcc libc6-dev ».
     = 1
 
 TMPDIR=/absent gallop run pont.gp
-    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à créer un dossier provisoire.
+    ! │
+    ! ╰─ Solution : vérifie la variable TMPDIR.
     = 1
 
 gallop check sous/importe.gp
-    ! erreur: fichier introuvable : « sous/bon.gp » ; les imports partent du dossier de importe.gp : donnez plutôt à gallop le fichier principal du programme
-    !   --> sous/importe.gp:1:8
-    !  1 | import bon;
-    !    |        ^~~
+    ! ╭─ Erreur ── sous/importe.gp:1:8
+    ! │
+    ! │  import bon;
+    ! │         ^^^
+    ! │  Je ne trouve pas le fichier « sous/bon.gp ».
+    ! │
+    ! ├─ Pourquoi : les imports partent du dossier de importe.gp.
+    ! ╰─ Solution : donne plutôt à gallop le fichier principal du programme.
+    !
     ! 1 erreur
     = 1
 
 gallop emit-c bon.gp
-    ! gallop: commande inconnue « emit-c » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas la commande « emit-c ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop run --native bon.gp
-    ! gallop: « --native » ne sert plus : Gallop se passe maintenant toujours du C
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --native » ne sert plus : Gallop se passe maintenant toujours du C.
+    ! │
+    ! ╰─ Solution : retire-le.
     = 1
 
 gallop build bon.gp
@@ -2185,7 +3204,10 @@ gallop build bon.gp -o 'sous/y z'
     = 0
 
 gallop build bon.gp -o absent/y
-    ! gallop: impossible d'écrire « absent/y » : le dossier « absent/ » n'existe pas
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à écrire « absent/y » : le dossier « absent/ » n'existe pas.
+    ! ╰─
     = 1
 
 gallop build ./-tiret.gp
@@ -2193,11 +3215,18 @@ gallop build ./-tiret.gp
     = 0
 
 gallop check -tiret.gp
-    ! gallop: option inconnue « -tiret.gp » ; voir gallop --help
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je ne connais pas l'option « -tiret.gp ».
+    ! │
+    ! ╰─ Solution : « gallop --help » les montre toutes.
     = 1
 
 gallop build bon.gp -o ''
-    ! gallop: « -o » doit être suivi d'un nom
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Il manque un nom après « -o ».
+    ! ╰─
     = 1
 
 gallop build --debug sous/../lit.gp
@@ -2216,7 +3245,11 @@ PATH=/absent gallop check bon.gp
     = 0
 
 TMPDIR=/absent gallop run bon.gp
-    ! gallop: impossible de créer un dossier temporaire ; vérifiez TMPDIR
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  Je n'arrive pas à créer un dossier provisoire.
+    ! │
+    ! ╰─ Solution : vérifie la variable TMPDIR.
     = 1
 
 TMPDIR=sous gallop run bon.gp
@@ -2224,10 +3257,14 @@ TMPDIR=sous gallop run bon.gp
     = 0
 
 NO_COLOR='' gallop check faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
+    ! ╭─ Erreur ── faux.gp:1:30
+    ! │
+    ! │  method main() { let x: int = 1.5; }
+    ! │                               ^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : convertis-le avec « int(...) ».
+    !
     ! 1 erreur
     = 1
 
@@ -2238,9 +3275,14 @@ PATH=/absent gallop test teste.gp
     a_tester.gp
       ✓ double un nombre
       ✗ se trompe
-          a_tester.gp:3 : check(n < 8)
-          à gauche : 8
-          à droite : 8
+        ╭─ Erreur ── a_tester.gp:3:64
+        │
+        │  … se trompe" { let n: int? = double_(4); check(n != null); check(n < 8); }
+        │                                                             ^^^^^^^^^^^^
+        │  Cette condition est fausse.
+        │  À gauche : 8
+        │  À droite : 8
+        ╰─
     2 tests réussis, 1 échec
     = 1
 
@@ -2257,33 +3299,59 @@ gallop build bon.gp --windows
     = 0
 
 gallop run --windows bon.gp
-    ! gallop: « --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --windows » ne s'utilise qu'avec « build ».
+    ! │
+    ! ╰─ Pourquoi : un programme pour Windows ne se lance pas ici.
     = 1
 
 gallop test --windows a_tester.gp
-    ! gallop: « --windows » ne s'utilise qu'avec « build » : un programme pour Windows ne se lance pas ici
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --windows » ne s'utilise qu'avec « build ».
+    ! │
+    ! ╰─ Pourquoi : un programme pour Windows ne se lance pas ici.
     = 1
 
 gallop build --windows --debug bon.gp
-    ! gallop: « --debug » n'existe pas encore pour un programme Windows
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  « --debug » n'existe pas encore pour un programme Windows.
+    ! ╰─
     = 1
 
 gallop build --windows pont.gp
-    ! gallop: pont.gp se sert de « sous/pont.c » : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C
+    ! ╭─ Erreur ── gallop
+    ! │
+    ! │  pont.gp se sert de « sous/pont.c ».
+    ! │
+    ! ╰─ Pourquoi : un programme pour Windows ne peut pas encore appeler une
+    !    bibliothèque écrite en C.
     = 1
 
 gallop build --windows faux.gp
-    ! erreur: variable « x » : « int » attendu, « double » reçu ; conversion explicite : int(...)
-    !   --> faux.gp:1:30
-    !  1 | method main() { let x: int = 1.5; }
-    !    |                              ^~~
+    ! ╭─ Erreur ── faux.gp:1:30
+    ! │
+    ! │  method main() { let x: int = 1.5; }
+    ! │                               ^^^
+    ! │  Pour la variable « x », j'attendais un « int », et tu donnes un « double ».
+    ! │
+    ! ╰─ Solution : convertis-le avec « int(...) ».
+    !
     ! 1 erreur
     = 1
 
 gallop run reseau.gp
     avant
-    ! erreur non attrapée à reseau.gp:3 :
-    ! NetworkError { message: "connexion refusée : localhost:1" }
+    ! ╭─ Erreur ── reseau.gp:3:13
+    ! │
+    ! │  println(httpGet("http://localhost:1").status);
+    ! │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ! │  Personne n'attrape cette erreur : NetworkError { message: "connexion
+    ! │  refusée : localhost:1" }
+    ! │
+    ! ╰─ Solution : attrape-la avec « try { ... } catch (e: NetworkError) { ... } ».
     = 101
 
 gallop build --debug bon.gp
@@ -2295,5 +3363,10 @@ gallop run --debug bon.gp
     = 0
 
 gallop run --debug panique.gp
-    ! erreur d'exécution à panique.gp:1 : indice 0 hors limites (longueur 0)
+    ! ╭─ Erreur ── panique.gp:1:44
+    ! │
+    ! │  method main() { let t: int[] = []; println(t[0]); }
+    ! │                                             ^^^^
+    ! │  La place 0 n'existe pas : le tableau est vide.
+    ! ╰─
     = 101

@@ -163,7 +163,7 @@ private method(int) windowOpen(canvas: int, title: int) {
 
 // Montre l'image, attend le moment de la suivante, puis lit le clavier et la souris. Donne les secondes passées depuis l'image d'avant.
 private method(double) windowShow(w: int, title: int, isFull: bool) {
-    if (peek(w + IS_FAR) != 0) { panic("une fenêtre ne se dessine que dans le programme principal ; cette tâche n'en a qu'une copie", siteText()); }
+    if (peek(w + IS_FAR) != 0) { panic("Une fenêtre ne se dessine que dans le programme principal.\nPourquoi : cette tâche n'en a qu'une copie.", siteText()); }
     flushOutput();
     let handle = peek(w + HANDLE);
     if (handle != 0) {
@@ -223,7 +223,7 @@ private method(bool) windowMouse(w: int, button: int, what: int) {
 
 // kind : 0, un fichier qui existe ; 1, un fichier à écrire ; 2, un dossier. Donne "" si l'utilisateur renonce, 0 si rien ne s'ouvre.
 private method(int) windowChoose(w: int, kind: int, name: int, endings: int, label: int) {
-    if (peek(w + IS_FAR) != 0) { panic("un fichier ne se choisit que dans le programme principal ; cette tâche n'a qu'une copie de la fenêtre", siteText()); }
+    if (peek(w + IS_FAR) != 0) { panic("Un fichier ne se choisit que dans le programme principal.\nPourquoi : cette tâche n'a qu'une copie de la fenêtre.", siteText()); }
     if (!windowIsOpen(w)) { return textOf(0, 0); }
     flushOutput();
     let chosen = askForFile(w, kind, name, endings, label);

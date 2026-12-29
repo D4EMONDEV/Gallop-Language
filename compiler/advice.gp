@@ -59,9 +59,9 @@ method advise(checker: Checker) {
         let add = (severity: Severity, text: string) => list.push(Advice { module: u.module, span: u.span, severity: severity, text: text });
         if (!u.isSure || u.name == "_") { continue; }
         if (u.reads == 0 && !actsAtEnd(program, u.type, [])) {
-            add(Severity.Unused, if (u.isChanged) "« ${u.name} » reçoit des valeurs, mais n'est jamais lue" else "« ${u.name} » n'est jamais lue");
+            add(Severity.Unused, if (u.isChanged) "« ${u.name} » reçoit des valeurs, mais personne ne les lit." else "Tu ne te sers jamais de « ${u.name} ».");
         } else if (u.isVar && !u.isChanged) {
-            add(Severity.Warning, "« ${u.name} » ne change jamais : « let » suffit");
+            add(Severity.Advice, "« ${u.name} » ne change jamais.\nSolution : « let » suffit.");
         }
     }
     for (let i, module in program.modules) {
@@ -69,7 +69,7 @@ method advise(checker: Checker) {
         for (let k, rank in module.imports) {
             if (rank == null || program.scopes[i].used.contains(rank) || module.imports.slice(0, k).any(other => other == rank) || bringsTests(program, i, rank)) { continue; }
             let name = module.tree.imports[k];
-            list.push(Advice { module: module, span: name.span, severity: Severity.Unused, text: "« ${name.text} » est importé, mais ce fichier ne s'en sert pas" });
+            list.push(Advice { module: module, span: name.span, severity: Severity.Unused, text: "Tu importes « ${name.text} », mais ce fichier ne s'en sert pas." });
         }
     }
     list.sortBy(a => a.span.start);

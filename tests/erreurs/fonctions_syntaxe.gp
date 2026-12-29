@@ -1,16 +1,16 @@
 method main() {
     var t = 0;
-    let f = () => t += 1; //! une affectation s'écrit entre accolades : x => { ... }
-    let g = (int x) => x; //! un paramètre s'écrit « x: int »
-    let h = () + 3; //! « => » attendu après les paramètres d'une fonction
-    let i = (a, b); //! « => » attendu après les paramètres d'une fonction
-    let k = x => ; //! expression attendue
-    let l = (x: ) => 3; //! type attendu
-    let m = (x => x; //! « ) » attendu pour fermer la parenthèse
-    let o: int => bool = t; //! un type de fonction s'écrit avec des parenthèses : (int) => bool
-    let p: (x: int) => bool = t; //! les paramètres d'un type de fonction n'ont pas de nom
-    let q: (int, int) = t; //! « => » attendu dans un type de fonction
-    let r: () => = t; //! type attendu
+    let f = () => t += 1; //! Dans une fonction courte, on ne peut pas changer une variable. Solution : ajoute des accolades, « x => { ... } ».
+    let g = (int x) => x; //! Le nom d'un paramètre vient avant son type. Solution : écris « x: int ».
+    let h = () + 3; //! Il manque « => » après les paramètres d'une fonction.
+    let i = (a, b); //! Il manque « => » après les paramètres d'une fonction.
+    let k = x => ; //! Il manque une valeur ici.
+    let l = (x: ) => 3; //! Il manque un type ici.
+    let m = (x => x; //! Il manque « ) » pour fermer la parenthèse.
+    let o: int => bool = t; //! Il manque des parenthèses à ce type de fonction. Solution : écris « (int) => bool ».
+    let p: (x: int) => bool = t; //! Les paramètres d'un type de fonction n'ont pas de nom. Solution : écris « (int, string) => bool ».
+    let q: (int, int) = t; //! Il manque « => » dans un type de fonction. Solution : écris « (int) => bool ».
+    let r: () => = t; //! Il manque un type ici.
     let s: (void) => int = t;
-    let n = () => { return 3; } //! « ; » attendu à la fin de l'instruction
+    let n = () => { return 3; } //! Il manque « ; » à la fin de l'instruction.
 }

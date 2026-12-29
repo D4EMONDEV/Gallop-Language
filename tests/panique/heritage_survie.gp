@@ -1,4 +1,4 @@
-//! heritage_survie.gp:8 : un objet « Bout » est encore utilisé après son destructeur
+//! heritage_survie.gp:8:5 Un objet « Bout » sert encore après son destructeur.
 class Garde {
     static var tout: Base[] = [];
 }

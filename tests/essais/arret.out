@@ -1,6 +1,16 @@
 ✗ exit 0
-    essais/arret.gp:2 : exit(0) arrête le programme
+  ╭─ Erreur ── essais/arret.gp:2:28
+  │
+  │  method quitte(code: int) { exit(code); }
+  │                             ^^^^^^^^^^
+  │  « exit(0) » arrête tout le programme, et ce test avec lui.
+  ╰─
 ✗ exit 2
-    essais/arret.gp:5 : exit(2) arrête le programme
+  ╭─ Erreur ── essais/arret.gp:5:32
+  │
+  │  test "exit 2" { check(1 == 1); exit(2); }
+  │                                 ^^^^^^^
+  │  « exit(2) » arrête tout le programme, et ce test avec lui.
+  ╰─
 ✓ les autres se lancent
 1 test réussi, 2 échecs

@@ -93,7 +93,7 @@ private method launchTasks() {
         let t = Shared.nextTask;
         if (!startThread(t)) {              // la prochaine finie la prendra
             if (Shared.awake == 0) {
-                panic("impossible de lancer cette tâche : trop de tâches ou de programmes en cours", lineAt(peek(t + STARTED_AT)));
+                panic("Je n'arrive pas à lancer cette tâche.\nPourquoi : trop de tâches ou de programmes tournent déjà.", lineAt(peek(t + STARTED_AT)));
             }
             return;
         }
@@ -119,22 +119,29 @@ private method checkStuck() {
             w = peek(w + OLDER);
         }
     }
-    let why = if (main == 0) "ses tâches attendent toujours" else match (peek(main + WAITS_FOR)) {
-        RECEIVE => "ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à envoyer, fermez le canal avec close()";
-        SEND => "ce canal est plein, et plus personne ne peut y recevoir";
-        else => "cette tâche attend la fin d'une autre, qui attend toujours";
+    let wait = if (main == 0) -1 else peek(main + WAITS_FOR);
+    let phrase = match (wait) {
+        RECEIVE => "ce message n'arrivera jamais";
+        SEND => "ce canal est plein";
+        WAIT => "cette tâche attend la fin d'une autre, qui attend aussi";
+        else => "ses tâches s'attendent les unes les autres";
+    };
+    let why = match (wait) {
+        RECEIVE => "\nPourquoi : plus personne ne peut l'envoyer.\nSolution : quand il n'y a plus rien à envoyer, ferme le canal avec « close() ».";
+        SEND => "\nPourquoi : plus personne ne peut y recevoir.";
+        else => "";
     };
     var others = "";
     var count = 0;
     var w = Shared.newest;
     while (w != 0 && count < 5) {
         if (w != main && peek(w + WAITS_AT) != 0) {
-            others += "${if (count > 0) ", " else "\n    attendent aussi : "}${sharedText(peek(w + WAITS_AT))} (${nameOfWait(peek(w + WAITS_FOR))})";
+            others += "${if (count > 0) ", " else "\nAttendent aussi : "}${placeOnly(sharedText(peek(w + WAITS_AT)))} (${nameOfWait(peek(w + WAITS_FOR))})";
             count++;
         }
         w = peek(w + OLDER);
     }
-    panic("le programme est bloqué : ${why}${others}", if (main == 0) null else lineAt(peek(main + WAITS_AT)));
+    panic("Le programme est bloqué : ${phrase}.${others}${why}", if (main == 0) null else lineAt(peek(main + WAITS_AT)));
 }
 
 // Un destructeur va au bout de son travail, même si l'on arrête sa tâche.
@@ -230,7 +237,7 @@ private method(int) pauseTask() {
     if (isStopped()) { unlock(TASKS); return -2; }
     if (t != 0 && peek(t + ALARM) == 0) {
         let file = openAlarm();
-        if (file < 0) { panic("trop de fichiers ou de connexions ouverts", siteText()); }
+        if (file < 0) { panic("Trop de fichiers ou de connexions sont ouverts.\nSolution : ferme ceux dont tu ne te sers plus.", siteText()); }
         poke(t + ALARM, file + 1);
     }
     Shared.awake--;
@@ -390,7 +397,7 @@ private method(bool) tryWait(t: int, limit: double) {
     let end = seconds() + wanted;
     var left = wanted;
     lock(TASKS);
-    if (t == Engine.task && peek(t + IS_DONE) == 0) { panic("une tâche ne peut pas attendre sa propre fin", siteText()); }
+    if (t == Engine.task && peek(t + IS_DONE) == 0) { panic("Une tâche ne peut pas attendre sa propre fin.", siteText()); }
     while (peek(t + IS_DONE) == 0 && !isStopped() && (wanted < 0.0 || left > 0.0)) {
         rest(t + WAITING, left, WAIT, false);
         if (wanted >= 0.0) { left = end - seconds(); }

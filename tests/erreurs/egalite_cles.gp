@@ -9,26 +9,26 @@ struct Dessin { forme: Forme; }
 class K { let t: int[] = []; }
 struct Chenil { k: K; t: K[]; }
 struct Point { x: int; y: int; }
-class Carte { let avant: int[Apres] = []; let faux: int[Tard] = []; } //! « Tard » ne peut pas servir de clé de dictionnaire : le champ « d » est de type « double »
+class Carte { let avant: int[Apres] = []; let faux: int[Tard] = []; } //! Un « Tard » ne peut pas servir de clé de dictionnaire : le champ « d » est de type « double ».
 struct Apres { p: Point; }
 struct Tard { d: double; }
 
 method f(
-    a: int[Mesure], //! « Mesure » ne peut pas servir de clé de dictionnaire : le champ « valeur » est de type « double »
-    b: int[Ville], //! le champ « mesure » est de type « Mesure », dont le champ « valeur » est de type « double »
-    c: int[Peut], //! le champ « x » est de type « int? »
-    d: int[Equipe], //! le champ « scores » est de type « int[] »
-    e: int[Coin], //! le champ « ou » est de type « int[2] »
-    g: int[Dessin], //! le champ « forme » est de type « Forme »
-    h: int[Chenil], //! le champ « t » est de type « K[] »
-    i: int[Forme], //! une clé de dictionnaire est de type string, int, char, bool, enum sans données, classe, ou struct faite de ces types, pas « Forme »
-    j: int[K[]] //! enum sans données, classe, ou struct faite de ces types, pas « K[] »
+    a: int[Mesure], //! Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ « valeur » est de type « double ».
+    b: int[Ville], //! Un « Ville » ne peut pas servir de clé de dictionnaire : le champ « mesure » est de type « Mesure », dont le champ « valeur » est de type « double ».
+    c: int[Peut], //! Un « Peut » ne peut pas servir de clé de dictionnaire : le champ « x » est de type « int? ».
+    d: int[Equipe], //! Un « Equipe » ne peut pas servir de clé de dictionnaire : le champ « scores » est de type « int[] ».
+    e: int[Coin], //! Un « Coin » ne peut pas servir de clé de dictionnaire : le champ « ou » est de type « int[2] ».
+    g: int[Dessin], //! Un « Dessin » ne peut pas servir de clé de dictionnaire : le champ « forme » est de type « Forme ».
+    h: int[Chenil], //! Un « Chenil » ne peut pas servir de clé de dictionnaire : le champ « t » est de type « K[] ».
+    i: int[Forme], //! Un « Forme » ne peut pas servir de clé de dictionnaire. Solution : utilise un string, un int, un char, un bool, un enum sans données, une classe, ou une struct faite de ces types.
+    j: int[K[]] //! Un « K[] » ne peut pas servir de clé de dictionnaire. Solution : utilise un string, un int, un char, un bool, un enum sans données, une classe, ou une struct faite de ces types.
 ) {}
 
 method main() {
-    let m = [Mesure { valeur: 1 }: 2]; //! « Mesure » ne peut pas servir de clé
+    let m = [Mesure { valeur: 1 }: 2]; //! Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ « valeur » est de type « double ».
     let d: int[Point] = [];
-    d["a"] = 1; //! clé : « Point » attendu, « string » reçu
+    d["a"] = 1; //! Pour la clé, j'attendais un « Point », et tu donnes un « string ».
     d[Point { x: 1, y: 2 }] = 1;
-    println(d.contains(Apres { p: Point { x: 1, y: 2 } })); //! « Point » attendu, « Apres » reçu
+    println(d.contains(Apres { p: Point { x: 1, y: 2 } })); //! Pour la clé de « contains », j'attendais un « Point », et tu donnes un « Apres ».
 }

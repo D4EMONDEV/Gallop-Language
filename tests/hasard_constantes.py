@@ -143,7 +143,7 @@ def check(seed):
             if ran.returncode not in (0, 101) or "fuite" in ran.stderr:
                 return seed, f"{name} : code {ran.returncode} {ran.stderr[:300]}", 0
             # Un programme peut s'arrêter de lui-même, par exemple sur un tableau vide : l'autre doit alors le faire aussi, pour la même raison.
-            shown.append(ran.stdout.splitlines() + [re.sub(r" à .*?:\d+ :", " :", ran.stderr)])
+            shown.append(ran.stdout.splitlines() + [re.sub(r"(?m)^(╭─ \w+) ── .*$", r"\1", ran.stderr)])
         for i, (a, b) in enumerate(zip(*shown)):
             if a != b:
                 return seed, f"ligne {i + 1}\n    constante : {a[:300]}\n    méthode   : {b[:300]}", 0

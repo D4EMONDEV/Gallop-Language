@@ -1,4 +1,4 @@
-//! exception.gp:12 :
+//! exception.gp:12:13 Personne n'attrape cette erreur : SoldeInsuffisant { manque: 5 }
 exception SoldeInsuffisant { manque: int; }
 
 class Compte {

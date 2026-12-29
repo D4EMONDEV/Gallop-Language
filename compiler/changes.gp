@@ -39,14 +39,14 @@ class Changes {
         for (let k in kept) {
             if (k.user.changedAt == null) { continue; }
             let name = k.user.decl.name.text;
-            if (report(k.here, k.span, "cette fonction n'aurait qu'une copie de « this », que « ${name} » modifie ; "
-                + "copiez vous-même ce dont elle a besoin : let copie = this;")) { noteChange(k.user); }
+            if (report(k.here, k.span, "Cette fonction n'aurait qu'une copie de « this », que « ${name} » modifie.\nSolution : "
+                + "copie toi-même ce dont elle a besoin, « let copie = this; ».")) { noteChange(k.user); }
         }
         for (let s in program.symbols) {
             let m = textMethod(s);
             if (m == null || m.changedAt == null) { continue; }
-            m.module.source.error(m.decl.name.span, "« toString » ne peut pas modifier la struct : println ne lui en donne "
-                + "qu'une copie");
+            m.module.source.error(m.decl.name.span, "« toString » ne peut pas modifier la struct.\nPourquoi : println ne lui en donne "
+                + "qu'une copie.");
             noteChange(m);
         }
     }
@@ -89,19 +89,19 @@ class Changes {
                 if (!variable.isObject && !variable.isKnown) { declared = variable.span; }
             }
             Constant(symbol) => {
-                why = ", mais « ${symbol.label()} » est une constante";
+                why = ", mais « ${symbol.label()} » est une constante.";
                 declared = symbol.decl.name.span;
                 file = symbol.module;
             }
             Field(base, field) => {
                 if (field.isVar()) { return; }
-                why = ", mais le champ « ${field.decl.name.text} » est déclaré avec « let »";
+                why = ", mais le champ « ${field.decl.name.text} » est déclaré avec « let ».";
                 declared = field.decl.name.span;
                 file = underlying(base.type).symbol!.module;
             }
-            Unwrap => why = ", mais « ! » donne ici une copie ; rangez-la dans une « var », modifiez-la, puis "
-                + "réaffectez-la";
-            else => why = ", mais cette valeur est une copie temporaire ; rangez-la d'abord dans une « var »";
+            Unwrap => why = ", mais « ! » donne ici une copie.\nSolution : range-la dans une « var », change-la, puis "
+                + "remets-la à sa place.";
+            else => why = ", mais cette valeur est une copie, qui disparaît aussitôt.\nSolution : range-la d'abord dans une « var ».";
         }
         let isArray = sizeOf(underlying(c.receiver.type)) != null;
         if (!report(c.here, c.name.span, "« ${c.name.text} » modifie ${if (isArray) "le tableau" else "la struct"}${why}")) { return; }
@@ -112,18 +112,18 @@ class Changes {
     method(string) whyFixed(variable: Variable, target: MethodSymbol?) {
         let name = variable.name;
         if (variable.isKnown) {
-            return ", mais « ?. » donne ici une copie ; rangez-la dans une « var », modifiez-la, puis réaffectez-la";
+            return ", mais « ?. » donne ici une copie.\nSolution : range-la dans une « var », change-la, puis remets-la à sa place.";
         }
         if (variable.isObject && target != null) {
             let count = target.params.length;
             let params = ["x", "y", "z"].slice(0, if (count < 3) count else 3).join(", ");
-            return " : désignée ainsi, elle n'en modifierait qu'une copie ; écrivez "
-                + "${if (count == 1) params else "(${params})"} => valeur.${target.decl.name.text}(${params})";
+            return " : désignée ainsi, elle n'en modifierait qu'une copie.\nSolution : écris "
+                + "« ${if (count == 1) params else "(${params})"} => valeur.${target.decl.name.text}(${params}) ».";
         }
-        return if (variable.isBinding) ", mais « ${name} » vient d'un motif et n'est pas modifiable"
-            else if (variable.isParam) ", mais le paramètre « ${name} » n'est pas modifiable ; copiez-le dans une « var »"
-            else if (variable.isCaught) ", mais l'erreur attrapée « ${name} » n'est pas modifiable ; copiez-la dans une « var »"
-            else ", mais « ${name} » est déclarée avec « let »";
+        return if (variable.isBinding) ", mais « ${name} » vient d'un cas : tu ne peux pas la changer."
+            else if (variable.isParam) ", mais « ${name} » est un paramètre : tu ne peux pas le changer.\nSolution : copie-le dans une « var »."
+            else if (variable.isCaught) ", mais « ${name} » est l'erreur attrapée : tu ne peux pas la changer.\nSolution : copie-la dans une « var »."
+            else ", mais « ${name} » est déclaré avec « let ».\nSolution : déclare-le avec « var ».";
     }
 
     // false si cette erreur a déjà été signalée.
@@ -144,8 +144,8 @@ class Changes {
 
 // Une tâche travaille sur une copie de ce qui l'entoure. `what` : ce dont elle change la sienne, par `change`.
 method(string) whyLost(what: string, change: string) {
-    return "une tâche n'a qu'une copie de ${what}, et ce changement${if (change != "") " par « ${change} »" else ""} serait perdu ; "
-        + "renvoyez plutôt le résultat, ou envoyez-le dans un Channel";
+    return "Ce changement${if (change != "") " par « ${change} »" else ""} serait perdu.\nPourquoi : une tâche n'a qu'une copie de ${what}.\n"
+        + "Solution : renvoie plutôt le résultat, ou envoie-le dans un Channel.";
 }
 
 // Si cette valeur est rangée hors de la tâche dont on analyse le corps, ce qu'elle y modifierait en copie ; sinon null.

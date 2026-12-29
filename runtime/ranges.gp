@@ -29,17 +29,17 @@ struct int.. {
     method(string) toString() { return "${from}..${to}${if (stride == 1) "" else " by ${stride}"}"; }
 
     private method(int) at(i: int, where: string) {
-        if (i < 0 || i >= length) { gp_panic("indice ${i} hors limites (longueur ${length})", where); }
+        if (i < 0 || i >= length) { gp_panic(gp_no_value(i, length), where); }
         return from + stride * i;
     }
 
     private method(int) lastAt(where: string) {
-        if (length == 0) { gp_panic("« last » sur une suite vide", where); }
+        if (length == 0) { gp_panic("Une suite vide n'a pas de dernière valeur.", where); }
         return to;
     }
 
     private method(int) drawn(where: string) {
-        if (length == 0) { gp_panic("« random » sur une suite vide", where); }
+        if (length == 0) { gp_panic("« random » n'a rien à tirer dans une suite vide.", where); }
         return from + stride * random(0..<length);
     }
 
@@ -77,20 +77,24 @@ struct char.. {
     }
 
     private method(char) at(i: int, where: string) {
-        if (i < 0 || i >= length) { gp_panic("indice ${i} hors limites (longueur ${length})", where); }
+        if (i < 0 || i >= length) { gp_panic(gp_no_value(i, length), where); }
         let skipped = codes.length - length;
         return char(codes.at(if (skipped > 0 && i >= codes.countBefore(if (codes.stride > 0) 0xD800 else 0xDFFF)) i + skipped else i, where));
     }
 
     private method(char) lastAt(where: string) {
-        if (length == 0) { gp_panic("« last » sur une suite vide", where); }
+        if (length == 0) { gp_panic("Une suite vide n'a pas de dernière valeur.", where); }
         return at(length - 1, where);
     }
 
     private method(char) drawn(where: string) {
-        if (length == 0) { gp_panic("« random » sur une suite vide", where); }
+        if (length == 0) { gp_panic("« random » n'a rien à tirer dans une suite vide.", where); }
         return at(random(0..<length), where);
     }
+}
+
+private method(string) gp_no_value(i: int, length: int) {
+    return "La place ${i} n'existe pas : ${if (length == 0) "cette suite est vide" else "cette suite a ${length} valeur${if (length > 1) "s" else ""}, et la dernière place est ${length - 1}"}.";
 }
 
 // Combien de pas pour aller de `from` à `to`, ou juste avant, dans le sens de `stride`. L'écart peut dépasser le plus grand int : ses 64 bits se
@@ -107,7 +111,7 @@ private method(int) gp_steps(from: int, to: int, stride: int) {
 
 // first..last by step, ou first..<last by step.
 private method(int..) gp_new_range(first: int, last: int, step: int, isExclusive: bool, where: string) {
-    if (step == 0) { gp_panic("le pas d'une suite ne peut pas être 0", where); }
+    if (step == 0) { gp_panic("Le pas d'une suite ne peut pas être 0.\nPourquoi : elle n'avancerait jamais.", where); }
     if ((if (step > 0) first > last else first < last) || isExclusive && first == last) { return int.. { length: 0, from: 1, to: 0, stride: 1 }; }
     let steps = gp_steps(first, if (!isExclusive) last else if (step > 0) last - 1 else last + 1, step);
     let isHuge = steps < 0 || steps == 9223372036854775807;     // plus de nombres qu'un int ne sait en compter

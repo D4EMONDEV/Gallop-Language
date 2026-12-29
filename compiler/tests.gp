@@ -21,13 +21,12 @@ private method(Source) sourceOf(text: string) {
     return source;
 }
 
-// Les messages, chacun précédé de l'endroit qu'il montre : 2:5 erreur: type attendu
-private method(string[]) messagesOf(report: Report) {
-    return report.messages.map(m => {
-        let lines = report.render(m).split('\n');
-        let place = lines[1].split(':');
-        return "${place[1]}:${place[2]} ${lines[0]}";
-    });
+// Les messages, chacun sur une ligne et précédé de l'endroit qu'il montre : 2:5 Il manque un type ici.
+private method(string[]) messagesOf(report: Report) { return report.messages.map(textOf); }
+
+private method(string) textOf(m: Message) {
+    let place = m.place().split(':');
+    return "${place[1]}:${place[2]} ${m.text.replace("\n", " ")}";
 }
 
 private method(Module[]) loaded(source: Source) { return Loader(source, plainProject(folderOf(source.path), source.report), [], false).run(); }
@@ -195,8 +194,8 @@ test "lit une copie dont des champs changent" {
     check(grouped("a.b with { x: 1 + 2, y: z }.y") == "(a.b with x: (1 + 2), y: z).y");
     check(grouped("a ?? b with { x: 1 }") == "(a ?? (b with x: 1))");
     check(grouped("-with with { with: with } with { }") == "(-((with with with: with) with ))");
-    check(parseErrors("let a = p with { x = 3 };")[0].contains("« : » attendu"));
-    check(parseErrors("let a = p with { 3 };")[0].contains("nom de champ attendu"));
+    check(parseErrors("let a = p with { x = 3 };")[0].contains("Il manque « : »"));
+    check(parseErrors("let a = p with { 3 };")[0].contains("Il manque le nom"));
     check(parseErrors("let a = p with (x: 3);").length > 0);
     check(parseErrors("let a = p with;").length > 0);
 }
@@ -230,7 +229,7 @@ test "ne signale une faute de frappe qu'une fois" {
 test "refuse un programme trop imbriqué au lieu de remplir la pile" {
     var open = "";
     for (let i in 1..5000) { open += "("; }
-    check(parseErrors("let x = ${open}1;")[0].endsWith("code trop profondément imbriqué"));
+    check(parseErrors("let x = ${open}1;")[0].contains("trop de blocs les uns dans les autres"));
 }
 
 // --- Fichiers importés ----------------------------------------------------------------
@@ -249,7 +248,7 @@ test "charge chaque fichier une seule fois" {
     check(modules[1].imports == [2]);
     check(modules[2].imports == [0, null]);     // a et c s'importent l'un l'autre
     check(source.report.errors == 1);
-    check(source.report.messages[0].text.contains("fichier introuvable : « ${folder}/absent.gp »"));
+    check(source.report.messages[0].text.contains("Je ne trouve pas le fichier « ${folder}/absent.gp »"));
 }
 
 // --- Types --------------------------------------------------------------------------
@@ -278,7 +277,7 @@ private method(Checked) analyse(text: string) {
 
 // Les erreurs, sans les notes qui les accompagnent.
 private method(string[]) errorsOf(text: string) {
-    return messagesOf(analyse(text).source.report).filter(m => m.contains(" erreur: "));
+    return analyse(text).source.report.messages.filter(m => m.severity == Severity.Error).map(textOf);
 }
 
 // Le type de cette expression, dans un programme qui contient déjà ces déclarations.
@@ -371,7 +370,7 @@ test "ne calcule la suite de « ?. » que si l'objet n'est pas null" {
 test "explique « is » avec ses propres mots" {
     let animaux = "class A { } class B extends A { } class C extends B { } method f(b: B) { ";
     check(!errorsOf("${animaux} println(b is A); }")[0].contains("else"));
-    check(errorsOf("${animaux} match (b) { A => { } else => { } } }")[0].endsWith("écrivez « else »"));
+    check(errorsOf("${animaux} match (b) { A => { } else => { } } }")[0].endsWith("écris « else »."));
 }
 
 test "compte les valeurs d'un tableau constant" {
@@ -393,8 +392,8 @@ test "montre l'endroit exact d'une erreur" {
         }
         """);
     check(errors.length == 2);
-    check(errors[0].startsWith("3:21 erreur: "));
-    check(errors[1].startsWith("4:13 erreur: "));
+    check(errors[0].startsWith("3:21 "));
+    check(errors[1].startsWith("4:13 "));
     check(errors[1].contains("« inconnu »"));
 }
 
@@ -458,8 +457,8 @@ test "devine les types génériques" {
     check(type("if (true) Option.Un(1.5) else Option.Rien") == "Option<double>");
     check(type("Pile<int>.vide()") == "Pile<int>");
     check(type("Pile<int> { }.total") == "() => int");
-    check(type("Pile { }").contains("impossible de deviner T"));
-    check(type("Paire { a: 1, b: [] }").contains("impossible de deviner B"));
+    check(type("Pile { }").contains("Je n'arrive pas à deviner T"));
+    check(type("Paire { a: 1, b: [] }").contains("Je n'arrive pas à deviner B"));
 }
 
 test "le type attendu décide avant les données" {
@@ -506,7 +505,7 @@ private method(int[]) built(text: string, isTest: bool, isWindows: bool) {
     let program = Declarations(loader.run());
     let checker = Checker(program);
     program.run();
-    return Generator(program, checker.run(), false, isTest, false, isWindows, code => []).run();
+    return Generator(program, checker.run(), false, isTest, false, isWindows, isTest, code => []).run();
 }
 
 private method(bool) holds(bytes: int[], text: string) {

@@ -18,19 +18,21 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from cadres import cadres
+
 ROOT = Path(__file__).resolve().parent.parent
 GALLOP = str(Path(sys.argv[1]).resolve())
 COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 300
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 ENV = dict(os.environ, NO_COLOR="1", LC_ALL="C.UTF-8")
 WORKERS = min(6, os.cpu_count() or 1)
-ADVICE = re.compile(r"^attention: (« [^»]+ » (?:ne change jamais|n'est jamais lue|reçoit des valeurs|est importé, mais).*)\n +--> (.*):(\d+):(\d+)$", re.M)
+ADVICE = re.compile(r"« [^»]+ » (ne change jamais|reçoit des valeurs)|Tu ne te sers jamais de « |Tu importes « ")
 
 
 def advice_of(folder, main):
     """Le code de fin, et chaque conseil : son texte, son fichier, sa ligne et sa colonne."""
     done = subprocess.run([GALLOP, "check", str(main)], cwd=folder, env=ENV, capture_output=True, text=True, timeout=60)
-    return done.returncode, [(t, p, int(l), int(c)) for t, p, l, c in ADVICE.findall(done.stderr)], done.stderr
+    return done.returncode, [(t, p, l, c) for title, p, l, c, t in cadres(done.stderr) if title != "Erreur" and ADVICE.match(t)], done.stderr
 
 
 def follow(folder, advice):
@@ -40,17 +42,17 @@ def follow(folder, advice):
         assert folder.resolve() in (folder / path).resolve().parents, f"« {path} » n'est pas dans la copie"
         lines = (folder / path).read_text().split("\n")
         for text, _, row, column in sorted((a for a in advice if a[1] == path), key=lambda a: a[2:], reverse=True):
-            line, name = lines[row - 1], re.match("« ([^»]+) »", text)[1]
+            line, name = lines[row - 1], re.search("« ([^»]+) »", text)[1]
             before, after = line[:column - 1], line[column - 1:]
             assert after.startswith(name), f"{path}:{row}:{column} ne montre pas « {name} »"
-            if "est importé" in text:
+            if text.startswith("Tu importes"):
                 rest = after[len(name):].lstrip()
                 assert before.endswith("import ") and rest.startswith(";"), line
                 lines[row - 1] = before[:-7] + rest[1:]
             elif "ne change jamais" in text:
                 assert re.search(r"\bvar\s+$", before), line
                 lines[row - 1] = re.sub(r"var(\s+)$", r"let\1", before) + after
-            elif "» n'est jamais lue" in text:
+            elif text.startswith("Tu ne te sers jamais"):
                 lines[row - 1] = re.sub(r"\bvar(\s+)$", r"let\1", before) + "_" + after[len(name):]
             else:
                 continue        # des affectations seraient aussi à retirer
@@ -89,8 +91,7 @@ def check_followed(folder, main):
         before = answer(copy, copy / relative)
         count = follow(copy, advice)
         code, left, text = advice_of(copy, relative)
-        text = re.sub(r"erreur: « _ » est déjà déclarée.*?(?=\n\S|\Z)", "", text, flags=re.S)
-        if "erreur: " in text:
+        if any(title == "Erreur" and not t.startswith("« _ » est déjà déclaré") for title, _, _, _, t in cadres(text)):
             return count, 0, f"{relative} : conseils suivis, le programme est refusé\n{text[:1500]}"
         same = [a[0] for a in left if (a[0], a[1]) in {(b[0], b[1]) for b in advice} and "reçoit" not in a[0]]
         if code == 0 and same:
@@ -130,13 +131,13 @@ def check_added(folder, mains, number):
     row = text.count("\n", 0, m.start()) + 1
     way = rnd.choice(["lue", "affectée", "var", "import"])
     if way == "lue":
-        new, wanted, at = text[:m.start()] + f"{m[1]}let inutile = {rnd.choice(['1', chr(34) + 'a' + chr(34), '[1, 2]', '2.5'])};\n" + text[m.start():], "« inutile » n'est jamais lue", (row, len(m[1]) + 5)
+        new, wanted, at = text[:m.start()] + f"{m[1]}let inutile = {rnd.choice(['1', chr(34) + 'a' + chr(34), '[1, 2]', '2.5'])};\n" + text[m.start():], "Tu ne te sers jamais de « inutile ».", (row, len(m[1]) + 5)
     elif way == "affectée":
         new, wanted, at = text[:m.start()] + f"{m[1]}var inutile = 1; inutile = 2; inutile += 3; inutile++;\n" + text[m.start():], "« inutile » reçoit des valeurs", (row, len(m[1]) + 5)
     elif way == "var":
-        new, wanted, at = text[:m.start()] + m[1] + "var" + text[m.start() + len(m[1]) + 3:], f"« {m[2]} » n", (row, len(m[1]) + 5)
+        new, wanted, at = text[:m.start()] + m[1] + "var" + text[m.start() + len(m[1]) + 3:], (f"« {m[2]} » ne change jamais.", f"Tu ne te sers jamais de « {m[2]} »."), (row, len(m[1]) + 5)
     else:
-        new, wanted, at = "import inutile_ici;\n" + text, "« inutile_ici » est importé", (1, 8)
+        new, wanted, at = "import inutile_ici;\n" + text, "Tu importes « inutile_ici »", (1, 8)
     with tempfile.TemporaryDirectory(prefix="gallop-conseils-") as place:
         copy = Path(place) / "essai"
         shutil.copytree(main.parent, copy, symlinks=True)

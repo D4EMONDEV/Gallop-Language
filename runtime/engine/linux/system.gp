@@ -71,7 +71,7 @@ private method(bool) skipTo(file: int, place: int) { return system(8, file, plac
 private method begin(stack: int) { Shared.stack = stack; }
 
 private method fillRandom(to: int) {        // 8 octets
-    if (system(318, to, 8, 0) != 8) { panic("le système ne donne pas de nombre au hasard", null); }
+    if (system(318, to, 8, 0) != 8) { panic("Le système ne me donne pas de nombre au hasard.", null); }
 }
 
 private method sleepFor(time: double) {

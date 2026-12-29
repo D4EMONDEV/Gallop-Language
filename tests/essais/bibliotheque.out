@@ -4,9 +4,20 @@ deux
 trois
 ✓ affiche dans l'ordre
 ✗ un nombre trop grand
-    essais/bibliotheque.gp:4 : « toupper » : 5000000000 n'entre pas dans un « int32 »
+  ╭─ Erreur ── essais/bibliotheque.gp:4:19
+  │
+  │  method(int32) toupper(c: int32);
+  │                ^^^^^^^
+  │  Pour « toupper », 5000000000 n'entre pas dans un « int32 ».
+  ╰─
 ✗ null
-    essais/bibliotheque.gp:7 : « getenv » a renvoyé null, mais son résultat est « string » ; écrivez « string? »
+  ╭─ Erreur ── essais/bibliotheque.gp:7:20
+  │
+  │  method(string) getenv(nom: string);
+  │                 ^^^^^^
+  │  « getenv » a renvoyé null, et son type ne le permet pas.
+  │
+  ╰─ Solution : écris « string? » au lieu de « string ».
 ✓ ce qui reste à faire à la fin
 fin du processus : 0
 ✓ encore un

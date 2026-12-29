@@ -1,6 +1,12 @@
 ✓ une pile rend le dernier
 ✓ une attente rend le premier
 ✗ vide
-    essais/heritage.gp:11 : erreur non attrapée : Vide { }
+  ╭─ Erreur ── essais/heritage.gp:11:30
+  │
+  │  if (taille() == 0) { throw Vide { }; }
+  │                       ^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur : Vide { }
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Vide) { ... } ».
 ✓ comparer un objet à sa classe parente
 3 tests réussis, 1 échec

@@ -6,46 +6,46 @@ class P {
 
     constructor() {
         nom = "a";
-    } //! se terminer sans donner de valeur à : pv, ami
+    } //! Ce constructeur peut se terminer sans donner de valeur à : pv, ami.
 
     constructor(nom: string) {
-        nom = nom; //! écrivez this.nom
+        nom = nom; //! « nom » désigne ici le paramètre. Solution : pour changer le champ, écris « this.nom ».
         this.nom = nom;
-        pv = pv + 1; //! « pv » est lu avant d'avoir reçu une valeur
+        pv = pv + 1; //! Tu lis le champ « pv » avant de lui avoir donné une valeur.
         pv += 1;
-        salue(); //! n'est pas encore complet ; donnez d'abord une valeur à : ami
-        let moi = this; //! n'est pas encore complet
+        salue(); //! L'objet n'est pas encore complet. Solution : donne d'abord une valeur à : ami.
+        let moi = this; //! L'objet n'est pas encore complet. Solution : donne d'abord une valeur à : ami.
         ami = null;
         salue();
-        ami = this; //! a peut-être déjà reçu une valeur
-        fixe = 2; //! a déjà une valeur par défaut
-        this.nom += "x"; //! est déclaré avec « let »
+        ami = this; //! « ami » a peut-être déjà reçu une valeur. Pourquoi : il est déclaré avec « let », et n'en reçoit qu'une.
+        fixe = 2; //! Tu ne peux plus changer « fixe » : il est déclaré avec « let » et a déjà une valeur par défaut.
+        this.nom += "x"; //! Tu ne peux plus changer « nom » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
     }
 
     constructor(b: bool) {
         ami = null;
-        while (b) { nom = "x"; pv = 1; } //! ne peut pas être affecté dans une boucle
+        while (b) { nom = "x"; pv = 1; } //! Tu ne peux pas donner sa valeur à « nom » dans une boucle. Pourquoi : il est déclaré avec « let », et n'en reçoit qu'une.
         if (b) { nom = "y"; pv = 2; return; }
         if (!b) { pv = 3; }
         nom = "z";
-    } //! sans donner de valeur à : pv
+    } //! Ce constructeur peut se terminer sans donner de valeur à : pv.
 
     constructor(n: int) {
         if (n > 1) { nom = "a"; }
-        nom = "b"; //! a peut-être déjà reçu une valeur
+        nom = "b"; //! « nom » a peut-être déjà reçu une valeur. Pourquoi : il est déclaré avec « let », et n'en reçoit qu'une.
         pv = n; ami = null;
-        return 5; //! un constructeur ne renvoie pas de valeur
+        return 5; //! Un constructeur ne renvoie pas de valeur. Solution : écris « return; ».
     }
 
-    constructor(autre: int) { nom = ""; pv = 0; ami = null; } //! déjà définie avec ces paramètres
+    constructor(autre: int) { nom = ""; pv = 0; ami = null; } //! « P(int) » existe déjà avec ces paramètres.
 
     method salue() {
-        nom = "b"; //! est déclaré avec « let »
+        nom = "b"; //! Tu ne peux plus changer « nom » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
     }
 }
 
 method main() {
-    let a = P { nom: "a", pv: 1 }; //! créez l'objet avec P(...)
-    let b = P(1.5); //! aucune surcharge de « P » n'accepte (double)
-    let c = P("a").constructeur(); //! n'a pas de méthode
+    let a = P { nom: "a", pv: 1 }; //! « P » a un constructeur. Solution : crée l'objet avec « P(...) ».
+    let b = P(1.5); //! Aucune méthode « P » n'accepte (double).
+    let c = P("a").constructeur(); //! « P » n'a pas de méthode « constructeur ».
 }

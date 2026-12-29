@@ -28,6 +28,7 @@ from itertools import zip_longest
 from math import pi, sin
 from pathlib import Path
 
+from cadres import a_plat
 from systeme import ON_WINDOWS, WINE, memory, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -346,7 +347,7 @@ def task_tests(build, env, folder):
     check("sons dans des tâches", (0, f"{plays}\nfalse\n{plays}\n[" + ", ".join(["false"] * 8) + "]\n", ""), (p.returncode, p.stdout, unspoken(p.stderr)))
     p = ask("fenetre")
     check("fenêtre dans une tâche", (101, "5 false false true 0 5 true\n"), (p.returncode, p.stdout))
-    check("fenêtre dessinée par une tâche", re.compile(r".*taches.gp:[0-9]+ : une fenêtre ne se dessine que dans le programme principal ; .*\n"), p.stderr)
+    check("fenêtre dessinée par une tâche", re.compile(r"Erreur, .*taches.gp:[0-9]+ : Une fenêtre ne se dessine que dans le programme principal\. Pourquoi : .*\n"), a_plat(p.stderr))
 
 
 def memory_test(ask, folder):

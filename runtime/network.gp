@@ -363,7 +363,7 @@ private method(Address) parseUrl(url: string) {
     let site = rest.substring(0, end);
     var target = rest.substring(end);
     if (!target.startsWith("/")) { target = "/" + target; }
-    if (site.contains('@')) { fail("un nom et un mot de passe dans l'adresse ne sont pas acceptés ; utilisez l'en-tête Authorization"); }
+    if (site.contains('@')) { fail("un nom et un mot de passe dans l'adresse ne sont pas acceptés ; utilise l'en-tête Authorization"); }
     var host = site;
     var port: int? = if (isSecure) 443 else 80;
     let close = if (site.startsWith("[")) site.indexOf(']') else null;     // [::1]:8080

@@ -47,26 +47,36 @@ private method stopOthers() {
 
 // exit(code) : tout s'arrête là, sans lancer les destructeurs. Ce qui est déjà affiché n'est pas perdu.
 private method exitNow(code: int, where: string) {
-    if (isTesting() && Shared.test != 0) { panic("exit(${code}) arrête le programme", where); }     // exit(0) ferait croire que ce test a réussi
+    if (isTesting() && Shared.test != 0) { panic("« exit(${code}) » arrête tout le programme, et ce test avec lui.", where); }     // exit(0) ferait croire que ce test a réussi
     leaveProgram(code);
 }
 
 private method panic(message: string, where: string?) {
     stopOthers();
+    if (Engine.isFraming) {             // il ne reste même plus de quoi montrer le message
+        showError("Erreur : ");
+        showError(message);
+        showError("\n");
+        exitWith(101);
+    }
+    Engine.isFraming = true;
     if (isTesting() && Shared.test != 0) { failTest(message, where); }
     startPrinting();                    // ce qu'affiche une autre tâche ne coupe pas le message
     flushOutput();
-    showError("erreur d'exécution");
-    if (where != null) { showError(" à "); showError(where); }
-    showError(" : ");
-    showError(message);
-    showError("\n");
+    showFrame(where, message);
     exitWith(101);
 }
 
-private method panicIndex(i: int, length: int, where: string) { panic("indice ${i} hors limites (longueur ${length})", where); }
-private method panicSize(size: int, where: string) { panic("taille de tableau négative (${size})", where); }
-private method panicShift(n: int, where: string) { panic("décalage d'un nombre négatif de bits (${n})", where); }
+private method panicIndex(i: int, length: int, where: string) { panic(noPlace(i, length, "le tableau", "élément"), where); }
+private method panicSize(size: int, where: string) { panic("Un tableau ne peut pas contenir ${size} éléments.", where); }
+private method panicShift(n: int, where: string) {
+    panic("Un décalage attend un nombre de bits positif, et tu donnes ${n}.\nSolution : pour aller dans l'autre sens, échange « << » et « >> ».", where);
+}
+
+private method(string) noPlace(i: int, length: int, what: string, item: string) {
+    return "La place ${i} n'existe pas : ${what} ${if (length == 0) "est vide" else if (length == 1) "n'a qu'un ${item}, à la place 0"
+        else "a ${length} ${item}s, de 0 à ${length - 1}"}.";
+}
 
 // Une erreur que rien n'a attrapée : montre ce qu'elle contient. `place` : ce qui l'a lancée, si ce n'est pas le programme lui-même.
 private method reportUncaught(place: string?) {
@@ -83,14 +93,15 @@ private method reportUncaught(place: string?) {
     }
     let text = textAt(endText(start));
     // Un « toString » ne dit pas toujours de quelle erreur il s'agit.
-    let isNamed = text.startsWith(name);
+    let title = if (text.startsWith(name)) "" else name + (if (text == "") "" else " : ");
+    let message = "Personne n'attrape cette erreur${if (place != null) ", lancée dans ${place}" else ""} : ${title}${text}\n"
+        + "Solution : attrape-la avec « try { ... } catch (e: ${name}) { ... } ».";
     if (isTesting() && Shared.test != 0) {
-        failTest("erreur non attrapée : ${if (isNamed) "" else name}${if (isNamed || text == "") "" else " : "}${text}", sharedText(peek(error + 16)));
+        failTest(message, sharedText(peek(error + 16)));
     }
-    let title = if (isNamed) "" else name + (if (text == "") "" else " : ");
     startPrinting();
     flushOutput();
-    showError("erreur non attrapée à ${sharedText(peek(error + 16))}${if (place != null) ", dans ${place}" else ""} :\n${title}${text}\n");
+    showFrame(sharedText(peek(error + 16)), message);
     endPrinting();
     release(error);
 }

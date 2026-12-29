@@ -317,7 +317,7 @@ def client_tests(program, env, folder):
         "http://localhost:abc/": "panne : adresse incorrecte : « http://localhost:abc/ »\n",
         "http://localhost:99999/": "panne : port impossible : 99999 ; il va de 1 à 65535\n",
         "http://localhost:1/": "panne : connexion refusée : localhost:1\n",
-        "http://moi:secret@localhost/": "panne : un nom et un mot de passe dans l'adresse ne sont pas acceptés ; utilisez l'en-tête Authorization\n",
+        "http://moi:secret@localhost/": "panne : un nom et un mot de passe dans l'adresse ne sont pas acceptés ; utilise l'en-tête Authorization\n",
         "http://[::1]:1/": "panne : connexion refusée : ::1:1\n",
         f"https://localhost:{port}/": "panne : localhost ne répond pas en https\n",
     }.items():

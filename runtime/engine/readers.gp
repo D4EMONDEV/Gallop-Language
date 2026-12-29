@@ -121,7 +121,7 @@ private method(bool) fillReader(reader: int) {
     let end = peek(reader + READER_END);
     let wanted = min(peek(reader + READER_LEFT), peek(reader + READER_ROOM) - end);
     let got = if (wanted == 0) 0 else readPart(peek(reader + READER_FILE), peek(reader + READER_BUFFER) + end, wanted);
-    if (got < 0) { panic("impossible de lire la suite de ce fichier", null); }
+    if (got < 0) { panic("Je n'arrive plus à lire la suite de ce fichier.", null); }
     poke(reader + READER_END, end + got);
     poke(reader + READER_LEFT, peek(reader + READER_LEFT) - got);
     if (got == 0) {

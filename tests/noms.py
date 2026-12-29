@@ -169,7 +169,7 @@ def inside(program, broken):
         if got != f"{name} : {wanted}" or late:
             failures += 1
             print(f"ÉCHEC {name!r}\n    attendu : {wanted}\n    obtenu  : {got}, en {times.get(name, -1):.2f} s")
-    if r.returncode or "erreur" in r.stderr:
+    if r.returncode or "erreur" in r.stderr.lower():
         failures += 1
         print(f"code {r.returncode}\n{r.stderr[-600:]}")
     r = subprocess.run([program] + ["abime.essai"] * broken, capture_output=True, text=True, timeout=100 + broken)

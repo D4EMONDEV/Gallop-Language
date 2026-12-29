@@ -102,12 +102,12 @@ method(Contents) contentsOf(archive: Zip) {
     } catch (e: ZipError) { throw bad(e.message); }
     let source = Source { path: PROJECT_FILE, text: text ?? { throw bad("il manque ${PROJECT_FILE} au début de l'archive"); } };
     let tables = readToml(source);
-    if (source.report.errors > 0) { throw bad("${PROJECT_FILE} est mal écrit : ${source.report.messages[0].text}"); }
+    if (source.report.errors > 0) { throw bad("${PROJECT_FILE} est mal écrit : ${source.report.messages[0].text.split('\n')[0]}"); }
     let read = (name: string) => entryNamed(tables[0].entries, name)?.value?.text()?.trim() ?? "";
     let name = read("name");
     let version = read("version");
     let whyName = whyNotPackageName(name);
-    if (whyName != null) { throw bad("${whyName} ; changez « name » dans ${PROJECT_FILE}"); }
+    if (whyName != null) { throw bad("${whyName} ; « name » est à changer dans ${PROJECT_FILE}"); }
     if (parseVersion(version) == null) { throw bad("« version » s'écrit avec trois nombres, comme \"1.2.0\", dans ${PROJECT_FILE}"); }
     if (!archive.contains("${wordOf(name)}.gp")) { throw bad("il manque ${wordOf(name)}.gp, le fichier que lit « import ${wordOf(name)}; »"); }
     let description = read("description");
@@ -164,7 +164,7 @@ test "ce que doit contenir un paquet" {
     check(refusal(["mon_outil.gp": ""]) == "il manque gallop.toml au début de l'archive");
     check(refusal(["gallop.toml": toml]).startsWith("il manque mon_outil.gp"));
     check(with_("name = ").startsWith("gallop.toml est mal écrit : "));
-    check(with_(toml.replace("mon-outil", "Mon Outil")).endsWith("changez « name » dans gallop.toml"));
+    check(with_(toml.replace("mon-outil", "Mon Outil")).contains("« name »"));
     check(with_(toml.replace("1.2.0", "1.2")).startsWith("« version » s'écrit avec trois nombres"));
     check(with_(toml.replace("Un marteau", " ")).startsWith("il manque « description »"));
     check(with_(toml + "[packages]\na = { git = \"https://a.b/c\", version = \"1.0.0\" }\n").startsWith("« a » ne vient pas du registre"));

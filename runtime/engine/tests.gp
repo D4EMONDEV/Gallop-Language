@@ -13,25 +13,33 @@ private method showTest(test: int, isPassed: bool) {
 }
 private method(string) marginOf(test: int) { return if (peek(test + 8) != 0) "  " else ""; }
 
-// Une ligne d'explication, sous le nom du test.
-private method explain(test: int, text: string) { println("${marginOf(test)}    ${text}"); }
+// Le message d'un test qui échoue, sous son nom.
+private method explain(test: int, where: string?, message: string) {
+    Engine.hasInk = isScreen(OUT) && findEnvironment("NO_COLOR") == 0;
+    let start = Engine.textTop;
+    addFrame(where, message, marginOf(test) + "  ");
+    let count = Engine.textTop - start;
+    Engine.textTop = start;
+    printBytes(Engine.text + start, count);
+}
 
 // Une erreur d'exécution pendant un test.
 private method failTest(message: string, where: string?) {
     showTest(Shared.test, false);
-    explain(Shared.test, if (where == null) message else "${where} : ${message}");
+    explain(Shared.test, where, message);
     leaveProgram(101);
 }
 
 // Une condition fausse. `left` et `right` : les deux valeurs comparées, ou 0 s'il n'y a rien à montrer.
-private method failCheck(where: string, source: string, left: int, right: int) {
+private method failCheck(where: string, left: int, right: int) {
     let test = Shared.test;
     showTest(test, false);
-    explain(test, "${where} : ${source}");
+    var message = "Cette condition est fausse.";
     if (Engine.thrown == 0) {           // afficher ces valeurs a pu lancer une erreur
-        if (left != 0) { explain(test, "à gauche : ${sharedText(left)}"); }
-        if (right != 0) { explain(test, "à droite : ${sharedText(right)}"); }
+        if (left != 0) { message += "\nÀ gauche : ${sharedText(left)}"; }
+        if (right != 0) { message += "\nÀ droite : ${sharedText(right)}"; }
     }
+    explain(test, where, message);
     leaveProgram(101);
 }
 
@@ -57,15 +65,16 @@ private method(int) runTests(tests: int, count: int, run: int) {
         }
         flushOutput();                  // sinon, le test l'afficherait aussi
         let code = testApart(test, i, run);
-        if (code < 0) { panic("impossible de lancer un test : trop de programmes en cours ?", null); }
+        if (code < 0) { panic("Je n'arrive pas à lancer ce test.\nPourquoi : trop de programmes tournent peut-être déjà.", null); }
         if (code == 0) { continue; }
         failed++;
         if (code == 101) { continue; }  // il a déjà dit pourquoi
         showTest(test, false);
         let signal = code - 128;        // ce qui l'a arrêté, s'il n'a pas fini de lui-même
-        explain(test, if (signal == 11) "accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)"
-            else if (signal == 9) "arrêté par le système (mémoire insuffisante ?)"
-            else "arrêt brutal (${if (signal > 0) "signal ${signal}" else "code ${code}"})");
+        explain(test, null, "Ce test s'est arrêté d'un coup : ${if (signal == 11) "il a touché à une mémoire interdite.\nPourquoi : une méthode "
+            + "s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand."
+            else if (signal == 9) "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire."
+            else if (signal > 0) "le système lui a envoyé le signal ${signal}." else "son code de fin est ${code}."}");
     }
     let passed = count - failed;
     let ending = if (failed > 0) ", ${failed} échec${if (failed > 1) "s" else ""}" else "";

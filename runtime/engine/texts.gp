@@ -96,7 +96,7 @@ private method(int) checkChar(at: int, left: int) {
 }
 
 private method(int) toChar(code: int, where: string) {
-    if (code < 0 || code > 0x10FFFF || code >= 0xD800 && code < 0xE000) { panic("ce code n'est pas un caractère Unicode", where); }
+    if (code < 0 || code > 0x10FFFF || code >= 0xD800 && code < 0xE000) { panic("${code} n'est pas le numéro d'un caractère Unicode.", where); }
     return code;
 }
 
@@ -179,19 +179,19 @@ private method(int) placeOfChar(s: int, i: int) {
 
 private method(int) charAt(s: int, i: int, where: string) {
     let chars = lengthOf(s);
-    if (!isBelow(i, chars)) { panicIndex(i, chars, where); }
+    if (!isBelow(i, chars)) { panic(noPlace(i, chars, "le texte", "caractère"), where); }
     return if (chars == peek(s + 16)) peek1(s + 40 + i) else readChar(s + 40 + placeOfChar(s, i));
 }
 
 private method(int) lastCharOf(s: int, where: string) {
     var at = peek(s + 16) - 1;
-    if (at < 0) { panic("« last » sur un texte vide", where); }
+    if (at < 0) { panic("Un texte vide n'a pas de dernier caractère.", where); }
     while (peek1(s + 40 + at) & 0xC0 == 0x80) { at--; }
     return readChar(s + 40 + at);
 }
 
 private method(int) substring(s: int, start: int, end: int, where: string) {
-    if (start < 0 || end < start || end > lengthOf(s)) { panic("substring(${start}, ${end}) hors limites (longueur ${lengthOf(s)})", where); }
+    if (start < 0 || end < start || end > lengthOf(s)) { panic("« substring(${start}, ${end}) » sort du texte, qui ${sizeText(lengthOf(s), "caractère")}.", where); }
     let from = placeOfChar(s, start);
     return textOf(s + 40 + from, placeOfChar(s, end) - from);
 }
@@ -272,7 +272,7 @@ private method(int) trimText(s: int) {
 
 private method(int) splitText(s: int, separator: int, type: int, where: string) {
     let size = peek(separator + 16);
-    if (size == 0) { panic("« split » avec un séparateur vide", where); }
+    if (size == 0) { panic("« split » ne sait pas couper avec un texte vide.\nSolution : pour voir les caractères un à un, écris « for (let c in texte) ».", where); }
     let list = newList(type, 0, 8);
     var from = 0;
     while (true) {
@@ -285,7 +285,7 @@ private method(int) splitText(s: int, separator: int, type: int, where: string) 
 
 private method(int) replaceText(s: int, x: int, by: int, isFirst: bool, where: string) {
     let size = peek(x + 16);
-    if (size == 0) { panic(if (isFirst) "« replaceFirst » cherche un texte vide" else "« replace » cherche un texte vide", where); }
+    if (size == 0) { panic("« ${if (isFirst) "replaceFirst" else "replace"} » ne peut pas remplacer un texte vide.", where); }
     var at = findBytes(s, x, 0);
     if (at < 0) { return again(s); }
     let start = Engine.textTop;
@@ -417,7 +417,7 @@ private method(int) lettersOf(s: int, type: int) {
 private method(int?) parseInt(s: int) { return parseIntIn(s, 10, ""); }
 
 private method(int?) parseIntIn(s: int, base: int, where: string) {
-    if (base < 2 || base > 36) { panic("« toInt » attend une base de 2 à 36, pas ${base}", where); }
+    if (base < 2 || base > 36) { panic("« toInt » attend une base de 2 à 36, pas ${base}.", where); }
     let length = peek(s + 16);
     let sign = if (length > 0) peek1(s + 40) else 0;
     var i = if (sign is 45 or 43) 1 else 0;

@@ -5,10 +5,10 @@ method(T?) premier<T>(t: T[]) { return if (t.length > 0) t[0] else null; }
 method(int) f(a: int) { return a; }
 method(double) f(a: double) { return a; }
 method main() {
-    let a: Pile<int> = match (1) { }; //! un « match » sur « int » doit se terminer par « else »
-    let b: int = [match (2) { }]; //! un « match » sur « int » doit se terminer par « else » | variable « b » : « int » attendu, « [] » reçu
-    let c = premier([match (3) { }, "x"]); //! un « match » sur « int » doit se terminer par « else »
-    let d = Paire { a: match (4) { }, b: 1 }; //! un « match » sur « int » doit se terminer par « else » | impossible de deviner A ; écrivez-le, comme dans Paire<int, int> { ... }
-    let e: Pile<int> = Paire { a: [match (5) { }], b: [] }; //! un « match » sur « int » doit se terminer par « else » | variable « e » : « Pile<int> » attendu, « Paire<A, B> » reçu
-    f(match (6) { }); //! un « match » sur « int » doit se terminer par « else » | appel ambigu : plusieurs surcharges de « f » acceptent ([])
+    let a: Pile<int> = match (1) { }; //! Un « match » sur un « int » doit se terminer par « else ».
+    let b: int = [match (2) { }]; //! Un « match » sur un « int » doit se terminer par « else ». | Pour la variable « b », j'attendais un « int », et tu donnes un « [] ».
+    let c = premier([match (3) { }, "x"]); //! Un « match » sur un « int » doit se terminer par « else ».
+    let d = Paire { a: match (4) { }, b: 1 }; //! Un « match » sur un « int » doit se terminer par « else ». | Je n'arrive pas à deviner A. Solution : écris-le, comme dans « Paire<int, int> { ... } ».
+    let e: Pile<int> = Paire { a: [match (5) { }], b: [] }; //! Un « match » sur un « int » doit se terminer par « else ». | Pour la variable « e », j'attendais un « Pile<int> », et tu donnes un « Paire<A, B> ».
+    f(match (6) { }); //! Un « match » sur un « int » doit se terminer par « else ». | Plusieurs méthodes « f » acceptent ([]), et je ne sais pas laquelle choisir.
 }

@@ -1,4 +1,4 @@
-//! taches_message.gp:6 : le programme est bloqué : ce message n'arrivera jamais, car plus personne ne peut l'envoyer ; quand il n'y a plus rien à envoyer, fermez le canal avec close()
+//! taches_message.gp:6:23 Le programme est bloqué : ce message n'arrivera jamais. Attendent aussi : tests/panique/taches_message.gp:8:5 (wait)
 // Personne n'enverra rien dans ce canal.
 method main() {
     let c = Channel<int>();

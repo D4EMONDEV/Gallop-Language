@@ -91,9 +91,12 @@ struct Runner {
         let marked = readLines("${path}.gp")!.find(l => l.contains("//! "))!;
         let expected = marked.split("//! ")[1].trim();
         let r = gallopRun(running("run", path), null);
-        if (r.code != 101 || !r.err.contains(expected)) { return "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}"; }
+        if (r.code != 101 || !framesIn(r.err).any(f => "${f.place.split('/').pop()} ${near(f.text)}".contains(expected))) { return "code ${r.code}, attendu 101 et « ${expected} »\n${r.err}"; }
         return if (fileExists("${path}.out")) different(companion(path, "out", ""), r.out) else null;
     }
+
+    // Le lanceur donne des chemins complets.
+    private method(string) near(text: string) { return text.replace("${root}/", "tests/"); }
 
     method(string?) checkErrors(path: string) {
         let r = gallopRun(["check", "${path}.gp"], null);
@@ -101,15 +104,10 @@ struct Runner {
         let missing = marksIn("${path}.gp");
         for (let f in filesIn(path)) { missing.pushAll(marksIn(f)); }
         let extra: Mark[] = [];
-        let lines = r.err.split('\n');
-        for (let i, line in lines) {
-            let place = if (i + 1 < lines.length) lines[i + 1].trim() else "";
-            if (!line.startsWith("erreur: ") && !line.startsWith("attention: ") || !place.startsWith("--> ")) { continue; }
-            let words = place.split(':');       // « --> dossier/fichier.gp:12:5 »
-            let found = Mark {
-                line: "${words[0].split('/').pop().replaceFirst("--> ", "")}:${words[words.length - 2]}",
-                text: line.replaceFirst("erreur: ", "").replaceFirst("attention: ", "")
-            };
+        for (let f in framesIn(r.err)) {
+            let words = f.place.split(':');     // « dossier/fichier.gp:12:5 »
+            if (words.length < 3) { continue; }
+            let found = Mark { line: "${words[0].split('/').pop()}:${words[words.length - 2]}", text: near(f.text) };
             let known = missing.find(m => m.line == found.line && found.text.contains(m.text));
             if (known == null) { extra.push(found); } else { missing.removeAt(missing.indexOf(known)!); }
         }
@@ -118,7 +116,7 @@ struct Runner {
 
     method(string?) checkBridge(path: string) {
         let r = gallopRun(["run", "${path}.gp"], null);
-        if (r.code != 1 || !r.err.contains("le compilateur C a refusé un bloc « extern »")) { return "code ${r.code}, attendu 1\n${r.err}"; }
+        if (r.code != 1 || !r.err.contains("Le compilateur C a refusé un bloc « extern »")) { return "code ${r.code}, attendu 1\n${r.err}"; }
         let found: string[int] = [];
         for (let line in r.err.split('\n')) {
             if (!line.startsWith("${path}.gp:")) { continue; }

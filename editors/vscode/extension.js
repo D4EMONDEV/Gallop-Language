@@ -38,7 +38,7 @@ async function showMissing(text) {
     if (answer === settings) vscode.commands.executeCommand("workbench.action.openSettings", "gallop.path");
 }
 
-const NOT_FOUND = "Le programme « gallop » est introuvable. Installez-le, ou donnez son chemin.";
+const NOT_FOUND = "Je ne trouve pas le programme « gallop ». Installe-le, ou donne son chemin.";
 const NO_DEBUG = "Suivre un programme pas à pas n'existe pas encore sous Windows. « Lancer » et « Tester » y marchent.";
 
 // --- Les réponses de gallop lsp, pour VS Code ---
@@ -176,10 +176,10 @@ class Session {
         this.diagnostics.clear();
         this.log.appendLine(`Arrêt (${problem.code}) ${problem.text}`);
         if (problem.code === "ENOENT" || problem.code === "EACCES") {
-            return showMissing(`Impossible de lancer « ${program} ».`);
+            return showMissing(`Je n'arrive pas à lancer « ${program} ».`);
         }
         if (problem.text.includes("« lsp »")) {
-            return showMissing(`« ${program} » est trop ancien pour aider l'éditeur : mettez-le à jour avec « make install ».`);
+            return showMissing(`« ${program} » est trop ancien pour aider l'éditeur : mets-le à jour avec « make install ».`);
         }
         const now = Date.now();
         this.stops = this.stops.filter((t) => now - t < STOP_PERIOD);
@@ -387,7 +387,7 @@ const adapters = {
         if (IS_WINDOWS) throw new Error(NO_DEBUG);
         const program = gallopPath();
         if (!program) throw new Error(NOT_FOUND);
-        if (!file || !file.endsWith(".gp")) throw new Error(`« ${file || ""} » n'est pas un fichier .gp : ouvrez le programme à déboguer.`);
+        if (!file || !file.endsWith(".gp")) throw new Error(`« ${file || ""} » n'est pas un fichier .gp : ouvre le programme à déboguer.`);
         const folder = fs.mkdtempSync(path.join(os.tmpdir(), "gallop-debug-"));
         addresses.set(session.id, folder);
         const address = path.join(folder, "porte");

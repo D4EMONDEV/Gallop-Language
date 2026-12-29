@@ -1,5 +1,5 @@
 // Une erreur ne peut pas traverser le C.
-//! dans une fonction appelée par le C
+//! c_erreur.gp:8:26 Personne n'attrape cette erreur, lancée dans une fonction appelée par le C : Oups { n: 3 }
 extern "pont.c" { method appelle(f: (Truc?) => void); class Truc; }
 
 exception Oups { n: int; }

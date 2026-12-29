@@ -56,3 +56,39 @@ method(int) processors() { return Launch { command: ["nproc"] }.run().out.trim()
 
 // Le début de chaque ligne en retrait, pour ce qui explique un échec.
 method(string) indented(text: string) { return text.trim().replace("\n", "\n    "); }
+
+// Un message, sorti de son cadre : voir compiler/frame.gp et runtime/engine/frame.gp.
+struct Framed {
+    title: string;      // Erreur, Attention ou Conseil
+    place: string;      // jeu.gp:8:9
+    text: string;       // sur une seule ligne, sans les autres endroits qu'il montre
+}
+
+method(Framed[]) framesIn(shown: string) {
+    let found: Framed[] = [];
+    var title = "";
+    var place = "";
+    let words: string[] = [];
+    var isCode = false;         // la ligne du programme, et ce qui la souligne
+    var isNote = false;         // un autre endroit
+    var isOpen = false;
+    for (let line in shown.split('\n') + ["╭─"]) {
+        let isEnd = line.startsWith("╭─") || line == "╰─" || isOpen && !line.startsWith("│") && !line.startsWith("├─") && !line.startsWith("╰─") && !line.startsWith("   ");
+        if (isEnd) {
+            if (isOpen) { found.push(Framed { title: title, place: place, text: words.join(" ") }); }
+            isOpen = line.startsWith("╭─ ");
+            title = if (isOpen) line.substring(3).split(" ── ")[0] else "";
+            place = if (isOpen && line.contains(" ── ")) line.split(" ── ")[1] else "";
+            words.clear();
+            isCode = place.split(':').length > 2;
+            isNote = false;
+            continue;
+        }
+        if (!isOpen) { continue; }
+        let text = line.replaceFirst("│", "").replaceFirst("├─", "").replaceFirst("╰─", "").trim();
+        if (isCode) { isCode = text == "" || !text.all(c => c == '^'); continue; }
+        if (!line.startsWith("│") && !line.startsWith("   ")) { isNote = !text.startsWith("Pourquoi : ") && !text.startsWith("Solution : "); }
+        if (!isNote && text != "") { words.push(text); }
+    }
+    return found;
+}

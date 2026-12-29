@@ -1,10 +1,20 @@
 ✗ paire
-    essais/generiques.gp:8 : check(Paire { a: 1, b: 2 }.retourne() == Paire { a: 1, b: 2 })
-    à gauche : Paire { a: 2, b: 1 }
-    à droite : Paire { a: 1, b: 2 }
+  ╭─ Erreur ── essais/generiques.gp:8:5
+  │
+  │  check(Paire { a: 1, b: 2 }.retourne() == Paire { a: 1, b: 2 });
+  │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : Paire { a: 2, b: 1 }
+  │  À droite : Paire { a: 1, b: 2 }
+  ╰─
 ✓ pile
 ✗ plus grand
-    essais/generiques.gp:17 : check(plusGrand(['a', 'z']) == 'y')
-    à gauche : 'z'
-    à droite : 'y'
+  ╭─ Erreur ── essais/generiques.gp:17:5
+  │
+  │  check(plusGrand(['a', 'z']) == 'y');
+  │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 'z'
+  │  À droite : 'y'
+  ╰─
 1 test réussi, 2 échecs

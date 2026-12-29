@@ -1,5 +1,6 @@
 // Les commandes qui s'occupent d'un projet : new, add, remove, update, packages, search, login et publish.
 import externs;
+import frame;
 import git;
 import archive;
 import project;
@@ -10,12 +11,14 @@ import toml;
 
 // Un message sans endroit précis dans le programme. Renvoie le code de fin de gallop.
 method(int) fail(message: string) {
-    eprintln("gallop: ${message}");
+    showProblem("Erreur", message);
     return 1;
 }
 
-private let NO_PROJECT = "aucun gallop.toml ici, ni dans les dossiers qui contiennent celui-ci ; « gallop new mon-jeu » crée un projet";
-private let NOT_VERSION = "une version s'écrit avec trois nombres, comme 1.2.0";
+private let NO_PROJECT = "Il n'y a pas de gallop.toml ici, ni dans les dossiers qui contiennent celui-ci.\nSolution : crée un projet avec « gallop new mon-jeu ».";
+private method(string) notVersion(text: string) {
+    return "« ${text} » n'est pas une version.\nSolution : écris trois nombres, comme « 1.2.0 ».";
+}
 
 // Celui où l'on est, déjà lu ; null après un message.
 method(Project?) openHere() {
@@ -75,13 +78,13 @@ private let MAIN = """
 method(int) createProject(place: string) {
     let path = if (place.endsWith("/")) place.substring(0, place.length - 1) else place;
     let name = path.split('/').pop();
-    if (!isProjectName(name)) { return fail("« ${name} » ne convient pas : un nom de projet s'écrit avec des lettres, des chiffres et « - »"); }
-    if (fileExists(path) || folderExists(path)) { return fail("« ${path} » existe déjà"); }
+    if (!isProjectName(name)) { return fail("« ${name} » n'est pas un nom de projet.\nSolution : utilise des lettres, des chiffres et « - »."); }
+    if (fileExists(path) || folderExists(path)) { return fail("« ${path} » existe déjà.\nSolution : choisis un autre nom."); }
     let isDone = createFolder(path)
         && writeFile("${path}/${PROJECT_FILE}", "name = ${quoteToml(name)}\nversion = \"0.1.0\"\n")
         && writeFile("${path}/main.gp", MAIN)
         && writeFile("${path}/.gitignore", "# Ce que gallop peut refaire.\n/${name}\n/${name}.exe\n/packages/\n");
-    if (!isDone) { return fail("impossible d'écrire dans « ${path} »"); }
+    if (!isDone) { return fail("Je n'arrive pas à écrire dans « ${path} »."); }
     println("${name} créé ; pour le lancer :\n  cd ${path}\n  gallop run");
     return 0;
 }
@@ -130,7 +133,7 @@ private class Change {
         if (!isAccepted(project.report)) { return false; }
         let path = project.folder + PROJECT_FILE;
         if (writeFile(path, text)) { return true; }
-        fail("impossible d'écrire « ${path} »");
+        fail("Je n'arrive pas à écrire « ${path} ».");
         return false;
     }
 }
@@ -144,18 +147,18 @@ private method(Change?) changeHere() {
 method(int) addPackage(place: string, versionText: string?) {
     let change = changeHere() ?? return 1;
     let wanted = if (versionText != null) parseVersion(versionText) else null;
-    if (versionText != null && wanted == null) { return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}"); }
+    if (versionText != null && wanted == null) { return fail(notVersion(versionText)); }
     if (isPackageFolder(place)) {
         return if (versionText == null) addFolder(change, place)
-            else fail("un dossier n'a pas de version : on se sert de ce qu'il contient");
+            else fail("Un dossier n'a pas de version : on se sert de ce qu'il contient.");
     }
     let problems: string[] = [];
     if (isProjectName(place)) {
         let address = registeredAddress(place);
-        let versions = versionsAt(address, problems) ?? return fail(problems[0]);
+        let versions = versionsAt(address, problems) ?? return fail(sentence(problems[0]));
         let version = wanted ?? latest(versions, null) ?? {
-            return fail("« ${place} » n'est ni un dossier, ni un paquet du registre, que montre « gallop search » ; les autres s'ajoutent par leur "
-                + "adresse : gallop add https://exemple.fr/zoe/${place}");
+            return fail("« ${place} » n'est ni un dossier, ni un paquet du registre.\nSolution : cherche le bon nom avec « gallop search », ou donne l'adresse "
+                + "du paquet, « gallop add https://exemple.fr/zoe/${place} ».");
         };
         return addFrom(change, address, version);
     }
@@ -163,12 +166,12 @@ method(int) addPackage(place: string, versionText: string?) {
     let why = whyNotAddress(address ?? place);
     if (address == null || why != null) {
         let isPath = place.startsWith(".") || isWholePath(place) || !place.contains("/");
-        return fail(if (isPath) "« ${place} » n'est ni un dossier, ni l'adresse d'un dépôt git" else "« ${place} » : ${why ?? ""}");
+        return fail(if (isPath) "« ${place} » n'est ni un dossier, ni l'adresse d'un dépôt git." else why ?? "");
     }
     let version = wanted ?? latest(versionsAt(address, problems) ?? [], null);
     if (version == null) {
-        return fail(if (problems.length > 0) "impossible de lire ce dépôt : ${problems[0]}"
-            else "ce dépôt n'a pas encore de version ; son auteur en publie une avec « gallop publish 1.0.0 »");
+        return fail(if (problems.length > 0) "Je n'arrive pas à lire ce dépôt : ${problems[0]}."
+            else "Ce dépôt n'a pas encore de version.\nSolution : son auteur en publie une avec « gallop publish 1.0.0 ».");
     }
     return addFrom(change, address, version);
 }
@@ -182,7 +185,7 @@ private method(bool) isPackageFolder(place: string) {
 // Montre les paquets du registre qui parlent de ce mot, ou tous.
 method(int) searchPackages(word: string?) {
     let problems: string[] = [];
-    let list = readCatalog(problems) ?? return fail(problems[0]);
+    let list = readCatalog(problems) ?? return fail(sentence(problems[0]));
     let found = list.filter(p => p.isAbout(word ?? ""));
     if (list.length == 0) { println("le registre n'a encore aucun paquet"); return 0; }
     if (found.length == 0) { println("aucun paquet ne parle de « ${word ?? ""} » ; « gallop search » les montre tous"); return 0; }
@@ -205,12 +208,12 @@ private method(int) addFrom(change: Change, address: string, version: Version) {
     } else {
         let problems: string[] = [];
         let folder = project.fetchEarly(address, version, problems);
-        if (folder == null) { return fail("impossible de télécharger ${if (isRegistered(address)) "ce paquet" else "ce dépôt"} : ${problems.join(" ; ")}"); }
+        if (folder == null) { return fail("Je n'arrive pas à télécharger ${if (isRegistered(address)) "ce paquet" else "ce dépôt"} : ${problems.join(" ; ")}."); }
         let name = nameIn("${folder}/");
         word = wordOf(if (name != "" && !isRegistered(address)) name else lastWord(address));
         if (isRegistered(address) && entryNamed(change.entries(), word) != null) {
             project.dropFetched();
-            return fail("un autre paquet s'appelle déjà « ${word} » ; retirez-le d'abord : gallop remove ${word}");
+            return fail("Un autre paquet s'appelle déjà « ${word} ».\nSolution : retire-le d'abord avec « gallop remove ${word} ».");
         }
         let code = addLineFor(change, word, if (isRegistered(address)) "\"${version}\"" else "{ git = ${quoteToml(address)}, version = \"${version}\" }");
         if (code != 0) { project.dropFetched(); return code; }
@@ -227,7 +230,7 @@ private method(int) addFrom(change: Change, address: string, version: Version) {
 private method(int) addFolder(change: Change, place: string) {
     let target = absolute(place);
     let base = absolute(change.project.folder);
-    if (target == base) { return fail("un projet ne s'ajoute pas à lui-même"); }
+    if (target == base) { return fail("Un projet ne s'ajoute pas à lui-même."); }
     let isElsewhere = target.split('/')[0] != base.split('/')[0];      // un autre disque de Windows
     let path = if (isWholePath(place) || isElsewhere) target else pathBetween(base, target);
     let given = nameIn("${target}/");
@@ -244,12 +247,12 @@ private method(int) addFolder(change: Change, place: string) {
 
 private method(int) addLineFor(change: Change, word: string, content: string) {
     if (!isProjectName(word)) {
-        return fail("« ${word} » ne peut pas s'écrire après « import » ; ajoutez vous-même ce paquet dans ${PROJECT_FILE}, sous [packages] : "
-            + "autre_nom = ${content}");
+        return fail("« ${word} » ne peut pas s'écrire après « import ».\nSolution : ajoute toi-même ce paquet dans ${PROJECT_FILE}, sous [packages], "
+            + "« autre_nom = ${content} ».");
     }
     if (entryNamed(change.entries(), word) != null) {
-        return fail("un autre paquet s'appelle déjà « ${word} » ; ajoutez vous-même celui-ci dans ${PROJECT_FILE}, sous [packages] : "
-            + "autre_nom = ${content}");
+        return fail("Un autre paquet s'appelle déjà « ${word} ».\nSolution : ajoute toi-même celui-ci dans ${PROJECT_FILE}, sous [packages], "
+            + "« autre_nom = ${content} ».");
     }
     change.text = addLine(change.text, change.tables, "packages", "${word} = ${content}");
     return 0;
@@ -284,7 +287,7 @@ method(int) removePackage(name: string) {
 
 private method(int) failUnknown(change: Change, name: string) {
     let names = change.entries().map(e => e.name);
-    return fail("« ${name} » n'est pas dans [packages]" + (if (names.length == 0) ", qui est vide" else ", qui contient : ${names.join(", ")}"));
+    return fail("« ${name} » n'est pas dans [packages]" + (if (names.length == 0) ", qui est vide." else ", qui contient : ${names.join(", ")}."));
 }
 
 // Passe aux versions les plus récentes qui conviennent. `name` : ce paquet seulement.
@@ -301,18 +304,18 @@ method(int) updatePackages(name: string?) {
         let address = change.addressIn(entry);
         let current = parseVersion(change.versionIn(entry));
         if (address == null || current == null) {
-            if (name != null) { return fail("« ${one} » est un dossier de cet ordinateur : on se sert toujours de ce qu'il contient"); }
+            if (name != null) { return fail("« ${one} » est un dossier de cet ordinateur : on se sert toujours de ce qu'il contient."); }
             continue;
         }
         let problems: string[] = [];
-        let versions = versionsAt(address, problems) ?? return fail("impossible de chercher les versions de « ${one} » : ${problems[0]}");
+        let versions = versionsAt(address, problems) ?? return fail("Je n'arrive pas à chercher les versions de « ${one} » : ${problems[0]}.");
         project.forgotten.push(address);
         let best = latest(versions, current) ?? current;
         change.setVersion(entry, best);
         lines.push(if (best == current) "${one} ${current} : déjà à jour" else "${one} ${current} → ${best}");
         let newest = latest(versions, null);
         if (newest != null && newest.major > best.major) {
-            lines.push("  une version ${newest} existe, qui peut demander de changer votre programme ; pour l'essayer : "
+            lines.push("  une version ${newest} existe, qui peut demander de changer ton programme ; pour l'essayer : "
                 + "gallop add ${if (isRegistered(address)) one else address} ${newest}");
         }
     }
@@ -342,15 +345,15 @@ method(int) listPackages() {
 
 // Demande une clé, et la garde pour « gallop publish » si le registre la connaît.
 method(int) login() {
-    println("La clé que vous a donnée la personne qui s'occupe de ${registryPlace()} (elle ne s'affiche pas) :");
+    println("La clé que t'a donnée la personne qui s'occupe de ${registryPlace()} (elle ne s'affiche pas) :");
     showTyping(false);
     let key = (readLine() ?? "").trim();
     showTyping(true);
-    if (key == "") { return fail("aucune clé donnée"); }
+    if (key == "") { return fail("Tu n'as donné aucune clé."); }
     let problems: string[] = [];
-    let owner = ownerOf(key, problems) ?? return fail(problems[0]);
-    if (!keepKey(key)) { return fail("impossible d'écrire « ${keyFile()} »"); }
-    println("Bonjour, ${owner} ; « gallop publish » enverra maintenant vos paquets au registre.\nCette clé est rangée dans ${keyFile()}, que vous seul lisez.");
+    let owner = ownerOf(key, problems) ?? return fail(sentence(problems[0]));
+    if (!keepKey(key)) { return fail("Je n'arrive pas à écrire « ${keyFile()} »."); }
+    println("Bonjour, ${owner} ; « gallop publish » enverra maintenant tes paquets au registre.\nCette clé est rangée dans ${keyFile()}, que toi seul lis.");
     return 0;
 }
 
@@ -363,14 +366,14 @@ private method(bool) isForRegistry(project: Project) {
 private method(int?) askRegistry(project: Project, version: Version) {
     let name = project.root().name;
     let why = whyNotPackageName(name);
-    if (why != null) { return fail("${why} ; changez « name » dans ${PROJECT_FILE}"); }
+    if (why != null) { return fail("${capital(why)}.\nSolution : change « name » dans ${PROJECT_FILE}."); }
     let problems: string[] = [];
-    if (ownerOf(knownKey(), problems) == null) { return fail(problems[0]); }
-    let known = publishedVersions(name, problems) ?? return fail(problems[0]);
-    if (known.contains("${version}")) { return fail("la version ${version} de « ${name} » est déjà dans le registre, et n'y changera plus"); }
+    if (ownerOf(knownKey(), problems) == null) { return fail(sentence(problems[0])); }
+    let known = publishedVersions(name, problems) ?? return fail(sentence(problems[0]));
+    if (known.contains("${version}")) { return fail("La version ${version} de « ${name} » est déjà dans le registre, et n'y changera plus.\nSolution : publie la suivante."); }
     if (known.length > 0 || getEnv("GALLOP_KEY") != null) { return null; }
     let answer = readLine("« ${name} » n'est pas encore dans le registre. Tout le monde pourra lire ses fichiers, et cette version y restera. Le publier ? (oui ou non) ") ?? "";
-    return if (answer.trim().toLower() is "oui" or "o") null else fail("rien n'a été publié");
+    return if (answer.trim().toLower() is "oui" or "o") null else fail("Rien n'a été publié.");
 }
 
 private method(int) sendTo(project: Project, version: Version, bytes: int[]) {
@@ -380,39 +383,40 @@ private method(int) sendTo(project: Project, version: Version, bytes: int[]) {
         println("${title} est dans le registre : ${pageOf(registeredAddress(project.root().name))}");
         return 0;
     }
-    return fail("${title} n'est pas dans le registre : ${problems[0]} ; pour réessayer : gallop publish ${version}");
+    return fail("${title} n'est pas dans le registre : ${problems[0]}.\nSolution : pour réessayer, lance « gallop publish ${version} ».");
 }
 
 // `runTests` : renvoie 0 si tout va bien.
 method(int) publish(versionText: string, runTests: () => int) {
-    let version = parseVersion(versionText) ?? return fail("« ${versionText} » ne convient pas : ${NOT_VERSION}");
+    let version = parseVersion(versionText) ?? return fail(notVersion(versionText));
     let project = openHere() ?? return 1;
     let folder = project.folder;
     let isShared = isForRegistry(project);
     let problems: string[] = [];
     let local = project.root().needs.find(n => n.address == "");
     if (local != null) {
-        return fail("« ${local.word} » est un dossier de cet ordinateur, que les autres n'auront pas ; faites-en d'abord un paquet du registre, ou un dépôt git");
+        return fail("« ${local.word} » est un dossier de cet ordinateur, que les autres n'auront pas.\nSolution : fais-en d'abord un paquet du registre, ou un dépôt git.");
     }
     if (!folderExists("${folder}.git") && !fileExists("${folder}.git")) {
-        return fail("ce projet n'est pas un dépôt git ; créez-le avec « git init », puis « git add . » et « git commit »");
+        return fail("Ce projet n'est pas un dépôt git.\nSolution : crée-le avec « git init », puis « git add . » et « git commit ».");
     }
     let known = versionsIn(folder);
     if (isShared && known.contains(version)) {          // une version d'avant, ou dont l'envoi avait échoué
-        let bytes = pack(folder, version.tag(), version, problems) ?? return fail("la version ${version} de git ne convient pas au registre : ${problems[0]}");
+        let bytes = pack(folder, version.tag(), version, problems) ?? return fail("La version ${version} de git ne convient pas au registre : ${problems[0]}.");
         return askRegistry(project, version) ?? sendTo(project, version, bytes);
     }
     let changes = gitIn(folder, ["status", "--porcelain"]);
     if (!changes.isOk) { return fail(changes.problem); }
     if (changes.text != "") {
         let lines = changes.text.split('\n').filter(l => l != "");
-        return fail("ces fichiers ont changé depuis le dernier commit ; gardez-les d'abord avec « git add » et « git commit » :\n"
-            + lines.slice(0, min(lines.length, 10)).map(l => "  ${l}").join("\n") + (if (lines.length > 10) "\n  ..." else ""));
+        return fail("Ces fichiers ont changé depuis le dernier commit :\n"
+            + lines.slice(0, min(lines.length, 10)).map(l => "  ${l}").join("\n") + (if (lines.length > 10) "\n  ..." else "")
+            + "\nSolution : garde-les d'abord avec « git add » et « git commit ».");
     }
-    if (known.contains(version)) { return fail("la version ${version} existe déjà ; la plus récente est la ${latest(known, null)!}"); }
+    if (known.contains(version)) { return fail("La version ${version} existe déjà ; la plus récente est la ${latest(known, null)!}."); }
     let refused = if (isShared) askRegistry(project, version) else null;
     if (refused != null) { return refused; }
-    if (runTests() != 0) { return fail("rien n'a été publié"); }
+    if (runTests() != 0) { return fail("Rien n'a été publié.\nPourquoi : il reste une erreur, ou un test qui échoue."); }
 
     let path = folder + PROJECT_FILE;
     let before = readFile(path) ?? "";
@@ -422,13 +426,13 @@ method(int) publish(versionText: string, runTests: () => int) {
         let commit = gitIn(folder, ["commit", "-q", "-m", "Version ${version}", "--", PROJECT_FILE]);
         if (!isDone || !commit.isOk) {
             writeFile(path, before);
-            return fail("impossible d'enregistrer la version dans git : ${commit.problem}");
+            return fail("Je n'arrive pas à enregistrer la version dans git : ${commit.problem}.");
         }
     }
     let bytes = if (isShared) pack(folder, "HEAD", version, problems) else null;
-    if (isShared && bytes == null) { return fail("rien n'a été publié : ${problems[0]}"); }
+    if (isShared && bytes == null) { return fail("Rien n'a été publié : ${problems[0]}."); }
     let tag = gitIn(folder, ["tag", "-a", version.tag(), "-m", "Version ${version}"]);
-    if (!tag.isOk) { return fail("impossible de poser l'étiquette ${version.tag()} : ${tag.problem}"); }
+    if (!tag.isOk) { return fail("Je n'arrive pas à poser l'étiquette ${version.tag()} : ${tag.problem}."); }
     let code = if (bytes != null) sendTo(project, version, bytes) else 0;
     showPush(folder, "${nameOf(project)} ${version}", version.tag(), bytes != null);
     let other = project.root().needs.find(n => !isRegistered(n.address));
@@ -458,7 +462,7 @@ private method showPush(folder: string, title: string, tag: string, isForRegistr
     let remote = gitIn(folder, ["remote"]).text.split('\n')[0].trim();
     if (isForRegistry && remote == "") { return; }         // le registre suffit
     let branch = gitIn(folder, ["branch", "--show-current"]).text.trim();
-    println(if (isForRegistry) "pour envoyer aussi ${title} à votre dépôt git :" else "${title} est prêt, sur cet ordinateur ; pour l'envoyer en ligne :");
+    println(if (isForRegistry) "pour envoyer aussi ${title} à ton dépôt git :" else "${title} est prêt, sur cet ordinateur ; pour l'envoyer en ligne :");
     if (remote == "") { println("  git remote add origin ADRESSE"); }
     println("  git push ${if (remote == "") "origin" else remote} ${if (branch == "") "HEAD" else branch} ${tag}");
 }

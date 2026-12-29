@@ -7,10 +7,11 @@ chose que sous Linux, et rendre toute leur mémoire.
 Il faut Wine, ou une commande qui le remplace, donnée par WINE. Ceux qui parlent à Linux ont leur pendant dans tests/windows ; un programme qui se
 sert d'une bibliothèque écrite en C est sauté.
 """
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from cadres import a_plat, cadres
 from systeme import ON_WINDOWS, WINE, refused, runs_windows, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,7 +40,7 @@ def run(gallop, source, folder):
     made = subprocess.run([gallop, "build", "--windows", "--leak-check", source, "-o", exe], capture_output=True)
     if made.returncode != 0:
         said = made.stderr.decode()
-        return "saut" if "ne peut pas encore" in said else said
+        return "saut" if "ne peut pas encore" in a_plat(said) else said
     if problem := refused(exe):
         return problem
     own = folder / name
@@ -59,9 +60,10 @@ def run(gallop, source, folder):
     problems = []
     is_panic = source.parent.name == "panique"
     code = int((expected(source, ".code") or (b"101" if is_panic else b"0")).decode())
+    told = [f"{path.split('/')[-1]}:{row} {text}".replace(f"{ROOT.as_posix()}/", "") for _, path, row, _, text in cadres(done.stderr.decode(errors="replace"))]
     for line in source.read_text().splitlines():
-        wanted = line.partition("//! ")[2]
-        if is_panic and wanted not in done.stderr.decode(errors="replace"):
+        wanted = re.sub(r"(\.gp:\d+):\d+", r"\1", line.partition("//! ")[2])      # un exécutable ne donne que la ligne
+        if is_panic and not any(wanted in t for t in told):
             problems.append(f"il devait dire « {wanted} », et a dit :\n{done.stderr.decode(errors='replace')[:600]}")
     if b"fuite m" in done.stderr:
         problems.append(done.stderr.decode()[-300:])

@@ -122,7 +122,7 @@ private method(string?) takeLine() {
 
 // Lit exactement `size` octets ; null si l'entrée se termine avant.
 private method(string?) takeInput(size: int, where: string) {
-    if (size < 0) { panic("« readInput » ne peut pas lire un nombre négatif d'octets", where); }
+    if (size < 0) { panic("« readInput » ne peut pas lire ${size} octets.", where); }
     flushOutput();
     if (hasTasks()) { lock(INPUT); }
     let start = Engine.textTop;

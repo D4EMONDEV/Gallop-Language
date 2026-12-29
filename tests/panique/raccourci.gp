@@ -1,4 +1,4 @@
-//! raccourci.gp:7 : indice 2 hors limites (longueur 0)
+//! raccourci.gp:7:5 La place 2 n'existe pas : le tableau est vide.
 method(string) vider(t: string[]) {
     while (t.length > 0) { t.pop(); }
     return "x" + "y";

@@ -1,13 +1,36 @@
 ✓ tout va bien
 ✗ non attrapée
-    essais/exceptions.gp:6 : erreur non attrapée : Panne { code: 3 }
+  ╭─ Erreur ── essais/exceptions.gp:6:38
+  │
+  │  method casser(n: int) { if (n > 0) { throw Panne { code: n }; } }
+  │                                       ^^^^^^^^^^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur : Panne { code: 3 }
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Panne) { ... } ».
 ✓ attrapée
 ✗ avec son propre texte
-    essais/exceptions.gp:15 : erreur non attrapée : Muette : en panne
+  ╭─ Erreur ── essais/exceptions.gp:15:32
+  │
+  │  test "avec son propre texte" { throw Muette { }; }
+  │                                 ^^^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur : Muette : en panne
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Muette) { ... } ».
 ✗ pendant une vérification
-    essais/exceptions.gp:16 : check(Fragile { n: 1 } == Fragile { n: -1 })
+  ╭─ Erreur ── essais/exceptions.gp:16:35
+  │
+  │  test "pendant une vérification" { check(Fragile { n: 1 } == Fragile { n: …
+  │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  ╰─
 ✗ dans la condition
-    essais/exceptions.gp:6 : erreur non attrapée : Panne { code: 1 }
+  ╭─ Erreur ── essais/exceptions.gp:6:38
+  │
+  │  method casser(n: int) { if (n > 0) { throw Panne { code: n }; } }
+  │                                       ^^^^^^^^^^^^^^^^^^^^^^^
+  │  Personne n'attrape cette erreur : Panne { code: 1 }
+  │
+  ╰─ Solution : attrape-la avec « try { ... } catch (e: Panne) { ... } ».
 ✓ dans une fonction
 ✓ la suite continue
 4 tests réussis, 4 échecs

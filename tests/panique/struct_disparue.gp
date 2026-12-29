@@ -6,5 +6,5 @@ struct Pion {
 
 method main() {
     let pions = [Pion { nom: "a" + "b" }];
-    pions[0].vide(pions); //! indice 0 hors limites (longueur 0)
+    pions[0].vide(pions); //! struct_disparue.gp:9:5 La place 0 n'existe pas : le tableau est vide.
 }

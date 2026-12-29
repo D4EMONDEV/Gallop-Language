@@ -51,7 +51,7 @@ private class TomlReader {
             if (pos == text.length) { return; }
             if (at('[')) { readTitle(); } else { addEntry(tables.last().entries); }
             skipBlank(false);
-            if (!isBroken && pos < text.length && !at('\n')) { fail(pos, "une seule valeur par ligne"); }
+            if (!isBroken && pos < text.length && !at('\n')) { fail(pos, "Une ligne ne contient qu'une seule valeur."); }
         }
     }
 
@@ -63,7 +63,7 @@ private class TomlReader {
         return true;
     }
 
-    method expect(c: char, context: string) { if (!accept(c)) { fail(pos, "« ${c} » attendu ${context}"); } }
+    method expect(c: char, context: string) { if (!accept(c)) { fail(pos, "Il manque « ${c} » ${context}."); } }
 
     method fail(start: int, message: string) { fail(Span { start: start, length: 1 }, message); }
 
@@ -86,25 +86,25 @@ private class TomlReader {
     method readTitle() {
         let start = pos;
         pos++;
-        if (at('[')) { fail(pos, "gallop ne lit pas les [[titres doubles]]"); return; }
+        if (at('[')) { fail(pos, "Gallop ne lit pas les [[titres doubles]]."); return; }
         skipBlank(false);
-        let name = readName("nom attendu entre les crochets");
+        let name = readName("Il manque un nom entre les crochets.");
         skipBlank(false);
         expect(']', "après ce titre");
-        if (tables.any(t => t.name == name && name != "")) { fail(since(start), "le titre [${name}] est déjà écrit plus haut"); }
+        if (tables.any(t => t.name == name && name != "")) { fail(since(start), "Le titre [${name}] est déjà écrit plus haut."); }
         tables.push(TomlTable { name: name, span: since(start) });
     }
 
     method addEntry(entries: TomlEntry[]) {
         let start = pos;
-        let name = readName("nom attendu : une ligne s'écrit nom = \"valeur\"");
+        let name = readName("Il manque un nom.\nSolution : écris « nom = \"valeur\" ».");
         let span = since(start);
         skipBlank(false);
-        if (at('.')) { fail(pos, "gallop ne lit pas les noms à points ; écrivez [${name}] sur une ligne, puis ce qu'il contient"); }
+        if (at('.')) { fail(pos, "Gallop ne lit pas les noms à points.\nSolution : écris « [${name}] » sur une ligne, puis ce qu'il contient."); }
         expect('=', "après « ${name} »");
         skipBlank(false);
         let value = readValue();
-        if (entryNamed(entries, name) != null) { fail(span, "« ${name} » est déjà écrit plus haut"); }
+        if (entryNamed(entries, name) != null) { fail(span, "« ${name} » est déjà écrit plus haut."); }
         if (!isBroken) { entries.push(TomlEntry { name: name, span: span, value: value }); }
     }
 
@@ -129,9 +129,9 @@ private class TomlReader {
         } else {
             while (pos < text.length && (isInTomlName(text[pos]) || text[pos] is '.' or ':' or '+')) { pos++; }
             let word = text.substring(start, pos);
-            if (word == "") { fail(pos, "valeur attendue, comme \"1.2.0\""); }
+            if (word == "") { fail(pos, "Il manque une valeur, comme \"1.2.0\"."); }
             else if (word != "true" && word != "false" && !isDigit(word[0]) && word[0] != '-' && word[0] != '+' || word.split('.').length > 2) {
-                fail(since(start), "un texte s'écrit entre guillemets : \"${word}\"");
+                fail(since(start), "Un texte s'écrit entre guillemets.\nSolution : écris « \"${word}\" ».");
             }
         }
         return TomlValue { kind: kind, span: since(start) };
@@ -155,7 +155,7 @@ private class TomlReader {
         let quote = text[pos];
         pos++;
         if (at(quote) && pos + 1 < text.length && text[pos + 1] == quote) {
-            fail(start, "gallop ne lit pas les textes sur plusieurs lignes");
+            fail(start, "Gallop ne lit pas les textes sur plusieurs lignes.");
             return "";
         }
         var value = "";
@@ -164,12 +164,12 @@ private class TomlReader {
             pos++;
             if (c == '\\' && quote == '"' && pos < text.length) {
                 c = match (text[pos]) { 'n' => '\n'; 't' => '\t'; '"' => '"'; '\\' => '\\'; else => ' '; };
-                if (c == ' ') { fail(Span { start: pos - 1, length: 2 }, "gallop ne lit que \\n, \\t, \\\" et \\\\"); }
+                if (c == ' ') { fail(Span { start: pos - 1, length: 2 }, "Après « \\ », Gallop ne lit ici que « n », « t », « \" » et « \\ »."); }
                 pos++;
             }
             value += c;
         }
-        if (!accept(quote)) { fail(start, "il manque la fin de ce texte : ${quote}"); }
+        if (!accept(quote)) { fail(start, "Il manque « ${quote} » pour fermer ce texte."); }
         return value;
     }
 }
@@ -264,25 +264,25 @@ test "lit un fichier TOML" {
 
 test "signale ce qui n'est pas du TOML" {
     check(errorsIn("a = 1") == "");
-    check(errorsIn("a = zoé") == "4+3 un texte s'écrit entre guillemets : \"zoé\"");
-    check(errorsIn("a = 1.2.0") == "4+5 un texte s'écrit entre guillemets : \"1.2.0\"");
-    check(errorsIn("a") == "1+1 « = » attendu après « a »");
-    check(errorsIn("a = ") == "4+1 valeur attendue, comme \"1.2.0\"");
-    check(errorsIn("a = \"b") == "4+1 il manque la fin de ce texte : \"");
-    check(errorsIn("a = 'b\nc'") == "4+1 il manque la fin de ce texte : '");
-    check(errorsIn("a = 1 b = 2") == "6+1 une seule valeur par ligne");
-    check(errorsIn("a = 1\na = 2") == "6+1 « a » est déjà écrit plus haut");
-    check(errorsIn("[a]\n[a]") == "4+3 le titre [a] est déjà écrit plus haut");
-    check(errorsIn("[a\n") == "2+1 « ] » attendu après ce titre");
-    check(errorsIn("[]") == "1+1 nom attendu entre les crochets");
-    check(errorsIn("a = { b = 1") == "11+1 « } » attendu ou « , » après cette valeur");
-    check(errorsIn("a = { b = 1, b = 2 }") == "13+1 « b » est déjà écrit plus haut");
-    check(errorsIn("a = [1 2]") == "7+1 « ] » attendu ou « , » après cette valeur");
-    check(errorsIn("[[a]]") == "1+1 gallop ne lit pas les [[titres doubles]]");
-    check(errorsIn("a.b = 1").startsWith("1+1 gallop ne lit pas les noms à points"));
-    check(errorsIn("a = \"\"\"b\"\"\"") == "4+1 gallop ne lit pas les textes sur plusieurs lignes");
-    check(errorsIn("a = \"\\u00e9\"") == "5+2 gallop ne lit que \\n, \\t, \\\" et \\\\");
-    check(errorsIn("= 1").startsWith("0+1 nom attendu"));
+    check(errorsIn("a = zoé") == "4+3 Un texte s'écrit entre guillemets.\nSolution : écris « \"zoé\" ».");
+    check(errorsIn("a = 1.2.0") == "4+5 Un texte s'écrit entre guillemets.\nSolution : écris « \"1.2.0\" ».");
+    check(errorsIn("a") == "1+1 Il manque « = » après « a ».");
+    check(errorsIn("a = ") == "4+1 Il manque une valeur, comme \"1.2.0\".");
+    check(errorsIn("a = \"b") == "4+1 Il manque « \" » pour fermer ce texte.");
+    check(errorsIn("a = 'b\nc'") == "4+1 Il manque « ' » pour fermer ce texte.");
+    check(errorsIn("a = 1 b = 2") == "6+1 Une ligne ne contient qu'une seule valeur.");
+    check(errorsIn("a = 1\na = 2") == "6+1 « a » est déjà écrit plus haut.");
+    check(errorsIn("[a]\n[a]") == "4+3 Le titre [a] est déjà écrit plus haut.");
+    check(errorsIn("[a\n") == "2+1 Il manque « ] » après ce titre.");
+    check(errorsIn("[]") == "1+1 Il manque un nom entre les crochets.");
+    check(errorsIn("a = { b = 1") == "11+1 Il manque « } » ou « , » après cette valeur.");
+    check(errorsIn("a = { b = 1, b = 2 }") == "13+1 « b » est déjà écrit plus haut.");
+    check(errorsIn("a = [1 2]") == "7+1 Il manque « ] » ou « , » après cette valeur.");
+    check(errorsIn("[[a]]") == "1+1 Gallop ne lit pas les [[titres doubles]].");
+    check(errorsIn("a.b = 1") == "1+1 Gallop ne lit pas les noms à points.\nSolution : écris « [a] » sur une ligne, puis ce qu'il contient.");
+    check(errorsIn("a = \"\"\"b\"\"\"") == "4+1 Gallop ne lit pas les textes sur plusieurs lignes.");
+    check(errorsIn("a = \"\\u00e9\"") == "5+2 Après « \\ », Gallop ne lit ici que « n », « t », « \" » et « \\ ».");
+    check(errorsIn("= 1") == "0+1 Il manque un nom.\nSolution : écris « nom = \"valeur\" ».");
 }
 
 test "modifie un fichier TOML sans toucher au reste" {

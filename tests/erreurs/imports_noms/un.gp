@@ -6,5 +6,5 @@ method(int) pareil(n: int) { return cache(); }
 method(double) pareil(n: double) { return n; }
 class Mixte { constructor(n: int) {} }
 method(Jeton) jetonUn() { return Jeton { n: 1 }; }
-method(string) local() { return Local { }; } //! type inconnu « Local » ; ce nom vient de imports_noms.gp : ajoutez « import imports_noms; »
-method(int) faux() { return main(); } //! méthode inconnue « main »
+method(string) local() { return Local { }; } //! Je ne connais pas le type « Local ». Pourquoi : ce nom vient de imports_noms.gp. Solution : ajoute « import imports_noms; ».
+method(int) faux() { return main(); } //! Je ne connais pas la méthode « main ».

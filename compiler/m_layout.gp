@@ -12,6 +12,9 @@ let TEXT_LENGTH = 16; let TEXT_CHARS = 24; let TEXT_CURSOR = 32; let TEXT_DATA =
 let CODE = 16; let CAPTURES = 24;       // d'une fonction rangée dans une valeur
 let ERROR_WHERE = 16; let ERROR_VALUE = 24;
 
+// Le message d'une valeur null suivie de « ! ».
+let NULL_USED = "Cette valeur est null, et « ! » disait le contraire.\nSolution : teste-la d'abord avec « != null », ou donne une autre valeur avec « ?? ».";
+
 // Un dictionnaire : ses entrées se suivent dans trois tableaux (clés, valeurs, et un résumé de chaque clé, 0 si elle est supprimée). Un
 // quatrième donne la place d'une entrée d'après ce résumé.
 let MAP_LENGTH = 16; let MAP_USED = 24; let MAP_ROOM = 32; let MAP_FIRST = 40; let MAP_KEYS = 48; let MAP_VALUES = 56;

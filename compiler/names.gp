@@ -1031,5 +1031,5 @@ test "distingue deux fichiers du même nom" {
     check(from(both, "cartes.SEUL") == "cartes cartes");
     let deep = "import a.cartes;\nimport b.cartes;";
     check(from(deep, "cartes.DEUX") == "b.cartes b.cartes");
-    check(from(deep, "cartes.CENT").contains("précisez : a.cartes.CENT ou b.cartes.CENT"));
+    check(from(deep, "cartes.CENT").contains("écris « a.cartes.CENT » ou « b.cartes.CENT »"));
 }

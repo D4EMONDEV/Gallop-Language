@@ -1,12 +1,12 @@
 method main() {
-    let a = “texte”; //! guillemet typographique | guillemet typographique
-    let b = 12abc; //! nombre invalide
-    let c = 99999999999999999999; //! entier trop grand
-    let d = "\q"; //! échappement inconnu
-    let j = "\é"; //! échappement inconnu
-    let e = "\u{D800}"; //! échappement Unicode invalide
-    let f = 1 # 2; //! caractère inattendu « # »
-    let g = 0x; //! nombre invalide
-    let h = 1e999; //! trop grand pour le type double
-    let i = "ouverte; //! chaîne non terminée
+    let a = “texte”; //! Ces guillemets ne sont pas ceux de Gallop. Solution : écris les textes entre | Ces guillemets ne sont pas ceux de Gallop. Solution : écris les textes entre
+    let b = 12abc; //! est pas un nombre.
+    let c = 99999999999999999999; //! Ce nombre est trop grand pour un
+    let d = "\q"; //! Je ne connais pas ce signe après
+    let j = "\é"; //! Je ne connais pas ce signe après
+    let e = "\u{D800}"; //! Je ne comprends pas ce caractère Unicode. Solution : écris-le comme
+    let f = 1 # 2; //! Je ne comprends pas le caractère
+    let g = 0x; //! est pas un nombre.
+    let h = 1e999; //! Ce nombre est trop grand pour un
+    let i = "ouverte; //! pour fermer ce texte.
 }

@@ -1,26 +1,26 @@
 interface A {
     method(string) nom();
-    method(int) sansFin() { println("x"); } //! « sansFin » peut se terminer sans renvoyer de valeur de type « int »
+    method(int) sansFin() { println("x"); } //! « sansFin » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
     method corps() {
-        println(x); //! nom inconnu « x »
-        this.nom = "a"; //! on ne peut pas affecter une valeur à cette expression
-        println(this.taille); //! « A » n'a pas de champ « taille » : une interface ne donne accès qu'à ses méthodes
-        this = this; //! « this » ne se remplace pas
-        nom() = "b"; //! affectation dans une copie temporaire
-        let c: C = this; //! « C » attendu, « A » reçu ; « is » permet de retrouver la classe d'un objet : if (x is C(c)) { ... }
-        joue(); //! méthode inconnue « joue » ; pour appeler celle de « C », retrouvez d'abord cette classe
-        this.joue(); //! « A » n'a pas de méthode « joue » ; pour appeler celle de « C »
-        vole(); //! méthode inconnue « vole »
-        println(this); //! une valeur de type « A » ne peut pas être affichée
-        let f = () => this.nom() + 1; //! « + » ne s'applique pas à « string » et « int »
-        let n: int = nom(); //! « int » attendu, « string » reçu
-        match (this) { C(c) => c.joue(); } //! doit se terminer par « else »
+        println(x); //! Je ne connais pas le nom « x ».
+        this.nom = "a"; //! On ne peut pas donner une valeur à ceci.
+        println(this.taille); //! « A » n'a pas de champ « taille ». Pourquoi : une interface ne donne accès qu'à ses méthodes.
+        this = this; //! « this » ne se remplace pas.
+        nom() = "b"; //! Tu changes ici une copie, qui disparaît aussitôt. Solution : range d'abord le résultat dans une « var ».
+        let c: C = this; //! Pour la variable « c », j'attendais un « C », et tu donnes un « A ». Solution : retrouve la classe de l'objet avec « is », « if (x is C(c)) { ... } ».
+        joue(); //! Je ne connais pas la méthode « joue ». Solution : pour appeler celle de « C », retrouve d'abord cette classe, « if (x is C(c)) { ... } ».
+        this.joue(); //! « A » n'a pas de méthode « joue ». Solution : pour appeler celle de « C », retrouve d'abord cette classe, « if (x is C(c)) { ... } ».
+        vole(); //! Je ne connais pas la méthode « vole ».
+        println(this); //! Je ne sais pas afficher un « A ». Solution : ajoute « method(string) toString() » à « A ».
+        let f = () => this.nom() + 1; //! « + » ne s'applique pas à un « string » et un « int ». Solution : mets la valeur dans le texte, « "${...}" ».
+        let n: int = nom(); //! Pour la variable « n », j'attendais un « int », et tu donnes un « string ».
+        match (this) { C(c) => c.joue(); } //! Un « match » sur un « A » doit se terminer par « else ».
     }
 }
 class C implements A {
     let n: int;
-    constructor() { corps(); n = 1; } //! l'objet n'est pas encore complet ; donnez d'abord une valeur à : n
+    constructor() { corps(); n = 1; } //! L'objet n'est pas encore complet. Solution : donne d'abord une valeur à : n.
     method(string) nom() { return ""; }
-    method joue() { this.corps(1); } //! « corps() » attend 0 argument, 1 reçu
+    method joue() { this.corps(1); } //! « corps() » n'attend aucun argument, et tu en donnes 1.
 }
 method main() {}

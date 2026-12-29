@@ -1,4 +1,4 @@
-class Porte { //! un objet « Porte » est encore utilisé après son destructeur
+class Porte { //! static_survie.gp:3:5 Un objet « Porte » sert encore après son destructeur.
     static var derniere: Porte? = null;
     destructor() { derniere = this; }
 }

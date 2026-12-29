@@ -1,26 +1,26 @@
-method exit() {} //! « exit » est une méthode intégrée et ne peut pas être redéfinie
-method listFolder(x: int) {} //! « listFolder » est une méthode intégrée et ne peut pas être redéfinie
+method exit() {} //! « exit » est déjà une méthode de Gallop. Solution : choisis un autre nom.
+method listFolder(x: int) {} //! « listFolder » est déjà une méthode de Gallop. Solution : choisis un autre nom.
 
 method(int) rien(n: int) {
     if (n > 0) { exit(1); }
-} //! « rien » peut se terminer sans renvoyer de valeur de type « int »
+} //! « rien » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
 
 method main() {
-    let noms: string[] = listFolder("."); //! « string[] » attendu, mais cette valeur peut être null
-    println(listFolder()?.length ?? 0); //! « listFolder » attend 1 argument, 0 reçu : listFolder(chemin)
-    if (folderExists('a')) {} //! chemin de « folderExists » : « string » attendu, « char » reçu
-    createFolder("a", "b"); //! « createFolder » attend 1 argument, 2 reçus : createFolder(chemin)
-    moveFile("a"); //! « moveFile » attend 2 arguments, 1 reçu : moveFile(ancien, nouveau)
-    copyFile("a", 2); //! nouveau de « copyFile » : « string » attendu, « int » reçu
-    copyFile(readFile("a"), "b"); //! ancien de « copyFile » : « string » attendu, mais cette valeur peut être null
-    let f = moveFile; //! « moveFile » n'est pas une valeur ; écrivez (x, y) => moveFile(x, y)
-    replaceFile("a"); //! « replaceFile » attend 2 arguments, 1 reçu : replaceFile(ancien, nouveau)
-    exit(); //! « exit » attend 1 argument, 0 reçu : exit(code)
-    exit("1"); //! code de « exit » : « int » attendu, « string » reçu | ce code ne sera jamais exécuté
-    exit(1.5); //! code de « exit » : « int » attendu, « double » reçu
-    let x = exit(1); //! cet appel ne renvoie aucune valeur
-    let y = readLine() ?? exit(1); //! cet appel ne renvoie aucune valeur
+    let noms: string[] = listFolder("."); //! Pour la variable « noms », j'attendais un « string[] », mais cette valeur, de type « string[]? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    println(listFolder()?.length ?? 0); //! « listFolder » attend 1 argument, et tu n'en donnes pas. Solution : écris « listFolder(chemin) ».
+    if (folderExists('a')) {} //! Pour le chemin de « folderExists », j'attendais un « string », et tu donnes un « char ». Solution : utilise « string(...) » ou « "${...}" ».
+    createFolder("a", "b"); //! « createFolder » attend 1 argument, et tu en donnes 2. Solution : écris « createFolder(chemin) ».
+    moveFile("a"); //! « moveFile » attend 2 arguments, et tu en donnes 1. Solution : écris « moveFile(ancien, nouveau) ».
+    copyFile("a", 2); //! Pour le nouveau chemin de « copyFile », j'attendais un « string », et tu donnes un « int ». Solution : utilise « string(...) » ou « "${...}" ».
+    copyFile(readFile("a"), "b"); //! Pour l'ancien chemin de « copyFile », j'attendais un « string », mais cette valeur, de type « string? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    let f = moveFile; //! « moveFile » n'est pas une valeur. Solution : écris « (x, y) => moveFile(x, y) ».
+    replaceFile("a"); //! « replaceFile » attend 2 arguments, et tu en donnes 1. Solution : écris « replaceFile(ancien, nouveau) ».
+    exit(); //! « exit » attend 1 argument, et tu n'en donnes pas. Solution : écris « exit(code) ».
+    exit("1"); //! Ce code ne sera jamais exécuté. | Pour le code de « exit », j'attendais un « int », et tu donnes un « string ».
+    exit(1.5); //! Pour le code de « exit », j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
+    let x = exit(1); //! Cet appel ne renvoie aucune valeur.
+    let y = readLine() ?? exit(1); //! Cet appel ne renvoie aucune valeur.
     exit(1);
-    let complet: string = fullPath("a"); //! « string » attendu, mais cette valeur peut être null
-    fullPath("a", "b"); //! « fullPath » attend 1 argument, 2 reçus : fullPath(chemin)
+    let complet: string = fullPath("a"); //! Pour la variable « complet », j'attendais un « string », mais cette valeur, de type « string? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
+    fullPath("a", "b"); //! « fullPath » attend 1 argument, et tu en donnes 2. Solution : écris « fullPath(chemin) ».
 }

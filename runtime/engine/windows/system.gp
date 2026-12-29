@@ -177,7 +177,7 @@ private method(bool) skipTo(file: int, place: int) {
 // --- Le reste ---
 
 private method fillRandom(to: int) {        // 8 octets
-    if (askShort("bcrypt.BCryptGenRandom", [0, to, 8, 2]) != 0) { panic("le système ne donne pas de nombre au hasard", null); }
+    if (askShort("bcrypt.BCryptGenRandom", [0, to, 8, 2]) != 0) { panic("Le système ne me donne pas de nombre au hasard.", null); }
 }
 
 private method sleepFor(time: double) {
@@ -201,7 +201,7 @@ private method sleepForever() { while (true) { ask("Sleep", [0xFFFFFFFF]); } }
 // Lancé d'un double-clic, un programme a un terminal pour lui seul, qui se fermerait avant que l'on ait pu lire ce qu'il affiche.
 private method keepOpen() {
     if (askShort("GetConsoleProcessList", [room() + SCRATCH, 1]) != 1 || ask("GetConsoleWindow", []) == 0 || !isScreen(IN) || !isScreen(OUT)) { return; }
-    let text = "\nAppuyez sur Entrée pour fermer.";
+    let text = "\nAppuie sur Entrée pour fermer.";
     writeBytesTo(OUT, addressOf(text) + 40, peek(addressOf(text) + 16));
     askShort("FlushConsoleInputBuffer", [handleOf(IN)]);
     let part = take(1024);

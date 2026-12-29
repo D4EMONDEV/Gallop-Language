@@ -14,17 +14,17 @@ struct Pas {
 method(Dir?) cherche() { return null; }
 method main() {
     let d = Dir.Nord;
-    Dir.opposee(); //! « opposee » est une méthode ; appelez-la sur une valeur : Dir.Nord.opposee(...)
-    let a = Dir.opposee; //! « opposee » est une méthode ; appelez-la sur une valeur : Dir.Nord.opposee(...)
-    let b = d.absente(); //! « Dir » n'a pas de méthode « absente »
-    let c = d.opposee(1); //! « opposee() » attend 0 argument, 1 reçu
+    Dir.opposee(); //! « opposee » est une méthode : elle s'appelle sur une valeur. Solution : écris « Dir.Nord.opposee(...) ».
+    let a = Dir.opposee; //! « opposee » est une méthode : elle s'appelle sur une valeur. Solution : écris « Dir.Nord.opposee(...) ».
+    let b = d.absente(); //! « Dir » n'a pas de méthode « absente ».
+    let c = d.opposee(1); //! « opposee() » n'attend aucun argument, et tu en donnes 1.
     let e: Dir? = cherche();
-    e.opposee(); //! peut être null
-    d.Nord(); //! « Dir » n'a pas de méthode « Nord »
-    let f = d.Sud; //! « Dir » n'a pas de champ « Sud »
-    let g = Dir.Est.opposee(); //! l'enum « Dir » n'a pas de cas « Est »
-    let h = Forme.Rond.aire(); //! « Rond » attend 1 valeur, 0 reçue
+    e.opposee(); //! « e », de type « Dir? », est peut-être null. Solution : teste-le d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
+    d.Nord(); //! « Dir » n'a pas de méthode « Nord ».
+    let f = d.Sud; //! « Dir » n'a pas de champ « Sud ». Solution : les données d'un cas se lisent avec « is » ou « match ».
+    let g = Dir.Est.opposee(); //! L'enum « Dir » n'a pas de cas « Est ».
+    let h = Forme.Rond.aire(); //! « Rond » attend 1 valeur, et tu n'en donnes pas. Solution : écris « Forme.Rond(r: double) ».
     let pas = Pas { vers: d };
-    pas.tourne(); //! « tourne » modifie la struct, mais « pas » est déclarée avec « let »
-    opposee(); //! méthode inconnue « opposee »
+    pas.tourne(); //! « tourne » modifie la struct, mais « pas » est déclaré avec « let ». Solution : déclare-le avec « var ».
+    opposee(); //! Je ne connais pas la méthode « opposee ».
 }

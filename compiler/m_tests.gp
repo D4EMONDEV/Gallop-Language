@@ -23,7 +23,7 @@ class TestCode {
         let fine = r.label();
         w.branchOn(test, fine, true);
         let texts = if (areShown(sides)) sides.map(v => if (isNullLiteral(v)) r.number(0) else textOf(v)) else [r.number(0), r.number(0)];
-        w.run("failCheck", [w.where(span), w.literal(sourceOf(span, w.file)), texts[0], texts[1]]);
+        w.run("failCheck", [w.where(span), texts[0], texts[1]]);
         r.stop();
         r.place(fine);
     }
@@ -42,11 +42,6 @@ class TestCode {
         TypeWriter { w: w }.addValue(v.type, w.write(v, true));
         return w.engine("endText", [start]);
     }
-}
-
-// Ce que le programme a écrit entre ces deux endroits, sur une seule ligne.
-method(string) sourceOf(span: Span, file: SourceFile) {
-    return file.text.substring(span.start, span.end()).split('\n').map(line => line.trim()).join(" ");
 }
 
 // Montre-t-on ces deux valeurs comparées ? « null », écrit dans la condition, n'apprend rien de plus.

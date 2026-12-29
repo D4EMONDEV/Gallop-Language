@@ -1,23 +1,23 @@
 method(int) a(b: bool) {
     if (b) { return 1; }
-} //! peut se terminer sans renvoyer
+} //! « a » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
 
 method(int) b() {
     while (true) { break; }
-} //! peut se terminer sans renvoyer
+} //! « b » peut se terminer sans renvoyer de « int ». Solution : ajoute un « return » sur ce chemin.
 
 method(int) c() { while (true) {} }
 
 method(int) d() {
-    return; //! doit renvoyer une valeur
+    return; //! « d » doit renvoyer un « int ». Solution : écris « return valeur; ».
 }
 
 method e() {
-    return 1; //! ne déclare aucun type de retour
+    return 1; //! « e » ne dit pas qu'elle renvoie une valeur. Solution : écris « method(TYPE) e(...) ».
 }
 
 method main() {
-    break; //! hors d'une boucle
-    continue; //! hors d'une boucle | ce code ne sera jamais exécuté
-    this.x = 1; //! « this » n'existe que
+    break; //! « break » ne s'écrit que dans une boucle.
+    continue; //! Ce code ne sera jamais exécuté. | « continue » ne s'écrit que dans une boucle.
+    this.x = 1; //! « this » n'existe que dans les méthodes d'un type.
 }

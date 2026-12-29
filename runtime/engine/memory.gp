@@ -461,7 +461,7 @@ private method(bool) runDestructor(o: int) {
             return false;
         }
     }
-    if (peek4(o) != DYING) { panic("un objet « ${nameOfType(type)} » est encore utilisé après son destructeur", sharedText(peek(type + 40))); }
+    if (peek4(o) != DYING) { panic("Un objet « ${nameOfType(type)} » sert encore après son destructeur.\nSolution : dans « destructor », ne range « this » nulle part.", sharedText(peek(type + 40))); }
     return true;
 }
 

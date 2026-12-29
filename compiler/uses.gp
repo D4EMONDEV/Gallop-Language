@@ -230,29 +230,29 @@ private method(Renaming) refused(problem: string) { return Renaming { edits: [],
 
 // Pourquoi le nom situé là ne peut pas changer ; null s'il le peut.
 method(string?) whyFixed(a: Analysis, offset: int) {
-    let i = a.nameAt(offset) ?? return "il n'y a aucun nom ici";
+    let i = a.nameAt(offset) ?? return "Il n'y a aucun nom ici.";
     let things = a.names().thingsAt(i);
     let word = "« ${a.tokens[i].text} »";
     if (things.length == 0) {
-        return if (a.tokens[i].text == "_") "« _ » n'est pas un nom : il dit que cette valeur ne sert pas"
-            else "on ne sait pas ce que désigne ${word}" + (if (a.report.errors > 0) " ; corrigez d'abord les erreurs" else "");
+        return if (a.tokens[i].text == "_") "« _ » n'est pas un nom : il dit que cette valeur ne sert pas."
+            else "Je ne sais pas ce que désigne ${word}." + (if (a.report.errors > 0) "\nSolution : corrige d'abord les erreurs." else "");
     }
     match (things[0]) {
-        File => return "${word} est le nom d'un fichier : renommez-le dans la liste des fichiers, les « import » suivront";
-        Builtin => return "${word} fait partie du langage";
+        File => return "${word} est le nom d'un fichier.\nSolution : renomme-le dans la liste des fichiers, les « import » suivront.";
+        Builtin => return "${word} fait partie de Gallop.";
         Method(target) => { let reason = whyFixed(target); if (reason != null) { return reason; } }
         else => {}
     }
     let module = declarationOf(things[0], a.module())!.module;
-    if (module.isLibrary) { return "${word} fait partie du langage"; }
-    if (module.home.address != "") { return "${word} vient du paquet « ${module.home.name} » : on ne peut pas le renommer d'ici"; }
+    if (module.isLibrary) { return "${word} fait partie de Gallop."; }
+    if (module.home.address != "") { return "${word} vient du paquet « ${module.home.name} » : tu ne peux pas le renommer d'ici."; }
     let header = headerFor(things[0]);
-    return if (header != null) "${word} est le nom que lui donne « ${header.file.text} », ${if (header.isShared()) "une bibliothèque" else "un fichier C"}" else null;
+    return if (header != null) "${word} est le nom que lui donne « ${header.file.text} », ${if (header.isShared()) "une bibliothèque" else "un fichier C"}." else null;
 }
 
 private method(string?) whyFixed(m: MethodSymbol) {
-    if (m.owner == null && m.decl.name.text == "main") { return "« main » est la méthode qui lance le programme : elle garde ce nom"; }
-    if (m.owner != null && isTextMethod(m.decl)) { return "« toString » est la méthode qui dit comment afficher un objet : elle garde ce nom"; }
+    if (m.owner == null && m.decl.name.text == "main") { return "« main » est la méthode qui lance le programme : elle garde ce nom."; }
+    if (m.owner != null && isTextMethod(m.decl)) { return "« toString » est la méthode qui dit comment afficher un objet : elle garde ce nom."; }
     return null;
 }
 
@@ -274,11 +274,11 @@ private method(string?) whyInvalid(name: string) {
     let source = Source { path: "", text: name };
     let tokens = Lexer(source).run();
     if (source.report.errors > 0 || tokens.length != 2 || tokens[0].length != name.length) {
-        return "« ${name} » n'est pas un nom : il en faut un fait de lettres, de chiffres et de « _ », sans espace, et qui ne "
-            + "commence pas par un chiffre";
+        return "« ${name} » n'est pas un nom.\nPourquoi : un nom est fait de lettres, de chiffres et de « _ », sans espace, et ne "
+            + "commence pas par un chiffre.";
     }
-    if (tokens[0].kind != Kind.Name) { return "« ${name} » est un mot du langage"; }
-    return if (name == "_") "« _ » ne nomme rien : il dit qu'une valeur ne sert pas" else null;
+    if (tokens[0].kind != Kind.Name) { return "« ${name} » est un mot de Gallop.\nSolution : choisis un autre nom."; }
+    return if (name == "_") "« _ » ne nomme rien : il dit qu'une valeur ne sert pas." else null;
 }
 
 method(Renaming) rename(w: Workspace, a: Analysis, offset: int, name: string) {
@@ -290,10 +290,10 @@ method(Renaming) rename(w: Workspace, a: Analysis, offset: int, name: string) {
     let things = a.names().thingsAt(i);
     let isMethod = things[0] is Method(target) && !target.decl.isConstructor;
     if (isMethod && name is "main" or "toString") {
-        return refused("« ${name} » a un sens particulier : c'est la méthode qui ${if (name == "main") "lance le programme" else "dit comment afficher un objet"}");
+        return refused("« ${name} » a un sens particulier : c'est la méthode qui ${if (name == "main") "lance le programme" else "dit comment afficher un objet"}.");
     }
     let hunt = huntFor(w, a, things, old, [name]);
-    if (w.isCut) { return refused("ce dossier en contient trop d'autres pour que tout soit vérifié : ouvrez celui du programme"); }
+    if (w.isCut) { return refused("Ce dossier en contient trop d'autres pour que je vérifie tout.\nSolution : ouvre celui du programme."); }
     return Change { workspace: w, hunt: hunt, old: old, name: name }.run();
 }
 
@@ -307,10 +307,10 @@ private class Change {
 
     method(Renaming) run() {
         for (let m in hunt.methods) {
-            if (m.module.isLibrary) { return refused("« ${old} » est la méthode que demande « ${typeName(m.owner!.type)} », qui fait partie du langage"); }
+            if (m.module.isLibrary) { return refused("« ${old} » est la méthode que demande « ${typeName(m.owner!.type)} », qui fait partie de Gallop."); }
             if (m.module.home.address != "") {
                 return refused("« ${old} » est aussi une méthode de « ${typeName(m.owner!.type)} », du paquet « ${m.module.home.name} » : "
-                    + "on ne peut pas la renommer d'ici");
+                    + "tu ne peux pas la renommer d'ici.");
             }
         }
         let doubt = whyUnsure();
@@ -328,12 +328,12 @@ private class Change {
             for (let i, t in names.tokens) {
                 if (t.kind != Kind.Name || t.text != old) { continue; }
                 if (isBroken && !names.isSure(i) && !isImpossible(names, i)) {
-                    return "on ne sait pas ce que désigne « ${old} » ${lineOf(names.module, t.start)}, à cause d'une erreur ; corrigez-la d'abord";
+                    return "Je ne sais pas ce que désigne « ${old} » ${lineOf(names.module, t.start)}, à cause d'une erreur.\nSolution : corrige-la d'abord.";
                 }
                 let things = names.thingsAt(i);
                 let other = things.find(x => !hunt.isFollowed(x, names.module));
                 if (other != null && things.any(x => hunt.isFollowed(x, names.module))) {
-                    return "« ${old} » désigne aussi ${described(other, names.module)} ${lineOf(names.module, t.start)}, dans du code générique";
+                    return "« ${old} » désigne aussi ${described(other, names.module)} ${lineOf(names.module, t.start)}, dans du code générique.";
                 }
             }
         }
@@ -367,7 +367,7 @@ private class Change {
 
     // Chaque nom de ce fichier doit désigner la même chose qu'avant.
     private method(string?) whyDifferent(before: Names, after: Names) {
-        if (before.tokens.length != after.tokens.length) { return "« ${name} » se lirait autrement ${fileOf(before.module)}"; }
+        if (before.tokens.length != after.tokens.length) { return "« ${name} » se lirait autrement ${fileOf(before.module)}."; }
         for (let i, t in before.tokens) {
             if (t.kind != Kind.Name || t.text != old && t.text != name) { continue; }
             let first = before.thingsAt(i);
@@ -378,7 +378,7 @@ private class Change {
             if (known == found) { continue; }
             // L'un des deux portait déjà ce nom.
             let other = if (t.text == name) first[0] else second.find(x => !known.contains(keyOf(x, after.module)));
-            if (other == null) { return "« ${name} » ne désignerait plus rien ${lineOf(before.module, t.start)}"; }
+            if (other == null) { return "« ${name} » ne désignerait plus rien ${lineOf(before.module, t.start)}."; }
             return taken(other, if (t.text == name) before.module else after.module);
         }
         return null;
@@ -416,7 +416,7 @@ private class Change {
             let known = knownAs(before, m.path);
             if (known != null) { return taken(known, before.module()); }
             let module = after.program.modules.find(x => x.source.path == m.path);
-            return "« ${name} » ne convient pas : ${m.text}${if (module != null) " (${placeText(module, m.span.start)})" else ""}";
+            return "« ${name} » ne convient pas${if (module != null) " (${placeText(module, m.span.start)})" else ""}. ${m.text}";
         }
         return null;
     }
@@ -442,8 +442,8 @@ private class Change {
 
     private method(string) taken(thing: Thing, module: Module) {
         let place = declarationOf(thing, module);
-        if (place == null || place.module.isLibrary) { return "« ${name} » fait partie du langage"; }
-        return "« ${name} » est déjà le nom ${described(thing, module).replaceFirst("un", "d'un")}";
+        if (place == null || place.module.isLibrary) { return "« ${name} » fait partie de Gallop."; }
+        return "« ${name} » est déjà le nom ${described(thing, module).replaceFirst("un", "d'un")}.";
     }
 
     // un champ de « Joueur » (jeu.gp, ligne 3)
@@ -544,8 +544,8 @@ test "renomme dans tous les fichiers" {
 }
 
 test "refuse un nom qui changerait le programme" {
-    check(renamed("println(dou", "Point") == ["« Point » est déjà le nom d'une struct (points.gp, ligne 2)"]);
-    check(renamed("let p", "for") == ["« for » est un mot du langage"]);
-    check(renamed("    print", "x") == ["« println » fait partie du langage"]);
+    check(renamed("println(dou", "Point") == ["« Point » est déjà le nom d'une struct (points.gp, ligne 2)."]);
+    check(renamed("let p", "for") == ["« for » est un mot de Gallop.\nSolution : choisis un autre nom."]);
+    check(renamed("    print", "x") == ["« println » fait partie de Gallop."]);
     check(renamed("let p", "a b").length == 1);
 }

@@ -367,10 +367,10 @@ def erreurs_ignorees():
 def une_faute():
     with Editor(HERE / "fautes.gp") as e:
         same(e.start(), ("exception", "faute"))
-        same(e.body["text"], "indice 3 hors limites (longueur 2)")
+        same(e.body["text"], "La place 3 n'existe pas : le tableau a 2 éléments, de 0 à 1.")
         same((e.names(), e.value("n", 3)), (["profond"] * 4 + ["main"], "3"))
         same(e.go(), ("fin", 101))
-        assert "indice 3 hors limites" in e.text()
+        assert "La place 3 n'existe pas" in e.text()
 
 
 @scenario
@@ -486,8 +486,8 @@ def programme_refuse():
     folder = Path(tempfile.mkdtemp(prefix="gallop-dap-"))
     try:
         (folder / "faux.gp").write_text("method main() { let x: int = \"a\"; }\n")
-        for words, wanted in [(["--editor", str(folder / "porte"), str(folder / "faux.gp")], "« string »"), ([str(folder / "faux.gp")], "c'est l'éditeur"),
-                              (["--editor", "/nulle/part/porte", str(HERE / "boucle.gp")], "impossible d'attendre")]:
+        for words, wanted in [(["--editor", str(folder / "porte"), str(folder / "faux.gp")], "« string »"), ([str(folder / "faux.gp")], "C'est l'éditeur"),
+                              (["--editor", "/nulle/part/porte", str(HERE / "boucle.gp")], "Je n'arrive pas à attendre")]:
             r = subprocess.run([gallop, "debug", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PATIENCE)
             assert r.returncode in (1, 2) and wanted in r.stdout.decode(), r.stdout.decode()
     finally: shutil.rmtree(folder)

@@ -1,21 +1,21 @@
 let ZERO = 0;
 method rien() {}
 method f(n: int?, m: int, d: double) {
-    for (let i in 0..n) {} //! fin de la suite : « int » attendu, mais cette valeur peut être null
-    for (let i in d..3) {} //! début de la suite : « int » attendu, « double » reçu
-    for (let i in "a".."z") {} //! début de la suite : « int » attendu, « string » reçu | fin de la suite : « int » attendu, « string » reçu
-    for (let i in 'a'..5) {} //! fin de la suite : « char » attendu, « int » reçu
-    for (let i in 5..'a') {} //! début de la suite : « char » attendu, « int » reçu
-    for (let i in 0..5 by 0) {} //! le pas d'une suite ne peut pas être 0
-    for (let i in 0..m by ZERO) {} //! le pas d'une suite ne peut pas être 0
-    for (let c in 'a'..'c' by 'b') {} //! pas de la suite : « int » attendu, « char » reçu
-    for (let i in 0..5 by 1.5) {} //! pas de la suite : « int » attendu, « double » reçu
-    for (let i in 5) {} //! une chaîne ou une suite, pas une valeur de type « int » ; pour compter, écrivez 0..<n
-    for (let i in d) {} //! une chaîne ou une suite, pas une valeur de type « double »
-    for (let i in 0..5) { i = 3; } //! « i » est déclarée avec « let » et n'est pas modifiable
-    for (let i in 0..i) {} //! nom inconnu « i »
-    for (let i in 0..rien()) {} //! cet appel ne renvoie aucune valeur
-    for (let i in absent..5) { m.rien(); } //! nom inconnu « absent » | « int » n'a pas de méthode « rien »
-    println(i); //! nom inconnu « i »
-    for (let i in 5) { let s: string = i; } //! pour compter, écrivez 0..<n
+    for (let i in 0..n) {} //! Pour la fin de la suite, j'attendais un « int », mais cette valeur, de type « int? », est peut-être null. Solution : teste-la d'abord avec « != null », ou utilise « ?? » ou « ! ».
+    for (let i in d..3) {} //! Pour le début de la suite, j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
+    for (let i in "a".."z") {} //! Pour le début de la suite, j'attendais un « int », et tu donnes un « string ». | Pour la fin de la suite, j'attendais un « int », et tu donnes un « string ».
+    for (let i in 'a'..5) {} //! Pour la fin de la suite, j'attendais un « char », et tu donnes un « int ».
+    for (let i in 5..'a') {} //! Pour le début de la suite, j'attendais un « char », et tu donnes un « int ».
+    for (let i in 0..5 by 0) {} //! Le pas d'une suite ne peut pas être 0. Pourquoi : elle n'avancerait jamais.
+    for (let i in 0..m by ZERO) {} //! Le pas d'une suite ne peut pas être 0. Pourquoi : elle n'avancerait jamais.
+    for (let c in 'a'..'c' by 'b') {} //! Pour le pas de la suite, j'attendais un « int », et tu donnes un « char ».
+    for (let i in 0..5 by 1.5) {} //! Pour le pas de la suite, j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
+    for (let i in 5) {} //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « int ». Solution : pour compter, écris « 0..<n ».
+    for (let i in d) {} //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « double ».
+    for (let i in 0..5) { i = 3; } //! Tu ne peux plus changer « i » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
+    for (let i in 0..i) {} //! Je ne connais pas le nom « i ».
+    for (let i in 0..rien()) {} //! Cet appel ne renvoie aucune valeur.
+    for (let i in absent..5) { m.rien(); } //! Je ne connais pas le nom « absent ». | « int » n'a pas de méthode « rien ».
+    println(i); //! Je ne connais pas le nom « i ».
+    for (let i in 5) { let s: string = i; } //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « int ». Solution : pour compter, écris « 0..<n ».
 }

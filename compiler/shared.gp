@@ -3,11 +3,15 @@
 // Une telle bibliothèque ne dit rien de ses fonctions, sinon leur nom. C'est assez pour signaler une faute de frappe avant de lancer le
 // programme.
 
+import frame;
+
 enum Exported { Function, Variable }
 
 // Ce que l'on lit dans un fichier .h, et qui n'est pas dans la bibliothèque.
-method(string) whyNoConstants(name: string) {
-    return "une bibliothèque ne contient pas les constantes de son fichier .h : écrivez « let ${name} = 1; », avec sa valeur, en dehors de ce bloc";
+method(string) whyNoConstants(name: string) { return capital(noConstants(name)); }
+
+method(string) noConstants(name: string) {
+    return "une bibliothèque ne contient pas les constantes de son fichier .h.\nSolution : écris « let ${name} = 1; », avec sa valeur, en dehors de ce bloc.";
 }
 
 // Le chemin de cette bibliothèque sur cet ordinateur, cherchée comme le fera Linux au départ du programme ; null si elle n'y est pas.

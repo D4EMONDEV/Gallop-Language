@@ -87,10 +87,13 @@ method main() {
 
 ```console
 $ gallop check rate.gp
-erreur: « ; » attendu à la fin de l'instruction
-  --> rate.gp:2:20
- 2 |     let nom = "Zoé"
-   |                    ^
+╭─ Erreur ── rate.gp:2:20
+│
+│  let nom = "Zoé"
+│                 ^
+│  Il manque « ; » à la fin de l'instruction.
+╰─
+
 1 erreur
 ```
 
@@ -123,7 +126,16 @@ prenom = "Léa";
 ```
 
 ```text
-erreur: « prenom » est déclarée avec « let » et n'est pas modifiable
+╭─ Erreur
+│
+│  prenom = "Léa";
+│  ^^^^^^
+│  Tu ne peux plus changer « prenom » : il est déclaré avec « let ».
+│
+├─ Déclaré ici
+│  let prenom = "Zoé";
+│      ^^^^^^
+╰─ Solution : déclare-le avec « var ».
 ```
 
 Chaque valeur a un **type**, que Gallop devine :
@@ -279,7 +291,13 @@ method main() { println(avis(8)); }
 ```
 
 ```text
-erreur: « avis » peut se terminer sans renvoyer de valeur de type « string »
+╭─ Erreur
+│
+│  }
+│  ^
+│  « avis » peut se terminer sans renvoyer de « string ».
+│
+╰─ Solution : ajoute un « return » sur ce chemin.
 ```
 
 ## 5. Du texte
@@ -426,7 +444,12 @@ method main() {
 
 ```console
 $ gallop run trop_loin.gp
-erreur d'exécution à trop_loin.gp:3 : indice 3 hors limites (longueur 3)
+╭─ Erreur ── trop_loin.gp:3:13
+│
+│  println(notes[3]);
+│          ^^^^^^^^
+│  La place 3 n'existe pas : le tableau a 3 éléments, de 0 à 2.
+╰─
 ```
 
 ## 7. Quand il n'y a rien : null
@@ -441,7 +464,14 @@ println(age + 1);
 ```
 
 ```text
-erreur: « + » : cette valeur de type « int? » peut être null ; testez-la d'abord avec « != null », ou donnez une autre valeur avec « ?? »
+╭─ Erreur
+│
+│  println(age + 1);
+│          ^^^
+│  « + » ne marche pas avec null, et cette valeur de type « int? » peut l'être.
+│
+╰─ Solution : teste-la d'abord avec « != null », ou donne une autre valeur avec
+   « ?? ».
 ```
 
 Il y a trois façons de répondre :
@@ -765,7 +795,13 @@ method main() { println(peutPasser(Feu.Vert)); }
 ```
 
 ```text
-erreur: ce « match » ne traite pas : Orange
+╭─ Erreur
+│
+│  return match (feu) { Vert => true; Rouge => false; };
+│         ^^^^^
+│  Ce « match » oublie : Orange.
+│
+╰─ Solution : ajoute ces cas, ou « else ».
 ```
 
 Un cas a parfois besoin de plusieurs lignes. Ouvrez alors des accolades, et donnez sa valeur avec `give` :
@@ -1038,9 +1074,14 @@ test "accepte de n'avoir aucune note" {
 $ gallop test notes.gp
 ✓ fait une moyenne
 ✗ accepte de n'avoir aucune note
-    notes.gp:8 : check(moyenne([]) == 0)
-    à gauche : nan
-    à droite : 0.0
+  ╭─ Erreur ── notes.gp:8:5
+  │
+  │  check(moyenne([]) == 0);
+  │  ^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : nan
+  │  À droite : 0.0
+  ╰─
 1 test réussi, 1 échec
 ```
 

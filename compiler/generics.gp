@@ -26,7 +26,7 @@ class Generics {
         if (known != null) { return known; }
         let label = labelOf(template.decl, args, template.place);
         if (label.length > MAX_LABEL) {
-            program.error(at, "ce type demande une version de lui-même toujours plus grande : « ${shortened(label)} »");
+            program.error(at, "Ce type demande une version de lui-même toujours plus grande : « ${shortened(label)} ».");
             return null;
         }
         let request = Request {
@@ -168,7 +168,7 @@ class Generics {
         let errors = source.report.found;
         let type = replace(f.type, template.args, symbol.args, request.span);
         if (source.report.found != errors) {
-            source.note(f.decl.name.span, "à cause de « ${f.decl.name.text} : ${typeName(f.type)} »");
+            source.note(f.decl.name.span, "À cause de « ${f.decl.name.text}: ${typeName(f.type)} »");
         }
         program.here = program.scopes[symbol.module.rank];
         if (f.type.isAbstract && !program.checkWeak(f.decl.name.span, f.decl.binding, type)) { noteRequest(request); }
@@ -230,7 +230,7 @@ class Generics {
         while (next != null && shown.length < MAX_REQUESTS) {
             let place = "${next.module.rank}:${next.span.start}";
             if (!shown.contains(place)) {
-                next.module.source.note(next.span, "avec ${shortened(next.choice)}, demandé ici");
+                next.module.source.note(next.span, "Avec ${shortened(next.choice)}, demandé ici");
                 shown.push(place);
             }
             next = next.from;
@@ -252,10 +252,10 @@ class Generics {
     method(bool) checkCount(name: string, params: Name[], count: int, at: Span) {
         if (params.length == count) { return true; }
         let names = params.map(p => p.text).join(", ");
-        program.error(at, if (params.length == 0) "« ${name} » n'attend aucun type entre « < » et « > »"
-            else if (count == 0) "« ${name} » attend ${if (params.length == 1) "un type" else "${params.length} types"}, comme "
-                + "dans ${name}<${sampleTypes(params.length).join(", ")}>"
-            else "« ${name}<${names}> » attend ${params.length} type${plural(params.length)}, ${count} donné${plural(count)}");
+        program.error(at, if (params.length == 0) "« ${name} » n'attend aucun type entre « < » et « > »."
+            else if (count == 0) "« ${name} » attend ${if (params.length == 1) "un type" else "${params.length} types"}.\nSolution : écris par exemple "
+            + "« ${name}<${sampleTypes(params.length).join(", ")}> »."
+            else "« ${name}<${names}> » attend ${params.length} type${plural(params.length)}, et tu en donnes ${count}.");
         return false;
     }
 
@@ -264,13 +264,13 @@ class Generics {
         for (let i, p in params) {
             let text = p.text;
             if (params.slice(0, i).any(other => other.text == text)) {
-                program.error(p.span, "deux types à choisir portent le nom « ${text} »");
+                program.error(p.span, "Deux types à choisir s'appellent « ${text} ».");
             } else if (outer.any(other => other.text == text)) {
-                program.error(p.span, "« ${text} » est déjà le nom d'un type à choisir de « ${program.home!.label} » ; "
-                    + "donnez-en un autre");
+                program.error(p.span, "« ${text} » est déjà le nom d'un type à choisir de « ${program.home!.label} ».\n"
+                    + "Solution : donne-lui un autre nom.");
             } else if (program.here.findType(text) != null) {
-                program.error(p.span, "« ${text} » est déjà le nom d'un type ; donnez-en un autre à celui que l'on "
-                    + "choisira plus tard, comme T");
+                program.error(p.span, "« ${text} » est déjà le nom d'un type.\nSolution : donne un autre nom à celui que l'on "
+                    + "choisira plus tard, comme « T ».");
             }
         }
     }

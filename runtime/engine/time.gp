@@ -50,7 +50,7 @@ private method checkedDate(to: int, year: int, month: int, day: int, hour: int, 
     fillDate(to, days * 86400 + hour * 3600 + minute * 60 + second);
 }
 private method checkPart(name: string, n: int, first: int, last: int, where: string) {
-    if (n < first || n > last) { panic("date impossible : ${name} ${n} n'est pas entre ${first} et ${last}", where); }
+    if (n < first || n > last) { panic("Cette date n'existe pas : ${name} ${n} n'est pas entre ${first} et ${last}.", where); }
 }
 
 // À quel instant cette date, comptée en secondes depuis 1970 à l'heure d'ici ? Le décalage est celui de cet instant, et non celui d'aujourd'hui.

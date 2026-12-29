@@ -408,11 +408,11 @@ class Declarations {
         }
         doubts.push(Doubt { module: here.module, at: at, choices: choices });
         let full = [a, b].map(m => here.qualified(m, name)).filter(text => text != "");
-        error(at, "« ${name} » est déclaré dans ${a.file} et dans ${b.file} ; "
-            + (if (full.length == 2) "précisez : ${full[0]} ou ${full[1]}"
-                else "renommez le vôtre, ou précisez pour l'autre : ${full.join("")}"));
-        a.source.note(first, "dans ${a.file}");
-        b.source.note(second, "dans ${b.file}");
+        error(at, "« ${name} » est déclaré dans ${a.file} et dans ${b.file} : je ne sais pas lequel choisir.\nSolution : "
+            + (if (full.length == 2) "écris « ${full[0]} » ou « ${full[1]} »."
+            else "renomme le tien, ou écris « ${full.join("")} » pour l'autre."));
+        a.source.note(first, "Dans ${a.file}");
+        b.source.note(second, "Dans ${b.file}");
     }
 
     // Les méthodes de ce nom que l'on peut utiliser ici, même avant leur analyse.
@@ -431,7 +431,7 @@ class Declarations {
     method(string) suggestImport(name: string) {
         if (name.endsWith("..")) { return ""; }     // « Boite.. », déjà signalé : ce n'est pas une suite
         if (name.contains(".")) { return suggestIn(name); }
-        if (here.isImport(name)) { return " ; c'est un fichier importé : écrivez ${name}.Nom pour ce qu'il déclare"; }
+        if (here.isImport(name)) { return "\nSolution : c'est un fichier importé ; écris « ${name}.Nom » pour ce qu'il déclare."; }
         var from: Module? = null;
         var isPrivate = false;
         for (let s in symbols) {
@@ -453,10 +453,10 @@ class Declarations {
             }
         }
         if (from == null || name == "main") { return ""; }
-        if (isPrivate) { return " ; ce nom est « private » dans ${from.file}"; }
+        if (isPrivate) { return "\nPourquoi : ce nom est « private » dans ${from.file}."; }
         let path = importName(here.module, from);
-        return " ; ce nom vient de ${from.file}"
-            + (if (path != null) " : ajoutez « import ${path}; »" else ", dans un paquet que ${PROJECT_FILE} ne demande pas");
+        return "\nPourquoi : ce nom vient de ${from.file}"
+            + (if (path != null) ".\nSolution : ajoute « import ${path}; »." else ", dans un paquet que ${PROJECT_FILE} ne demande pas.");
     }
 
     // De même pour cartes.Point, quand ce fichier importé n'a rien de tel à montrer.
@@ -465,19 +465,19 @@ class Declarations {
         let words = name.substring(0, name.length - wanted.name.length - 1);
         let ranks = wanted.from ?? [];
         if (ranks.length == 0) {
-            return if (here.module.tree.hasImport(words)) "" else " ; « ${words} » n'est pas un fichier importé ici";
+            return if (here.module.tree.hasImport(words)) "" else "\nPourquoi : « ${words} » n'est pas un fichier importé ici.";
         }
         let m = modules[ranks[0]];
         let isPrivate = m.tree.types.any(t => t.name.text == wanted.name) || m.tree.methods.any(f => f.name.text == wanted.name)
             || m.tree.constants.any(c => c.name.text == wanted.name);
-        return if (isPrivate) " ; ce nom est « private » dans ${m.file}" else " ; ${m.file} ne déclare rien de ce nom";
+        return if (isPrivate) "\nPourquoi : ce nom est « private » dans ${m.file}." else "\nPourquoi : ${m.file} ne déclare rien de ce nom.";
     }
 
     // Fin de message pour un type que d'autres langages fournissent.
     method(string) typeHint(name: string) {
         return match (name) {
-            "Thread", "Promise", "Future" => " ; ce que renvoie start(() => ...) est un « Task »";
-            "Mutex", "Lock", "Atomic" => " ; une tâche travaille sur sa propre copie, et n'a donc rien à verrouiller";
+            "Thread", "Promise", "Future" => "\nSolution : utilise « Task », ce que renvoie « start(() => ...) ».";
+            "Mutex", "Lock", "Atomic" => "\nPourquoi : une tâche travaille sur sa propre copie, et n'a donc rien à verrouiller.";
             else => "";
         };
     }
@@ -485,20 +485,20 @@ class Declarations {
     // Fin de message pour un cas écrit sans le nom de son enum : Nord au lieu de Direction.Nord.
     method(string) suggestCase(name: string) {
         let owner = here.types.find(t => t.findCase(name) != null);
-        return if (owner != null) " ; écrivez ${owner.name()}.${name}" else suggestStatic(name);
+        return if (owner != null) "\nSolution : écris « ${owner.name()}.${name} »." else suggestStatic(name);
     }
 
     // De même pour un membre « static » écrit en dehors de son type.
     method(string) suggestStatic(name: string) {
         let owner = here.types.find(t => t.statics.any(c => c.name() == name && !c.decl.isPrivate && !c.decl.isProtected)
             || t.decl.methods.any(m => m.isStatic && m.name.text == name && !m.isPrivate && !m.isProtected));
-        return if (owner != null) " ; écrivez ${owner.name()}.${name}" else suggestImport(name) + hiddenStatic(name);
+        return if (owner != null) "\nSolution : écris « ${owner.name()}.${name} »." else suggestImport(name) + hiddenStatic(name);
     }
 
     // Un membre « static » que la classe parente garde pour elle.
     method(string) hiddenStatic(name: string) {
         let owner = if (home != null) lineOf(home!).find(c => c.decl.hasStatic(name)) else null;
-        return if (owner != null) " ; celui de « ${owner.name()} » est « private »" else "";
+        return if (owner != null) "\nPourquoi : celui de « ${owner.name()} » est « private »." else "";
     }
 
     // --- Types écrits dans le programme ---
@@ -509,7 +509,7 @@ class Declarations {
         let type = resolveShape(ref);
         if (type == types.error) { return type; }
         if (type == types.voidType && (!allowVoid || ref.isNullable)) {
-            error(ref.span, "« void » n'est valide que comme type de retour");
+            error(ref.span, "« void » ne sert que comme type de retour d'une méthode.");
             return types.error;
         }
         return if (ref.isNullable) types.nullable(type) else type;
@@ -590,7 +590,7 @@ class Declarations {
         let constant = if (owner != null) memberIn(b.span, owner, name) else constantIn(b.span, name);
         if (constant == null) { return null; }
         if (constant.isVar()) {
-            error(b.span, "« ${constant.label()} » peut changer ; la taille d'un tableau est fixée d'avance");
+            error(b.span, "« ${constant.label()} » peut changer, et la taille d'un tableau est fixée d'avance.\nSolution : utilise un « let ».");
             return null;
         }
         if (constant.decl.header != null) {
@@ -601,10 +601,10 @@ class Declarations {
         if (value.type == types.error) { return null; }
         let size = constantOf(value);
         if (size == null) {
-            error(b.span, "la taille d'un tableau est un « int » ; « ${constant.label()} » est de type "
-                + "« ${typeName(value.type)} »");
+            error(b.span, "La taille d'un tableau est un « int », et « ${constant.label()} » est un "
+                + "« ${typeName(value.type)} ».");
         } else if (size < 1) {
-            error(b.span, "un tableau de taille fixe a au moins une case ; « ${constant.label()} » vaut ${size}");
+            error(b.span, "Un tableau de taille fixe a au moins une case, et « ${constant.label()} » vaut ${size}.");
             return null;
         }
         return size;
@@ -653,9 +653,9 @@ class Declarations {
         let constant = here.findConstant(name);
         if (constant == null) {
             let hint = suggestStatic(name);
-            error(at, if (hint != "") "nom inconnu « ${name} »${hint}"
-                else "« ${name} » n'est ni un type, ni une constante ; la taille d'un tableau est un nombre, ou un « let » "
-                    + "écrit en dehors des méthodes");
+            error(at, if (hint != "") "Je ne connais pas le nom « ${name} ».${hint}"
+                else "« ${name} » n'est ni un type, ni une constante.\nSolution : la taille d'un tableau est un nombre, ou un « let » "
+                + "écrit en dehors des méthodes.");
             return null;
         }
         return if (isAmbiguous(name, at, true)) null else constant;
@@ -666,14 +666,14 @@ class Declarations {
         let type = here.findType(owner);
         if (type == null) {
             error(at, if (here.findConstant(owner) != null || ownStatic(owner) != null)
-                "une taille est un nombre ou une constante ; donnez un nom à ce calcul : let TAILLE = ...;"
-                else "type inconnu « ${owner} »${suggestImport(owner)}");
+                "Une taille est un nombre ou une constante, pas un calcul.\nSolution : donne un nom à ce calcul avec « let TAILLE = ...; »."
+                    else "Je ne connais pas le type « ${owner} ».${suggestImport(owner)}");
             return null;
         }
         if (isAmbiguous(owner, at, false)) { return null; }
         let found = type.findStatic(name);
         if (found == null) {
-            error(at, "« ${owner} » n'a pas de constante « ${name} »");
+            error(at, "« ${owner} » n'a pas de constante « ${name} ».");
         } else if (!checker!.sees(type, found.decl.isPrivate, found.decl.isProtected)) {
             checker!.reportHidden(type, "« ${name} »", found.decl.isProtected, at);
             return null;
@@ -684,7 +684,7 @@ class Declarations {
     method(bool) checkSize(w: WrittenType) {
         if (cellsOf(w.type) <= MAX_CELLS) { return true; }
         w.source.error(w.span, "« ${typeName(w.type)} » est trop grand : un tableau de taille fixe contient au plus "
-            + "${MAX_CELLS} valeurs ; utilisez un tableau extensible, écrit avec []");
+            + "${MAX_CELLS} valeurs.\nSolution : utilise un tableau extensible, écrit avec « [] ».");
         return false;
     }
 
@@ -707,8 +707,8 @@ class Declarations {
         let symbol = here.findType(name);
         if (symbol == null && args.length == 0 && (sizeOfWhole(name) != null || name == "uint64")) { return sizedWhole(name, at); }
         if (symbol == null) {
-            error(at, if (here.findConstant(name) != null) "« ${name} » est une constante, pas un type"
-                else "type inconnu « ${name} »${suggestImport(name)}${typeHint(name)}");
+            error(at, if (here.findConstant(name) != null) "« ${name} » est une constante, pas un type."
+                else "Je ne connais pas le type « ${name} ».${suggestImport(name)}${typeHint(name)}");
             return types.error;
         }
         return if (isAmbiguous(name, at, false)) types.error else Generics { program: this }.resolve(symbol, args, at);
@@ -716,9 +716,9 @@ class Declarations {
 
     // int32, uint8... : voir externs.gp.
     private method(Type) sizedWhole(name: string, at: Span) {
-        let message = if (block == null) "« ${name} » dit la taille d'un nombre dans le bloc d'une bibliothèque, comme extern \"libz.so.1\" ; ailleurs, écrivez « int »"
-            else if (!block!.isShared()) "le compilateur C connaît déjà la taille de ce nombre : écrivez « int »"
-            else if (name == "uint64") "un nombre de Gallop a 64 bits, signe compris : écrivez « int64 »" else null;
+        let message = if (block == null) "« ${name} » ne sert que dans le bloc d'une bibliothèque, comme « extern \"libz.so.1\" ».\nSolution : ailleurs, écris « int »."
+            else if (!block!.isShared()) "Le compilateur C connaît déjà la taille de ce nombre.\nSolution : écris « int »."
+            else if (name == "uint64") "Un nombre de Gallop a 64 bits, signe compris.\nSolution : écris « int64 »." else null;
         if (message == null) { return types.intType; }
         error(at, message);
         return types.error;
@@ -728,22 +728,22 @@ class Declarations {
     method(bool) checkEqual(w: WrittenType, op: string) {
         if (!isSorted && hasContent(w.type)) { waitingTests.push(WrittenTest { written: w, op: op }); return true; }
         let obstacle = obstacleIn(w.type, Use.Compare, []) ?? return true;
-        if (obstacle != "") { w.source.error(w.span, "« ${op} » ne compare pas les « ${typeName(w.type)} » : ${obstacle}"); }
+        if (obstacle != "") { w.source.error(w.span, "« ${op} » ne compare pas les « ${typeName(w.type)} » : ${obstacle}."); }
         return obstacle != "";
     }
 
     method checkShown(w: WrittenType) {
         if (isPrintable(w.type)) { return; }
-        w.source.error(w.span, "une valeur de type « ${typeName(w.type)} » ne peut pas être affichée${whyHidden(w.type)}");
+        w.source.error(w.span, "Je ne sais pas afficher un « ${typeName(w.type)} ».${whyHidden(w.type)}");
     }
 
     // Fin d'un message : pourquoi les valeurs de ce type ne s'affichent pas.
     method(string) whyHidden(type: Type) {
         let obstacle = obstacleIn(type, Use.Show, []);
-        let why = if (obstacle == null || obstacle == "") "" else " : " + obstacle;
+        let why = if (obstacle == null || obstacle == "") "" else "\nPourquoi : ${obstacle}.";
         let hidden = hiddenIn(type, []);
-        return why + (if (hidden != null && isObject(hidden) && !hidden.symbol!.module.isLibrary) " ; ajoutez « method(string) toString() » à "
-            + "« ${typeName(hidden)} »" else "");
+        return why + (if (hidden != null && isObject(hidden) && !hidden.symbol!.module.isLibrary) "\nSolution : ajoute « method(string) toString() » à "
+            + "« ${typeName(hidden)} »." else "");
     }
 
     method(bool) checkKey(w: WrittenType) {
@@ -751,9 +751,9 @@ class Declarations {
         let isStruct = w.type.shape is Struct;
         if (!isSorted && isStruct) { waitingKeys.push(w); return true; }
         let obstacle = obstacleIn(w.type, Use.Key, []) ?? return true;
-        w.source.error(w.span, if (obstacle != "") "« ${typeName(w.type)} » ne peut pas servir de clé de dictionnaire : "
-            + obstacle else "une clé de dictionnaire est de type string, int, char, bool, enum sans données, classe, ou struct "
-            + "faite de ces types, pas « ${typeName(w.type)} »");
+        w.source.error(w.span, if (obstacle != "") "Un « ${typeName(w.type)} » ne peut pas servir de clé de dictionnaire : "
+            + obstacle + "." else "Un « ${typeName(w.type)} » ne peut pas servir de clé de dictionnaire.\nSolution : utilise un string, un int, un char, un bool, "
+            + "un enum sans données, une classe, ou une struct faite de ces types.");
         return false;
     }
 
@@ -776,16 +776,16 @@ class Declarations {
         for (let other in symbols) {
             if (other == symbol) { break; }
             if (other.template == null && other.module == symbol.module && other.decl.name.text == name) {
-                error(decl.name.span, "le type « ${name} » est déjà défini");
-                symbol.module.source.note(other.decl.name.span, "première définition ici");
+                error(decl.name.span, "Le type « ${name} » existe déjà.\nSolution : donne un autre nom à celui-ci.");
+                symbol.module.source.note(other.decl.name.span, "Le premier est ici");
             }
         }
 
         if (decl.kind == DeclKind.Enum && decl.cases.length == 0) {
-            error(decl.name.span, "un enum doit avoir au moins un cas");
+            error(decl.name.span, "Cet enum n'a aucun cas.\nSolution : donne-lui au moins un cas.");
         }
         for (let c in symbol.cases) {
-            if (symbol.findCase(c.name.text)! != c) { error(c.name.span, "« ${name} » a déjà un cas « ${c.name.text} »"); }
+            if (symbol.findCase(c.name.text)! != c) { error(c.name.span, "« ${name} » a déjà un cas « ${c.name.text} »."); }
             for (let f in decl.cases[c.index].fields) {
                 declareField(c.fields, f, "« ${c.name.text} » a déjà une donnée");
             }
@@ -800,12 +800,12 @@ class Declarations {
         for (let c in symbol.statics) {
             let text = c.name();
             if (symbol.isTemplate() && c.isVar()) {
-                error(c.decl.name.span, "« ${symbol.label} » est générique : on ne saurait pas si « ${text} » change pour toutes "
-                    + "ses versions ou pour une seule ; seul « static let » est permis");
+                error(c.decl.name.span, "« ${symbol.label} » est générique : je ne saurais pas si « ${text} » change pour toutes "
+                    + "ses versions ou pour une seule.\nSolution : utilise « static let ».");
             } else if (symbol.findStatic(text)! != c || symbol.findField(text) != null) {
-                error(c.decl.name.span, "« ${name} » a déjà un champ « ${text} »");
+                error(c.decl.name.span, "« ${name} » a déjà un champ « ${text} ».");
             } else if (symbol.findCase(text) != null) {
-                error(c.decl.name.span, "« ${name} » a déjà un cas « ${text} »");
+                error(c.decl.name.span, "« ${name} » a déjà un cas « ${text} ».");
             }
         }
         if (symbol.isClass()) { for (let i in decl.interfaces) { declareInterface(symbol, i); } }
@@ -818,12 +818,12 @@ class Declarations {
         if (type == types.error) { return; }
         if (found == null || !found.isClass()) {
             error(name.span, "« ${name.text} » n'est pas une classe" + (if (found != null && found.isForeign()) " de Gallop, mais un "
-                + "objet du C ; gardez-le plutôt dans un champ" else if (found == null || !found.isInterface()) ""
-                else " ; pour implémenter une interface, écrivez « implements »"));
+                + "objet du C.\nSolution : garde-le plutôt dans un champ." else if (found == null || !found.isInterface()) "."
+                else ", mais une interface.\nSolution : écris « implements »."));
         } else if (found.decl == symbol.decl) {
-            error(name.span, "« ${name.text} » ne peut pas hériter d'elle-même");
+            error(name.span, "« ${name.text} » ne peut pas hériter d'elle-même.");
         } else if (heirs.contains(found.decl)) {
-            error(name.span, "« ${symbol.name()} » hériterait d'elle-même, à travers « ${name.text} »");
+            error(name.span, "« ${symbol.name()} » hériterait d'elle-même, à travers « ${name.text} ».");
         } else {
             receiveFields(symbol, found);
         }
@@ -852,12 +852,12 @@ class Declarations {
         let type = resolveName(name.text, name.types ?? [], name.span);
         let found = type.symbol;
         if (found == null) {
-            if (type != types.error) { error(name.span, "« ${name.text} » n'est pas une interface"); }
+            if (type != types.error) { error(name.span, "« ${name.text} » n'est pas une interface."); }
         } else if (!found.isInterface()) {
             error(name.span, "« ${name.text} » n'est pas une interface"
-                + (if (found.isClass()) " ; pour hériter d'une classe, écrivez « extends »" else ""));
+                + (if (found.isClass()) ", mais une classe.\nSolution : pour en hériter, écris « extends »." else "."));
         } else if (symbol.interfaces.contains(found)) {
-            error(name.span, "« ${name.text} » est déjà écrite dans cette liste");
+            error(name.span, "« ${name.text} » est déjà dans cette liste.");
         } else {
             symbol.interfaces.push(found);
         }
@@ -873,23 +873,23 @@ class Declarations {
         for (let other in fields) {
             if (other.decl.name.text == decl.name.text) {
                 let owner = other.owner;
-                if (owner == null || owner == home) { error(decl.name.span, "${duplicate} « ${decl.name.text} »"); }
+                if (owner == null || owner == home) { error(decl.name.span, "${duplicate} « ${decl.name.text} »."); }
                 else { reportTaken(owner, "un champ", decl.name); }
             } else if (jsonName(other.decl) == jsonName(decl) && isInJson(other) && !decl.isPrivate) {
-                error((decl.json ?? decl.name).span, "« ${other.decl.name.text} » et « ${decl.name.text} » auraient le même nom en JSON");
+                error((decl.json ?? decl.name).span, "« ${other.decl.name.text} » et « ${decl.name.text} » auraient le même nom en JSON.");
             }
         }
         let json = decl.json;
         if (json != null && (decl.isPrivate || decl.isProtected || decl.binding == Binding.WeakVar)) {
             let why = if (decl.isPrivate) "« private »" else if (decl.isProtected) "« protected »" else "« weak »";
-            error(json.span, "un champ ${why} n'est ni lu ni écrit en JSON : il n'y a pas de nom à lui donner");
+            error(json.span, "Ce nom en JSON ne sert à rien.\nPourquoi : un champ ${why} n'est ni lu ni écrit en JSON.");
         }
         fields.push(FieldSymbol { decl: decl, index: fields.length, type: type });
     }
 
     // Un nom que porte déjà un champ d'une classe parente, même « private » : un objet a les deux.
     method reportTaken(owner: TypeSymbol, what: string, name: Name) {
-        error(name.span, "« ${owner.name()} », dont « ${home!.name()} » hérite, a déjà ${what} « ${name.text} » ; donnez un autre nom");
+        error(name.span, "« ${owner.name()} », dont « ${home!.name()} » hérite, a déjà ${what} « ${name.text} ».\nSolution : donne un autre nom.");
     }
 
     // Dans une classe, « total » seul désigne aussi le membre « static » de sa classe parente.
@@ -903,10 +903,10 @@ class Declarations {
         let isWeak = binding is WeakLet or WeakVar;
         if (!isWeak || type == types.error) { return true; }
         if (binding == Binding.WeakLet) {
-            error(at, "une référence faible doit être « var » : elle devient null toute seule");
+            error(at, "Une référence faible doit être « var ».\nPourquoi : elle devient null toute seule.");
         }
         let isValid = isNullable(type) && (isObject(underlying(type)) || isError(underlying(type)));
-        if (!isValid) { error(at, "une référence faible doit avoir un type de classe « T? »"); }
+        if (!isValid) { error(at, "Une référence faible désigne un objet qui peut être null.\nSolution : donne-lui un type de classe suivi de « ? »."); }
         return isValid && binding != Binding.WeakLet;
     }
 
@@ -937,8 +937,8 @@ class Declarations {
                 if (inner.visit == Visit.Started) {
                     let isKnown = symbol.template != null && symbol.template!.fields[i].type == types.error;
                     if (!isKnown) {
-                        errorIn(symbol, f, "la struct « ${typeName(inner.type)} » se contient elle-même : sa taille "
-                            + "serait infinie");
+                        errorIn(symbol, f, "La struct « ${typeName(inner.type)} » se contient elle-même.\nPourquoi : sa taille "
+                            + "serait infinie.\nSolution : utilise une classe.");
                     }
                     f.type = types.error;
                     continue;
@@ -965,8 +965,8 @@ class Declarations {
             let more = cellsOf(f.type);
             cells += more;
             if (cells > MAX_CELLS && more <= MAX_CELLS) { // un seul champ trop grand est signalé par checkSize
-                errorIn(symbol, f, "la struct « ${typeName(symbol.type)} » est trop grande : ses "
-                    + "champs contiennent au plus ${MAX_CELLS} valeurs en tout ; utilisez un tableau extensible");
+                errorIn(symbol, f, "La struct « ${typeName(symbol.type)} » est trop grande : ses "
+                    + "champs contiennent au plus ${MAX_CELLS} valeurs en tout.\nSolution : utilise un tableau extensible.");
             }
             if (cells > MAX_CELLS) { return; }
         }
@@ -985,16 +985,16 @@ class Declarations {
         let type = here.ownType(name);
         let m = written.called(name).find(w => w.module == c.module)?.decl;
         if (isBuiltinName(name)) {
-            error(at, "« ${name} » est une méthode intégrée et ne peut pas être redéfinie");
+            error(at, "« ${name} » est déjà une méthode de Gallop.\nSolution : choisis un autre nom.");
         } else if (first != c) {
-            error(at, "la constante « ${name} » est déjà définie");
-            source.note(first.decl.name.span, "première définition ici");
+            error(at, "La constante « ${name} » existe déjà.\nSolution : donne un autre nom à celle-ci.");
+            source.note(first.decl.name.span, "La première est ici");
         } else if (type != null) {
-            error(at, "« ${name} » est déjà le nom d'un type");
-            source.note(type.decl.name.span, "déclaré ici");
+            error(at, "« ${name} » est déjà le nom d'un type.");
+            source.note(type.decl.name.span, "Déclaré ici");
         } else if (m != null) {
-            error(at, "« ${name} » est déjà le nom d'une méthode");
-            source.note(m.name.span, "déclarée ici");
+            error(at, "« ${name} » est déjà le nom d'une méthode.");
+            source.note(m.name.span, "Déclarée ici");
         }
     }
 
@@ -1014,7 +1014,7 @@ class Declarations {
         let result = if (decl.isConstructor && owner != null) owner.type else resolve(decl.result, true);
         // Dans un type, porte.open() ne se confond avec rien ; mais « println » ou « random » y servent trop pour changer de sens.
         if (isBuiltinName(name) && !here.module.isLibrary && (owner == null && ref == null || systemParams(name) == null)) {
-            error(decl.name.span, "« ${name} » est une méthode intégrée et ne peut pas être redéfinie");
+            error(decl.name.span, "« ${name} » est déjà une méthode de Gallop.\nSolution : choisis un autre nom.");
         }
         let symbol = MethodSymbol {
             decl: decl, module: here.module, owner: owner, host: host, args: typeArgs, id: if (isGeneric) lastMethod else 0, result: result
@@ -1024,7 +1024,7 @@ class Declarations {
             symbol.params.push(if (type != null) resolve(type, false) else types.error);
             for (let j in 0..<i) {
                 if (decl.params[j].name.text == param.name.text) {
-                    error(param.name.span, "deux paramètres portent le nom « ${param.name.text} »");
+                    error(param.name.span, "Deux paramètres s'appellent « ${param.name.text} ».");
                 }
             }
         }
@@ -1038,10 +1038,10 @@ class Declarations {
     // Ce que le C peut-il recevoir et renvoyer ? Voir externs.gp.
     method checkForeign(m: MethodSymbol) {
         if (m.args.length > 0) {
-            error(m.decl.name.span, "une fonction du C n'a pas de types à choisir");
+            error(m.decl.name.span, "Une fonction du C n'a pas de types à choisir.");
             return;
         }
-        if (m.decl.name.text == "main") { error(m.decl.name.span, "« main » est écrite en Gallop : c'est elle qui lance le programme"); }
+        if (m.decl.name.text == "main") { error(m.decl.name.span, "« main » s'écrit en Gallop, pas en C.\nPourquoi : c'est elle qui lance le programme."); }
         checkPassed(m.decl.header!, m.decl.result, m.result, Way.Result);
         for (let i, type in m.params) { if (let ref = m.decl.params[i].type) { checkPassed(m.decl.header!, ref, type, Way.Param); } }
         checkExported(m.decl.header!, m.decl.name, Exported.Function);
@@ -1051,7 +1051,7 @@ class Declarations {
     method(bool) checkPassed(block: Extern, ref: TypeRef, type: Type, way: Way) {
         if (type == types.error) { return false; }
         let obstacle = obstacleForC(type, way) ?? obstacleBetween(type, block);
-        if (obstacle != null) { error(ref.span, "« ${typeName(type)} » ne passe pas en C : ${obstacle}"); return false; }
+        if (obstacle != null) { error(ref.span, "« ${typeName(type)} » ne passe pas en C : ${obstacle}."); return false; }
         let lacking = if (block.isShared()) findUnsized(ref, way) else null;
         if (lacking != null) { error(lacking.span, lacking.message); }
         return lacking == null;
@@ -1062,9 +1062,9 @@ class Declarations {
         let names = block.names;
         if (names == null || name.text == MISSING_NAME || names[name.text] == wanted) { return; }
         let isFunction = wanted == Exported.Function;
-        let more = if (names[name.text] == null) "n'existe pas dans « ${block.file.text} »" + (if (isFunction) "" else " ; ${whyNoConstants(name.text)}")
-            else if (isFunction) "est une variable de « ${block.file.text} », pas une fonction : let ${name.text}: type;"
-            else "est une fonction de « ${block.file.text} », pas une variable : method ${name.text}();";
+        let more = if (names[name.text] == null) "n'existe pas dans « ${block.file.text} »." + (if (isFunction) "" else "\nPourquoi : ${noConstants(name.text)}")
+            else if (isFunction) "est une variable de « ${block.file.text} », pas une fonction.\nSolution : écris « let ${name.text}: type; »."
+            else "est une fonction de « ${block.file.text} », pas une variable.\nSolution : écris « method ${name.text}(); ».";
         error(name.span, "« ${name.text} » ${more}");
     }
 
@@ -1073,10 +1073,10 @@ class Declarations {
         let at = decl.name.span;
         Generics { program: this }.checkParams(decl.typeParams, owner?.decl?.params ?? []);
         if (owner != null && owner.isInterface()) {
-            error(at, "une méthode d'interface n'a pas de types à choisir ; donnez-les à l'interface : interface "
-                + "${owner.name()}<${decl.typeParams.map(p => p.text).join(", ")}>");
+            error(at, "Une méthode d'interface n'a pas de types à choisir.\nSolution : donne-les à l'interface, « interface "
+                + "${owner.name()}<${decl.typeParams.map(p => p.text).join(", ")}> ».");
         } else if (owner == null && decl.host == null && decl.name.text == "main" || owner != null && isTextMethod(decl)) {
-            error(at, "« ${decl.name.text} » n'a pas de types à choisir : ce n'est pas le programme qui l'appelle");
+            error(at, "« ${decl.name.text} » n'a pas de types à choisir.\nPourquoi : ce n'est pas le programme qui l'appelle.");
         }
     }
 
@@ -1099,22 +1099,22 @@ class Declarations {
             checkTypeName(m);
             let isText = m.result == types.stringType || m.result == types.error;
             if (isTextMethod(d) && (d.isStatic || d.isPrivate || d.isProtected || !isText)) {
-                error(d.name.span, "« toString » donne le texte qu'affiche println ; elle s'écrit donc "
-                    + "« method(string) toString() », sans « static » ni « ${if (d.isProtected) "protected" else "private"} »");
+                error(d.name.span, "« toString » donne le texte qu'affiche println : elle se voit de partout.\nSolution : écris "
+                    + "« method(string) toString() », sans « static » ni « ${if (d.isProtected) "protected" else "private"} ».");
             }
             if (!d.isStatic) { checkStaticAbove(symbol, d.name); }
             let owner = symbol.findField(d.name.text)?.owner;
             if (owner != null && owner != symbol) {
                 reportTaken(owner, "un champ", d.name);
             } else if (owner != null || symbol.findStatic(d.name.text) != null) {
-                error(d.name.span, "« ${symbol.decl.name.text} » a déjà un champ « ${d.name.text} »");
+                error(d.name.span, "« ${symbol.decl.name.text} » a déjà un champ « ${d.name.text} ».");
             } else if (symbol.findCase(d.name.text) != null) {
-                error(d.name.span, "« ${symbol.decl.name.text} » a déjà un cas « ${d.name.text} »");
+                error(d.name.span, "« ${symbol.decl.name.text} » a déjà un cas « ${d.name.text} ».");
             }
             let other = symbol.methods.find(x => x.decl.name.text == d.name.text)!;
             if (other.decl.isStatic != d.isStatic) {
-                error(d.name.span, "« ${d.name.text} » existe avec et sans « static » ; donnez un autre nom à l'une des deux");
-                symbol.module.source.note(other.decl.name.span, "l'autre est ici");
+                error(d.name.span, "« ${d.name.text} » existe avec et sans « static ».\nSolution : donne un autre nom à l'une des deux.");
+                symbol.module.source.note(other.decl.name.span, "L'autre est ici");
             }
         }
         checkDuplicates(symbol.methods);
@@ -1136,14 +1136,14 @@ class Declarations {
             });
         }
         if (symbol.constructors.length == 0) {
-            source.error(symbol.decl.parent!.span, "le constructeur de « ${parent.name()} » est « private » : aucune classe ne peut "
-                + "l'appeler, ni hériter de « ${parent.name()} » ; « protected » le permettrait");
+            source.error(symbol.decl.parent!.span, "« ${symbol.name()} » ne peut pas hériter de « ${parent.name()} ».\nPourquoi : le constructeur de « ${parent.name()} » "
+                + "est « private », et aucune autre classe ne peut l'appeler.\nSolution : rends-le « protected ».");
             return;
         }
         for (let f in symbol.ownFields()) {
             if (!f.needsValue() || f.type == types.error) { continue; }
-            source.error(f.decl.name.span, "« ${symbol.name()} » se crée avec le constructeur de « ${parent.name()} », qui ne donne pas "
-                + "de valeur à « ${f.decl.name.text} » ; écrivez-la ici, après « = », ou écrivez un constructeur");
+            source.error(f.decl.name.span, "« ${f.decl.name.text} » n'a pas de valeur.\nPourquoi : « ${symbol.name()} » se crée avec le constructeur de « ${parent.name()} », "
+                + "qui ne la donne pas.\nSolution : écris-la ici, après « = », ou écris un constructeur.");
         }
     }
 
@@ -1152,7 +1152,7 @@ class Declarations {
         for (let f in symbol.ownFields()) {
             if (!f.decl.isPrivate || !f.needsValue() || f.type == types.error) { continue; }
             error(f.decl.name.span, "« ${f.decl.name.text} » est « private » : personne ne pourrait lui donner sa valeur "
-                + "à la création ; écrivez-la ici, après « = »${if (symbol.isClass()) ", ou dans un constructeur" else ""}");
+                + "à la création.\nSolution : écris-la ici, après « = »${if (symbol.isClass()) ", ou dans un constructeur" else ""}.");
         }
     }
 
@@ -1187,13 +1187,13 @@ class Declarations {
 
     method receive(symbol: TypeSymbol, from: TypeSymbol, m: MethodSymbol) {
         let name = m.decl.name.text;
-        let start = "« ${from.name()} » donne déjà une méthode « ${name} » à « ${symbol.name()} » ; ";
+        let start = "« ${from.name()} » donne déjà une méthode « ${name} » à « ${symbol.name()} ».\nSolution : ";
         let field = symbol.ownFields().find(f => f.decl.name.text == name);
         if (field != null && !symbol.inherited.any(x => x.decl.name.text == name)) {
-            symbol.module.source.error(field.decl.name.span, start + "ce champ doit porter un autre nom");
+            symbol.module.source.error(field.decl.name.span, start + "donne un autre nom à ce champ.");
         }
         let at = placeOfStatic(symbol, name);
-        if (at != null) { symbol.module.source.error(at, start + "ce membre « static » doit porter un autre nom"); }
+        if (at != null) { symbol.module.source.error(at, start + "donne un autre nom à ce membre « static »."); }
         symbol.inherited.push(m);
     }
 
@@ -1228,7 +1228,7 @@ class Declarations {
             else { checkFromParent(symbol, at, found, m); }
         }
         reportMissing(symbol, at, "ce que demande « ${typeName(wanted.type)} » : ", missing, if (symbol.decl.isAbstract)
-            " ; pour le demander aux classes qui héritent d'elle, écrivez « abstract method »" else "");
+            "\nSolution : pour le demander aux classes qui héritent d'elle, écris « abstract method »." else "");
     }
 
     // Une classe « abstract » ne donne pas de corps à certaines de ses méthodes : celles qui en héritent doivent les écrire.
@@ -1251,8 +1251,8 @@ class Declarations {
     method reportMissing(symbol: TypeSymbol, at: Span, what: string, missing: MethodSymbol[], hint: string) {
         let source = symbol.module.source;
         if (missing.length == 0) { return; }
-        source.error(at, "il manque à « ${symbol.name()} » ${what}"
-            + missing.map(m => (if (m.decl.isAbstract) "override " else "") + headerOf(m)).join(", ") + hint);
+        source.error(at, "Il manque à « ${symbol.name()} » ${what}"
+            + missing.map(m => "« ${if (m.decl.isAbstract) "override " else ""}${headerOf(m)} »").join(", ") + "." + hint);
         for (let m in missing) {
             let near = symbol.methods.find(x => x.decl.name.text == m.decl.name.text);
             if (near != null) { source.note(near.decl.name.span, "« ${signature(near)} » n'a pas les mêmes paramètres"); }
@@ -1265,15 +1265,15 @@ class Declarations {
         let at = found.decl.name.span;
         let owner = typeName(wanted.owner!.type);
         if (found.decl.isStatic) {
-            source.error(at, "« ${owner} » demande cette méthode à chaque objet : elle ne peut pas être « static »");
+            source.error(at, "« ${owner} » demande cette méthode à chaque objet : elle ne peut pas être « static ».");
         } else if (found.decl.isPrivate || found.decl.isProtected) {
             source.error(at, "« ${owner} » demande cette méthode : elle ne peut pas être "
-                + "« ${if (found.decl.isPrivate) "private" else "protected"} »");
+                + "« ${if (found.decl.isPrivate) "private" else "protected"} ».");
         } else if (found.result != wanted.result) {
-            source.error(at, "« ${signature(wanted)} » renvoie « ${typeName(wanted.result)} » dans l'interface "
-                + "« ${owner} », pas « ${typeName(found.result)} »");
+            source.error(at, "Dans l'interface « ${owner} », « ${signature(wanted)} » ${givesText(wanted.result)}, "
+                + "et ici, elle ${givesText(found.result)}.");
         } else { return; }
-        wanted.module.source.note(wanted.decl.name.span, "demandée ici");
+        wanted.module.source.note(wanted.decl.name.span, "Demandée ici");
     }
 
     // Une classe a reçu de sa classe parente cette méthode que veut une interface.
@@ -1281,13 +1281,13 @@ class Declarations {
         let owner = typeName(found.owner!.type);
         let name = typeName(wanted.owner!.type);
         if (found.decl.isProtected) {
-            symbol.module.source.error(at, "« ${name} » demande « ${signature(wanted)} », qui est « protected » dans « ${owner} »");
+            symbol.module.source.error(at, "« ${name} » demande « ${signature(wanted)} », qui est « protected » dans « ${owner} ».");
         } else if (found.result != wanted.result) {
-            symbol.module.source.error(at, "« ${signature(wanted)} » renvoie « ${typeName(wanted.result)} » dans « ${name} » et "
-                + "« ${typeName(found.result)} » dans « ${owner} » : « ${symbol.name()} » ne peut pas suivre les deux");
+            symbol.module.source.error(at, "« ${symbol.name()} » ne peut pas suivre « ${name} » et « ${owner} » à la fois.\nPourquoi : « ${signature(wanted)} » "
+                + "${givesText(wanted.result)} dans l'une, et ${givesText(found.result)} dans l'autre.");
         } else { return; }
-        wanted.module.source.note(wanted.decl.name.span, "dans « ${name} »");
-        found.module.source.note(found.decl.name.span, "dans « ${owner} »");
+        wanted.module.source.note(wanted.decl.name.span, "Dans « ${name} »");
+        found.module.source.note(found.decl.name.span, "Dans « ${owner} »");
     }
 
     // La classe n'a pas écrit une méthode qui figure dans deux interfaces. La première en donne un corps : il convient
@@ -1296,14 +1296,14 @@ class Declarations {
         let a = typeName(first.owner!.type);
         let b = typeName(second.owner!.type);
         if (first.result != second.result) {
-            symbol.module.source.error(at, "« ${signature(first)} » renvoie « ${typeName(first.result)} » dans « ${a} » et "
-                + "« ${typeName(second.result)} » dans « ${b} » : une classe ne peut pas implémenter les deux");
+            symbol.module.source.error(at, "Une classe ne peut pas implémenter « ${a} » et « ${b} » à la fois.\nPourquoi : « ${signature(first)} » "
+                + "${givesText(first.result)} dans l'une, et ${givesText(second.result)} dans l'autre.");
         } else if (second.isGiven()) {
-            symbol.module.source.error(at, "« ${a} » et « ${b} » donnent chacune un corps à « ${signature(first)} » ; "
-                + "« ${symbol.name()} » doit écrire le sien : override ${headerOf(first)} { ... }");
+            symbol.module.source.error(at, "« ${a} » et « ${b} » donnent chacune un corps à « ${signature(first)} » : je ne sais pas lequel choisir.\n"
+                + "Solution : écris celui de « ${symbol.name()} », « override ${headerOf(first)} { ... } ».");
         } else { return; }
-        first.module.source.note(first.decl.name.span, "dans « ${a} »");
-        second.module.source.note(second.decl.name.span, "dans « ${b} »");
+        first.module.source.note(first.decl.name.span, "Dans « ${a} »");
+        second.module.source.note(second.decl.name.span, "Dans « ${b} »");
     }
 
     // Une classe écrit une méthode que sa classe parente a déjà : `known`.
@@ -1314,24 +1314,24 @@ class Declarations {
         let word = if (known.decl.isProtected) "protected " else "";
         if (hasError(m) || hasError(known)) { return; } // déjà signalé
         if (known.isTemplate() || m.isTemplate()) {
-            source.error(at, "« ${known.decl.name.text} » est générique dans « ${owner} » et ne se remplace pas ; donnez un autre nom "
-                + "à celle-ci");
+            source.error(at, "« ${known.decl.name.text} » est générique dans « ${owner} » : elle ne se remplace pas.\nSolution : donne un autre nom "
+                + "à celle-ci.");
         } else if (m.decl.isStatic) {
-            source.error(at, "« ${owner} » donne déjà une méthode « ${signature(known)} » à « ${symbol.name()} » ; celle-ci, qui est "
-                + "« static », doit porter un autre nom");
+            source.error(at, "« ${owner} » donne déjà une méthode « ${signature(known)} » à « ${symbol.name()} ».\nSolution : celle-ci est "
+                + "« static » ; donne-lui un autre nom.");
         } else if (!m.decl.isOverride) {
-            source.error(at, if (known.decl.isAbstract) "« ${owner} » demande cette méthode ; écrivez « ${word}override method »"
-                else "« ${owner} » a déjà une méthode « ${signature(m)} » ; pour la remplacer, écrivez « ${word}override method »");
+            source.error(at, if (known.decl.isAbstract) "« ${owner} » demande cette méthode.\nSolution : écris « ${word}override method »."
+                else "« ${owner} » a déjà une méthode « ${signature(m)} ».\nSolution : pour la remplacer, écris « ${word}override method ».");
         } else if (known.decl.isProtected && !m.decl.isProtected) {
-            source.error(at, "« ${signature(m)} » est « protected » dans « ${owner} » ; écrivez « protected override method »");
+            source.error(at, "« ${signature(m)} » est « protected » dans « ${owner} ».\nSolution : écris « protected override method ».");
         } else if (!known.decl.isProtected && (m.decl.isPrivate || m.decl.isProtected)) {
             source.error(at, "« ${signature(m)} » se voit partout dans « ${owner} » : elle ne peut pas devenir "
-                + "« ${if (m.decl.isPrivate) "private" else "protected"} »");
+                + "« ${if (m.decl.isPrivate) "private" else "protected"} ».");
         } else if (m.result != known.result) {
-            source.error(at, "« ${signature(m)} » renvoie « ${typeName(known.result)} » dans « ${owner} », pas "
-                + "« ${typeName(m.result)} »");
+            source.error(at, "Dans « ${owner} », « ${signature(m)} » ${givesText(known.result)}, "
+                + "et ici, elle ${givesText(m.result)}.");
         } else { return; }
-        known.module.source.note(known.decl.name.span, "déclarée ici");
+        known.module.source.note(known.decl.name.span, "Déclarée ici");
     }
 
     // La méthode de la classe parente que celle-ci remplace, ou devrait remplacer.
@@ -1368,9 +1368,9 @@ class Declarations {
         let given = same.find(x => x.isGiven());
         if (given != null) {
             if (m.decl.isOverride || m.decl.isPrivate) { return; }
-            source.error(at, "« ${typeName(given.owner!.type)} » donne déjà un corps à « ${signature(m)} » ; pour le remplacer, "
-                + "écrivez « override method »");
-            given.module.source.note(given.decl.name.span, "donné ici");
+            source.error(at, "« ${typeName(given.owner!.type)} » donne déjà un corps à « ${signature(m)} ».\nSolution : pour le remplacer, "
+                + "écris « override method ».");
+            given.module.source.note(given.decl.name.span, "Donné ici");
             return;
         }
         if (!m.decl.isOverride || symbol.interfaces.length < symbol.decl.interfaces.length) { return; }
@@ -1378,25 +1378,25 @@ class Declarations {
         if (named.length == 0) {
             let hasInterface = symbol.interfaces.length > 0;
             source.error(at, "« ${m.decl.name.text} » ne remplace rien : " + (if (parent != null)
-                "« ${parent.name()} » n'a pas cette méthode${if (hasInterface) ", ni les interfaces de « ${symbol.name()} »" else ""}"
-                else if (hasInterface) "aucune interface de « ${symbol.name()} » n'a cette méthode"
-                else "« ${symbol.name()} » n'hérite d'aucune classe et n'implémente aucune interface"));
+                "« ${parent.name()} » n'a pas cette méthode${if (hasInterface) ", ni les interfaces de « ${symbol.name()} »" else ""}."
+                else if (hasInterface) "aucune interface de « ${symbol.name()} » n'a cette méthode."
+                else "« ${symbol.name()} » n'hérite d'aucune classe et n'implémente aucune interface.") + "\nSolution : retire « override ».");
             return;
         }
         let near = if (same.length > 0) same[0] else named[0];
         let owner = typeName(near.owner!.type);
-        source.error(at, if (same.length == 0) "« ${signature(m)} » ne remplace rien : dans « ${owner} », c'est « ${signature(near)} »"
-            else if (near.decl.isPrivate) "« ${signature(m)} » est « private » dans « ${owner} » et ne se remplace pas"
-            else "« override » est inutile : « ${owner} » ne donne pas de corps à « ${signature(m)} »");
-        near.module.source.note(near.decl.name.span, "déclarée ici");
+        source.error(at, if (same.length == 0) "« ${signature(m)} » ne remplace rien : dans « ${owner} », c'est « ${signature(near)} »."
+            else if (near.decl.isPrivate) "« ${signature(m)} » est « private » dans « ${owner} » : elle ne se remplace pas."
+            else "« override » est de trop : « ${owner} » ne donne pas de corps à « ${signature(m)} ».");
+        near.module.source.note(near.decl.name.span, "Déclarée ici");
     }
 
     method declareTest(decl: Method) {
         let title = decl.name;
         let same = tests.find(t => t.module == here.module && t.decl.name.text == title.text);
         if (same != null) {
-            error(title.span, "un autre test de ce fichier porte déjà ce nom");
-            here.module.source.note(same.decl.name.span, "premier test ici");
+            error(title.span, "Un autre test de ce fichier porte déjà ce nom.");
+            here.module.source.note(same.decl.name.span, "Le premier est ici");
         }
         if (here.module.home != modules[0].home) { return; }    // un paquet a déjà essayé les siens
         tests.push(MethodSymbol { decl: decl, module: here.module, owner: null, result: types.voidType });
@@ -1404,7 +1404,7 @@ class Declarations {
 
     method checkTypeName(m: MethodSymbol) {
         let name = m.decl.name;
-        if (here.ownType(name.text) != null) { error(name.span, "« ${name.text} » est déjà le nom d'un type"); }
+        if (here.ownType(name.text) != null) { error(name.span, "« ${name.text} » est déjà le nom d'un type."); }
     }
 
     method checkDuplicates(list: MethodSymbol[]) {
@@ -1419,9 +1419,9 @@ class Declarations {
                 let host = b.host;
                 if (host != null && Generics { program: this }.replace(host, b.args, a.args, name.span) != a.host!) { continue; }
                 let hint = if (a.result == b.result) ""
-                    else " ; le type de retour ne suffit pas à distinguer deux surcharges";
-                b.module.source.error(name.span, "« ${signature(b)} » est déjà définie avec ces paramètres${hint}");
-                a.module.source.note(a.decl.name.span, "première définition ici");
+                    else "\nPourquoi : le type de retour ne suffit pas à distinguer deux méthodes.";
+                b.module.source.error(name.span, "« ${signature(b)} » existe déjà avec ces paramètres.${hint}");
+                a.module.source.note(a.decl.name.span, "La première est ici");
             }
             others.push(b);
             seen[name.text] = others;
@@ -1436,14 +1436,14 @@ class Declarations {
             let at = m.decl.name.span;
             let source = m.module.source;
             if (m.params.length > 1 || m.params.any(p => p != types.error && p != args)) {
-                source.error(at, "« main » ne prend aucun paramètre, ou un seul : main(args: string[])");
+                source.error(at, "« main » ne prend aucun paramètre, ou un seul.\nSolution : écris « main(args: string[]) ».");
             }
             if (before != null && before.module == m.module && !sameParams(before, m)) {
-                source.error(at, "un fichier n'a qu'un seul « main »");
-                source.note(before.decl.name.span, "première définition ici");
+                source.error(at, "Il y a deux « main » dans ce fichier.");
+                source.note(before.decl.name.span, "Le premier est ici");
             }
             if (m.result != types.voidType && m.result != types.intType && m.result != types.error) {
-                source.error(at, "« main » renvoie « void », ou « int » pour un code de sortie");
+                source.error(at, "« main » ne renvoie rien, ou un « int » pour un code de sortie.");
             }
             if (m.module == modules[0]) { main = m; }
             before = m;
@@ -1494,6 +1494,18 @@ method(string[]?) systemParams(name: string) {
 // readBytes("film.mp4", 0, 12) : un morceau de fichier.
 let BYTES_PART: string[3] = ["chemin", "début", "nombre"];
 
+// Un de ces arguments, dans une phrase : le chemin, l'ancien chemin, les secondes.
+method(string) argumentText(name: string) {
+    return match (name) {
+        "ancien" => "l'ancien chemin";
+        "nouveau" => "le nouveau chemin";
+        "date" => "la date";
+        "arguments", "secondes" => "les ${name}";
+        "octets" => "le nombre d'octets";
+        else => "le ${name}";
+    };
+}
+
 // De même pour les fonctions de calcul. Un programme peut donner ces noms à ses propres méthodes, qui passent devant.
 method(string[]?) mathParams(name: string) {
     return match (name) {
@@ -1506,19 +1518,24 @@ method(string[]?) mathParams(name: string) {
     };
 }
 
+// Ce que renvoie une méthode, dans une phrase.
+private method(string) givesText(result: Type) {
+    return if (result.shape is Void) "ne renvoie rien" else "renvoie un « ${typeName(result)} »";
+}
+
 // Comment créer une date ; un programme peut donner aussi ce nom à l'une de ses méthodes.
-let DATE_USAGE = "date(2026, 12, 25) ou date(2026, 12, 25, 20, 30, 0)";
+let DATE_USAGE = "« date(2026, 12, 25) », ou « date(2026, 12, 25, 20, 30, 0) »";
 
 // Fin de message pour un nom de calcul emprunté à un autre langage.
 method(string) mathHint(name: string) {
     return match (name) {
-        "Math", "math" => " ; les fonctions de calcul s'écrivent directement : sqrt(2.0)";
-        "pi", "Pi" => " ; écrivez PI";
-        "sum" => " ; écrivez tableau.sum()";
-        "readAllBytes", "readBinary", "readFileBytes", "readBinaryFile" => " ; utilisez readBytes(chemin)";
-        "writeAllBytes", "writeBinary", "writeFileBytes", "writeBinaryFile" => " ; utilisez writeBytes(chemin, tableau)";
-        "realPath", "realpath", "absolutePath", "resolvePath", "canonicalPath" => " ; utilisez fullPath(chemin)";
-        "getFileSize", "fileLength", "filesize", "sizeOfFile" => " ; utilisez fileSize(chemin)";
+        "Math", "math" => "\nSolution : les fonctions de calcul s'écrivent directement, comme « sqrt(2.0) ».";
+        "pi", "Pi" => "\nSolution : écris « PI ».";
+        "sum" => "\nSolution : écris « tableau.sum() ».";
+        "readAllBytes", "readBinary", "readFileBytes", "readBinaryFile" => "\nSolution : utilise « readBytes(chemin) ».";
+        "writeAllBytes", "writeBinary", "writeFileBytes", "writeBinaryFile" => "\nSolution : utilise « writeBytes(chemin, tableau) ».";
+        "realPath", "realpath", "absolutePath", "resolvePath", "canonicalPath" => "\nSolution : utilise « fullPath(chemin) ».";
+        "getFileSize", "fileLength", "filesize", "sizeOfFile" => "\nSolution : utilise « fileSize(chemin) ».";
         else => "";
     };
 }

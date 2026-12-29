@@ -529,7 +529,7 @@ class Builtins {
 
     private method checkNotEmpty(list: int, name: string, v: Value) {
         w.panicIf(Test.Equal, w.r.load(w.headOf(list, LIST_LENGTH)), w.r.number(0),
-            () => w.run("panic", [w.literal("« ${name} » sur un tableau vide"), w.where(v.span)]));
+            () => w.run("panic", [w.literal("« ${name} » n'a rien à prendre dans un tableau vide.\nSolution : vérifie d'abord qu'il contient quelque chose, avec « length > 0 »."), w.where(v.span)]));
     }
 
     private method(Got) writeList(v: Value, receiver: Value, name: string, args: Value[]) {

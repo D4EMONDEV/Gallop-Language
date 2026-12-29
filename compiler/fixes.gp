@@ -61,7 +61,7 @@ private class Fixer {
         let i = analysis.names().rankAt(m.span.start) ?? return;
         if (i == 0) { return; }
         let before = tokens()[i - 1];
-        if (before.kind == Kind.Var && m.severity == Severity.Warning) { add(m, "Écrire « let »", [write(before.span(), "let")]); }
+        if (before.kind == Kind.Var && m.severity == Severity.Advice) { add(m, "Écrire « let »", [write(before.span(), "let")]); }
         if (before.kind != Kind.Import || m.severity != Severity.Unused) { return; }
         var last = i;
         while (!(kindAt(last) is Semicolon or End)) { last++; }

@@ -172,9 +172,7 @@ def check(seed, maker=Maker):
         source.write_text(maker(seed).program())
         built = subprocess.run([GALLOP, "build", "--leak-check", source, "-o", exe], capture_output=True, text=True, env=os.environ | {"NO_COLOR": "1"})
         if built.returncode:
-            faults = [line for line in built.stderr.splitlines() if line.startswith(("erreur", "   -->", "   ^"))]
-            first = next((i for i, line in enumerate(faults) if line.startswith("erreur")), 0)
-            return seed, "ne se compile pas\n" + "\n".join(faults[first:first + 6] or [built.stderr[-600:]]), 0
+            return seed, "ne se compile pas\n" + built.stderr[max(0, built.stderr.find("╭─ Erreur")):][:900], 0
         short, long = [subprocess.run([exe, name], capture_output=True, text=True, timeout=60) for name in ("court", "long")]
         for what, r in (("court", short), ("long", long)):
             if r.returncode or r.stderr:

@@ -1,3 +1,3 @@
 method main() {
-    println("mauvais ÿ octet"); //! octet invalide : le fichier doit Ãªtre en UTF-8
+    println("mauvais ÿ octet"); //! Je n'arrive pas Ã  lire ce caractÃ¨re. Solution : enregistre ce fichier en UTF-8.
 }

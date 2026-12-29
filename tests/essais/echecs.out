@@ -1,88 +1,212 @@
 essais/echecs.gp
   ✗ un nombre
-      essais/echecs.gp:20 : check(aire(3, 4) == 13)
-      à gauche : 12
-      à droite : 13
+    ╭─ Erreur ── essais/echecs.gp:20:20
+    │
+    │  test "un nombre" { check(aire(3, 4) == 13); }
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 12
+    │  À droite : 13
+    ╰─
   ✗ un nombre et un décimal
-      essais/echecs.gp:21 : check(n > 3.5)
-      à gauche : 3.0
-      à droite : 3.5
+    ╭─ Erreur ── essais/echecs.gp:21:45
+    │
+    │  test "un nombre et un décimal" { let n = 3; check(n > 3.5); }
+    │                                              ^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 3.0
+    │  À droite : 3.5
+    ╰─
   ✗ un décimal
-      essais/echecs.gp:22 : check(0.1 + 0.2 == 0.3)
-      à gauche : 0.30000000000000004
-      à droite : 0.3
+    ╭─ Erreur ── essais/echecs.gp:22:21
+    │
+    │  test "un décimal" { check(0.1 + 0.2 == 0.3); }
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 0.30000000000000004
+    │  À droite : 0.3
+    ╰─
   ✗ un texte
-      essais/echecs.gp:23 : check(nom + "\n" == "\"Max\"")
-      à gauche : "Zoé\n"
-      à droite : "\"Max\""
+    ╭─ Erreur ── essais/echecs.gp:23:36
+    │
+    │  test "un texte" { let nom = "Zoé"; check(nom + "\n" == "\"Max\""); }
+    │                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : "Zoé\n"
+    │  À droite : "\"Max\""
+    ╰─
   ✗ un caractère
-      essais/echecs.gp:24 : check("été"[0] != 'é')
-      à gauche : 'é'
-      à droite : 'é'
+    ╭─ Erreur ── essais/echecs.gp:24:23
+    │
+    │  test "un caractère" { check("été"[0] != 'é'); }
+    │                        ^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 'é'
+    │  À droite : 'é'
+    ╰─
   ✗ un booléen
-      essais/echecs.gp:25 : check(ok == true)
-      à gauche : false
-      à droite : true
+    ╭─ Erreur ── essais/echecs.gp:25:37
+    │
+    │  test "un booléen" { let ok = false; check(ok == true); }
+    │                                      ^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : false
+    │  À droite : true
+    ╰─
   ✗ un enum
-      essais/echecs.gp:26 : check(Sens.Nord == Sens.Sud)
-      à gauche : Nord
-      à droite : Sud
+    ╭─ Erreur ── essais/echecs.gp:26:18
+    │
+    │  test "un enum" { check(Sens.Nord == Sens.Sud); }
+    │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : Nord
+    │  À droite : Sud
+    ╰─
   ✗ un enum avec données
-      essais/echecs.gp:27 : check(Forme.Rond(1.5) == Forme.Vide)
-      à gauche : Rond(1.5)
-      à droite : Vide
+    ╭─ Erreur ── essais/echecs.gp:27:31
+    │
+    │  test "un enum avec données" { check(Forme.Rond(1.5) == Forme.Vide); }
+    │                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : Rond(1.5)
+    │  À droite : Vide
+    ╰─
   ✗ une struct
-      essais/echecs.gp:28 : check(Point { x: 1 } == Point { x: 1, nom: "a" })
-      à gauche : Point { x: 1, nom: null, ... }
-      à droite : Point { x: 1, nom: "a", ... }
+    ╭─ Erreur ── essais/echecs.gp:28:21
+    │
+    │  test "une struct" { check(Point { x: 1 } == Point { x: 1, nom: "a" }); }
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : Point { x: 1, nom: null, ... }
+    │  À droite : Point { x: 1, nom: "a", ... }
+    ╰─
   ✗ un tableau de taille fixe
-      essais/echecs.gp:29 : check(t == ["a", "c"])
-      à gauche : ["a", "b"]
-      à droite : ["a", "c"]
+    ╭─ Erreur ── essais/echecs.gp:29:67
+    │
+    │  …  taille fixe" { let t: string[2] = ["a", "b"]; check(t == ["a", "c"]); }
+    │                                                   ^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : ["a", "b"]
+    │  À droite : ["a", "c"]
+    ╰─
   ✗ une date
-      essais/echecs.gp:30 : check(date(2026, 12, 25) <= date(2026, 12, 24, 20, 30))
-      à gauche : 2026-12-25 00:00:00
-      à droite : 2026-12-24 20:30:00
+    ╭─ Erreur ── essais/echecs.gp:30:19
+    │
+    │  test "une date" { check(date(2026, 12, 25) <= date(2026, 12, 24, 20, 30) …
+    │                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 2026-12-25 00:00:00
+    │  À droite : 2026-12-24 20:30:00
+    ╰─
   ✗ un objet qui a un texte
-      essais/echecs.gp:31 : check(Compte { nom: "a" } == Compte { nom: "b" })
-      à gauche : Compte de a
-      à droite : Compte de b
+    ╭─ Erreur ── essais/echecs.gp:31:34
+    │
+    │  test "un objet qui a un texte" { check(Compte { nom: "a" } == Compte { n …
+    │                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : Compte de a
+    │  À droite : Compte de b
+    ╰─
   ✗ un objet sans texte
-      essais/echecs.gp:32 : check(b != b)
+    ╭─ Erreur ── essais/echecs.gp:32:49
+    │
+    │  test "un objet sans texte" { let b = Boite { }; check(b != b); }
+    │                                                  ^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    ╰─
   ✗ null
-      essais/echecs.gp:34 : check(d["Max"] != null)
-      à gauche : null
+    ╭─ Erreur ── essais/echecs.gp:34:36
+    │
+    │  test "null" { let d = ["Zoé": 12]; check(d["Max"] != null); }
+    │                                     ^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : null
+    ╰─
   ✗ pas null
-      essais/echecs.gp:35 : check(null == d["Zoé"])
-      à droite : 12
+    ╭─ Erreur ── essais/echecs.gp:35:40
+    │
+    │  test "pas null" { let d = ["Zoé": 12]; check(null == d["Zoé"]); }
+    │                                         ^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À droite : 12
+    ╰─
   ✗ une condition sans comparaison
-      essais/echecs.gp:36 : check("Zoé".startsWith("M") || !true)
+    ╭─ Erreur ── essais/echecs.gp:36:41
+    │
+    │  … e condition sans comparaison" { check("Zoé".startsWith("M") || !true); }
+    │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    ╰─
   ✗ une seule condition
-      essais/echecs.gp:37 : check(ok)
+    ╭─ Erreur ── essais/echecs.gp:37:46
+    │
+    │  test "une seule condition" { let ok = false; check(ok); }
+    │                                               ^^^^^^^^^
+    │  Cette condition est fausse.
+    ╰─
   ✗ sur plusieurs lignes
-      essais/echecs.gp:40 : check(aire(3, 4) > 13)
-      à gauche : 12
-      à droite : 13
+    ╭─ Erreur ── essais/echecs.gp:40:5
+    │
+    │  check(aire(3, 4)
+    │  ^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 12
+    │  À droite : 13
+    ╰─
 une ligne
 un début
   ✗ la première des deux
-      essais/echecs.gp:48 : check(1 > 2)
-      à gauche : 1
-      à droite : 2
+    ╭─ Erreur ── essais/echecs.gp:48:5
+    │
+    │  check(1 > 2);
+    │  ^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 1
+    │  À droite : 2
+    ╰─
   ✗ au deuxième tour, dans une fonction
-      essais/echecs.gp:55 : check(x < 2)
-      à gauche : 2
-      à droite : 2
+    ╭─ Erreur ── essais/echecs.gp:55:9
+    │
+    │  check(x < 2);
+    │  ^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 2
+    │  À droite : 2
+    ╰─
   ✗ une erreur d'exécution
-      essais/echecs.gp:60 : indice 1 hors limites (longueur 1)
+    ╭─ Erreur ── essais/echecs.gp:60:52
+    │
+    │  test "une erreur d'exécution" { let t = [1]; check(t[1] == 1); }
+    │                                                     ^^^^
+    │  La place 1 n'existe pas : le tableau n'a qu'un élément, à la place 0.
+    ╰─
   ✗ une valeur null
-      essais/echecs.gp:61 : valeur null utilisée avec « ! »
+    ╭─ Erreur ── essais/echecs.gp:61:53
+    │
+    │  test "une valeur null" { let d = ["Zoé": 12]; check(d["Max"]! == 12); }
+    │                                                      ^^^^^^^^^
+    │  Cette valeur est null, et « ! » disait le contraire.
+    │
+    ╰─ Solution : teste-la d'abord avec « != null », ou donne une autre valeur avec
+       « ?? ».
   ✗ une récursion sans fin
-      accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)
+    ╭─ Erreur
+    │
+    │  Ce test s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    │
+    ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
+       de taille fixe est trop grand.
   ✗ un arrêt brutal
-      arrêt brutal (signal 15)
+    ╭─ Erreur
+    │
+    │  Ce test s'est arrêté d'un coup : le système lui a envoyé le signal 15.
+    ╰─
   ✗ arrêté par le système
-      arrêté par le système (mémoire insuffisante ?)
+    ╭─ Erreur
+    │
+    │  Ce test s'est arrêté d'un coup : c'est le système qui l'a arrêté.
+    │
+    ╰─ Pourquoi : il n'y avait peut-être plus assez de mémoire.
 une ligne
   ✓ une ligne finie
 un début
@@ -91,7 +215,12 @@ sans fin de ligne
 essais/echecs/joueur.gp
   ✓ un nombre
   ✗ ne descend pas sous zéro
-      essais/echecs/joueur.gp:11 : check(j.vie == -20)
-      à gauche : 0
-      à droite : -20
+    ╭─ Erreur ── essais/echecs/joueur.gp:11:5
+    │
+    │  check(j.vie == -20);
+    │  ^^^^^^^^^^^^^^^^^^^
+    │  Cette condition est fausse.
+    │  À gauche : 0
+    │  À droite : -20
+    ╰─
 3 tests réussis, 26 échecs

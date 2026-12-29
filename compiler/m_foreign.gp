@@ -257,7 +257,7 @@ class ForeignCode {
         let to = param(false);
         let l = layoutInC(s);
         for (let i, f in s.fields) {
-            let what = "le C a donné null au champ « ${f.decl.name.text} » de « ${s.name()} » ; écrivez « ${typeName(f.type)}? »";
+            let what = "Le C a donné null au champ « ${f.decl.name.text} » de « ${s.name()} ».\nSolution : donne-lui le type « ${typeName(f.type)}? ».";
             let mark = w.markSlots();
             let got = load(f.type, f.decl.type, Spot { base: from, offset: l.offsets[i] }, what, w.where(f.decl.name.span));
             w.storeTo(Spot { base: to, offset: w.sizes().offset(s, f) }, got, f.type);
@@ -319,8 +319,8 @@ class ForeignCode {
         let given = m.params.map(p => if (isBig(p)) Got { at: Spot { base: param(false) } } else Got { r: param(isReal(p)) });
         let name = m.name();
         let isValue = m.decl.isValue;
-        let what = "« ${name} » ${if (isValue) "vaut" else "a renvoyé"} null, mais ${if (isValue) "son type" else "son résultat"} "
-            + "est « ${typeName(type)} » ; écrivez « ${typeName(type)}? »";
+        let what = "« ${name} » ${if (isValue) "vaut" else "a renvoyé"} null, et son type ne le permet pas.\nSolution : "
+            + "écris « ${typeName(type)}? » au lieu de « ${typeName(type)} ».";
         let isBridged = !m.decl.header!.isShared();
         let code = r.load(if (isBridged) w.gen.bridgeOf(w, w.gen.bridge.methods.indexOf(m)!) else w.gen.linkOf(m));
         if (isValue && !isBridged) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
@@ -479,7 +479,7 @@ class ForeignCode {
         if (isBig(result)) { given.push(r.address(room)); }
         given.push(r.number(0));        // elle ne garde aucune variable
         for (let i, p in params) {
-            let what = "le C a donné null à une fonction qui attend « ${typeName(p)} » ; écrivez « ${typeName(p)}? »";
+            let what = "Le C a donné null à une fonction qui attend un « ${typeName(p)} ».\nSolution : écris « ${typeName(p)}? ».";
             var got = Got { };
             if (p.shape is Struct) {
                 let at = roomFor(travelOf(p));

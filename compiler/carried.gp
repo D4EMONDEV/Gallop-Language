@@ -4,6 +4,7 @@
 // readLines et readBytes les lisent là où ils sont. Pour tout le reste, une image par exemple, le programme les sort au besoin dans un
 // dossier provisoire, et « inside » donne leur chemin : voir runtime/engine/files.gp.
 import externs;
+import frame;
 import modules;
 import source;
 import system;
@@ -30,19 +31,19 @@ method(int) carriedRoom(size: int) { return (size + CARRIED_UNIT) / CARRIED_UNIT
 // Le chemin part du dossier du fichier qui l'écrit, comme ceux d'un bloc « extern ».
 method(InsideFile) wantedFile(written: string, from: Module) {
     let refused = (problem: string) => InsideFile { problem: problem };
-    if (written.trim() == "") { return refused("« inside » attend le chemin d'un fichier : inside(\"images/logo.png\")"); }
+    if (written.trim() == "") { return refused("« inside » attend le chemin d'un fichier.\nSolution : écris « inside(\"images/logo.png\") »."); }
     if (isWholePath(written) || written.startsWith("~")) {
-        return refused("« ${written} » n'existe peut-être que sur cet ordinateur ; écrivez un chemin qui part du dossier de ce fichier .gp");
+        return refused("« ${written} » n'existe peut-être que sur cet ordinateur.\nSolution : écris un chemin qui part du dossier de ce fichier .gp.");
     }
     let folder = folderOf(from.source.path);
     let path = shortPath(folder + written);
     let top = if (from.home.folder == "/") "/" else folderText(shortPath(from.home.folder));
     if (!path.startsWith(top) || path.startsWith("../") && !top.startsWith("../") || path.substring(top.length).startsWith("../")) {
-        return refused("« ${written} » est en dehors du projet ; copiez ce fichier dans son dossier, pour que le programme se construise aussi ailleurs");
+        return refused("« ${written} » est en dehors du projet : ailleurs, le programme ne se construirait pas.\nSolution : copie ce fichier dans son dossier.");
     }
-    if (folderExists(path)) { return refused("« ${written} » est un dossier ; « inside » prend un fichier à la fois"); }
+    if (folderExists(path)) { return refused("« ${written} » est un dossier, et « inside » prend un fichier à la fois."); }
     let isMisnamed = ON_WINDOWS && otherCase(folder, written) != null;
-    if (!fileExists(path) || isMisnamed) { return refused("fichier introuvable : « ${path} »${hintFor(written, top, folder)}"); }
+    if (!fileExists(path) || isMisnamed) { return refused("Je ne trouve pas le fichier « ${path} ».${hintFor(written, top, folder)}"); }
     if (readBytes(path, 0, 1) == null) { return refused(readProblem(path)); }
     let name = path.substring(top.length);
     // Deux paquets peuvent avoir chacun leur « style.css ».
@@ -52,11 +53,11 @@ method(InsideFile) wantedFile(written: string, from: Module) {
 private method(string) folderText(path: string) { return if (path == "") "" else path + "/"; }
 
 private method(string) hintFor(written: string, top: string, folder: string) {
-    if (written.contains("\\")) { return " ; séparez les dossiers par « / »"; }
-    if (let real = otherCase(folder, written)) { return caseHint(real); }
+    if (written.contains("\\")) { return "\nSolution : sépare les dossiers par « / »."; }
+    if (let real = otherCase(folder, written)) { return caseHint(real, "inside(\"${real}\")"); }
     if (folder != "" && fileExists(top + written)) {
         let steps = shortPath(folder).substring(top.length).split('/').map(x => "..").join("/");
-        return " ; le chemin part du dossier de ce fichier .gp : écrivez « ${steps}/${written} »";
+        return "\nPourquoi : le chemin part du dossier de ce fichier .gp.\nSolution : écris « ${steps}/${written} ».";
     }
     return "";
 }
@@ -68,14 +69,14 @@ method(string?) carry(files: Carried[], exe: string) {
         var at = 0;
         while (at < f.size) {
             let bytes = readBytes(f.path, at, min(PIECE, f.size - at)) ?? return readProblem(f.path);
-            if (bytes.length == 0) { return "« ${f.path} » a changé pendant la construction du programme ; recommencez"; }
-            if (!appendBytes(exe, bytes)) { return "impossible d'écrire « ${exe} » (disque plein ?)"; }
+            if (bytes.length == 0) { return "« ${f.path} » a changé pendant la construction du programme.\nSolution : recommence."; }
+            if (!appendBytes(exe, bytes)) { return cannotWrite(exe); }
             at += bytes.length;
         }
-        if (!appendBytes(exe, [0; carriedRoom(f.size) - f.size])) { return "impossible d'écrire « ${exe} » (disque plein ?)"; }
+        if (!appendBytes(exe, [0; carriedRoom(f.size) - f.size])) { return cannotWrite(exe); }
     }
     let over = files.map(f => carriedRoom(f.size)).sum() % 512;
-    if (over > 0 && !appendBytes(exe, [0; 512 - over])) { return "impossible d'écrire « ${exe} » (disque plein ?)"; }
+    if (over > 0 && !appendBytes(exe, [0; 512 - over])) { return cannotWrite(exe); }
     return null;
 }
 
@@ -96,5 +97,5 @@ test "refuse un fichier qui a raccourci, ou disparu, depuis qu'il a été vérif
     let folder = createTempFolder()!;
     writeFile("${folder}/a", "123");
     check(carry([Carried { path: "${folder}/a", size: 4 }], "${folder}/exe")!.contains("a changé pendant la construction"));
-    check(carry([Carried { path: "${folder}/b", size: 4 }], "${folder}/exe")!.contains("fichier introuvable"));
+    check(carry([Carried { path: "${folder}/b", size: 4 }], "${folder}/exe")!.contains("Je ne trouve pas le fichier"));
 }

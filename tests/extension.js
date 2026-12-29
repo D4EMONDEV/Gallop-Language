@@ -172,8 +172,8 @@ async function run() {
     assert.strictEqual(ready.placeholder, "double_de");
     const edit = await providers.rename.provideRenameEdits(main, at(main, "double_de(3)"), "deuxFois");
     assert.deepStrictEqual(texts(edit).sort(), [["main.gp", ["deuxFois", "deuxFois"]], ["plan.gp", ["deuxFois"]]]);
-    await assert.rejects(providers.rename.prepareRename(main, at(main, "println")), /fait partie du langage/);
-    await assert.rejects(providers.rename.provideRenameEdits(main, at(main, "double_de(3)"), "for"), /mot du langage/);
+    await assert.rejects(providers.rename.prepareRename(main, at(main, "println")), /fait partie de Gallop/);
+    await assert.rejects(providers.rename.provideRenameEdits(main, at(main, "double_de(3)"), "for"), /est un mot de Gallop/);
     let moved = null;
     listeners.rename({ files: [{ oldUri: plan.uri, newUri: Uri.file(path.join(folder, "outils/carte.gp")) }], waitUntil: (p) => { moved = p; } });
     assert.deepStrictEqual(texts(await moved), [["main.gp", ["outils.carte", "carte"]]]);

@@ -11,6 +11,7 @@ import conversions;
 import declarations;
 import externs;
 import flow;
+import frame;
 import generics;
 import json_types;
 import lexer;
@@ -293,7 +294,7 @@ class Checker {
         flow.enter(null, false, []); // une valeur par défaut ne voit ni « this » ni variable
         current = null;
         let v = checkValue(source);
-        coerceOrError(v, field.type, "champ « ${field.decl.name.text} »");
+        coerceOrError(v, field.type, "le champ « ${field.decl.name.text} »");
         flow.checkNarrowedCaptures();
         return v;
     }
@@ -322,8 +323,8 @@ class Checker {
         if (decl.isConstructor) {
             if (!body.ends) { checkConstructorExit(source.close); }
         } else if (!body.ends && m.result != types.voidType && m.result != types.error) {
-            error(source.close, "« ${decl.name.text} » peut se terminer sans renvoyer de valeur de type "
-                + "« ${typeName(m.result)} »");
+            error(source.close, "« ${decl.name.text} » peut se terminer sans renvoyer de « ${typeName(m.result)} ».\n"
+                + "Solution : ajoute un « return » sur ce chemin.");
         }
         flow.checkNarrowedCaptures();
         program.typeNames = [];
@@ -335,11 +336,11 @@ class Checker {
     // Tous les champs doivent avoir une valeur quand le constructeur se termine.
     method checkConstructorExit(span: Span) {
         if (flow.needsSuper) {
-            error(span, "le constructeur doit appeler celui de « ${flow.owner!.parent!.name()} » : super(...)");
+            error(span, "Ce constructeur doit d'abord appeler celui de « ${flow.owner!.parent!.name()} ».\nSolution : ajoute « super(...); ».");
             return;
         }
         let missing = flow.missingFields();
-        if (missing != null) { error(span, "le constructeur peut se terminer sans donner de valeur à : ${missing}"); }
+        if (missing != null) { error(span, "Ce constructeur peut se terminer sans donner de valeur à : ${missing}."); }
     }
 
     method error(span: Span, message: string) { program.error(span, message); }
@@ -370,7 +371,7 @@ class Checker {
 
     method reportHidden(owner: TypeSymbol, what: string, isProtected: bool, span: Span) {
         error(span, if (isProtected) "${what} est « protected » : seules « ${owner.name()} » et les classes qui en héritent peuvent "
-            + "s'en servir" else "${what} est « private » : seules les méthodes de « ${owner.name()} » peuvent s'en servir");
+            + "s'en servir." else "${what} est « private » : seules les méthodes de « ${owner.name()} » peuvent s'en servir.");
     }
 
     // Une méthode de ce nom, que cache une classe dont ce type hérite ? Si oui, le signale.
@@ -387,10 +388,10 @@ class Checker {
         let seen = named.filter(m => sees(m.owner ?? owner, m.decl.isPrivate, m.decl.isProtected));
         if (seen.length == 0) {
             let m = named[0];
-            reportHidden(m.owner ?? owner, if (m.decl.isConstructor) "le constructeur de « ${name.text} »"
+            reportHidden(m.owner ?? owner, if (m.decl.isConstructor) "Le constructeur de « ${name.text} »"
                 else "« ${name.text} »", m.decl.isProtected, name.span);
             if (m.isReceived()) {
-                m.module.source.note(m.decl.name.span, "« ${name.text} » reçoit celui de sa classe parente ; écrivez-en un dans "
+                m.module.source.note(m.decl.name.span, "« ${name.text} » reçoit celui de sa classe parente : écris-en un dans "
                     + "« ${name.text} » pour en créer partout");
             }
         }
@@ -453,8 +454,8 @@ class Checker {
         let isField = field != null && (!isCall || isFunction(field.type));
         if (!isField && !type.hasMethod(name)) { return false; }
         let what = if (isField) "le champ" else "la méthode";
-        error(span, "« ${name} » est ${what} d'un objet, et une méthode « static » n'en a pas ; écrivez objet.${name}, "
-            + "ou retirez « static »");
+        error(span, "« ${name} » est ${what} d'un objet, et une méthode « static » n'en a pas.\nSolution : écris « objet.${name} », "
+            + "ou retire « static ».");
         return true;
     }
 
@@ -505,7 +506,7 @@ class Checker {
         let field = owner.findStatic(name.text);
         if (field != null) { return readStatic(owner, field, name, e.span); }
         if (isOpen) {
-            return refuse(e.span, "écrivez les types de « ${owner.name()} » : ${owner.label}.${name.text}, avec de vrais types");
+            return refuse(e.span, "Il manque les types de « ${owner.name()} ».\nSolution : écris « ${owner.label}.${name.text} », avec de vrais types.");
         }
         return checkTarget(e, name, e.span, visible(owner, owner.callable(), name), false, null);
     }
@@ -521,15 +522,15 @@ class Checker {
         if (owner.hasStatic(name.text)) { return true; }
         let above = program.staticOwner(owner, name.text);
         if (above != null) {
-            error(name.span, "« ${name.text} » appartient à « ${above.name()} » ; écrivez ${above.name()}.${name.text}");
+            error(name.span, "« ${name.text} » appartient à « ${above.name()} ».\nSolution : écris « ${above.name()}.${name.text} ».");
             return false;
         }
         let isField = owner.findField(name.text) != null;
         let what = if (isField) "chaque « ${owner.name()} » a le sien" else "elle s'appelle sur un « ${owner.name()} »";
         let isAdded = Added { program: program }.find(owner.type, name.text).length > 0;
         error(name.span, if (isField || isAdded || owner.hasMethod(name.text))
-            "« ${name.text} » n'est pas « static » : ${what} ; écrivez objet.${name.text}"
-            else "« ${owner.name()} » n'a pas de membre « static » « ${name.text} »");
+            "« ${name.text} » n'est pas « static » : ${what}.\nSolution : écris « objet.${name.text} »."
+                else "« ${owner.name()} » n'a pas de membre « static » « ${name.text} ».");
         return false;
     }
 
@@ -545,8 +546,8 @@ class Checker {
 
     // objet.nom, où ce nom est celui d'un membre « static ».
     method reportStatic(owner: TypeSymbol, name: Name) {
-        error(name.span, "« ${name.text} » est « static » : ce membre appartient au type ; écrivez "
-            + "${owner.name()}.${name.text}");
+        error(name.span, "« ${name.text} » est « static » : il appartient au type, pas à un objet.\nSolution : écris "
+            + "« ${owner.name()}.${name.text} ».");
     }
 
     // --- Expressions ---
@@ -556,7 +557,7 @@ class Checker {
 
     method(Value) expectValue(v: Value) {
         if (v.type == types.voidType) {
-            error(v.span, "cet appel ne renvoie aucune valeur");
+            error(v.span, "Cet appel ne renvoie aucune valeur.");
             v.type = types.error;
         }
         return v;
@@ -568,7 +569,7 @@ class Checker {
         if (v.type == types.untypedType && !checkGuessed(v)) { return v; }
         let wanted = if (v.type == types.untypedType) sharedType(v) else null;
         if (wanted != null) {
-            error(v.span, "${mixedText(v)} ; rangez d'abord cette valeur : let x: ${typeName(wanted)} = ...;");
+            error(v.span, "${mixedText(v)}\nSolution : range d'abord cette valeur, « let x: ${typeName(wanted)} = ...; ».");
             v.type = types.error;
         }
         return v;
@@ -644,7 +645,7 @@ class Checker {
             Text(value) => newValue(span, types.stringType, ValueKind.Text(value));
             Null => newValue(span, types.nullType, ValueKind.Null);
             This => checkThis(span);
-            Super => refuse(span, "« super » s'écrit super(...), dans un constructeur, ou super.nom(...)");
+            Super => refuse(span, "« super » ne s'écrit pas seul.\nSolution : écris « super(...) » dans un constructeur, ou « super.nom(...) ».");
             Insert(parts) => checkInsert(span, parts);
             Variable(name) => checkName(e, name, span);
             Generic(name) => checkTypeName(span, name);
@@ -665,7 +666,7 @@ class Checker {
             Binary(op, left, right) => if (op == Op.Otherwise) checkOtherwise(span, left, right)
                 else if (op == Op.And) checkBoth(e, span, left, right) else checkBinary(span, op, checkValue(left), right);
             Is(value, pattern) => checkIs(e, span, value, pattern);
-            Leave(exit) => refuse(span, "« ${sourceOf(span, "return")} » ne s'écrit qu'après « ?? »");
+            Leave(exit) => refuse(span, "« ${sourceOf(span, "return")} » ne s'écrit ici qu'après « ?? ».");
             Unwrap(operand) => checkUnwrap(span, checkValue(operand));
             Convert(target, value) => checkConvert(span, target, checkValue(value));
             Let(name, value) => checkNamed(span, name, value);
@@ -685,11 +686,11 @@ class Checker {
         let first = checkValue(range.first);
         let last = checkValue(range.last);
         let type = if (first.type == types.charType || last.type == types.charType) types.charType else types.intType;
-        let isFirstValid = coerceOrError(first, type, "début de la suite");
-        let isLastValid = coerceOrError(last, type, "fin de la suite");
+        let isFirstValid = coerceOrError(first, type, "le début de la suite");
+        let isLastValid = coerceOrError(last, type, "la fin de la suite");
         let source = range.step;
         let step = if (source != null) checkValue(source) else null;
-        if (step != null) { coerceOrError(step, types.intType, "pas de la suite"); }
+        if (step != null) { coerceOrError(step, types.intType, "le pas de la suite"); }
         return TypedRange {
             span: range.span, first: first, last: last, isExclusive: range.isExclusive, step: step, type: type,
             isValid: isFirstValid && isLastValid
@@ -703,14 +704,14 @@ class Checker {
         let step = if (source != null) constantOf(source) else 1;
         if (step == null || !range.isValid) { return null; }
         if (step == 0) {
-            error(source!.span, "le pas d'une suite ne peut pas être 0");
+            error(source!.span, "Le pas d'une suite ne peut pas être 0.\nPourquoi : elle n'avancerait jamais.");
             return null;
         }
         let first = codeOf(range.first);
         let last = codeOf(range.last);
         if (first == null || last == null) { return null; }
         if (if (step > 0) first > last else first < last) {
-            return if (source == null) " ; ${backward}" else " : son pas va dans l'autre sens";
+            return if (source == null) "\nSolution : ${backward}." else "\nPourquoi : son pas va dans l'autre sens.";
         }
         return if (range.isExclusive && first == last) "" else null;
     }
@@ -718,7 +719,7 @@ class Checker {
     // Les noms que donne cette condition restent visibles : c'est à l'appelant de fermer leur bloc.
     method(Value) checkCondition(e: Expr) {
         let v = checkNaming(e, () => checkValue(e));
-        coerceOrError(v, types.boolType, "condition");
+        coerceOrError(v, types.boolType, "la condition");
         return v;
     }
 
@@ -759,8 +760,8 @@ class Checker {
         if (!isOpen) {
             flow.close(start);
             if (givesNames(typed) && errorCount() == before) {
-                error(pattern.span, "ces noms ne serviraient à rien : ils n'existent qu'après « && », ou dans la suite d'un « if » ou "
-                    + "d'un « while » ; sinon, « _ » ignore une valeur");
+                error(pattern.span, "Ces noms ne serviraient à rien.\nPourquoi : ils n'existent qu'après « && », ou dans la suite d'un « if » ou "
+                    + "d'un « while ».\nSolution : écris « _ » pour ignorer une valeur.");
             }
         }
         return newValue(span, types.boolType, ValueKind.Is(value, typed));
@@ -770,7 +771,7 @@ class Checker {
     method(Value) checkNamed(span: Span, name: Name, source: Expr) {
         let errors = errorCount();
         let value = checkValue(source);
-        let isValid = checkMayBeNull(value, "cette condition ne teste rien", errors);
+        let isValid = checkMayBeNull(value, "Cette condition ne teste rien", errors);
         let known = flow.add(name, if (isValid) underlying(value.type) else types.error, conditionStart);
         return newValue(span, types.boolType, ValueKind.Let(known, value));
     }
@@ -787,7 +788,7 @@ class Checker {
 
     method(Value) checkList(span: Span, elements: Expr[]) {
         let values = checkAll(elements);
-        let type = unify(values, span, "les éléments d'un tableau");
+        let type = unify(values, span, "Les éléments d'un tableau");
         let isKnown = type != types.error && type != types.untypedType;
         return newValue(span, if (isKnown) types.list(type) else type, ValueKind.List(values));
     }
@@ -801,9 +802,9 @@ class Checker {
         let count = checkValue(size);
         let type = unify([value], span, "");
         let result = newValue(span, types.error, ValueKind.Repeat(value, count));
-        if (!coerceOrError(count, types.intType, "taille du tableau")) { return result; }
+        if (!coerceOrError(count, types.intType, "la taille du tableau")) { return result; }
         if (isIntegerLiteral(count) && constantOf(count)! < 0) {
-            error(count.span, "la taille d'un tableau ne peut pas être négative");
+            error(count.span, "La taille d'un tableau ne peut pas être négative.");
             return result;
         }
         let isKnown = type != types.error && type != types.untypedType;
@@ -819,10 +820,10 @@ class Checker {
             values.push(checkValue(valueList[i]));
         }
         let result = newValue(span, types.error, ValueKind.Map(keys, values));
-        let key = unify(keys, span, "les clés d'un dictionnaire");
-        let value = unify(values, span, "les valeurs d'un dictionnaire");
+        let key = unify(keys, span, "Les clés d'un dictionnaire");
+        let value = unify(values, span, "Les valeurs d'un dictionnaire");
         if (key == types.untypedType && !isObject(underlying(keys[0].type))) {
-            error(keys[0].span, "null et [] ne peuvent pas servir de clé");
+            error(keys[0].span, "« null » et « [] » ne peuvent pas servir de clé.");
             return result;
         }
         if (key == types.untypedType) {     // un Chien et un Chat : le contexte dira que ce sont des Animal
@@ -834,7 +835,7 @@ class Checker {
         for (let i in 0..<keys.length) {
             for (let j in 0..<i) {
                 if (sameConstant(keys[j], keys[i])) {
-                    error(keys[i].span, "cette clé est déjà présente plus haut");
+                    error(keys[i].span, "Cette clé est déjà présente plus haut.");
                     break;
                 }
             }
@@ -851,40 +852,40 @@ class Checker {
             Error, Param => {}
             List(element) => {
                 if (checkNotNull(base)) {
-                    coerceOrError(index, types.intType, "indice");
+                    coerceOrError(index, types.intType, "l'indice");
                     result.type = element;
                 }
             }
             Fixed(element, size) => {
                 if (checkNotNull(base)) {
-                    coerceOrError(index, types.intType, "indice");
+                    coerceOrError(index, types.intType, "l'indice");
                     result.type = element;
                     let known = constantOf(index);
                     if (known != null && (known < 0 || known >= size)) {
-                        error(index.span, "indice ${known} hors limites : ceux d'un « ${typeName(type)} » vont de 0 à "
-                            + "${size - 1}");
+                        error(index.span, "La place ${known} n'existe pas : celles d'un « ${typeName(type)} » vont de 0 à "
+                            + "${size - 1}.");
                     }
                 }
             }
             String => {
                 if (checkNotNull(base)) {
-                    coerceOrError(index, types.intType, "indice");
+                    coerceOrError(index, types.intType, "l'indice");
                     result.type = types.charType;
                 }
             }
             Map(value, key) => { // null si la clé est absente
                 if (checkNotNull(base)) {
-                    coerceOrError(index, key, "clé");
+                    coerceOrError(index, key, "la clé");
                     result.type = types.nullable(value);
                 }
             }
             else => {
                 if (isJson(type)) { return checkJsonIndex(result, base, index); }
                 if (isRange(type)) {
-                    if (!checkNotNull(base) || !coerceOrError(index, types.intType, "indice")) { return result; }
+                    if (!checkNotNull(base) || !coerceOrError(index, types.intType, "l'indice")) { return result; }
                     return Calls { checker: this }.callRange(span, base, "at", [index]);
                 }
-                error(base.span, "« [ ] » s'applique aux tableaux, aux dictionnaires et aux chaînes, pas à « ${typeName(type)} »");
+                error(base.span, "« [ ] » s'applique aux tableaux, aux dictionnaires et aux textes, pas à « ${typeName(type)} ».");
             }
         }
         return result;
@@ -897,7 +898,7 @@ class Checker {
         let wanted = if (isInt(index.type)) types.intType else types.stringType;
         if (index.type == types.charType) { makeString(index); }
         if (!coerce(index, wanted)) {
-            error(index.span, "un Json se lit avec le nom d'un champ ou un numéro : doc[\"nom\"] ou doc[0], pas avec un « ${typeName(index.type)} »");
+            error(index.span, "Un Json se lit avec un nom de champ ou un numéro, pas avec un « ${typeName(index.type)} ».\nSolution : écris « doc[\"nom\"] » ou « doc[0] ».");
             return result;
         }
         let target = symbol.methods.find(m => m.name() == "at" && m.params[0] == wanted)!;
@@ -909,10 +910,10 @@ class Checker {
     method(Value) checkMatch(span: Span, choice: Choice) {
         let typed = (body ?? Statements(this)).checkMatch(choice);
         if (typed.values.length == 0 && choice.arms.length > 0) {
-            error(choice.span, "aucun cas de ce « match » ne donne de valeur : ils s'en vont tous");
+            error(choice.span, "Aucun cas de ce « match » ne donne de valeur : ils s'en vont tous.");
             return newValue(span, types.error, ValueKind.Match(typed));
         }
-        let type = unify(typed.values, choice.span, "les cas d'un « match »");
+        let type = unify(typed.values, choice.span, "Les cas d'un « match »");
         for (let l in lacking) { if (l.choice == choice) { l.type = type; } }
         return newValue(span, type, ValueKind.Match(typed));
     }
@@ -929,7 +930,7 @@ class Checker {
         flow.assume(test, false);
         values.push(checkValue(second));
         flow.interrupt(before);
-        let type = unify(values, span, "les deux valeurs d'un « if »");
+        let type = unify(values, span, "Les deux valeurs d'un « if »");
         return newValue(span, type, ValueKind.If(test, values));
     }
 
@@ -942,11 +943,11 @@ class Checker {
         let isValid = match (op) { Negate => isNumeric(type); BitNot => type == types.intType; else => type == types.boolType; };
         if (!isError(type) && !isValid) {
             let hint = match (operand.kind) { // le signe s'applique après la méthode
-                Builtin(_, name, _) => if (isAligning(name) || isBitText(name)) " ; pour un nombre négatif : (-5).${name}(...)" else "";
-                else => if (op == Op.BitNot && type == types.boolType) " ; le contraire d'un bool s'écrit « ! »"
-                    else if (op == Op.Not && type == types.intType) " ; pour inverser ses bits : ~" else "";
+                Builtin(_, name, _) => if (isAligning(name) || isBitText(name)) "\nSolution : pour un nombre négatif, écris « (-5).${name}(...) »." else "";
+                else => if (op == Op.BitNot && type == types.boolType) "\nSolution : le contraire d'un bool s'écrit « ! »."
+                    else if (op == Op.Not && type == types.intType) "\nSolution : pour inverser ses bits, écris « ~ »." else "";
             };
-            error(span, "« ${opText(op)} » ne s'applique pas à « ${typeName(type)} »${hint}");
+            error(span, "« ${opText(op)} » ne s'applique pas à un « ${typeName(type)} ».${hint}");
             result.type = types.error;
         }
         return result;
@@ -962,7 +963,7 @@ class Checker {
         if (variable != null && isNullable(variable.type)) {
             return result; // déjà prouvée non null par un test : le « ! » est inutile mais correct
         }
-        error(span, "« ! » est inutile : « ${typeName(type)} » n'est jamais null");
+        error(span, "« ! » ne sert à rien ici : « ${typeName(type)} » n'est jamais null.\nSolution : retire-le.");
         result.type = types.error;
         return result;
     }
@@ -976,14 +977,14 @@ class Checker {
         }
         let errors = errorCount();
         let value = checkValue(first);
-        let isValid = checkMayBeNull(value, "« ?? » est inutile", errors);
+        let isValid = checkMayBeNull(value, "« ?? » ne sert à rien ici", errors);
         if (second.kind is Leave(exit)) {
             let before = flow.save();
             let typed = (body ?? Statements(this)).check(exit);
             flow.restore(before);
             if (exit.kind is Nested(block) && !typed.ends) {
-                error(block.close, "ce bloc peut finir sans donner de valeur ; terminez ce chemin par « give valeur; », ou en s'en allant : return, "
-                    + "throw, break ou continue");
+                error(block.close, "Ce bloc peut finir sans donner de valeur.\nSolution : termine ce chemin par « give valeur; », ou va-t'en avec « return », "
+                    + "« throw », « break » ou « continue ».");
             }
             if (!isValid) { return invalid(span); }
             let known = knownPart(value);
@@ -996,16 +997,16 @@ class Checker {
         flow.interrupt(before);
         if (!isValid || other.type == types.error) { return invalid(span); }
         if (isNullLiteral(other)) {
-            error(other.span, "« ?? null » ne change rien : donnez une autre valeur que null");
+            error(other.span, "« ?? null » ne change rien.\nSolution : donne une autre valeur que null.");
             return invalid(span);
         }
         if (isRange(other.type) && (underlying(value.type) == types.intType || underlying(value.type) == types.charType)) {
-            return refuse(span, "a ?? b..c se lit a ?? (b..c) ; écrivez plutôt (a ?? b)..c");
+            return refuse(span, "« a ?? b..c » se lit « a ?? (b..c) ».\nSolution : écris « (a ?? b)..c ».");
         }
         let known = knownPart(value);
         known.isTaken = true;
         let values = [newValue(value.span, known.type, ValueKind.Local(known)), other];
-        let type = unify(values, span, "les deux côtés de « ?? »");
+        let type = unify(values, span, "Les deux côtés de « ?? »");
         return newValue(span, type, ValueKind.Otherwise(known, value, values));
     }
 
@@ -1013,9 +1014,9 @@ class Checker {
     method(string?) groupHint(e: Expr) {
         return match (e.kind) {
             Binary(op, left, right) => if (left.span.start == e.span.start && right.span.end() == e.span.end())
-                "« ${opText(op)} » se calcule avant « ?? » ; ajoutez des parenthèses : a ${opText(op)} (b ?? c)" else null;
+                "« ${opText(op)} » se calcule avant « ?? ».\nSolution : ajoute des parenthèses, « a ${opText(op)} (b ?? c) »." else null;
             Unary(op, operand) => if (operand.span.end() == e.span.end())
-                "« ${opText(op)} » se calcule avant « ?? » ; ajoutez des parenthèses : ${opText(op)}(a ?? b)" else null;
+                "« ${opText(op)} » se calcule avant « ?? ».\nSolution : ajoute des parenthèses, « ${opText(op)}(a ?? b) »." else null;
             else => null;
         };
     }
@@ -1025,12 +1026,12 @@ class Checker {
     method(Value) checkAccess(e: Expr, base: Expr, name: Name, list: Expr[]?, span: Span, rest: (Value) => Value) {
         let owner = typeNamed(base);
         if (owner != null) {
-            error(base.span, "« ${owner.name()} » est un type, jamais null ; écrivez ${owner.name()}.${name.text}");
+            error(base.span, "« ${owner.name()} » est un type, jamais null.\nSolution : écris « ${owner.name()}.${name.text} ».");
             return invalid(e.span);
         }
         let errors = errorCount();
         let value = checkKnown(base);
-        if (!checkMayBeNull(value, "« ?. » est inutile", errors)) {
+        if (!checkMayBeNull(value, "« ?. » ne sert à rien ici", errors)) {
             if (list != null) { checkAll(list); }
             return invalid(e.span);
         }
@@ -1038,7 +1039,7 @@ class Checker {
         let object = newValue(value.span, known.type, ValueKind.Local(known));
         let symbol = known.type.symbol;
         if (list == null && symbol != null && symbol.findField(name.text) == null && symbol.hasMethod(name.text)) {
-            error(name.span, "« ${name.text} » est une méthode ; après « ?. », il faut l'appeler : ?.${name.text}(...)");
+            error(name.span, "« ${name.text} » est une méthode : après « ?. », il faut l'appeler.\nSolution : écris « ?.${name.text}(...) ».");
             return invalid(e.span);
         }
         let before = flow.save();
@@ -1063,7 +1064,7 @@ class Checker {
         if (isNullable(v.type)) { return true; }
         if (errorCount() != errors) { return false; }
         error(v.span, "${problem} : "
-            + (if (v.type == types.nullType) "cette valeur est toujours null" else "« ${typeName(v.type)} » n'est jamais null"));
+            + (if (v.type == types.nullType) "cette valeur est toujours null." else "« ${typeName(v.type)} » n'est jamais null."));
         return false;
     }
 
@@ -1080,7 +1081,7 @@ class Checker {
         let result = newValue(span, to, ValueKind.Convert(v));
         if (isError(to) || isError(from)) { return result; }
         if (to == types.stringType) {
-            if (!checkShown(v, "conversion impossible de « ${typeName(from)} » vers « string »")) { return result; }
+            if (!checkShown(v, "Je ne sais pas faire un texte avec un « ${typeName(from)} ».")) { return result; }
             makeString(v);
             return v;
         }
@@ -1088,8 +1089,8 @@ class Checker {
             else isNumeric(to) && (isNumeric(from) || (to == types.intType && from == types.charType));
         if (!isValid) {
             let hint = if (from != types.stringType || !isNumeric(to)) ""
-                else if (to == types.intType) " ; utilisez texte.toInt()" else " ; utilisez texte.toDouble()";
-            error(span, "conversion impossible de « ${typeName(from)} » vers « ${typeName(to)} »${hint}");
+                else if (to == types.intType) "\nSolution : utilise « texte.toInt() »." else "\nSolution : utilise « texte.toDouble() ».";
+            error(span, "Je ne sais pas transformer un « ${typeName(from)} » en « ${typeName(to)} ».${hint}");
             return result;
         }
         return result;
@@ -1102,10 +1103,10 @@ class Checker {
             flow.assume(left, op == Op.And);
             let right = checkValue(second);
             flow.interrupt(before);
-            coerceOrError(left, types.boolType, "opérande de « ${opText(op)} »");
+            coerceOrError(left, types.boolType, "chaque côté de « ${opText(op)} »");
             if (op == Op.Or && left.kind is Is && !isError(right.type) && right.type != types.boolType) {
-                error(right.span, "« || » réunit deux conditions ; pour un autre motif, écrivez « or » : c is 'a' or 'b'");
-            } else { coerceOrError(right, types.boolType, "opérande de « ${opText(op)} »"); }
+                error(right.span, "« || » réunit deux conditions.\nSolution : pour un autre cas, écris « or », comme « c is 'a' or 'b' ».");
+            } else { coerceOrError(right, types.boolType, "chaque côté de « ${opText(op)} »"); }
             return newValue(span, types.boolType, ValueKind.Binary(op, left, right));
         }
         let right = checkValue(second);
@@ -1129,7 +1130,7 @@ class Checker {
         if (isNumeric(a) && isNumeric(b) && !isBitwise(op)) {
             unifyNumeric(left, right);
             if (op == Op.Modulo && left.type != types.intType) {
-                error(span, "« % » ne s'applique qu'aux int");
+                error(span, "« % » ne s'applique qu'à des « int ».");
                 return result;
             }
             if ((op is Divide or Modulo) && left.type == types.intType) { checkDivision(right); }
@@ -1157,8 +1158,8 @@ class Checker {
         let mayBeNull = (isNullable(a) || isNullable(b)) && op != Op.Equal && op != Op.NotEqual;
         if (underlying(a) == underlying(b) && !isObject(a) && mayBeNull) {
             let v = if (isNullable(a)) left else right;
-            error(v.span, "« ${opText(op)} » : cette valeur de type « ${typeName(v.type)} » peut être null ; testez-la "
-                + "d'abord avec « != null », ou donnez une autre valeur avec « ?? »");
+            error(v.span, "« ${opText(op)} » ne marche pas avec null, et cette valeur de type « ${typeName(v.type)} » peut l'être.\nSolution : teste-la "
+                + "d'abord avec « != null », ou donne une autre valeur avec « ?? ».");
             return result;
         }
         let isMixed = op == Op.Add && (a == types.stringType || b == types.stringType) && isPrintable(a)
@@ -1167,11 +1168,11 @@ class Checker {
             || op == Op.Add && a == types.intType && isDate(b);
         let isGap = op == Op.Subtract && isDate(a) && isDate(b);
         let joint = if (op == Op.Add) joinHint(left, right) else "";
-        let hint = if (joint != "") joint else if (isGap) " ; écrivez début.daysUntil(fin)" else if (isShift) " ; écrivez date.addDays(nombre)"
-            else if ((op is Equal or NotEqual) && isRange(b) && stepOf(b, types) == a) " ; pour savoir si cette valeur en fait partie : (0..9).contains(x), ou x is 0..9"
-            else if (isMixed) " ; utilisez l'interpolation \"\${...}\"" else if (callHint(left) != "") callHint(left)
+        let hint = if (joint != "") joint else if (isGap) "\nSolution : écris « début.daysUntil(fin) »." else if (isShift) "\nSolution : écris « date.addDays(nombre) »."
+            else if ((op is Equal or NotEqual) && isRange(b) && stepOf(b, types) == a) "\nSolution : pour savoir si cette valeur en fait partie, écris « (0..9).contains(x) » ou « x is 0..9 »."
+            else if (isMixed) "\nSolution : mets la valeur dans le texte, « \"\${...}\" »." else if (callHint(left) != "") callHint(left)
             else if (callHint(right) != "") callHint(right) else bitsHint(op, left, right);
-        error(span, "« ${opText(op)} » ne s'applique pas à « ${typeName(a)} » et « ${typeName(b)} »${hint}");
+        error(span, "« ${opText(op)} » ne s'applique pas à un « ${typeName(a)} » et un « ${typeName(b)} ».${hint}");
         return result;
     }
 
@@ -1184,7 +1185,7 @@ class Checker {
     method(Value) joinLists(span: Span, left: Value, right: Value) {
         let open = if (!isRow(left.type)) left else if (!isRow(right.type)) right else null; // [] ou [null]
         let known = if (isRow(left.type)) left else right;
-        if (!isRow(known.type)) { return refuse(span, "impossible de deviner le type des éléments de ces tableaux"); }
+        if (!isRow(known.type)) { return refuse(span, "Je n'arrive pas à deviner le type des éléments de ces tableaux."); }
         var first = elementOf(known.type);
         if (open != null && conversionCost(open, types.list(first)) < 0) { first = types.nullable(first); }
         let second = if (open == null) elementOf(right.type) else first;
@@ -1196,7 +1197,7 @@ class Checker {
             let isKind = isObject(first) && isObject(second);
             let names = [left, right].map(v => if (isRow(v.type)) "« ${typeName(v.type)} »" else "ce tableau");
             return refuse(span, "« + » ne réunit pas ${names.join(" et ")} : "
-                + "leurs éléments n'ont pas le même type${if (isKind) " ; ajoutez-les, avec pushAll, à un tableau d'un type commun" else ""}");
+                + "leurs éléments n'ont pas le même type.${if (isKind) "\nSolution : ajoute-les, avec « pushAll », à un tableau d'un type commun." else ""}");
         }
         fitList(left, element);
         fitList(right, element);
@@ -1209,9 +1210,9 @@ class Checker {
         let list = if (isRow(left.type)) left else right;
         let other = if (isRow(left.type)) right else left;
         if (isRow(list.type) && conversionCost(other, elementOf(list.type)) >= 0) {
-            return " ; pour une seule valeur, mettez-la entre crochets : ${if (isRow(left.type)) "tableau + [valeur]" else "[valeur] + tableau"}";
+            return "\nSolution : pour une seule valeur, mets-la entre crochets, « ${if (isRow(left.type)) "tableau + [valeur]" else "[valeur] + tableau"} ».";
         }
-        return if (isMap(left.type) && isMap(right.type)) " ; pour réunir deux dictionnaires : let tout = a.copy(); tout.setAll(b);" else "";
+        return if (isMap(left.type) && isMap(right.type)) "\nSolution : pour réunir deux dictionnaires, écris « let tout = a.copy(); », puis « tout.setAll(b); »." else "";
     }
 
     // Pour == et != quand l'une des deux valeurs peut être null : elles prennent le même type T?. Deux null sont égaux, et null n'est
@@ -1263,8 +1264,8 @@ class Checker {
         flow.widen(v);
         let isWrong = v.kind is Binary(_, a, b) && (isError(a.type) || isError(b.type));  // déjà signalé
         if (!isNullable(declared) && !isWrong) {
-            error(v.span, "cette valeur de type « ${typeName(declared)} » n'est jamais null"
-                + (if (isJson(declared)) " ; utilisez isNull()" else ""));
+            error(v.span, "Cette valeur de type « ${typeName(declared)} » n'est jamais null."
+                + (if (isJson(declared)) "\nSolution : utilise « isNull() »." else ""));
         }
         return true;
     }
@@ -1290,7 +1291,7 @@ class Checker {
     method fixLiteral(v: Value, type: Type) {
         let isLiteral = match (v.kind) { List, Repeat => true; else => false; };
         if (!isLiteral) { coerce(v, type); }
-        else if (!coerceOrError(v, type, "tableau comparé")) { v.type = types.error; }
+        else if (!coerceOrError(v, type, "le tableau comparé")) { v.type = types.error; }
     }
 
     // Deux objets se comparent s'il peut s'agir du même : deux Chien, un Chien et un Animal, ou deux interfaces.
@@ -1329,18 +1330,18 @@ class Checker {
     method(string) bitsHint(op: Op, left: Value, right: Value) {
         if (isBitwise(op)) {
             let isTest = left.type == types.boolType || right.type == types.boolType || isNullLiteral(left);
-            return " ; il faut deux int" + (if (isShift(op)) "" else ", ou deux bool")
-                + (if (left.type == types.charType || right.type == types.charType) " ; int(c) donne le code d'un caractère"
-                else if (isTest && op is BitAnd or BitOr) " ; entre deux conditions, écrivez ${opText(op)}${opText(op)}" else "");
+            return "\nSolution : il faut deux int" + (if (isShift(op)) "" else ", ou deux bool")
+                + (if (left.type == types.charType || right.type == types.charType) " ; « int(c) » donne le code d'un caractère."
+                else if (isTest && op is BitAnd or BitOr) " ; entre deux conditions, écris « ${opText(op)}${opText(op)} »." else ".");
         }
         let inner = if (left.kind is Binary(outer, _, second) && isComparison(outer) && second.kind is Binary(inner, _, _)) inner else null;
-        return if (inner == null || inner != Op.BitAnd && inner != Op.BitOr) "" else " ; « ${opText(inner)} » se calcule avant "
-            + "« ${opText(op)} » ; entre deux conditions, écrivez ${opText(inner)}${opText(inner)}";
+        return if (inner == null || inner != Op.BitAnd && inner != Op.BitOr) "" else "\nPourquoi : « ${opText(inner)} » se calcule avant "
+            + "« ${opText(op)} ».\nSolution : entre deux conditions, écris « ${opText(inner)}${opText(inner)} ».";
     }
 
     method checkDivision(divisor: Value) {
         let isZero = divisor.kind is Integer(value) && value == 0;
-        if (isZero) { error(divisor.span, "division par zéro"); }
+        if (isZero) { error(divisor.span, "On ne peut pas diviser par zéro.\nPourquoi : une division par 0 n'a pas de résultat."); }
     }
 
     // --- Noms ---
@@ -1361,8 +1362,8 @@ class Checker {
     }
 
     method reportNoObject(span: Span, word: string) {
-        error(span, if (isInStatic()) "une méthode « static » n'a pas de « ${word} » : elle appartient au type, pas à un objet"
-            else "« ${word} » n'existe que dans les méthodes d'${if (word == "super") "une classe" else "un type"}");
+        error(span, if (isInStatic()) "Une méthode « static » n'a pas de « ${word} ».\nPourquoi : elle appartient au type, pas à un objet."
+            else "« ${word} » n'existe que dans les méthodes d'${if (word == "super") "une classe" else "un type"}.");
     }
 
     method(Value) checkThis(span: Span) {
@@ -1409,26 +1410,26 @@ class Checker {
         if (program.here.hasMethod(name)) { return checkTarget(source, named, span, program.here.methodsCalled(name), false, null); }
         let type = program.here.findType(name);
         if (isOwnValue(name)) {
-            error(span, "« ${name} » n'existe pas encore dans sa propre valeur${recursionHint()}");
+            error(span, "« ${name} » n'existe pas encore dans sa propre valeur.${recursionHint()}");
         } else if (name == "PI" && type == null) {
             return newValue(span, types.doubleType, ValueKind.Decimal(3.141592653589793));
         } else if (name == "date" && type == null) {
-            error(span, "« date » n'est pas une valeur ; écrivez ${DATE_USAGE}");
+            error(span, "« date » n'est pas une valeur.\nSolution : écris ${DATE_USAGE}.");
         } else if (name == "check" && type == null) {
-            error(span, "« check » n'est pas une valeur ; écrivez check(condition)");
+            error(span, "« check » n'est pas une valeur.\nSolution : écris « check(condition) ».");
         } else if (isBuiltinName(name) || type == null && (isLent(name) || mathParams(name) != null)) {
             let args = if (name == "random") 0 else (systemParams(name) ?? mathParams(name))?.length ?? 1;
             let params = if (args == 2) "x, y" else if (args == 1) "x" else "";
-            error(span, "« ${name} » n'est pas une valeur ; écrivez ${if (args == 1) "x" else "(${params})"} => "
-                + "${name}(${if (name == "random") "1..6" else params})");
+            error(span, "« ${name} » n'est pas une valeur.\nSolution : écris « ${if (args == 1) "x" else "(${params})"} => "
+                + "${name}(${if (name == "random") "1..6" else params}) ».");
         } else if (program.boundType(name) != null) {
-            if (!isError(program.boundType(name)!)) { error(span, "« ${name} » est un type, pas une valeur"); }
+            if (!isError(program.boundType(name)!)) { error(span, "« ${name} » est un type, pas une valeur."); }
         } else if (type != null) {
-            error(span, if (type.isEnum()) "« ${name} » est un enum ; écrivez ${name}.Cas"
-                else "« ${name} » est un type, pas une valeur${if (type.isException()) " ; pour en créer une : ${name} { }" else ""}");
+            error(span, if (type.isEnum()) "« ${name} » est un enum, pas une valeur.\nSolution : écris « ${name}.Cas »."
+                else "« ${name} » est un type, pas une valeur.${if (type.isException()) "\nSolution : pour en créer une, écris « ${name} { } »." else ""}");
         } else if (!isHiddenHere(named)) {
             let hint = program.suggestCase(name);
-            error(span, "nom inconnu « ${name} »${if (hint != "") hint else mathHint(name)}");
+            error(span, "Je ne connais pas le nom « ${name} ».${if (hint != "") hint else mathHint(name)}");
         }
         return invalid(span);
     }
@@ -1440,7 +1441,7 @@ class Checker {
     }
 
     method(string) recursionHint() {
-        return if (flow.lambda != null) " ; une fonction qui s'appelle elle-même s'écrit avec « method »" else "";
+        return if (flow.lambda != null) "\nSolution : une fonction qui s'appelle elle-même s'écrit avec « method »." else "";
     }
 
     // Ce nom désigne-t-il autre chose qu'une variable, ou qu'un membre du type courant ?
@@ -1455,18 +1456,18 @@ class Checker {
         let which = owner.findCase(name.text);
         if (which == null) {
             let example = if (owner.cases.length > 0) owner.cases[0].name.text else "Cas"; // l'enum peut être vide, par erreur
-            error(name.span, if (owner.hasMethod(name.text)) "« ${name.text} » est une méthode ; appelez-la sur une valeur : "
-                + "${owner.name()}.${example}.${name.text}(...)"
-                else "l'enum « ${owner.name()} » n'a pas de cas « ${name.text} »");
+                error(name.span, if (owner.hasMethod(name.text)) "« ${name.text} » est une méthode : elle s'appelle sur une valeur.\nSolution : écris "
+                + "« ${owner.name()}.${example}.${name.text}(...) »."
+                else "L'enum « ${owner.name()} » n'a pas de cas « ${name.text} ».");
             return invalid(span);
         }
         let values = args ?? [];
         let expected = which.fields.length;
         if (args != null && expected == 0) {
-            error(name.span, "« ${name.text} » ne transporte pas de données ; écrivez ${owner.name()}.${name.text}");
+            error(name.span, "« ${name.text} » ne transporte pas de données.\nSolution : écris « ${owner.name()}.${name.text} ».");
         } else if (values.length != expected) {
-            error(name.span, "« ${name.text} » attend ${expected} valeur${plural(expected)}, ${values.length} "
-                + "reçue${plural(values.length)} : ${owner.name()}.${caseText(which)}");
+            error(name.span, "« ${name.text} » attend ${expected} valeur${plural(expected)}, et ${youGive(values.length)}.\n"
+                + "Solution : écris « ${owner.name()}.${caseText(which)} ».");
         } else if (isOpen) {
             return guess(span, Guess {
                 program: program, name: name, owner: owner, creation: Creation.Case(which), params: owner.args,
@@ -1480,7 +1481,7 @@ class Checker {
 
     method coerceData(which: CaseSymbol, values: Value[]) {
         for (let i, field in which.fields) {
-            coerceOrError(values[i], field.type, "donnée « ${field.decl.name.text} » de « ${which.name.text} »");
+            coerceOrError(values[i], field.type, "la donnée « ${field.decl.name.text} » de « ${which.name.text} »");
         }
     }
 
@@ -1491,9 +1492,9 @@ class Checker {
         let isThis = baseExpr.kind is This;
         let isSuper = baseExpr.kind is Super;
         if (isSuper) {
-            let hint = if (ownField(name.text) != null) " ; ce champ est aussi celui de cet objet : this.${name.text}"
-                else " : super.${name.text}(...)";
-            return refuse(e.span, "« super » ne sert qu'à appeler${hint}");
+            let hint = if (ownField(name.text) != null) "\nSolution : ce champ est aussi celui de cet objet, « this.${name.text} »."
+                else "\nSolution : écris « super.${name.text}(...) ».";
+            return refuse(e.span, "« super » ne sert qu'à appeler.${hint}");
         }
         let base = if (isThis) readThis(baseExpr.span) else checkKnown(baseExpr);
         if (isThis) { observe(baseExpr.span, base.type); }
@@ -1519,19 +1520,19 @@ class Checker {
                 if (!checkOwner(base)) { return invalid(e.span); }
                 return newValue(e.span, types.intType, ValueKind.Length(base));
             }
-            error(name.span, if (builtin) "« ${name.text} » est une méthode ; pour l'appeler, écrivez ${name.text}()"
-                else "« ${typeName(type)} » n'a pas de champ « ${name.text} »");
+            error(name.span, if (builtin) "« ${name.text} » est une méthode.\nSolution : pour l'appeler, écris « ${name.text}() »."
+                else "« ${typeName(type)} » n'a pas de champ « ${name.text} ».");
             return invalid(e.span);
         }
         let symbol = type.symbol;
         let from = extra.hint(type, name.text);
         if (from != "") {
-            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} »${from}");
+            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} ».${from}");
             return invalid(e.span);
         }
         if (symbol == null) {
             error(name.span, if (isAnyException(type)) reasonAnyException("lire « ${name.text} »")
-                else "« ${typeName(type)} » n'a pas de champs");
+                else "« ${typeName(type)} » n'a pas de champs.");
             return invalid(e.span);
         }
         let field = symbol.findField(name.text);
@@ -1547,10 +1548,10 @@ class Checker {
                 return checkTarget(e, name, e.span, visible(symbol, symbol.callable(), name), isThis, if (isThis) null else base);
             }
             if (isHiddenAbove(symbol, name)) { return invalid(e.span); }
-            let hint = if (isJson(type)) (if (name.text == "length") " ; utilisez items().length ou fields().length" else " ; écrivez [\"${name.text}\"]")
-                else if (symbol.isEnum()) " ; les données d'un cas se lisent avec « is » ou « match »"
-                else if (symbol.isInterface()) " : une interface ne donne accès qu'à ses méthodes" else "";
-            error(name.span, "« ${symbol.name()} » n'a pas de champ « ${name.text} »${hint}");
+            let hint = if (isJson(type)) (if (name.text == "length") "\nSolution : utilise « items().length » ou « fields().length »." else "\nSolution : écris « json[\"${name.text}\"] ».")
+                else if (symbol.isEnum()) "\nSolution : les données d'un cas se lisent avec « is » ou « match »."
+                else if (symbol.isInterface()) "\nPourquoi : une interface ne donne accès qu'à ses méthodes." else "";
+            error(name.span, "« ${symbol.name()} » n'a pas de champ « ${name.text} ».${hint}");
             return invalid(e.span);
         }
         if (!sees(symbol, field)) {
@@ -1567,15 +1568,15 @@ class Checker {
         let symbol = if (bound != null) bound.symbol else program.here.findType(name.text);
         let values = given.map(f => checkValue(f.value));
         if (symbol == null) {
-            if (bound == null) { error(name.span, "type inconnu « ${name.text} »${program.suggestImport(name.text)}"); }
+            if (bound == null) { error(name.span, "Je ne connais pas le type « ${name.text} ».${program.suggestImport(name.text)}"); }
             else if (!isError(bound)) {
-                error(name.span, "« ${name.text} » est ici « ${typeName(bound)} », qui ne se crée pas avec des accolades");
+                error(name.span, "« ${name.text} » est ici « ${typeName(bound)} », qui ne se crée pas avec des accolades.");
             }
             return invalid(span);
         }
         if (bound == null && program.isAmbiguous(name.text, name.span, false)) { return invalid(span); }
         if (symbol.isEnum()) {
-            error(name.span, "« ${name.text} » est un enum ; écrivez ${name.text}.Cas");
+            error(name.span, "« ${name.text} » est un enum.\nSolution : écris « ${name.text}.Cas ».");
             return invalid(span);
         }
         if (symbol.isForeign()) {
@@ -1583,7 +1584,7 @@ class Checker {
             return invalid(span);
         }
         if (symbol.isInterface()) {
-            error(name.span, "« ${name.text} » est une interface ; créez un objet d'une classe qui l'implémente");
+            error(name.span, "« ${name.text} » est une interface : elle ne crée pas d'objet.\nSolution : crée un objet d'une classe qui l'implémente.");
             return invalid(span);
         }
         if (isUnfinished(symbol, name)) { return invalid(span); }
@@ -1595,7 +1596,7 @@ class Checker {
         if (symbol.constructors.length > 0) {
             let seen = visible(symbol, symbol.constructors, Name { text: symbol.name(), span: name.span });
             if (seen.length == 0) { return result; }
-            error(name.span, "« ${name.text} » a un constructeur ; créez l'objet avec ${name.text}(...)");
+            error(name.span, "« ${name.text} » a un constructeur.\nSolution : crée l'objet avec « ${name.text}(...) ».");
             for (let c in program.signAll(seen)) {
                 c.module.source.note(c.decl.name.span, "constructeur : ${signature(c)}");
             }
@@ -1626,21 +1627,21 @@ class Checker {
     method(Value) checkWith(span: Span, base: Value, given: FieldValue[]) {
         let values = given.map(f => checkValue(f.value));
         if (isError(base.type) || !checkNotNull(base)) { return invalid(span); }
-        let reason = if (isRange(base.type)) "une suite ne se modifie pas ; écrivez-en une autre" else whyNoCopy(base.type);
+        let reason = if (isRange(base.type)) "Une suite ne se modifie pas.\nSolution : écris-en une autre." else whyNoCopy(base.type);
         if (reason != null) { return refuse(base.span, reason); }
         let symbol = base.type.symbol!;
         symbol.isCopied = true;
         let last = if (symbol.module.isLibrary) symbol.methods.find(m => m.decl.isPrivate && m.name() == "inOrder") else null;
         let result = newValue(span, base.type, ValueKind.With(base, givenFields(symbol, given, values), last));
         for (let one in given) {
-            if (last != null && one.name.text == "weekday") { error(one.name.span, "« weekday » se déduit de la date"); }
+            if (last != null && one.name.text == "weekday") { error(one.name.span, "« weekday » se déduit de la date : tu ne peux pas le choisir."); }
             // Une classe qui a un constructeur choisit seule ce que valent ses champs « let ».
             let field = symbol.findField(one.name.text);
             let owner = field?.owner ?? symbol;
             if (field == null || field.isVar() || owner.constructors.length == 0 || !sees(symbol, field)) { continue; }
             if (program.home != null && program.home!.decl == owner.decl) { continue; }
-            error(one.name.span, "« ${one.name.text} » est déclaré avec « let », et seul un constructeur de « ${owner.name()} » lui "
-                + "donne une valeur ; créez l'objet avec ${owner.name()}(...)");
+            error(one.name.span, "« ${one.name.text} » est déclaré avec « let » : seul un constructeur de « ${owner.name()} » lui "
+                + "donne une valeur.\nSolution : crée l'objet avec « ${owner.name()}(...) ».");
         }
         return result;
     }
@@ -1648,22 +1649,22 @@ class Checker {
     // Pourquoi « with » ne copie pas une valeur de ce type ; null s'il la copie.
     method(string?) whyNoCopy(type: Type) {
         let name = typeName(type);
-        if (isInterface(type)) { return "« ${name} » est une interface, dont on ne connaît pas les champs ; « with » copie une struct ou un objet"; }
+        if (isInterface(type)) { return "« with » copie une struct ou un objet, et « ${name} » est une interface.\nPourquoi : on ne connaît pas ses champs."; }
         if (!isStruct(type) && !isClass(type)) {
-            let hint = match (type.shape) { List, Fixed, Map => " ; pour un tableau ou un dictionnaire : copy()"; else => ""; };
-            return "« with » copie une struct ou un objet, pas « ${name} »${hint}";
+            let hint = match (type.shape) { List, Fixed, Map => "\nSolution : pour un tableau ou un dictionnaire, écris « copy() »."; else => ""; };
+            return "« with » copie une struct ou un objet, pas un « ${name} ».${hint}";
         }
         let symbol = type.symbol!;
-        if (symbol.isClass() && symbol.module.isLibrary) { return "« ${name} » désigne quelque chose d'unique, qui ne se copie pas"; }
+        if (symbol.isClass() && symbol.module.isLibrary) { return "« ${name} » désigne quelque chose d'unique, qui ne se copie pas."; }
         let owner = program.symbols.find(s => s.cleanup != null && (s.isKindOf(symbol) || symbol.isKindOf(s))) ?? return null;
-        return if (symbol.isKindOf(owner)) "« ${owner.name()} » a un destructeur, qui servirait alors deux fois : ses objets ne se copient pas"
-            else "cet objet est peut-être un « ${owner.name()} », dont le destructeur servirait alors deux fois : il ne se copie pas";
+        return if (symbol.isKindOf(owner)) "Les objets « ${owner.name()} » ne se copient pas.\nPourquoi : leur destructeur servirait alors deux fois."
+            else "Cet objet ne se copie pas.\nPourquoi : c'est peut-être un « ${owner.name()} », dont le destructeur servirait alors deux fois.";
     }
 
     // Crée-t-on un objet d'une classe « abstract » ? Si oui, le signale.
     method(bool) isUnfinished(symbol: TypeSymbol, name: Name) {
         if (!symbol.decl.isAbstract) { return false; }
-        error(name.span, "« ${name.text} » est « abstract » ; créez un objet d'une classe qui en hérite");
+        error(name.span, "« ${name.text} » est « abstract » : elle ne crée pas d'objet.\nSolution : crée un objet d'une classe qui en hérite.");
         return true;
     }
 
@@ -1675,15 +1676,15 @@ class Checker {
             let text = one.name.text;
             let field = symbol.findField(text);
             if (field == null) {
-                error(one.name.span, if (symbol.findStatic(text) != null) "« ${text} » est « static » : ce champ n'est pas dans l'objet"
-                    else "« ${name} » n'a pas de champ « ${text} »");
+                error(one.name.span, if (symbol.findStatic(text) != null) "« ${text} » est « static » : ce champ n'est pas dans l'objet."
+                    else "« ${name} » n'a pas de champ « ${text} ».");
             } else if (!sees(symbol, field)) {
                 reportField(symbol, field, one.name.span);
             } else {
                 for (let other in fields) {
-                    if (other.field == field) { error(one.name.span, "champ « ${text} » donné deux fois"); }
+                    if (other.field == field) { error(one.name.span, "Tu donnes deux fois le champ « ${text} »."); }
                 }
-                coerceOrError(values[i], field.type, "champ « ${text} »");
+                coerceOrError(values[i], field.type, "le champ « ${text} »");
             }
             fields.push(GivenField { name: one.name, field: field, value: values[i] });
         }
@@ -1696,10 +1697,10 @@ class Checker {
         let fields = givenFields(symbol, given, values);
         let missing = symbol.fields.filter(f => f.needsValue() && !fields.any(g => g.field == f));
         let seen = missing.filter(f => sees(symbol, f)).map(f => f.decl.name.text);
-        if (seen.length > 0) { error(at, "valeur manquante pour : ${seen.join(", ")}"); }
+        if (seen.length > 0) { error(at, "Il manque une valeur pour : ${seen.join(", ")}."); }
         let hidden = missing.find(f => f.decl.isProtected && !sees(symbol, f));     // « private » : déjà signalé
         if (hidden != null) {
-            error(at, "« ${name} » ne se crée pas ici : « ${hidden.decl.name.text} », qui est « protected », n'aurait pas de valeur");
+            error(at, "« ${name} » ne se crée pas ici.\nPourquoi : « ${hidden.decl.name.text} », qui est « protected », n'aurait pas de valeur.");
         }
         v.type = symbol.type;
         v.kind = ValueKind.Object(symbol, fields);
@@ -1708,7 +1709,7 @@ class Checker {
     // Un type suivi de ses types choisis, là où il faut une valeur.
     method(Value) checkTypeName(span: Span, name: Name) {
         let type = program.resolveName(name.text, name.types!, name.span);
-        if (type != types.error) { error(span, "« ${typeName(type)} » est un type, pas une valeur"); }
+        if (type != types.error) { error(span, "« ${typeName(type)} » est un type, pas une valeur."); }
         return invalid(span);
     }
 
@@ -1737,7 +1738,7 @@ class Checker {
         for (let i, param in g.params) { // 1 et "a" ne peuvent pas être tous deux un T
             let given = matcher.values[i];
             if (g.known[i] == null && given.length > 1
-                && unify(given, span, "les valeurs données pour « ${typeName(param)} »") == types.error) { return v; }
+                && unify(given, span, "Les valeurs données pour « ${typeName(param)} »") == types.error) { return v; }
         }
         for (let i, x in g.values) {
             if (!coerceable(x, g.replaceKnown(g.wanted[i]), g, i)) { return v; }
@@ -1802,7 +1803,7 @@ class Checker {
                     m = version;
                 }
                 for (let i, x in g.values) { coerceOrError(x, m.params[i], whatOf(g, i)); }
-                if (receiver != null && m.host != null) { coerceOrError(receiver, m.host!, "objet de « ${g.name.text} »"); }
+                if (receiver != null && m.host != null) { coerceOrError(receiver, m.host!, "l'objet de « ${g.name.text} »"); }
                 v.type = m.result;
                 v.kind = ValueKind.Call(receiver, m, g.values);
                 g.target = m;
@@ -1820,9 +1821,9 @@ class Checker {
     // La donnée de ce rang, au début d'un message.
     method(string) whatOf(g: Guess, index: int) {
         return match (g.creation) {
-            Object(given) => "champ « ${given[index].name.text} »";
-            Case(which) => "donnée « ${which.fields[index].decl.name.text} » de « ${which.name.text} »";
-            Call(_, target) => "argument « ${target.decl.params[index].name.text} » de « ${g.name.text} »";
+            Object(given) => "le champ « ${given[index].name.text} »";
+            Case(which) => "la donnée « ${which.fields[index].decl.name.text} » de « ${which.name.text} »";
+            Call(_, target) => "l'argument « ${target.decl.params[index].name.text} » de « ${g.name.text} »";
         };
     }
 
@@ -1868,7 +1869,7 @@ class Checker {
             Call(receiver, target) => if (target.decl.isConstructor) "${ownText}(...)"
                 else "${if (owner != null) ownText + "." else if (receiver != null) "objet." else ""}${g.name.text}${types}(...)";
         };
-        return "impossible de deviner ${missing.join(" et ")} ; écrivez-le${if (missing.length > 1) "s" else ""}, comme dans ${text}";
+        return "Je n'arrive pas à deviner ${missing.join(" et ")}.\nSolution : écris-le${if (missing.length > 1) "s" else ""}, comme dans « ${text} ».";
     }
 
     // --- Fonctions rangées dans des valeurs ---
@@ -1994,12 +1995,12 @@ class Checker {
         let end = block?.close ?? value!.span;
         if (result == null) {
             if (l.returns.length == 0) { return types.voidType; }
-            let common = unify(l.returns, l.span, "les valeurs renvoyées par une fonction");
+            let common = unify(l.returns, l.span, "Les valeurs renvoyées par une fonction");
             if (common == types.error) { return common; }
             let isKnown = common != types.untypedType;
             if (l.mayFall) {
-                error(end, "cette fonction peut se terminer sans renvoyer de valeur"
-                    + "${if (isKnown) " de type « ${typeName(common)} »" else ""}");
+                error(end, "Cette fonction peut se terminer sans renvoyer de "
+                    + "${if (isKnown) "« ${typeName(common)} »" else "valeur"}.\nSolution : ajoute un « return » sur ce chemin.");
             }
             return if (isKnown) common else null;
         }
@@ -2007,21 +2008,21 @@ class Checker {
         if (result == types.voidType) {
             if (value == null) {
                 if (l.returns.length > 0) {
-                    error(l.returns[0].span, "la fonction attendue ici ne renvoie aucune valeur ; écrivez « return; »");
+                    error(l.returns[0].span, "La fonction attendue ici ne renvoie aucune valeur.\nSolution : écris « return; ».");
                 }
             } else if (value.type != types.voidType && value.type != types.error && !isCall(value)) {
-                error(value.span, "la fonction attendue ici ne renvoie aucune valeur : cette expression n'a aucun "
-                    + "effet");
+                error(value.span, "La fonction attendue ici ne renvoie aucune valeur, et cette expression n'a aucun "
+                    + "effet.");
             }
             return result;
         }
         if (value == null && l.mayFall) {
-            error(end, "cette fonction peut se terminer sans renvoyer de valeur de type « ${typeName(result)} »");
+            error(end, "Cette fonction peut se terminer sans renvoyer de « ${typeName(result)} ».\nSolution : ajoute un « return » sur ce chemin.");
         }
         if (value != null && value.type == types.voidType) {
-            error(end, "valeur renvoyée : « ${typeName(result)} » attendu, mais cet appel ne renvoie aucune valeur");
+            error(end, "Cette fonction doit renvoyer un « ${typeName(result)} », et cet appel ne renvoie rien.");
         }
-        for (let r in l.returns) { coerceOrError(r, result, "valeur renvoyée"); }
+        for (let r in l.returns) { coerceOrError(r, result, "la valeur renvoyée"); }
         return result;
     }
 
@@ -2036,60 +2037,60 @@ class Checker {
 
     // Pourquoi le type de cette fonction est encore inconnu.
     method(string) whyPending(v: Value) {
-        let l = lambdaOf(v) ?? return "impossible de deviner le type de cette fonction";
+        let l = lambdaOf(v) ?? return "Je n'arrive pas à deviner le type de cette fonction.";
         let target = l.target;
         if (target != null && l.candidates[0].isTemplate()) {
-            return "impossible de deviner les types de « ${target.text} » ; précisez celui qui est attendu : let f: (type) => "
-                + "type = ${target.text}";
+            return "Je n'arrive pas à deviner les types de « ${target.text} ».\nSolution : dis lequel tu attends, « let f: (type) => "
+                + "type = ${target.text} ».";
         }
         if (target != null) {
-            return "« ${target.text} » a plusieurs surcharges ; précisez le type attendu : let f: (type) => type = "
-                + target.text;
+            return "Il y a plusieurs méthodes « ${target.text} ».\nSolution : dis laquelle tu attends, « let f: (type) => type = "
+                + "${target.text} ».";
         }
         if (l.isChecked) {
-            return "impossible de deviner le type renvoyé par cette fonction ; précisez le type de la variable";
+            return "Je n'arrive pas à deviner le type que renvoie cette fonction.\nSolution : écris le type de la variable.";
         }
         let params: string[] = [];
         for (let i, param in l.params) {
             let type = l.paramTypes[i];
             params.push("${param.name.text}: ${if (type != null) typeName(type) else "type"}");
         }
-        return "impossible de deviner le type des paramètres ; précisez-le : (${params.join(", ")}) => ...";
+        return "Je n'arrive pas à deviner le type des paramètres.\nSolution : écris « (${params.join(", ")}) => ... ».";
     }
 
     method explainLambda(v: Value, l: Lambda, type: Type, what: string) {
         let wanted = underlying(type);
         if (wanted.shape is Function(params, result)) {
-            let start = "${what} : « ${typeName(wanted)} » attendu";
+            let start = "Pour ${what}, j'attendais « ${typeName(wanted)} »";
             let target = l.target;
             if (target != null) {
-                error(v.span, "${start}, ce qui ne convient pas à « ${target.text} »");
+                error(v.span, "${start}, ce qui ne convient pas à « ${target.text} ».");
                 for (let m in l.candidates) {
                     m.module.source.note(m.decl.name.span,
-                        "méthode : ${signature(m)}, qui renvoie « ${typeName(m.result)} »");
+                        "Cette méthode est ${signature(m)}, et renvoie « ${typeName(m.result)} »");
                 }
                 return;
             }
             let count = l.params.length;
             if (count != params.length) {
-                error(v.span, "${start}, mais cette fonction a ${count} paramètre${plural(count)}");
+                error(v.span, "${start}, mais cette fonction a ${count} paramètre${plural(count)}.");
                 return;
             }
             for (let i in 0..<count) {
                 let written = l.paramTypes[i];
                 let name = l.params[i].name;
                 if (written != null && written != params[i]) {
-                    error(name.span, "${start} ; le paramètre « ${name.text} » doit donc être de type "
-                        + "« ${typeName(params[i])} »");
+                    error(name.span, "${start}.\nSolution : donne au paramètre « ${name.text} » le type "
+                        + "« ${typeName(params[i])} ».");
                     return;
                 }
             }
             let errors = errorCount();
             settleReturns(l, result); // la faute vient d'une valeur renvoyée
             if (errorCount() == errors) {
-                error(v.span, "${what} : « ${typeName(type)} » attendu, « ${typeName(v.type)} » reçu");
+                error(v.span, notExpected(what, typeName(type), typeName(v.type)));
             }
-        } else { error(v.span, "${what} : « ${typeName(type)} » attendu, mais ceci est une fonction${callHint(v)}"); }
+        } else { error(v.span, "Pour ${what}, j'attendais un « ${typeName(type)} », et tu donnes une fonction.${callHint(v)}"); }
     }
 
     // --- Conversions ---
@@ -2174,7 +2175,7 @@ class Checker {
     method retypeFlexible(v: Value) {
         match (v.kind) {
             Decimal(value) => {
-                if (double(float(value)) > 1e39) { error(v.span, "nombre trop grand pour le type float"); }
+                if (double(float(value)) > 1e39) { error(v.span, "Ce nombre est trop grand pour un « float »."); }
             }
             Unary(op, operand) => retypeFlexible(operand);
             Binary(op, left, right) => {
@@ -2210,17 +2211,17 @@ class Checker {
                 match (type.shape) {
                     List(element) => {
                         for (let x in elements) {
-                            if (!coerceOrError(x, element, "élément de tableau")) { return false; }
+                            if (!coerceOrError(x, element, "un élément de tableau")) { return false; }
                         }
                     }
                     Fixed(element, size) => {
                         if (elements.length != size) {
-                            error(v.span, "${what} : « ${typeName(type)} » attend ${size} valeur${plural(size)}, "
-                                + "${elements.length} reçue${plural(elements.length)}");
+                            error(v.span, "Pour ${what}, un « ${typeName(type)} » attend ${size} valeur${plural(size)}, "
+                                + "et tu en donnes ${elements.length}.");
                             return false;
                         }
                         for (let x in elements) {
-                            if (!coerceOrError(x, element, "élément de tableau")) { return false; }
+                            if (!coerceOrError(x, element, "un élément de tableau")) { return false; }
                         }
                     }
                     else => {}
@@ -2230,25 +2231,25 @@ class Checker {
                 let size = sizeOf(type);
                 let known = constantOf(count);
                 if (size != null && known == null) {
-                    error(count.span, "${what} : la taille d'un « ${typeName(type)} » est connue d'avance : "
-                        + "[valeur; ${size}]");
+                    error(count.span, "Pour ${what}, la taille d'un « ${typeName(type)} » est connue d'avance.\n"
+                        + "Solution : écris « [valeur; ${size}] ».");
                     return false;
                 }
                 if (size != null && known != null && known != size) {
-                    error(count.span, "${what} : « ${typeName(type)} » attend ${size} valeur${plural(size)}, "
-                        + "${known} reçue${plural(known)}");
+                    error(count.span, "Pour ${what}, un « ${typeName(type)} » attend ${size} valeur${plural(size)}, "
+                        + "et tu en donnes ${known}.");
                     return false;
                 }
                 let element = elementOf(type);
-                if ((size != null || isList(type)) && !coerceOrError(value, element, "élément de tableau")) {
+                if ((size != null || isList(type)) && !coerceOrError(value, element, "un élément de tableau")) {
                     return false;
                 }
             }
             Map(keys, values) => {
                 if (type.shape is Map(value, key)) {
                     for (let i in 0..<keys.length) {
-                        if (!coerceOrError(keys[i], key, "clé de dictionnaire")
-                            || !coerceOrError(values[i], value, "valeur de dictionnaire")) { return false; }
+                        if (!coerceOrError(keys[i], key, "une clé de dictionnaire")
+                            || !coerceOrError(values[i], value, "une valeur de dictionnaire")) { return false; }
                     }
                 }
             }
@@ -2262,7 +2263,7 @@ class Checker {
             }
             Random(range) => {
                 if (range == null && type == types.intType) {
-                    error(v.span, "${what} : « int » attendu, « double » reçu ; pour un nombre entier : random(1..6)");
+                    error(v.span, notExpected(what, "int", "double") + "\nSolution : pour un nombre entier, écris « random(1..6) ».");
                     return false;
                 }
             }
@@ -2271,30 +2272,30 @@ class Checker {
         let to = typeName(type);
         let from = if (untypedValue(v).guess != null) literalText(v) else typeName(v.type);
         if (isNumeric(v.type) && isNumeric(type)) {
-            error(v.span, "${what} : « ${to} » attendu, « ${from} » reçu ; conversion explicite : ${to}(...)");
+            error(v.span, notExpected(what, to, from) + "\nSolution : convertis-le avec « ${to}(...) ».");
         } else if (isNullLiteral(v)) {
-            error(v.span, "${what} : « ${to} » ne peut pas être null ; déclarez le type « "
-                + "${typeName(types.nullable(type))} »");
+            error(v.span, "Pour ${what}, j'attendais un « ${to} », et tu donnes null.\nSolution : pour accepter null, déclare le type « "
+                + "${typeName(types.nullable(type))} ».");
         } else if (isNullable(v.type) && underlying(v.type) == type) {
-            error(v.span, "${what} : « ${to} » attendu, mais cette valeur ${nullAdvice(v, false)}");
-        } else if ((what == "condition" || what.startsWith("opérande de")) && v.type == types.intType) {
-            error(v.span, "${what} : « bool » attendu, « int » reçu ; comparez ce nombre : (...) != 0");
-        } else if (what.startsWith("texte de") && v.type == types.list(types.intType)) {
-            error(v.span, "${what} : « string » attendu, « ${from} » reçu ; pour écrire des octets : "
-                + "${if (what.contains("append")) "appendBytes" else "writeBytes"}(chemin, tableau)");
-        } else if (what.startsWith("tableau de") && v.type == types.stringType) {
-            error(v.span, "${what} : « int[] » attendu, « string » reçu ; pour écrire du texte : "
-                + "${if (what.contains("append")) "appendFile" else "writeFile"}(chemin, texte)");
+            error(v.span, "Pour ${what}, j'attendais un « ${to} », mais ${nullAdvice(v, false)}");
+        } else if (isTested(what) && v.type == types.intType) {
+            error(v.span, notExpected(what, "bool", "int") + "\nSolution : compare ce nombre, « (...) != 0 ».");
+        } else if (what.startsWith("le texte de") && v.type == types.list(types.intType)) {
+            error(v.span, notExpected(what, "string", from) + "\nSolution : pour écrire des octets, utilise « "
+                + "${if (what.contains("append")) "appendBytes" else "writeBytes"}(chemin, tableau) ».");
+        } else if (what.startsWith("le tableau de") && v.type == types.stringType) {
+            error(v.span, notExpected(what, "int[]", "string") + "\nSolution : pour écrire du texte, utilise « "
+                + "${if (what.contains("append")) "appendFile" else "writeFile"}(chemin, texte) ».");
         } else if (isRange(v.type) && isList(type)) {
-            error(v.span, "${what} : « ${to} » attendu, « ${from} » reçu ; toArray() donne un tableau de ses valeurs");
-        } else if (isRange(v.type) && type == types.intType && what == "indice") {
-            error(v.span, "un indice est un seul « int » ; pour plusieurs éléments à la suite : slice(début, fin exclue)");
+            error(v.span, notExpected(what, to, from) + "\nSolution : « toArray() » donne un tableau de ses valeurs.");
+        } else if (isRange(v.type) && type == types.intType && what == "l'indice") {
+            error(v.span, "Un indice est un seul « int ».\nSolution : pour plusieurs éléments à la suite, écris « slice(début, fin exclue) ».");
         } else if (type == types.stringType && isPrintable(v.type) && !isJson(v.type)) {
-            error(v.span, "${what} : « string » attendu, « ${from} » reçu ; utilisez string(...) ou \"\${...}\"");
+            error(v.span, notExpected(what, "string", from) + "\nSolution : utilise « string(...) » ou « \"\${...}\" ».");
         } else if (sizeOf(v.type) != null && isList(type) && elementOf(v.type) == elementOf(type)) {
-            error(v.span, "${what} : « ${to} » attendu, « ${from} » reçu ; copy() en donne une copie extensible");
+            error(v.span, notExpected(what, to, from) + "\nSolution : « copy() » en donne une copie extensible.");
         } else {
-            error(v.span, "${what} : « ${to} » attendu, « ${from} » reçu${jsonHint(underlying(v.type), underlying(type))}${objectHint(v.type, type)}");
+            error(v.span, notExpected(what, to, from) + jsonHint(underlying(v.type), underlying(type)) + objectHint(v.type, type));
         }
         return false;
     }
@@ -2307,18 +2308,18 @@ class Checker {
         let given = underlying(from);
         let wanted = underlying(to);
         if (isInterface(wanted) && isClass(given)) {
-            return " ; « ${typeName(given)} » n'implémente pas « ${typeName(wanted)} »";
+            return "\nPourquoi : « ${typeName(given)} » n'implémente pas « ${typeName(wanted)} ».";
         }
         let name = typeName(wanted);        // Image("chat.png") : voir runtime/graphics.gp
         if (given == types.stringType && name is "GpImage" or "GpSound") {
-            return " ; pour lire un fichier, écrivez ${if (name == "GpImage") "loadImage" else "loadSound"}(...)";
+            return "\nSolution : pour lire un fichier, écris « ${if (name == "GpImage") "loadImage" else "loadSound"}(...) ».";
         }
         if (isA(wanted, given) || isInterface(given) && isInterface(wanted)) {
-            return " ; « is » permet de retrouver la classe d'un objet : ${isExample(name)}";
+            return "\nSolution : retrouve la classe de l'objet avec « is », « ${isExample(name)} ».";
         }
         let isShared = (isList(given) && isList(wanted) || isMap(given) && isMap(wanted))
             && isA(underlying(elementOf(given)), underlying(elementOf(wanted)));
-        return if (isShared) " : l'un des deux pourrait y ranger ce que l'autre n'accepte pas ; copiez les éléments un à un"
+        return if (isShared) "\nPourquoi : l'un des deux pourrait y ranger ce que l'autre n'accepte pas.\nSolution : copie les éléments un à un."
             else "";
     }
 
@@ -2333,8 +2334,8 @@ class Checker {
             String => ["Text", "text"];
             else => [];
         };
-        if (names.length == 0) { return if (isFrom && !isError(to)) " ; utilisez fromJson<${typeName(to)}>(...)" else ""; }
-        return if (isFrom) " ; utilisez ${names[1]}(), qui vaut null si ce n'en est pas un" else " ; écrivez Json.${names[0]}(...)";
+        if (names.length == 0) { return if (isFrom && !isError(to)) "\nSolution : utilise « fromJson<${typeName(to)}>(...) »." else ""; }
+        return if (isFrom) "\nSolution : utilise « ${names[1]}() », qui vaut null si ce n'en est pas un." else "\nSolution : écris « Json.${names[0]}(...) ».";
     }
 
     // Type commun à plusieurs valeurs : celui, parmi leurs types, vers lequel toutes se convertissent. 1 et 2.5 ont pour
@@ -2352,11 +2353,11 @@ class Checker {
         if (sharedInterface(values) != null) { return types.untypedType; }
         for (let v in values) {
             if (v == first || commonType([first, v]) != null || sharedInterface([first, v]) != null) { continue; }
-            error(v.span, "${what} doivent avoir le même type : « ${typeName(first.type)} » et "
-                + "« ${literalText(v)} »${unrelatedHint(first.type, v.type)}");
+            error(v.span, "${what} doivent avoir le même type, et tu mélanges « ${typeName(first.type)} » et "
+                + "« ${literalText(v)} ».${unrelatedHint(first.type, v.type)}");
             return types.error;
         }
-        error(span, "${what} n'ont pas de type commun");
+        error(span, "${what} n'ont pas de type commun.");
         return types.error;
     }
 
@@ -2469,8 +2470,8 @@ class Checker {
         if (!isObject(a) || !isObject(b)) { return ""; }
         if (isInterface(a) != isInterface(b)) { return if (isInterface(a)) objectHint(b, a) else objectHint(a, b); }
         let hasInterface = isInterface(a) || a.symbol!.allInterfaces().length + b.symbol!.allInterfaces().length > 0;
-        if (a.symbol!.isInFamily() || b.symbol!.isInFamily()) { return ", qui n'ont ni classe parente ni interface en commun"; }
-        return if (hasInterface) ", qui n'ont aucune interface en commun" else "";
+        if (a.symbol!.isInFamily() || b.symbol!.isInFamily()) { return "\nPourquoi : ils n'ont ni classe parente ni interface en commun."; }
+        return if (hasInterface) "\nPourquoi : ils n'ont aucune interface en commun." else "";
     }
 
     // Remplace la classe que contient ce type : Chien[] devient Animal[].
@@ -2487,7 +2488,7 @@ class Checker {
     method(string) mixedText(v: Value) {
         let names: string[] = [];
         addClasses(v, names);
-        return "le type commun à ${names.map(n => "« ${n} »").join(" et ")} ne se devine pas";
+        return "Je n'arrive pas à deviner le type commun à ${names.map(n => "« ${n} »").join(" et ")}.";
     }
 
     method addClasses(v: Value, names: string[]) {
@@ -2515,7 +2516,7 @@ class Checker {
 
     private method(bool) checkNotNull(v: Value, isOwner: bool) {
         if (!isNullable(v.type)) { return true; }
-        error(v.span, "cette valeur de type « ${typeName(v.type)} » ${nullAdvice(v, isOwner)}");
+        error(v.span, capital(nullAdvice(v, isOwner)));
         return false;
     }
 
@@ -2530,32 +2531,36 @@ class Checker {
         };
     }
 
-    // Fin de message pour une valeur T? utilisée comme un T.
+    // Pour une valeur T? utilisée comme un T : « x », de type « int? », est peut-être null, et que faire.
     method(string) nullAdvice(v: Value, isOwner: bool) {
+        let known = localOf(v);
+        let subject = "${if (known != null && !known.isParam) "« ${known.name} »" else "cette valeur"}, de type « ${typeName(v.type)} »,";
+        let pronoun = if (known != null && !known.isParam) "le" else "la";
+        let test = "teste-${pronoun}";
         if (v.kind is Access || isOwner && isAfterLink(v)) {
-            return "peut être null ; ${if (isOwner) "continuez avec « ?. », ou " else ""}donnez une autre valeur avec « ?? »";
+            return "${subject} est peut-être null.\nSolution : ${if (isOwner) "continue avec « ?. », ou " else ""}donne une autre valeur avec « ?? ».";
         }
         let signs = "${if (isOwner) "« ?. », " else ""}« ?? » ou « ! »";
         let variable = localOf(v);
         if (variable == null || variable.isWeak) {
-            return "peut être null ; testez-la en la nommant, if (let x = ...), ou utilisez ${signs}";
+            return "${subject} est peut-être null.\nSolution : ${test} en ${pronoun} nommant, « if (let x = ...) », ou utilise ${signs}.";
         }
         if (variable.writtenByLambda) {
-            return "peut être null, et une fonction « => » la modifie ; testez-la en la nommant, if (let x = ...), ou "
-                + "utilisez ${signs}";
+            return "${subject} est peut-être null, et une fonction « => » change cette variable.\nSolution : ${test} en ${pronoun} nommant, « if (let x = ...) », ou "
+                + "utilise ${signs}.";
         }
-        return "peut être null ; testez-la avec « != null », ou utilisez ${signs}";
+        return "${subject} est peut-être null.\nSolution : ${test} d'abord avec « != null », ou utilise ${signs}.";
     }
 
     // Complète un message quand une méthode a été nommée sans être appelée.
     method(string) callHint(v: Value) {
         let l = lambdaOf(v);
         let target = l?.target ?? return "";
-        return " ; « ${target.text} » est une méthode : pour l'appeler, écrivez ${target.text}()";
+        return "\nSolution : « ${target.text} » est une méthode ; pour l'appeler, écris « ${target.text}() ».";
     }
 
     method(bool) checkPrintable(v: Value) {
-        return checkShown(v, "une valeur de type « ${typeName(v.type)} » ne peut pas être affichée");
+        return checkShown(v, "Je ne sais pas afficher un « ${typeName(v.type)} ».");
     }
 
     // Cette valeur a-t-elle un texte ? Sinon, le signale par ce message, suivi de la raison.
@@ -2570,11 +2575,11 @@ class Checker {
         let m = current;
         let isThis = v.kind is This;
         if (isThis && m != null && isTextMethod(m.decl)) {
-            error(v.span, "afficher « this » ici rappellerait « toString » sans fin ; affichez plutôt ses champs");
+            error(v.span, "Afficher « this » ici rappellerait « toString » sans fin.\nSolution : affiche plutôt ses champs.");
             return false;
         }
         if (isPrintable(type)) { return true; }
-        let hint = if (isPrintable(base)) " ; testez d'abord qu'elle n'est pas null, ou donnez une autre valeur avec « ?? »"
+        let hint = if (isPrintable(base)) "\nSolution : teste d'abord qu'il n'est pas null, ou donne une autre valeur avec « ?? »."
             else if (callHint(v) != "") callHint(v) else program.whyHidden(base);
         error(v.span, message + hint);
         return false;
@@ -2596,6 +2601,13 @@ method(Lambda?) newLambda(e: Expr) {
         else => null;
     };
 }
+
+// Début du message pour une valeur qui n'est pas du type attendu. `what` : « le champ « x » », « la condition »...
+method(string) notExpected(what: string, wanted: string, given: string) {
+    return "Pour ${what}, j'attendais un « ${wanted} », et tu donnes un « ${given} ».";
+}
+
+private method(bool) isTested(what: string) { return what == "la condition" || what.startsWith("chaque côté de"); }
 
 method(string) plural(count: int) { return if (count > 1) "s" else ""; }
 

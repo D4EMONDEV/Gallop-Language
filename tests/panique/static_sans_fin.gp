@@ -1,5 +1,5 @@
 class Fantome {
-    static var dernier: Fantome? = null; //! les destructeurs rangent sans fin de nouveaux objets dans les champs « static »
+    static var dernier: Fantome? = null; //! static_sans_fin.gp:2:16 Les destructeurs rangent sans fin de nouveaux objets dans les champs « static ».
     static var fini: bool = false;
     destructor() { if (fini) { dernier = Fantome { }; } }
 }

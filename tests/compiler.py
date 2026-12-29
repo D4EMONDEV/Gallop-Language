@@ -40,6 +40,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from cadres import a_plat
+
 ROOT = Path(__file__).resolve().parent.parent
 args = [a for a in sys.argv[1:] if a not in ("--ecrire", "--strict")]
 signal.signal(signal.SIGINT, signal.default_int_handler)    # un shell rend Ctrl-C sans effet sur ce qu'il lance en arrière-plan
@@ -1411,7 +1413,7 @@ def check(job):
             exe.unlink(missing_ok=True)
     # Un bloc « extern » abîmé annonce ce qui n'existe pas en C.
     isForeign = path.name.startswith("altéré") and 'extern "' in path.read_text() or path.parent.name == "pont"
-    if command == "build" and not made[0] and not isForeign and "aucun point d'entrée".encode() not in r.stderr:
+    if command == "build" and not made[0] and not isForeign and "ne dit pas par où commencer" not in a_plat(r.stderr.decode(errors="replace")):
         return f"pas d'exécutable\n{r.stderr.decode(errors='replace')[:1500]}"
     errors = r.stderr.decode(errors="replace")
     if r.returncode not in (0, 1) or re.search("^fuite mémoire : ", errors, re.M):
@@ -2017,7 +2019,7 @@ def command_lines():
         folder = Path(tmp, "terminal")
         folder.mkdir()
         (folder / "bon.gp").write_text("")
-        (folder / "x.gp").write_text("import bon;\nimport bon;\nmethod f() {}\nmethod f() {}\n")  # attention, erreur et note
+        (folder / "x.gp").write_text("import bon;\nimport bon;\nmethod f() {}\nmethod f() {}\n")  # un conseil, une erreur et sa note
         colored = {k: v for k, v in env.items() if k != "NO_COLOR"}
         counts = []
         for variables in colored, colored | {"NO_COLOR": ""}:
@@ -2028,8 +2030,8 @@ def command_lines():
                 shown += os.read(mine, 4096)
             os.close(terminal)
             os.close(mine)
-            counts.append([shown.count(b"\x1b[%dm" % c) for c in (31, 33, 36)] + ["première définition ici".encode() in shown])
-        return counts == [[2, 2, 2, True], [0, 0, 0, True]]
+            counts.append([shown.count(b"\x1b[1m\x1b[%dm%s\x1b[0m" % title) for title in ((31, b"Erreur"), (33, b"Conseil"))] + [b"\x1b" in shown, "── La première est ici".encode() in shown])
+        return counts == [[1, 1, True, True], [0, 0, False, True]]
 
     def tests_on_terminal():
         """Les ✓ et les ✗ de « gallop test » suivent la même règle."""
@@ -2066,7 +2068,7 @@ def command_lines():
                 (folder / "sh").symlink_to(shutil.which("sh"))
             r = execute([tested, "run", "--debug", "x.gp"], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         env={k: v for k, v in env.items() if k != "GALLOP_CC"} | {"PATH": str(folder)})
-            shown.append((r.returncode, r.stdout.decode(), "« gcc » les fichiers de la bibliothèque C, comme stdio.h" in r.stderr.decode()))
+            shown.append((r.returncode, r.stdout.decode(), "Il manque à « gcc » les fichiers de la bibliothèque C, comme stdio.h." in a_plat(r.stderr.decode())))
         return shown == [(0, "lancé 2\n", False), (1, "", True)]
 
     def in_order():

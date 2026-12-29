@@ -1,5 +1,5 @@
 // Le C ne tient pas ce que son annonce promet.
-//! « fopen » a renvoyé null, mais son résultat est « FILE » ; écrivez « FILE? »
+//! c_null_objet.gp:3:45 « fopen » a renvoyé null, et son type ne le permet pas.
 extern "stdio.h" { class FILE; method(FILE) fopen(chemin: string, mode: string); }
 
 method main() {

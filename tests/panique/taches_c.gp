@@ -1,4 +1,4 @@
-//! taches_c.gp:13 : cette tâche n'a pas reçu ce « FILE » : ce qui vient du C reste à la tâche qui l'a créé
+//! taches_c.gp:13:37 Cette tâche n'a pas reçu ce « FILE ».
 // Un objet du C, dans une classe que l'on recopie. Le destructeur de la copie n'y touche pas.
 extern "stdio.h" {
     class FILE;

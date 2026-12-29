@@ -1,4 +1,4 @@
-//! null_acces.gp:7 : indice 9 hors limites (longueur 3)
+//! null_acces.gp:7:16 La place 9 n'existe pas : le tableau a 3 éléments, de 0 à 2.
 class J { let t: int?[] = [1, 2, 3]; method(int) f() { return 1; } }
 method main() {
     let j: J? = J { };

@@ -57,11 +57,11 @@ method(string?) addressOf(text: string) {
 
 // Pourquoi cette adresse, pourtant bien écrite, est refusée ; null si elle convient.
 method(string?) whyNotAddress(text: string) {
-    if (text.startsWith("http://")) { return "cette adresse n'est pas protégée ; écrivez https://"; }
+    if (text.startsWith("http://")) { return "Cette adresse n'est pas protégée.\nSolution : écris « https:// »."; }
     if (text.startsWith("https://") && text.split('/')[2].contains("@")) {
-        return "un mot de passe ne s'écrit pas dans gallop.toml, que d'autres liront ; retirez ce qui précède « @ »";
+        return "Un mot de passe ne s'écrit pas dans gallop.toml, que d'autres liront.\nSolution : retire ce qui précède « @ ».";
     }
-    return if (addressOf(text) == null) "l'adresse d'un dépôt git s'écrit https://exemple.fr/zoe/couleurs" else null;
+    return if (addressOf(text) == null) "Ce n'est pas l'adresse d'un dépôt git.\nSolution : écris-la comme « https://exemple.fr/zoe/couleurs »." else null;
 }
 
 // Deux adresses du même dépôt ?
@@ -87,7 +87,7 @@ struct Output {
 // Lance un programme et garde ce qu'il affiche.
 method(Output) capture(program: string, args: string[]) {
     let folder = createTempFolder();
-    if (folder == null) { return Output { isOk: false, text: "", problem: "impossible de créer un dossier temporaire ; vérifiez TMPDIR" }; }
+    if (folder == null) { return Output { isOk: false, text: "", problem: "impossible de créer un dossier temporaire ; vérifie TMPDIR" }; }
     let code = runInto(folder, program, args);
     let text = readFile("${folder}/out") ?? "";
     let errors = (readFile("${folder}/err") ?? "").split('\n').map(l => l.trim()).filter(l => l != "");
@@ -95,7 +95,7 @@ method(Output) capture(program: string, args: string[]) {
     // git en écrit souvent plusieurs, dans la langue de l'ordinateur : « fatal: », « erreur : ». La première dit l'essentiel.
     let marked = errors.find(l => ["fatal", "error", "erreur"].any(word => l.startsWith(word)) && l.contains(": "));
     var problem = if (marked != null) marked.substring(marked.indexOf(": ")! + 2) else if (errors.length > 0) errors.pop() else "code ${code}";
-    if (code == 127) { problem = "« ${program} » est introuvable ; installez-le"; }
+    if (code == 127) { problem = "« ${program} » est introuvable.\nSolution : installe-le."; }
     return Output { isOk: code == 0, text: text, problem: problem };
 }
 
@@ -193,5 +193,5 @@ test "garde ce qu'affiche un programme" {
     check(!bad.isOk);
     check(bad.problem == "pourquoi");
     check(shell("exit 3").problem == "code 3");
-    check(capture("gallop-absent", []).problem == "« gallop-absent » est introuvable ; installez-le");
+    check(capture("gallop-absent", []).problem == "« gallop-absent » est introuvable.\nSolution : installe-le.");
 }

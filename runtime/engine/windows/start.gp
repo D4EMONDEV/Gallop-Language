@@ -39,6 +39,7 @@ private method showTrouble() {
     Shared.isEnding = true;
     let text = trouble + 8 + MOST_TROUBLE;
     askShort("MultiByteToWideChar", [65001, 0, trouble + 8, peek(trouble), text, MOST_TROUBLE]);
+    unframe(text);
     let name = text + MOST_TROUBLE * 2 + 8;
     let size = askShort("GetModuleFileNameW", [0, name, 500]);
     var title = name;
@@ -49,6 +50,25 @@ private method showTrouble() {
     copyBytes(trouble, cText("MessageBoxW"), 12);
     let show = ask("GetProcAddress", [library, trouble]);
     if (show != 0) { askAt(show, [0, text, title, 0x10010]); }
+}
+
+// La boîte de Windows est déjà un cadre : le dernier message, celui de l'arrêt, y perd le sien.
+private method unframe(text: int) {
+    var from = -1;
+    var n = 0;
+    while (peek2(text + n * 2) != 0) {
+        if (peek2(text + n * 2) == 0x256D) { from = n; }    // ╭
+        n++;
+    }
+    if (from < 0) { return; }
+    var to = from;
+    var isBorder = false;
+    for (let i in from..<n) {
+        let c = peek2(text + i * 2);
+        isBorder = c >= 0x2500 && c < 0x2580 || isBorder && c == 32;
+        if (!isBorder) { poke2(text + to * 2, c); to++; }
+    }
+    poke2(text + to * 2, 0);
 }
 
 // Découpe la ligne de commande comme le font les programmes de Windows : un espace sépare, des guillemets réunissent, et « \" » est un guillemet.
@@ -158,16 +178,15 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
     let isOurs = place >= 0 && place < peek4(PROGRAM + peek4(PROGRAM + 0x3C) + 0x50);
     if (!isOurs && kind != 0xC00000FD) { return 0; }
     let why = match (kind) {
-        0xC00000FD => "la pile est pleine (récursion infinie, ou tableaux de taille fixe trop grands ?)";
-        0xC0000005 => "accès interdit à la mémoire";
-        0xC000001D => "instruction inconnue du processeur";
+        0xC00000FD => "la place des appels est pleine.\n│\n╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau\n   de taille fixe est trop grand.\n";
+        0xC0000005 => "il a touché à une mémoire interdite.\n╰─\n";
+        0xC000001D => "le processeur ne connaît\n│  pas l'une de ses instructions.\n╰─\n";
         else => null;
     } ?? return 0;                          // Windows s'en occupe
     if (isTesting() && Shared.test != 0) { ask("TerminateProcess", [-1, 139]); }       // « gallop test » dira pourquoi
     // Sans créer d'objet : la mémoire du programme est peut-être abîmée.
-    showError("programme interrompu : ");
+    showError("╭─ Erreur\n│\n│  Le programme s'est arrêté d'un coup : ");
     showError(why);
-    showError("\n");
     keepOpen();
     showTrouble();
     ask("TerminateProcess", [-1, 139]);      // tout de suite, sans prévenir les bibliothèques

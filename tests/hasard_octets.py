@@ -167,8 +167,8 @@ def check(job):
             ways.append([before, "run", str(path), folder])
         results = [run(w, folder) for w in ways]
     code, out, err = results[0]
-    if "erreur:" in err and code == 1:
-        return seed, "refusé", err.split("\n")[0] + "\n" + "\n".join(err.split("\n")[1:3])
+    if err.startswith("╭─ Erreur") and code == 1:
+        return seed, "refusé", err[:900]
     for w, r in zip(ways[1:], results[1:]):
         if r != results[0]:
             return seed, "différent", f"{' '.join(w[:3])}\n{first_difference(results[0], r)}"

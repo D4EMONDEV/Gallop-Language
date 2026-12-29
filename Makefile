@@ -169,6 +169,10 @@ windows: gallop build/windows/gallop.exe
 	$(MAKE) windows-installer
 	WINEPREFIX="$(CURDIR)/build/essai-installateur" python3 tests/installateur_windows.py dist/gallop-0.1.0-windows-x86_64-setup.exe
 
+# Tous les messages d'erreur dans une page à relire, build/messages.html.
+messages: gallop
+	python3 tests/messages.py ./gallop
+
 # Compare les temps de dix programmes en huit langages : voir benchmarks/README.md. Cinq minutes environ, sans rien faire d'autre.
 benchmarks: gallop
 	GALLOP=./gallop ./gallop run benchmarks/run.gp
@@ -246,4 +250,4 @@ clean:
 	rm -rf dist gallop
 	if [ -d build ]; then find build -mindepth 1 -maxdepth 1 ! -name wine -exec rm -rf {} +; fi
 
-.PHONY: test unit self machine check-programs check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean
+.PHONY: test unit self machine check-programs check-pages check-compiler check-editor check-projects check-system check-libraries check-random check-debuggers messages benchmarks windows windows-command windows-archive windows-installer site compare bootstrap install install-vscode installer test-installer clean

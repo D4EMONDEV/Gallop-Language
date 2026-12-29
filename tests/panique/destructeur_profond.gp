@@ -3,7 +3,7 @@ class Maillon {
     let n: int;
     let gardés: Maillon[];
     var suivant: Maillon?;
-    destructor() { //! destructeur_profond.gp:6 : un objet « Maillon » est encore utilisé après son destructeur
+    destructor() { //! destructeur_profond.gp:6:5 Un objet « Maillon » sert encore après son destructeur.
         { let moi = [this]; }
         if (n == 5) { gardés.push(this); }
         suivant = null;

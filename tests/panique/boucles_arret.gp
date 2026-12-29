@@ -1,6 +1,6 @@
 // Une vérification sortie d'une boucle arrête le programme au même moment : ce qui précède est déjà affiché, et rien de plus.
 method affiche(t: int[], k: int, fois: int) {
-    for (let i in 1..fois) { println("tour ${i}"); println(t[k]); }     //! boucles_arret.gp:3 : indice 3 hors limites (longueur 3)
+    for (let i in 1..fois) { println("tour ${i}"); println(t[k]); }     //! boucles_arret.gp:3:60 La place 3 n'existe pas : le tableau a 3 éléments, de 0 à 2.
 }
 method(int) additionne(t: int[], k: int, fois: int) {
     var s = 0;

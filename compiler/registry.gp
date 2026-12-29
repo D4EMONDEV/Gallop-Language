@@ -69,7 +69,7 @@ method(string) pageOf(address: string) { return if (isRegistered(address)) "${re
 private method(Response?) ask(verb: string, path: string, bytes: int[], headers: string[string], problems: string[]) {
     let place = registryPlace();
     let isHere = ["http://localhost", "http://127.0.0.1", "http://[::1]"].any(h => place == h || place.startsWith(h + ":") || place.startsWith(h + "/"));
-    if (!place.startsWith("https://") && !isHere) { problems.push("GALLOP_REGISTRY doit commencer par https://"); return null; }
+    if (!place.startsWith("https://") && !isHere) { problems.push("l'adresse que donne GALLOP_REGISTRY doit commencer par « https:// »"); return null; }
     try {
         return if (verb == "GET") httpRequest(verb, place + path, "", headers) else httpRequest(verb, place + path, bytes, headers);
     } catch (e: NetworkError) {
@@ -146,8 +146,8 @@ method(string?) unpack(address: string, version: Version, expected: string, fold
     let bytes = r.bytes();
     let sum = sha256(bytes);
     if (sum != wanted) {
-        problems.push("son contenu n'est pas celui que ${if (expected != "") LOCK_FILE else "le registre"} annonce ; une version publiée ne change jamais : "
-            + "ne vous y fiez pas, et prévenez le registre");
+        problems.push("son contenu n'est pas celui que ${if (expected != "") LOCK_FILE else "le registre"} annonce, et une version publiée ne change jamais.\nSolution : "
+            + "ne t'y fie pas, et préviens le registre");
         return null;
     }
     try {
@@ -224,14 +224,14 @@ method(bool) keepKey(key: string) {
 // L'archive de cette version, telle que git la retient à cet endroit, un commit ou une étiquette : ni un brouillon, ni un secret oublié dans le dossier n'y sont.
 // null après avoir noté pourquoi dans `problems`.
 method(int[]?) pack(folder: string, place: string, version: Version, problems: string[]) {
-    let temp = createTempFolder() ?? { problems.push("impossible de créer un dossier temporaire ; vérifiez TMPDIR"); return null; };
+    let temp = createTempFolder() ?? { problems.push("impossible de créer un dossier temporaire ; vérifie TMPDIR"); return null; };
     let path = "${temp}/paquet.zip";
     let made = gitIn(folder, ["-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", "-9", "--output=${path}", place]);
     let bytes = if (made.isOk) readBytes(path) ?? [] else [];
     deleteWholeFolder(temp);
     if (!made.isOk) { problems.push(made.problem); return null; }
     if (bytes.length > LARGEST_ARCHIVE) {
-        problems.push("ce paquet pèse ${bytes.length / 1_000_000 + 1} Mo, et le registre en accepte ${LARGEST_ARCHIVE / 1_000_000} ; écrivez dans .gitattributes "
+        problems.push("ce paquet pèse ${bytes.length / 1_000_000 + 1} Mo, et le registre en accepte ${LARGEST_ARCHIVE / 1_000_000}.\nSolution : écris dans .gitattributes "
             + "ce qui n'a pas à partir, comme « essais export-ignore »");
         return null;
     }

@@ -33,7 +33,7 @@ import typed;
 // Une faute de Gallop lui-même : ce fichier et le moteur ne se correspondent plus.
 exception EngineFault {
     what: string;
-    method(string) toString() { return "erreur de Gallop lui-même, et non de votre programme : ${what}"; }
+    method(string) toString() { return "Gallop s'est trompé, ton programme n'y est pour rien : ${what}"; }
 }
 
 // Le compteur de ce qui n'est jamais libéré. Il peut monter et descendre sans rien changer ; mais pas depuis plusieurs tâches à la fois, qui
@@ -73,6 +73,7 @@ class Generator {
     let isTest: bool;                   // lance les tests au lieu de « main »
     let isDebug: bool;                  // pour gdb : voir m_debug.gp
     let isWindows: bool;                // écrit un .exe : voir m_pe.gp
+    let showsCode: bool;                // une erreur d'exécution montre la ligne du programme, et pas seulement son numéro
     private let imports: Import[string] = [];       // les fonctions de Windows dont il se sert, par bibliothèque
     private let entries: int[int] = [];             // et celles qu'il appelle lui-même : la méthode du moteur, par son entrée
     let shown: Shown[] = [];            // les variables qu'il peut montrer
@@ -111,7 +112,7 @@ class Generator {
     private let makeBridge: (string) => int[];  // fait de ce code C une bibliothèque
     private let isTraced: bool = getEnv("GALLOP_TRACE") != null;     // pour chercher une faute : montre les instructions simples
 
-    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, isWindows: bool, makeBridge: (string) => int[]) {
+    constructor(program: Declarations, typed: TypedProgram, isLeakCheck: bool, isTest: bool, isDebug: bool, isWindows: bool, showsCode: bool, makeBridge: (string) => int[]) {
         this.makeBridge = makeBridge;
         this.program = program;
         this.typed = typed;
@@ -119,6 +120,7 @@ class Generator {
         this.isTest = isTest;
         this.isDebug = isDebug;
         this.isWindows = isWindows;
+        this.showsCode = showsCode;
         files = program.modules.map(m => SourceFile {
             path: m.source.path, text: m.source.text, places: Places(m.source.text), isLibrary: m.isLibrary
         });
@@ -536,7 +538,7 @@ class Generator {
         let bodies = all.map(c => implementationOf(c, m)!);
         if (bodies.all(b => b == bodies[0])) {
             if (bodies[0].decl.isAbstract) {        // n'arrive que si la construction d'un objet échoue, et que son destructeur l'appelle
-                w.run("panic", [w.literal("« ${m.name()} » est appelée sur un objet « ${all[0].label} » dont la création a échoué"),
+                w.run("panic", [w.literal("« ${m.name()} » est appelée sur un objet « ${all[0].label} » dont la création a échoué."),
                     w.where(m.decl.name.span)]);
                 r.stop();
                 return;
@@ -823,6 +825,14 @@ class Generator {
         });
     }
 
+    // Ce que montrera une erreur d'exécution à cet endroit : jeu.gp:8. Avec « gallop run » et « gallop test », sa ligne suit, et ce qui la
+    // souligne : voir runtime/engine/frame.gp.
+    method(string) placeOf(file: SourceFile, span: Span) {
+        let row = file.places.row(span);
+        if (!showsCode || file.isLibrary) { return "${file.path}:${row + 1}"; }
+        return "${file.path}:${row + 1}:${span.start - file.places.start(span) + 1}\n" + excerptOf(file.text, span).join("\n");
+    }
+
     // Un texte écrit dans le programme.
     method(int) literal(text: string) {
         return blockOf("texte ${text}", () => {
@@ -948,7 +958,7 @@ class Generator {
             let cleanup = owner.cleanup!;
             let file = files[owner.module.rank];
             links.push(Link { at: TYPE_DESTRUCTOR, function: if (isInFamily) engine("finishParts") else body(cleanup) });
-            links.push(Link { at: TYPE_WHERE, base: literal("${file.path}:${file.places.row(cleanup.decl.name.span) + 1}") });
+            links.push(Link { at: TYPE_WHERE, base: literal(placeOf(file, cleanup.decl.name.span)) });
         }
         if (isInFamily) {
             if (let parent = s.parent) { links.push(Link { at: TYPE_PARENT, base: typeBlock(parent.type) }); }
@@ -1281,8 +1291,8 @@ class Generator {
                 r.branchNumber(Test.NotEqual, rounds, ROUNDS, fine);
                 r.branch(Test.Equal, r.load(engineSpot("destroyed")), before, fine);
                 let file = files[c.module.rank];
-                w.run("panic", [w.literal("les destructeurs rangent sans fin de nouveaux objets dans les champs « static »"),
-                    w.literal("${file.path}:${file.places.row(c.decl.name.span) + 1}")]);
+                w.run("panic", [w.literal("Les destructeurs rangent sans fin de nouveaux objets dans les champs « static »."),
+                    w.literal(placeOf(file, c.decl.name.span))]);
                 r.place(fine);
             }
             r.branch(Test.NotEqual, r.load(engineSpot("destroyed")), before, top);

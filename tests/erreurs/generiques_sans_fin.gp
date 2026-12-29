@@ -15,5 +15,5 @@ class Liste<T> {
     method(Liste<Paire<int, T>>) numerotee() { let r = Liste<Paire<int, T>> { }; for (let i, x in t) { r.t.push(Paire { a: i, b: x }); } return r; }
 }
 method sansFin<T>(x: T, n: int) { if (n > 0) { sansFin([x], n - 1); } } //! « sansFin » demande une version d'elle-même toujours plus grande : T = int[][][][][][][][][][][][][][][][][][][][][][][][][][][...
-class G<T> { var suivant: G<T[]>? = null; } //! ce type demande une version de lui-même toujours plus grande : « G<T[][][][][][][][][][][][][][][][][][][][][][][][][][][][][... »
-method main() { sansFin(1, 3); let g: G<int>? = null; } //! ce type demande une version de lui-même toujours plus grande : « G<int[][][][][][][][][][][][][][][][][][][][][][][][][][][][... »
+class G<T> { var suivant: G<T[]>? = null; } //! Ce type demande une version de lui-même toujours plus grande : « G<T[][][][][][][][][][][][][][][][][][][][][][][][][][][][][... ».
+method main() { sansFin(1, 3); let g: G<int>? = null; } //! Ce type demande une version de lui-même toujours plus grande : « G<int[][][][][][][][][][][][][][][][][][][][][][][][][][][][... ».

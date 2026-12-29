@@ -19,6 +19,7 @@ import hashlib, json, os, shlex, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from cadres import a_plat
 from systeme import ON_WINDOWS, WINE, runs_windows, seen, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -117,7 +118,7 @@ def essais(lab):
     def one(path):
         name = f"essais/{path.name}"
         code, out, err = lab.wine("test", "--leak-check", name, where=ROOT / "tests")
-        if SKIPPED in err:
+        if SKIPPED in a_plat(err):
             return False
         wanted = path.with_suffix(".out").read_text()
         if path.stem == "echecs":       # ses deux derniers échecs viennent de signaux, que Windows n'a pas
@@ -138,6 +139,11 @@ def errors(lab):
     return compared(lab, "erreurs", one)
 
 
+def flat(answer):
+    """La même réponse, où chaque message tient sur une ligne."""
+    return *answer[:2], a_plat(answer[2])
+
+
 def paths(lab):
     folder = lab.folder / "Mes jeux"
     write_game(folder)
@@ -151,21 +157,20 @@ def paths(lab):
     check("run : un disque", said("x"), lab.wine("run", drive + "\\jeu.gp", "x"))
     check("run : sa lettre en minuscule", said(), lab.wine("run", drive[0].lower() + drive[1:] + "\\jeu.gp"))
     check("test : un disque", (0, f"{seen(folder)}/outils/texte.gp\n  ✓ crie\n1 test réussi\n", ""), lab.wine("test", drive + "\\jeu.gp"))
-    check("check : les majuscules", (1, "", "erreur: fichier introuvable : « Outils/texte.gp » ; il s'appelle « outils/texte.gp », et les majuscules comptent\n"
-                                     "  --> casse.gp:1:8\n 1 | import Outils.texte;\n   |        ^~~~~~~~~~~~\n1 erreur\n"), lab.wine("check", "casse.gp", where=folder))
+    check("check : les majuscules", (1, "", "Erreur, casse.gp:1:8 : Je ne trouve pas le fichier « Outils/texte.gp ». Pourquoi : il s'appelle « outils/texte.gp », et les majuscules comptent. Solution : écris « import outils.texte; ».\n\n1 erreur\n"), flat(lab.wine("check", "casse.gp", where=folder)))
     check("build", (0, "", ""), lab.wine("build", "jeu.gp", where=folder))
     check("build : lancé", said("1", "2"), lab.run(*WINE, folder / "jeu.exe", "1", "2", where=folder))
     check("build -o sans .exe", (0, "", ""), lab.wine("build", "jeu.gp", "-o", "outils\\autre", where=folder))
     check("build -o sans .exe : lancé", said(), lab.run(*WINE, folder / "outils/autre.exe", where=folder))
-    check("build -o : un dossier absent", (1, "", "gallop: impossible d'écrire « rien/jeu.exe » : le dossier « rien/ » n'existe pas\n"),
-          lab.wine("build", "jeu.gp", "-o", "rien\\jeu.exe", where=folder))
+    check("build -o : un dossier absent", (1, "", "Erreur, gallop : Je n'arrive pas à écrire « rien/jeu.exe » : le dossier « rien/ » n'existe pas.\n"),
+          flat(lab.wine("build", "jeu.gp", "-o", "rien\\jeu.exe", where=folder)))
     check("le même que fait Linux", lab.wanted["jeu.exe"], print_of(folder / "jeu.exe"))
-    code, out, err = lab.wine("run", "pile.gp", where=folder)
-    check("run : récursion sans fin", (139, "", "programme interrompu : la pile est pleine (récursion infinie, ou tableaux de taille fixe trop grands ?)\n"), (code, out, err))
-    check("run : une faute", (101, "", "erreur d'exécution à faute.gp:1 : indice 3 hors limites (longueur 1)\n"), lab.wine("run", "faute.gp", where=folder))
+    code, out, err = flat(lab.wine("run", "pile.gp", where=folder))
+    check("run : récursion sans fin", (139, "", "Erreur : Le programme s'est arrêté d'un coup : la place des appels est pleine. Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand.\n"), (code, out, err))
+    check("run : une faute", (101, "", "Erreur, faute.gp:1:41 : La place 3 n'existe pas : le tableau n'a qu'un élément, à la place 0.\n"), flat(lab.wine("run", "faute.gp", where=folder)))
     check("aide", (0, [], ""), (lambda c, o, e: (c, [w for w in ("--windows", "--debug", "gdb", "GALLOP_CC") if w in o], e))(*lab.wine("--help")))
-    check("debug", (1, "", "gallop: suivre un programme pas à pas n'existe pas encore sous Windows\n"), lab.wine("debug", "jeu.gp", where=folder))
-    check("run : introuvable", (1, "", "gallop: fichier introuvable : « rien/a.gp »\n"), lab.wine("run", "rien\\a.gp", where=folder))
+    check("debug", (1, "", "Erreur, gallop : Suivre un programme pas à pas n'existe pas encore sous Windows.\n"), flat(lab.wine("debug", "jeu.gp", where=folder)))
+    check("run : introuvable", (1, "", "Erreur, gallop : Je ne trouve pas le fichier « rien/a.gp ».\n"), flat(lab.wine("run", "rien\\a.gp", where=folder)))
     prefix = Path(os.environ.get("WINEPREFIX", Path.home() / ".wine"))
     left = [*((lab.folder / "provisoire").iterdir() if ON_WINDOWS else prefix.glob("drive_c/users/*/AppData/Local/Temp/gallop*"))]
     check("rien ne traîne", [], left)
@@ -201,7 +206,7 @@ def libraries(lab):
             print(f"    {added[2]}")
             return False
         code, out, err = lab.wine("test", "--leak-check", where=place / "essai/packages" / word)
-        if SKIPPED in err:
+        if SKIPPED in a_plat(err):
             return False
         check(f"test {name}", (0, ""), (code, "" if code == 0 else (out + err)[-1500:]))
         return True

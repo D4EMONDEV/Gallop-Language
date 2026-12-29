@@ -439,7 +439,7 @@ def main():
         finally:
             s.stop(signal.SIGKILL)
         journal = Path(s.log.name).read_text()
-        check("aucune panne imprévue dans le journal", [], [line for line in journal.split("\n") if line.startswith("erreur")])
+        check("aucune panne imprévue dans le journal", [], [line for line in journal.split("\n") if line.startswith(("erreur", "╭─ Erreur"))])
     print(f"registre : {count - len(failures)}/{count} vérifications, {speed:.0f} demandes par seconde")
     sys.exit(1 if failures else 0)
 

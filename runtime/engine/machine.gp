@@ -56,7 +56,7 @@ extern "machine" {
     private method endStatics();
 }
 
-private let TOO_BIG = "mémoire insuffisante";
+private let TOO_BIG = "Il n'y a plus assez de mémoire.";
 // Dans room(), après les places libres de chaque taille : l'état du hasard, de quoi ranger peu de chose, et ce que le système dit d'un fichier.
 private let RANDOM = 600;
 private let SCRATCH = 1104;
@@ -97,6 +97,8 @@ private class Engine {
     static var waitingLength: int = 0;
     static var waitingRoom: int = 0;
     static var waitingBase: int = 0;    // ceux d'avant attendent la fin du destructeur en cours
+    static var hasInk: bool = false;    // un message se fait en couleur
+    static var isFraming: bool = false; // et le programme va s'arrêter
     // Ce qui est en cours d'affichage ou de comparaison.
     static var shown: int = 0;
     static var shownLength: int = 0;

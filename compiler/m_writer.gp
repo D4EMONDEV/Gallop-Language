@@ -157,7 +157,7 @@ class Writer {
     method(int) sizeOf(type: Type) { return gen.layouts.size(type); }
 
     // La ligne du programme, pour une erreur d'exécution.
-    method(int) where(span: Span) { return literal("${file.path}:${file.places.row(span) + 1}"); }
+    method(int) where(span: Span) { return literal(gen.placeOf(file, span)); }
     method(int) literal(text: string) { return r.address(Spot { base: blockBase(gen.literal(text)) }); }
     method(int) block(number: int) { return r.address(Spot { base: blockBase(number) }); }
     method(int) typeBlock(type: Type) { return block(gen.typeBlock(type)); }
@@ -960,7 +960,8 @@ class Writer {
         let known = r.numbers[b];
         if (known != null && known != 0 && known != -1) { return r.apply(step, a, b); }
         // Sans signe, seul 0 n'est pas plus grand que 0, et seul -1 est le plus grand : m_loops.gp voit ainsi que l'on ne cherche pas null.
-        panicIf(Test.BelowEqual, b, r.number(0), () => run("panic", [literal(if (isQuotient) "division par zéro" else "modulo par zéro"), where(span)]));
+        panicIf(Test.BelowEqual, b, r.number(0), () => run("panic", [literal("On ne peut pas diviser par zéro.\nPourquoi : "
+            + (if (isQuotient) "une division par 0 n'a pas de résultat." else "le reste d'une division par 0 n'existe pas.")), where(span)]));
         // -1 : le plus petit entier divisé par -1 arrêterait le processeur.
         let to = r.register();
         let other = r.label();
@@ -1204,7 +1205,7 @@ class Writer {
             let bare = bareOf(a);
             let l = lambdaOf(bare) ?? { given.push(r.number(0)); continue; };
             gen.lambda(l, bare, this);
-            let code = gen.callback(gen.lambdaCode(l), target, i, "${file.path}:${file.places.row(bare.span) + 1}");
+            let code = gen.callback(gen.lambdaCode(l), target, i, gen.placeOf(file, bare.span));
             if (target.decl.header!.isShared()) { given.push(r.function(code)); continue; }
             let real = r.register();
             r.callC(real, r.load(gen.bridgeOf(this, gen.bridge.placeOf(code, underlying(target.params[i])))), [r.function(code)], [], NONE);
@@ -1692,7 +1693,7 @@ class Writer {
         let type = operand.type;
         if (!isNullable(type)) { return got; }       // la vérification l'avait déjà prouvé
         panicIf(Test.Equal, presence(type, got), r.number(0),
-            () => run("panic", [literal("valeur null utilisée avec « ! »"), where(v.span)]));
+            () => run("panic", [literal(NULL_USED), where(v.span)]));
         if (!isOptional(type)) { return got; }
         return moveTo(underlying(type), got, content(type, got));
     }

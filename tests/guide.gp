@@ -8,7 +8,7 @@
 //
 //   <!-- fichier: x.gp -->    ce bloc est le contenu de ce fichier, que les commandes du chapitre utilisent
 //   <!-- saisie: a|b -->     ce que l'on tape, ligne par ligne ; le guide le montre, comme un terminal, alors que le programme ne l'affiche pas
-//   <!-- refusé -->          le compilateur doit le refuser, avec les messages du bloc ```text
+//   <!-- refusé -->          le compilateur doit le refuser, avec les cadres du bloc ```text, sans leur endroit
 //   <!-- à lire -->          il est seulement vérifié : une fenêtre, un tirage au hasard ou le réseau n'affiche jamais la même chose
 //   <!-- extrait -->         seule son écriture est vérifiée : il lui manque un paquet, ou un fichier C
 //   <!-- avec: ... -->       ce qu'il faut ajouter à cet exemple pour qu'il soit complet, sans le montrer ; une ligne par commentaire
@@ -87,6 +87,16 @@ method(int?) endOf(lines: string[], open: int) {
     return null;
 }
 
+// Les cadres d'un exemple refusé, sans le nom de fichier et les numéros que lui donne ce vérificateur, ni leur compte.
+method(string) withoutPlace(said: string) {
+    let lines = said.split('\n').map(l => {
+        let parts = l.split(" ── ");
+        return if (parts.length != 2) l else if (l.startsWith("╭─ ")) parts[0] else if (l.startsWith("├─ ")) "├─ ${parts[1]}" else l;
+    });
+    while (lines.length > 0 && !lines.last().startsWith("╰─") && !lines.last().startsWith("   ")) { let _ = lines.pop(); }
+    return lines.join("\n") + "\n";
+}
+
 // Un programme fait de cet exemple : ce qui se déclare reste dehors, et les instructions vont dans main().
 method(string) programOf(b: Block) {
     let lines = b.hidden + b.body.split('\n');
@@ -160,13 +170,12 @@ struct Guide {
             } else if (b.note == "à lire" || isReference && shown == null) {
                 // Un extrait montre souvent une valeur sans s'en servir : ce conseil-là ne compte pas.
                 output = run(folder, [gallop, "check", name], null).out;
-                let told = output.split('\n').filter(l => l.startsWith("erreur") || l.startsWith("attention"));
-                if (told.any(l => l.startsWith("erreur") || !l.contains("n'est jamais lue") && !l.contains("« let » suffit"))) { problem(output); }
+                if (framesIn(output).any(f => f.title == "Erreur" || !f.text.startsWith("Tu ne te sers jamais de ") && !f.text.contains("« let » suffit") && !f.text.contains("personne ne les lit"))) { problem(output); }
                 continue;
             } else if (b.note == "refusé") {
                 let r = run(folder, [gallop, "check", name], null);
                 if (r.code == 0) { problem("il devrait être refusé"); }
-                output = r.out.split('\n').filter(l => l.startsWith("erreur")).map(l => l + "\n").join("");
+                output = withoutPlace(r.out);
             } else {
                 writeFile("${folder}/saisie", b.typed().map(l => l + "\n").join(""));
                 let r = run(folder, [gallop, "run", "--debug", "--leak-check", name], "${folder}/saisie");
@@ -202,14 +211,10 @@ struct Guide {
     method(string[]) wrongRefusals(source: string, said: string) {
         let lines = source.split('\n');
         let found: string[][int] = [];
-        var message = "";
-        for (let l in said.split('\n')) {
-            if (l.startsWith("erreur: ")) { message = l.replaceFirst("erreur: ", ""); }
-            else if (l.trim().startsWith("--> ") && message != "") {
-                let row = l.split(':')[1].toInt()! - 1;
-                found[row] = (found[row] ?? []) + [message];
-                message = "";
-            }
+        for (let f in framesIn(said)) {
+            if (f.title != "Erreur") { continue; }
+            let row = f.place.split(':')[1].toInt()! - 1;
+            found[row] = (found[row] ?? []) + [f.text];
         }
         let wrong: string[] = [];
         for (let i, l in lines) {

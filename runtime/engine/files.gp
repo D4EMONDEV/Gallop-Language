@@ -124,8 +124,8 @@ private method(bool) saveBytes(path: int, list: int, isAppend: bool, where: stri
 }
 
 private method checkPart(from: int, count: int, where: string) {
-    if (from < 0) { panic("« readBytes » ne peut pas commencer avant le début du fichier", where); }
-    if (count < 0) { panic("« readBytes » ne peut pas lire un nombre négatif d'octets", where); }
+    if (from < 0) { panic("« readBytes » ne peut pas commencer à la place ${from}, avant le début du fichier.", where); }
+    if (count < 0) { panic("« readBytes » ne peut pas lire ${count} octets.", where); }
 }
 
 // Ouvre ce fichier, et y va jusqu'à la place `from`. Négatif s'il est illisible.
@@ -211,7 +211,7 @@ private method(int) insidePath(file: int, where: string) {
     }
     Engine.textTop = start;
     if (hasTasks()) { unlock(CARRIED); }
-    if (path == 0) { panic("impossible de sortir « ${sharedText(peek(file))} » du programme : aucun dossier provisoire où l'écrire (disque plein ?)", where); }
+    if (path == 0) { panic("Je n'arrive pas à sortir « ${sharedText(peek(file))} » du programme.\nPourquoi : le disque est peut-être plein, ou il manque un dossier provisoire.", where); }
     return path;
 }
 private method(bool) prepareCarried() {

@@ -22,6 +22,8 @@ struct BlockPart {
     lines: BlockLine[];
 }
 
+private let NOT_UTF8 = "Je n'arrive pas à lire ce caractère.\nSolution : enregistre ce fichier en UTF-8.";
+
 struct BlockLine {
     start: int;
     margin: string?;    // espaces et tabulations au début de la ligne ; null pour la suite d'une ligne après un ${...}
@@ -75,7 +77,7 @@ class Lexer {
             else { readSymbol(); }
         }
         if (inserts.length > 0) {
-            source.error(text.length, 0, "interpolation « \${ » non terminée");
+            source.error(text.length, 0, "Il manque « } » pour fermer « \${ ».");
         }
         add(Kind.End, pos);
         return tokens;
@@ -95,7 +97,7 @@ class Lexer {
             }
             pos++;
         }
-        source.error(start, 2, "commentaire non terminé : « */ » manquant");
+        source.error(start, 2, "Il manque « */ » pour fermer ce commentaire.");
     }
 
     method skipName() {
@@ -165,18 +167,18 @@ class Lexer {
         }
         if (isLetter(peek(0)) || isDigit(peek(0)) || digits == "") {
             skipName();
-            error(start, "nombre invalide « ${text.substring(start, pos)} »");
+            error(start, "« ${text.substring(start, pos)} » n'est pas un nombre.");
             return;
         }
         if (!isDecimal) {
             tokens.push(Token { kind: Kind.Integer, start: start, length: pos - start, integer: value });
-            if (overflow) { error(start, "entier trop grand pour le type int (64 bits)"); }
+            if (overflow) { error(start, NUMBER_TOO_BIG); }
             return;
         }
         let decimal = digits.toDouble();
         if (decimal == null) {
             add(Kind.Decimal, start);
-            error(start, "nombre trop grand pour le type double");
+            error(start, "Ce nombre est trop grand pour un « double ».");
         } else {
             tokens.push(Token { kind: Kind.Decimal, start: start, length: pos - start, decimal: decimal });
         }
@@ -198,12 +200,12 @@ class Lexer {
             'u' => {
                 let code = readCode();
                 if (code == null) {
-                    error(start, "échappement Unicode invalide ; forme attendue : \\u{1F40E}");
+                    error(start, "Je ne comprends pas ce caractère Unicode.\nSolution : écris-le comme « \\u{1F40E} ».");
                 }
                 return code;
             }
             else => {
-                error(start, "échappement inconnu ; valides : \\n \\t \\r \\0 \\\\ \\\" \\' \\$ \\u{...}");
+                error(start, "Je ne connais pas ce signe après « \\ ».\nSolution : utilise \\n \\t \\r \\0 \\\\ \\\" \\' \\$ ou \\u{...}, ou double le « \\ ».");
                 return null;
             }
         }
@@ -233,7 +235,7 @@ class Lexer {
         while (true) {
             let c = peek(0);
             if (atEnd() || c == '\n') {
-                source.error(open, 1, "chaîne non terminée : « \" » manquant");
+                source.error(open, 1, "Il manque « \" » pour fermer ce texte.");
                 while (inserts.length > 0) {
                     let block = inserts.pop().block;
                     if (block != null) { // la suite de ce texte n'est pas du code
@@ -298,13 +300,13 @@ class Lexer {
         if (!isOpening && inserts.length > 0) {
             let insert = inserts.last();
             if (insert.block != null) { // ce sont plutôt les """ de fin du texte autour
-                source.error(insert.start, 2, "interpolation « \${ » non terminée : « } » manquant");
+                source.error(insert.start, 2, "Il manque « } » pour fermer « \${ ».");
                 inserts.pop();
                 add(Kind.StringEnd, block.open);
                 return;
             }
         }
-        if (!isOpening) { blockError(block, pos, 1, "après « \"\"\" », le texte commence à la ligne suivante"); }
+        if (!isOpening) { blockError(block, pos, 1, "Après « \"\"\" », le texte commence à la ligne suivante."); }
         tokens.push(Token { kind: Kind.StringStart, start: block.open, length: 3 });
         if (atLineEnd(0)) {
             skipLineEnd();
@@ -345,7 +347,7 @@ class Lexer {
                 continue;
             }
             if (atEnd()) {
-                blockError(block, block.open, 3, "texte non terminé : « \"\"\" » manquant");
+                blockError(block, block.open, 3, "Il manque « \"\"\" » pour fermer ce texte.");
                 while (inserts.length > 0) { inserts.pop(); }
                 return;
             }
@@ -355,8 +357,8 @@ class Lexer {
                 pos += 2;
                 add(Kind.InsertStart, pos - 2);
             } else {
-                blockError(block, pos, 3, "les « \"\"\" » de fin se placent seuls au début d'une ligne ; "
-                    + "pour les écrire dans le texte : \\\"\"\"");
+                blockError(block, pos, 3, "Les « \"\"\" » de fin se placent seuls au début d'une ligne.\nSolution : pour les écrire dans le texte, "
+                    + "écris « \\\"\"\" ».");
                 closeBlock();
             }
             return;
@@ -369,7 +371,7 @@ class Lexer {
         while (!atEnd() && !atLineEnd(0) && !atInsert() && !atQuotes()) {
             let c = peek(0);
             if (c == '\\' && atLineEnd(1)) {
-                blockError(block, pos, 1, "« \\ » en fin de ligne ; pour écrire ce signe : \\\\");
+                blockError(block, pos, 1, "« \\ » ne peut pas finir une ligne.\nSolution : pour écrire ce signe, écris « \\\\ ».");
                 pos++;
             } else if (c == '\\') {
                 let escaped = readEscape();
@@ -406,8 +408,8 @@ class Lexer {
                     content += margin.substring(indent.length);
                 } else if (margin != null && !line.isBlank) {
                     blockError(block, line.start, margin.length, if (indent.startsWith(margin))
-                        "cette ligne est moins décalée que les « \"\"\" » de fin ; déplacez-la vers la droite, ou eux vers la gauche"
-                        else "cette ligne et les « \"\"\" » de fin ne sont pas décalés par les mêmes espaces et tabulations");
+                        "Cette ligne est moins décalée que les « \"\"\" » de fin.\nSolution : déplace-la vers la droite, ou eux vers la gauche."
+                            else "Cette ligne et les « \"\"\" » de fin ne sont pas décalés par les mêmes espaces et tabulations.");
                 }
                 content += line.text;
             }
@@ -417,7 +419,7 @@ class Lexer {
 
     // readFile remplace chaque octet qui n'est pas de l'UTF-8 par ce caractère.
     method checkEncoding(c: char) {
-        if (c == '\u{FFFD}') { source.error(pos, 1, "octet invalide : le fichier doit être en UTF-8"); }
+        if (c == '\u{FFFD}') { source.error(pos, 1, NOT_UTF8); }
     }
 
     // 'a', '\n', 'é'
@@ -446,11 +448,11 @@ class Lexer {
 
         if (source.report.errors > errorsBefore) { return; }
         if (!closed) {
-            source.error(start, 1, "caractère non terminé : « ' » manquant");
+            source.error(start, 1, "Il manque « ' » pour fermer ce caractère.");
         } else if (count == 0) {
-            error(start, "caractère vide ; pour un texte vide, utilisez \"\"");
+            error(start, "Il n'y a rien entre ces apostrophes.\nSolution : pour un texte vide, écris « \"\" ».");
         } else if (count > 1) {
-            error(start, "un seul caractère entre apostrophes ; pour un texte, utilisez \"...\"");
+            error(start, "Les apostrophes n'entourent qu'un seul caractère.\nSolution : pour un texte, écris « \"...\" ».");
         }
     }
 
@@ -500,12 +502,12 @@ class Lexer {
 }
 
 private method(string) unexpected(c: char) {
-    if (c < ' ') { return "octet inattendu 0x${int(c).toHex(2).toUpper()}"; }
+    if (c < ' ') { return "Il y a un caractère invisible ici, le numéro 0x${int(c).toHex(2).toUpper()}.\nSolution : efface-le."; }
     return match (c) {
-        '“', '”', '«', '»' => "guillemet typographique ; utilisez \" pour les chaînes";
-        '\u{A0}', '\u{202F}' => "espace insécable dans le code ; utilisez un espace normal";
-        '\u{FFFD}' => "octet invalide : le fichier doit être en UTF-8";
-        else => "caractère inattendu « ${c} »";
+        '“', '”', '«', '»' => "Ces guillemets ne sont pas ceux de Gallop.\nSolution : écris les textes entre « \" ».";
+        '\u{A0}', '\u{202F}' => "Cette espace est insécable.\nSolution : remplace-la par une espace normale.";
+        '\u{FFFD}' => NOT_UTF8;
+        else => "Je ne comprends pas le caractère « ${c} » ici.";
     };
 }
 

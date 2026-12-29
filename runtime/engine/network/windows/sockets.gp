@@ -5,7 +5,7 @@
 private let SYSTEM = "Windows";
 private let V6_FAMILY = 23;
 private let CLOSES_IN_SILENCE = true;       // fermer une socket ne réveille pas les tâches qui l'attendent
-private let PORT_KEEPER = "déjà utilisé, ou réservé par Windows ; prenez-en un autre";
+private let PORT_KEEPER = "déjà utilisé, ou réservé par Windows ; prends-en un autre";
 
 private method(int) socketProblem() { return linuxNumber(askShort("ws2_32.WSAGetLastError", [])); }
 private method(int) linuxNumber(error: int) {

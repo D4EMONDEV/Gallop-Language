@@ -8,13 +8,13 @@ class J {
 struct P { x: int?; method avance() { x ??= 1; } }
 
 method g(a: J?, t: int[]?, f: int[2]?) {
-    a?.fixe[2] = 1; //! indice 2 hors limites
-    a?.ages[1] = 1; //! « string » attendu, « int » reçu
-    a?.absent = 1; //! « J » n'a pas de champ « absent »
-    a?.n = println("a"); //! cet appel ne renvoie aucune valeur
-    a?.n = inconnu; //! nom inconnu « inconnu »
-    a?.n = 1; println(a.n); //! cette valeur de type « J? » peut être null
-    t[0] = 1; //! cette valeur de type « int[]? » peut être null
+    a?.fixe[2] = 1; //! La place 2 n'existe pas : celles d'un « int[2] » vont de 0 à 1.
+    a?.ages[1] = 1; //! Pour la clé, j'attendais un « string », et tu donnes un « int ». Solution : utilise « string(...) » ou « "${...}" ».
+    a?.absent = 1; //! « J » n'a pas de champ « absent ».
+    a?.n = println("a"); //! Cet appel ne renvoie aucune valeur.
+    a?.n = inconnu; //! Je ne connais pas le nom « inconnu ».
+    a?.n = 1; println(a.n); //! Cette valeur, de type « J? », est peut-être null. Solution : teste-la d'abord avec « != null », ou utilise « ?. », « ?? » ou « ! ».
+    t[0] = 1; //! Cette valeur, de type « int[]? », est peut-être null. Solution : teste-la d'abord avec « != null », ou utilise « ?? » ou « ! ».
 }
 
 method main() {}

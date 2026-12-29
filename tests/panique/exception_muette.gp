@@ -2,5 +2,5 @@
 exception Panne { method(string) toString() { throw Panne { }; } }
 
 method main() {
-    throw Panne { }; //! Panne
+    throw Panne { }; //! exception_muette.gp:5:5 Personne n'attrape cette erreur : Panne
 }

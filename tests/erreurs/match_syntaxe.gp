@@ -1,17 +1,17 @@
 enum Dir { Nord, Sud }
-enum Dir2 { E() } //! un cas sans données s'écrit sans parenthèses
+enum Dir2 { E() } //! Un cas sans données s'écrit sans parenthèses. Solution : écris « E ».
 
 method main(d: Dir) {
-    match (1) { 1 + 1 => {} else => {} } //! après le motif
-    let c = match (d) { Nord => { 1 } else => 2; }; //! pour donner cette valeur, écrivez « give valeur; »
-    println(match (d) { Nord => 1 else => 2; }); //! « ; » attendu
-    match (d) { Nord -> 1; else => 2; } //! « => » attendu après le motif
-    match (d) { Nord => println(1) else => println(2); } //! « ; » attendu
-    let a = 1; let b = ; //! expression attendue
-    match (d) { case Nord => 1; } //! « => » attendu
-    match d { Nord => {} } //! « ( » attendu
-    let x = 5 //! « ; » attendu
+    match (1) { 1 + 1 => {} else => {} } //! Il manque « => » après le motif. Solution : écris « motif => ... ».
+    let c = match (d) { Nord => { 1 } else => 2; }; //! Cette valeur ne sert à rien toute seule. Solution : pour que le cas la donne, écris « give valeur; ».
+    println(match (d) { Nord => 1 else => 2; }); //! Il manque « ; » après la valeur du cas.
+    match (d) { Nord -> 1; else => 2; } //! Il manque « => » après le motif. Solution : écris « motif => ... ».
+    match (d) { Nord => println(1) else => println(2); } //! Il manque « ; » à la fin de l'instruction.
+    let a = 1; let b = ; //! Il manque une valeur ici.
+    match (d) { case Nord => 1; } //! Il manque « => » après le motif. Solution : écris « motif => ... ».
+    match d { Nord => {} } //! Il manque « ( » après « match ».
+    let x = 5 //! Il manque « ; » à la fin de l'instruction.
 }
-enum { A } //! nom d'enum attendu
-enum Manque { A B } //! « } » attendu
-method apres() { let z = ; } //! expression attendue
+enum { A } //! Il manque le nom de l'enum.
+enum Manque { A B } //! Il manque « } » ou « , » après un cas d'enum.
+method apres() { let z = ; } //! Il manque une valeur ici.

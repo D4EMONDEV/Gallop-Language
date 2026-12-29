@@ -1,6 +1,7 @@
 // Le compilateur C. Gallop ne s'en sert que pour un programme dont un bloc « extern » nomme un fichier .h ou .c : il lui confie le « pont »
 // écrit par bridge.gp. Quel compilateur lancer, avec quelles options, et que dire quand il manque ?
 import bridge;
+import frame;
 
 // Une famille de systèmes, les noms qu'elle se donne, et ce qu'il faut y taper.
 private struct System {
@@ -24,23 +25,23 @@ method(string[]) compilersToTry(chosen: string) { return if (chosen != "") [chos
 // Aucun n'a pu se lancer. `release` : le contenu de /etc/os-release, qui décrit le système.
 method(string) missingCompiler(chosen: string, release: string) {
     if (chosen != "") {
-        return "impossible de lancer « ${chosen} », le compilateur C que demande GALLOP_CC ; corrigez cette variable, ou retirez-la";
+        return "Je n'arrive pas à lancer « ${chosen} », le compilateur C que demande GALLOP_CC.\nSolution : corrige cette variable, ou retire-la.";
     }
     let advice = systemOf(release)?.compiler;
-    return "il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; "
-        + (if (advice == null) "installez GCC ou Clang" else "pour en installer un :\n\n    ${advice}\n");
+    return "Il te manque un compilateur C.\nPourquoi : l'un des blocs « extern » de ce programme nomme un fichier .h ou .c.\nSolution : "
+        + (if (advice == null) "installe GCC ou Clang." else "installe-en un avec « ${advice} ».");
 }
 
 // Il s'est lancé, mais ne trouve pas stdio.h.
 method(string) missingLibrary(compiler: string, release: string) {
     let advice = systemOf(release)?.library;
-    return "il manque à « ${compiler} » les fichiers de la bibliothèque C, comme stdio.h ; "
-        + (if (advice == null) "installez-les, souvent sous le nom de libc6-dev ou glibc-devel" else "pour les installer :\n\n    ${advice}\n");
+    return "Il manque à « ${compiler} » les fichiers de la bibliothèque C, comme stdio.h.\nSolution : "
+        + (if (advice == null) "installe-les, souvent sous le nom de libc6-dev ou glibc-devel." else "installe-les avec « ${advice} ».");
 }
 
 private let CLANG_CHECKS: string[3] = ["-Wno-everything", "-Werror=incompatible-pointer-types", "-Werror=implicit-function-declaration"];
-private let HINT = "le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus ; "
-    + "vérifiez aussi que les bibliothèques citées par « link » sont installées";
+private let HINT = "Le compilateur C a refusé un bloc « extern », ou le fichier .c qu'il nomme : son message est au-dessus.\n"
+    + "Solution : vérifie aussi que les bibliothèques citées par « link » sont installées.";
 
 // Réussit si le compilateur C « $0 » marche, mais ne connaît pas stdio.h.
 private let FINDS_NO_LIBRARY = "exec 2>/dev/null; echo | \"$0\" -E -x c - >/dev/null && ! echo '#include <stdio.h>' | \"$0\" -E -x c - >/dev/null";
@@ -48,13 +49,13 @@ private let FINDS_NO_LIBRARY = "exec 2>/dev/null; echo | \"$0\" -E -x c - >/dev/
 // Les octets de la bibliothèque faite de ce code C. `links` : voir linkOptions.
 method(int[]) compileBridge(code: string, links: string[], isDebug: bool) {
     let folder = createTempFolder();
-    if (folder == null) { throw NoBridge { reason: "impossible de créer un dossier temporaire ; vérifiez TMPDIR" }; }
+    if (folder == null) { throw NoBridge { reason: NO_FOLDER }; }
     let source = "${folder}/pont.c";
     let library = "${folder}/pont.so";
-    let reason = if (writeFile(source, code)) compileTo(folder, links, isDebug) else "impossible d'écrire « ${source} » (disque plein ?)";
+    let reason = if (writeFile(source, code)) compileTo(folder, links, isDebug) else "Je n'arrive pas à écrire « ${source} ».\nPourquoi : le disque est peut-être plein.";
     let bytes = if (reason == null) readBytes(library) else null;
     deleteWholeFolder(folder);
-    if (bytes == null) { throw NoBridge { reason: reason ?? "impossible de relire « ${library} »" }; }
+    if (bytes == null) { throw NoBridge { reason: reason ?? "Je n'arrive pas à relire « ${library} »." }; }
     return bytes;
 }
 
@@ -95,7 +96,7 @@ private method(System?) systemOf(release: string) {
 }
 
 test "dit comment installer un compilateur C sur chaque système" {
-    let advice = (release: string) => missingCompiler("", release).split('\n').find(l => l.startsWith("    "))?.trim() ?? "rien";
+    let advice = (release: string) => missingCompiler("", release).split("avec « ").slice(1).join("").split(" »")[0];
     check(advice("PRETTY_NAME=\"Ubuntu 26.04 LTS\"\nID=ubuntu\nID_LIKE=debian\n") == "sudo apt install gcc libc6-dev");
     check(advice("ID=debian") == "sudo apt install gcc libc6-dev");
     check(advice("ID=linuxmint\nID_LIKE=\"ubuntu debian\"") == "sudo apt install gcc libc6-dev");
@@ -103,11 +104,11 @@ test "dit comment installer un compilateur C sur chaque système" {
     check(advice("ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"\n") == "sudo dnf install gcc");
     check(advice("ID=manjaro\nID_LIKE=arch\n") == "sudo pacman -S gcc");
     check(advice("ID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n") == "sudo zypper install gcc");
-    check(advice("ID=nixos\n") == "rien" && advice("") == "rien");
-    check(advice("VERSION_ID=arch\nUBUNTU_ID=debian\n") == "rien");
-    check(missingCompiler("", "") == "il manque un compilateur C, dont ce programme a besoin : l'un de ses blocs « extern » nomme un fichier .h ou .c ; installez GCC ou Clang");
-    check(missingLibrary("cc", "ID=debian").endsWith(" :\n\n    sudo apt install libc6-dev\n"));
-    check(missingLibrary("gcc", "").startsWith("il manque à « gcc » "));
+    check(advice("ID=nixos\n") == "" && advice("") == "");
+    check(advice("VERSION_ID=arch\nUBUNTU_ID=debian\n") == "");
+    check(missingCompiler("", "") .endsWith("Solution : installe GCC ou Clang."));
+    check(missingLibrary("cc", "ID=debian").endsWith("« sudo apt install libc6-dev »."));
+    check(missingLibrary("gcc", "").startsWith("Il manque à « gcc » "));
 }
 
 test "ne cherche pas d'autre compilateur que celui de GALLOP_CC" {

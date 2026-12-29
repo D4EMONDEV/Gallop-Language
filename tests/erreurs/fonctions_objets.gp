@@ -2,14 +2,14 @@ class A {
     let f: () => int;
     var n: int;
     constructor() {
-        f = () => n; //! l'objet n'est pas encore complet et une fonction « => » l'utilise ; donnez d'abord une valeur à : n
+        f = () => n; //! L'objet n'est pas encore complet, et une fonction « => » s'en sert. Solution : donne d'abord une valeur à : n.
         n = 3;
     }
 }
 class B {
     let f: () => int;
     constructor() {
-        f = garde(() => n()); //! une fonction « => » l'utilise ; donnez d'abord une valeur à : f | l'objet n'est pas encore complet
+        f = garde(() => n()); //! L'objet n'est pas encore complet, et une fonction « => » s'en sert. Solution : donne d'abord une valeur à : f. | L'objet n'est pas encore complet. Solution : donne d'abord une valeur à : f.
     }
     method(int) n() { return f(); }
     method(() => int) garde(g: () => int) { return g; }
@@ -18,14 +18,14 @@ class C {
     let n: int;
     constructor() {
         n = 4;
-        let f = () => { n = 3; }; //! le champ « n » est déclaré avec « let » et n'est pas modifiable
+        let f = () => { n = 3; }; //! Tu ne peux plus changer « n » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
         let g = () => { return this; };
     }
 }
 class D {
     let n: int = 3;
-    let f: () => int = () => this.n; //! « this » n'existe que dans les méthodes d'un type
-    let g: (int) => int = x => { x = 3; return x; }; //! le paramètre « x » n'est pas modifiable
+    let f: () => int = () => this.n; //! « this » n'existe que dans les méthodes d'un type.
+    let g: (int) => int = x => { x = 3; return x; }; //! Tu ne peux pas changer le paramètre « x ». Solution : copie-le dans une « var ».
 }
 class E {
     let f: (int) => int;
@@ -40,8 +40,8 @@ method main() {}
 class F {
     let n: int;
     constructor() {
-        let g = un; //! une fonction « => » l'utilise ; donnez d'abord une valeur à : n
-        let h = [1].map(plus); //! une fonction « => » l'utilise ; donnez d'abord une valeur à : n
+        let g = un; //! L'objet n'est pas encore complet, et une fonction « => » s'en sert. Solution : donne d'abord une valeur à : n.
+        let h = [1].map(plus); //! L'objet n'est pas encore complet, et une fonction « => » s'en sert. Solution : donne d'abord une valeur à : n.
         n = g() + h[0];
     }
     method(int) un() { return 1; }
@@ -49,6 +49,6 @@ class F {
 }
 class G {
     var f: () => int = () => 1;
-    method(int) f(a: int) { return a; } //! « G » a déjà un champ « f »
+    method(int) f(a: int) { return a; } //! « G » a déjà un champ « f ».
     method(int) essai() { return this.f(1); }
 }

@@ -1,4 +1,4 @@
-//! so_taches.gp:16 : cette tâche n'a pas reçu ce « FILE » : ce qui vient du C reste à la tâche qui l'a créé
+//! so_taches.gp:16:40 Cette tâche n'a pas reçu ce « FILE ».
 extern "libc.so.6" {
     class FILE;
     method(FILE) fopen(chemin: string, mode: string);

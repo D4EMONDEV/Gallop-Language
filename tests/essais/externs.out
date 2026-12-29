@@ -1,9 +1,20 @@
 ✓ cbrt
 ✗ atoi
-    essais/externs.gp:6 : check(atoi("12") == 13)
-    à gauche : 12
-    à droite : 13
+  ╭─ Erreur ── essais/externs.gp:6:15
+  │
+  │  test "atoi" { check(atoi("12") == 13); }
+  │                ^^^^^^^^^^^^^^^^^^^^^^^
+  │  Cette condition est fausse.
+  │  À gauche : 12
+  │  À droite : 13
+  ╰─
 ✗ une valeur null arrête ce test
-    essais/externs.gp:3 : « getenv » a renvoyé null, mais son résultat est « string » ; écrivez « string? »
+  ╭─ Erreur ── essais/externs.gp:3:44
+  │
+  │  …  private method(string) getenv(nom: string); method(int) atoi(s: string) …
+  │                            ^^^^^^
+  │  « getenv » a renvoyé null, et son type ne le permet pas.
+  │
+  ╰─ Solution : écris « string? » au lieu de « string ».
 ✓ la suite continue
 2 tests réussis, 2 échecs
