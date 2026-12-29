@@ -9,7 +9,7 @@ private let IS_FULL = 32;
 private let IS_FAR = 40;                    // reçue par une autre tâche, qui ne peut rien y dessiner
 private let LEFT = 48;                      // où commence le dessin, en pixels de l'écran : la fenêtre n'a pas toujours ses proportions
 private let TOP = 56;
-private let MOUSE_X = 64;
+private let MOUSE_X = 64;                   // là où le programme voit la souris
 private let MOUSE_Y = 72;
 private let MOUSE_DOWN = 80;                // un bit par bouton
 private let QUIET = 88;                     // les images montrées depuis le dernier geste de l'utilisateur
@@ -21,7 +21,14 @@ private let KEYS_DOWN = 128;                // les touches enfoncées, 0 pour un
 private let NOW = 384;                      // ce que l'utilisateur a fait depuis l'image d'avant : un bloc d'INPUTS_SIZE
 private let COMING = 720;                   // et ce qu'une autre fenêtre a lu entre-temps, pour la prochaine
 private let PLACE = 1056;                   // sa place d'avant le plein écran, si c'est à nous de la retenir
-private let WINDOW_SIZE = 1072;
+private let NEXT_X = 1072;                  // là où il la verra à l'image suivante : l'endroit d'un clic, même si elle a bougé depuis
+private let NEXT_Y = 1080;
+private let LAST_X = 1088;                  // là où elle est vraiment
+private let LAST_Y = 1096;
+private let TRULY_DOWN = 1104;              // les boutons vraiment enfoncés, un bit chacun
+private let LATER = 1112;                 // les gestes qui attendent l'image suivante : leur nombre, puis bouton, sens, clics de suite, x et y
+private let MOST_LATER = 8;
+private let WINDOW_SIZE = 1440;
 
 private let KEYS = 32;
 private let PRESSED = 0;
@@ -37,6 +44,8 @@ private method takeInputs(w: int) {
     release(peek(w + NOW + TYPED));
     copyWords(w + NOW, w + COMING, INPUTS_SIZE);
     fillBytes(w + COMING, 0, INPUTS_SIZE);
+    copyWords(w + MOUSE_X, w + NEXT_X, 16);
+    copyWords(w + NEXT_X, w + LAST_X, 16);
 }
 
 private method(int) keyPlace(keys: int, key: int) {
@@ -72,8 +81,10 @@ private method aimMouse(w: int, x: double, y: double) {
     let tall = double(peek4(at + 4));
     measure(w, true);
     let scale = densityOf(peek(w + CANVAS));
-    poke(w + MOUSE_X, floor((x * double(peek4(at)) / wide - double(peek(w + LEFT))) / scale));
-    poke(w + MOUSE_Y, floor((y * double(peek4(at + 4)) / tall - double(peek(w + TOP))) / scale));
+    poke(w + LAST_X, floor((x * double(peek4(at)) / wide - double(peek(w + LEFT))) / scale));
+    poke(w + LAST_Y, floor((y * double(peek4(at + 4)) / tall - double(peek(w + TOP))) / scale));
+    // Un bouton vient d'être enfoncé ou relâché : ce que le programme en fera vaut pour cet endroit, et non pour la suite du geste.
+    if (!hasPressed(w) && peek(w + LATER) == 0) { copyWords(w + NEXT_X, w + LAST_X, 16); }
 }
 
 // Ce que l'utilisateur vient de faire dans cette fenêtre.
@@ -86,7 +97,43 @@ private method noteText(w: int, text: string) {
     let whole = (if (before == 0) "" else textAt(before)) + text;
     poke(w + COMING + TYPED, again(addressOf(whole)));
 }
+private method(bool) hasPressed(w: int) { return (peek(w + COMING + CLICKED) | peek(w + COMING + RELEASED)) != 0; }
+
+// Là où est la souris. Une image ne montre qu'un endroit : enfoncé ici et relâché là-bas, même très vite, ce sont deux images.
 private method noteButton(w: int, button: int, isDown: bool, clicks: int) {
+    let bit = 1 << button;
+    poke(w + TRULY_DOWN, if (isDown) peek(w + TRULY_DOWN) | bit else peek(w + TRULY_DOWN) & ~bit);
+    let count = peek(w + LATER);
+    let isHere = peek(w + NEXT_X) == peek(w + LAST_X) && peek(w + NEXT_Y) == peek(w + LAST_Y);
+    if (count == 0 && (isHere || !hasPressed(w))) { press(w, button, isDown, clicks); return; }
+    if (count == MOST_LATER) { return; }
+    let place = w + LATER + 8 + count * 40;
+    poke(place, button);
+    poke(place + 8, if (isDown) 1 else 0);
+    poke(place + 16, clicks);
+    copyWords(place + 24, w + LAST_X, 16);
+    poke(w + LATER, count + 1);
+}
+// Ceux qui attendaient, et qui se sont faits au même endroit.
+private method takeWaiting(w: int) {
+    let count = peek(w + LATER);
+    if (count == 0) { return; }
+    poke(w + QUIET, 0);
+    if (hasPressed(w)) { return; }          // une autre fenêtre a déjà lu ceux de cette image
+    let first = w + LATER + 8;
+    copyWords(w + NEXT_X, first + 24, 16);
+    var done = 0;
+    while (done < count) {
+        let place = first + done * 40;
+        if (peek(place + 24) != peek(w + NEXT_X) || peek(place + 32) != peek(w + NEXT_Y)) { break; }
+        press(w, peek(place), peek(place + 8) != 0, peek(place + 16));
+        done++;
+    }
+    for (let at in 0..<(count - done) * 40 by 8) { poke(first + at, peek(first + done * 40 + at)); }
+    poke(w + LATER, count - done);
+    if (done == count) { poke(w + MOUSE_DOWN, peek(w + TRULY_DOWN)); }      // même si l'on a cliqué plus de fois qu'il n'y a de place
+}
+private method press(w: int, button: int, isDown: bool, clicks: int) {
     let coming = w + COMING;
     let bit = 1 << button;
     if (isDown) {
@@ -101,7 +148,12 @@ private method noteButton(w: int, button: int, isDown: bool, clicks: int) {
 private method noteWheel(w: int, steps: double) { poke(w + COMING + WHEEL, bitsOf(realOf(peek(w + COMING + WHEEL)) + steps)); }
 private method noteLeft(w: int) {           // elle n'est plus au premier plan
     fillBytes(w + KEYS_DOWN, 0, KEYS * 8);
+    letGo(w);
+}
+private method letGo(w: int) {
     poke(w + MOUSE_DOWN, 0);
+    poke(w + TRULY_DOWN, 0);
+    poke(w + LATER, 0);
 }
 
 private method windowClose(w: int) {
@@ -152,8 +204,8 @@ private method(int) windowOpen(canvas: int, title: int) {
     poke(w + HANDLE, handle);
     poke(w + WINDOW_ID, idOf(handle));
     poke(w + TITLE, again(title));
-    poke(w + MOUSE_X, -1);
-    poke(w + MOUSE_Y, -1);
+    for (let at in MOUSE_X..MOUSE_Y by 8) { poke(w + at, -1); }
+    for (let at in NEXT_X..LAST_Y by 8) { poke(w + at, -1); }
     poke(w + NEXT_WINDOW, Drawing.windows);
     Drawing.windows = w;
     fitWindow(w);
@@ -189,6 +241,7 @@ private method(double) windowShow(w: int, title: int, isFull: bool) {
     poke(w + SHOWN, bitsOf(now));
     if (handle != 0) {
         poke(w + QUIET, peek(w + QUIET) + 1);
+        takeWaiting(w);
         readEvents(0);
         fitWindow(w);
     }
@@ -231,7 +284,7 @@ private method(int) windowChoose(w: int, kind: int, name: int, endings: int, lab
     takeInputs(w);
     takeInputs(w);
     fillBytes(w + KEYS_DOWN, 0, KEYS * 8);
-    poke(w + MOUSE_DOWN, 0);
+    letGo(w);
     poke(w + QUIET, 0);
     poke(w + SHOWN, 0);
     return chosen;

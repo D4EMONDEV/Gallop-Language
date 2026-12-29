@@ -56,7 +56,7 @@ method souris() {
     let w = Window("Souris", 200, 100);
     pousse_souris(0, 30.7, 40);
     pousse_bouton(0, 1, true, 31, 41);
-    pousse_bouton(0, 3, true, 32, 42);
+    pousse_bouton(0, 3, true, 31, 41);
     pousse_molette(0, 1);
     pousse_molette(0, 1.5);
     w.show();
@@ -64,6 +64,31 @@ method souris() {
     pousse_bouton(0, 1, false, 50, 60);
     w.show();
     println("${w.mouseX} ${w.mouseY} ${w.isMouseDown()} ${w.wasClicked()} ${w.wasReleased()} ${w.isMouseDown(MouseButton.Right)} ${w.wheel}");
+    // Un geste rapide : enfoncé puis tiré dans la même image, il part de l'endroit du clic ; relâché, il s'arrête là où il l'a été.
+    pousse_bouton(0, 1, true, 10, 11);
+    pousse_souris(0, 40, 41);
+    w.show();
+    printf("${w.wasClicked()} ${w.mouseX} ${w.mouseY}");
+    pousse_souris(0, 45, 46);
+    pousse_bouton(0, 1, false, 50, 51);
+    pousse_souris(0, 90, 91);
+    w.show();
+    printf(", ${w.wasReleased()} ${w.mouseX} ${w.mouseY}");
+    w.show();
+    println(", ${w.mouseX} ${w.mouseY}");
+    // Un ordinateur lent : tout cela dans une seule image. Chaque geste a la sienne, à sa place.
+    pousse_bouton(0, 1, true, 10, 11);
+    pousse_souris(0, 40, 41);
+    pousse_bouton(0, 1, false, 50, 51);
+    pousse_bouton(0, 1, true, 60, 61);
+    pousse_bouton(0, 1, false, 60, 61);
+    pousse_souris(0, 90, 91);
+    for (let _ in 1..4) { w.show(); printf("${w.isMouseDown()} ${w.wasClicked()} ${w.wasReleased()} ${w.mouseX}, "); }
+    println("");
+    for (let i in 1..10) { pousse_bouton(0, 1, true, i, 0); pousse_bouton(0, 1, false, i + 100, 0); }       // plus qu'il n'en retient
+    var clics = 0;
+    for (let _ in 1..20) { w.show(); if (w.wasClicked()) { clics++; } }
+    println("${clics > 3} ${w.isMouseDown()} ${w.mouseX}");
     pousse_bouton(0, 40, true, 50, 60);     // un bouton que rien ne connaît
     pousse_autre(0, 527);                   // une autre fenêtre passe devant : son bouton relâché ne viendra jamais ici
     w.show();
@@ -436,7 +461,7 @@ method plusieurs() {
         pousse_texte(1, "é");
         pousse_bouton(1, 1, true, 20, 30);
         pousse_molette(1, i);
-        pousse_bouton(1, 1, false, 21, 31);
+        pousse_bouton(1, 1, false, 20, 30);
         a.show();
         b.show();
         println("[${a.typed}] ${a.wasClicked()} ${a.wheel} [${b.typed}] ${b.wasClicked()} ${b.wasReleased()} ${b.wheel} ${b.mouseX}");

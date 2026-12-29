@@ -206,7 +206,7 @@ private method(int?) answerTo(w: int, message: int, a: int, b: int) {
             aimMouse(w, double(shortAt(b, 0)), double(shortAt(b, 16)));
             noteButton(w, button, isDown, if (isDown && button == 1) countClicks(shortAt(b, 0), shortAt(b, 16)) else 1);
             // Un bouton enfoncé reste à elle, même si la souris en sort.
-            if (peek(w + MOUSE_DOWN) != 0) { ask("user32.SetCapture", [handle]); } else { askShort("user32.ReleaseCapture", []); }
+            if (peek(w + TRULY_DOWN) != 0) { ask("user32.SetCapture", [handle]); } else { askShort("user32.ReleaseCapture", []); }
             return if (message >= 0x20B) 1 else 0;
         }
         0x20A => { noteWheel(w, double(shortAt(a, 16)) / 120.0); return 0; }

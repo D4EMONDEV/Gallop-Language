@@ -11,8 +11,11 @@ Autre titre true
 true
 false
 false true
-32 42 true true true false false 2.5
+31 41 true true true false false 2.5
 50 60 false false true true 0.0
+true 10 11, true 50 51, 90 91
+true true false 10, false false true 50, false true true 60, false false false 90, 
+true false 110
 false false false
 100 50 200 100 true
 5 -15
@@ -135,8 +138,8 @@ true false
 false
 true false false true false
 true
-[a] false 0.0 [bé] true true 1.0 21
-[a] false 0.0 [bé] true true 2.0 21
+[a] false 0.0 [bé] true true 1.0 20
+[a] false 0.0 [bé] true true 2.0 20
 [] [] false 0.0
 false true
 false false
