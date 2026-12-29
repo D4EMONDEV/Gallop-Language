@@ -82,10 +82,11 @@ private method(string) placeOf(r: int, at: int, isExact: bool) {
     var rows = 1;
     var row = 1;
     var column = 1;
-    for (let i in peek(r + START)..<max(last, at)) {
+    let place = min(at, last);          // un texte qui s'arrête trop tôt s'arrête après son dernier signe
+    for (let i in peek(r + START)..<last) {
         let c = peek1(i);
-        if (c == 10 && i < last) { rows++; }
-        if (i >= at) { continue; }
+        if (c == 10) { rows++; }
+        if (i >= place) { continue; }
         if (c == 10) { row++; column = 1; } else if (c & 0xC0 != 0x80) { column++; }
     }
     let line = if (rows == 1) "" else "ligne ${row}${if (isExact) ", " else " : "}";

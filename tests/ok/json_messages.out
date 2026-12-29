@@ -84,6 +84,8 @@ caractère 2 : la fin du texte est attendue, pas un caractère nul
 caractère 3 : la fin du texte est attendue, pas un caractère nul
 caractère 3 : « , » ou « ] » attendu, pas un caractère nul
 caractère 1 : une valeur est attendue, pas un caractère nul
+caractère 4 : une valeur est attendue, mais le texte s'arrête là
+ligne 2, caractère 10 : « , » ou « ] » attendu, mais le texte s'arrête là
 caractère 30 : « , » ou « ] » attendu, pas « } »
 « nom » devrait être un texte, pas 12
 caractère 13 : une valeur est attendue, pas « } »
