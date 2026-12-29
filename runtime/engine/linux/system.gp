@@ -14,7 +14,7 @@ private method(bool) isRefused(at: int) { return at < 0 && at > -4096; }
 private method(int) askPages(size: int) {
     let at = systemLong(CALL_PAGES, 0, size, 3, 0x22, -1, 0);            // mmap
     if (isRefused(at)) { return 0; }
-    if (size >= 4 << 20) { system(CALL_ADVISE, at, size, 14); }
+    if (size >= 4 << 20) { system(CALL_ADVISE, at, size, 14); }       // des pages de 2 Mo, s'il y en a : MADV_HUGEPAGE
     return at;
 }
 private method returnPages(at: int, size: int) { system(CALL_RETURN_PAGES, at, size, 0); }     // munmap
