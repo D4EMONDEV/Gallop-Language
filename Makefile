@@ -16,15 +16,12 @@
 PREFIX  ?= $(HOME)/.local
 # Le numéro de Gallop n'est écrit qu'une fois pour de bon, dans le compilateur ; make check-version dit où il reste à changer.
 VERSION := $(shell sed -n 's/^private let VERSION = "Gallop \(.*\)";$$/\1/p' compiler/gallop.gp)
-# Sur un ordinateur à processeur ARM64, quelques fichiers de compiler/ sont remplacés par ceux de compiler/arm64/, et c'est le Gallop déjà installé qui
-# construit le nouveau : celui de bootstrap/ ne s'y lance pas.
+# Sur un ordinateur à processeur ARM64, c'est le Gallop déjà installé qui construit le nouveau : celui de bootstrap/ ne s'y lance pas.
 ifeq ($(shell uname -m),aarch64)
-COMPILER := build/arm64/compiler
 SEED     := $(shell command -v gallop)
 SEEDED   :=
 MACHINE  := arm64
 else
-COMPILER := compiler
 SEED     := bootstrap/gallop
 SEEDED   := $(SEED)
 MACHINE  := x86_64
@@ -38,10 +35,10 @@ SOURCES := $(filter-out $(EMBEDDED) compiler/tests.gp compiler/m_random.gp,$(wil
 
 # Le compilateur est écrit en Gallop : il faut donc un compilateur Gallop pour le construire. C'est celui de bootstrap/, une version
 # précédente. Le résultat se construit ensuite lui-même : ./gallop ne doit ainsi plus rien à l'ancien générateur.
-gallop: $(SEEDED) $(SOURCES) $(EMBEDDED) $(COMPILER)/gallop.gp
+gallop: $(SEEDED) $(SOURCES) $(EMBEDDED)
 	mkdir -p build
-	$(SEED) build $(COMPILER)/gallop.gp -o build/first
-	build/first build $(COMPILER)/gallop.gp -o $@
+	$(SEED) build compiler/gallop.gp -o build/first
+	build/first build compiler/gallop.gp -o $@
 
 # Ce que le langage fournit et qui s'écrit en Gallop : le compilateur le contient, sous la forme d'un texte.
 compiler/library.gp: runtime/library.gp tools/embed.gp
@@ -154,19 +151,19 @@ check-system: gallop
 
 # Les blocs test "..." { } du compilateur.
 unit: gallop
-	./gallop test --leak-check $(COMPILER)/tests.gp
+	./gallop test --leak-check compiler/tests.gp
 
 # Le compilateur se construit lui-même, et le résultat doit être le même que lui, à l'octet près.
 self: gallop
-	./gallop build $(COMPILER)/gallop.gp -o build/again
+	./gallop build compiler/gallop.gp -o build/again
 	cmp gallop build/again
 
 # Le générateur et le moteur, éprouvés par des programmes, des bibliothèques et des textes tirés au hasard ; puis les débogueurs.
 machine: check-random check-debuggers
 
 check-random: gallop
-	./gallop run $(COMPILER)/m_random.gp 300
-	./gallop run $(COMPILER)/m_random_counts.gp 40000
+	./gallop run compiler/m_random.gp 300
+	./gallop run compiler/m_random_counts.gp 40000
 	./gallop run tests/moving.gp ./gallop
 	python3 tests/hasard_json.py ./gallop 200
 	python3 tests/hasard_bibliotheques.py ./gallop 100
@@ -226,15 +223,11 @@ build/windows/gallop.exe: gallop compiler/tests.gp $(wildcard compiler/windows/*
 	cp compiler/windows/*.gp build/windows/compiler
 	cd build/windows && ../../gallop build --windows compiler/gallop.gp -o gallop.exe
 
-# De même la commande pour les ordinateurs à processeur ARM64, avec ceux de compiler/arm64/.
+# De même la commande pour les ordinateurs à processeur ARM64.
 arm64-command: build/arm64/gallop
-build/arm64/gallop: gallop build/arm64/compiler/gallop.gp
-	./gallop build --arm64 build/arm64/compiler/gallop.gp -o $@
-build/arm64/compiler/gallop.gp: $(SOURCES) $(EMBEDDED) compiler/tests.gp $(wildcard compiler/m_random*.gp compiler/arm64/*.gp)
-	rm -rf build/arm64/compiler
-	mkdir -p build/arm64/compiler
-	cp compiler/*.gp build/arm64/compiler
-	cp compiler/arm64/*.gp build/arm64/compiler
+build/arm64/gallop: gallop
+	mkdir -p build/arm64
+	./gallop build --arm64 compiler/gallop.gp -o $@
 
 compare: gallop
 	python3 tests/compiler.py ./gallop --avant $(SEED) --strict

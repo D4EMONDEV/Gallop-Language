@@ -2,7 +2,7 @@
 // écrit par bridge.gp. Quel compilateur lancer, avec quelles options, et que dire quand il manque ?
 import bridge;
 import frame;
-import host;
+import system;
 import target;
 
 // Une famille de systèmes, les noms qu'elle se donne, et ce qu'il faut y taper.

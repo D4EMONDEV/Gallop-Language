@@ -1,5 +1,7 @@
 // Ce qui change d'un système à l'autre dans la commande « gallop » elle-même : la partie de Windows, qui remplace compiler/system.gp dans gallop.exe.
 // Les méthodes de ce bloc sont celles du moteur, voir runtime/engine/windows/system.gp.
+import target;
+
 extern "machine" {
     private method(int) ask(name: string, args: int[]);
     private method(int) askShort(name: string, args: int[]);
@@ -11,6 +13,8 @@ extern "machine" {
 }
 
 let ON_WINDOWS = true;
+
+method(Target) host() { return Target.Windows; }
 
 // C:/jeux ou //serveur/jeux : un chemin qui ne part pas du dossier où l'on est.
 method(bool) isWholePath(path: string) { return path.startsWith("/") || isDrive(path) && path.length > 2 && path[2] == '/'; }

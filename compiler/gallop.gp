@@ -10,7 +10,6 @@ import dap;
 import declarations;
 import externs;
 import frame;
-import host;
 import lexer;
 import lsp;
 import m_debug;

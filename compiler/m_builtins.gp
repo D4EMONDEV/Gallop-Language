@@ -1016,6 +1016,7 @@ class Builtins {
             }
             "textType" => return Got { r: w.block(w.gen.textType()) };
             "isCounting" => return Got { r: flag(w.gen.isLeakCheck) };
+            "onArm" => return Got { r: flag(w.gen.isArm) };
             "isTesting" => return Got { r: flag(w.gen.isTest) };
             "hasTasks" => return Got { r: flag(w.gen.hasTasks) };
             "exchange" => {

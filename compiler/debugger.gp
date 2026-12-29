@@ -61,7 +61,7 @@ class Debugger {
     // Les méthodes en cours de ce fil, de la plus récente à la première.
     method(Frame[]) frames(t: Thread) {
         tries = 0;
-        return walk(t.at(), t.stack(), if (REGISTER_BACK >= 0) t.registers[REGISTER_BACK] else 0, false) ?? [];
+        return walk(t.at(), t.stack(), if (registerBack() >= 0) t.registers[registerBack()] else 0, false) ?? [];
     }
 
     // La plus récente seulement ; null si ce fil est dans une bibliothèque du C.
@@ -71,7 +71,7 @@ class Debugger {
         return Frame { note: note, at: at, next: t.at(), stack: t.stack() + heightAt(note, at) };
     }
 
-    // `back` : ce que contient REGISTER_BACK. `isGuess` : cette adresse n'est peut-être pas celle d'où vient un appel ; null alors si ce chemin ne mène pas au début du programme.
+    // `back` : ce que contient registerBack(). `isGuess` : cette adresse n'est peut-être pas celle d'où vient un appel ; null alors si ce chemin ne mène pas au début du programme.
     private method(Frame[]?) walk(address: int, stack: int, back: int, isGuess: bool) {
         let all: Frame[] = [];
         var next = address; var top = stack;
@@ -85,14 +85,14 @@ class Debugger {
             top += heightAt(note, at);
             all.push(Frame { note: note, at: if (all.length == 0 && !isGuess) at else at - 1, next: next, stack: top });
             if (note.isFirst) { break; }
-            next = if (REGISTER_BACK >= 0 && all.length == 1 && !isGuess && !keepsBack(note, at)) back else tracer.number(top - 8);
+            next = if (registerBack() >= 0 && all.length == 1 && !isGuess && !keepsBack(note, at)) back else tracer.number(top - 8);
         }
         return all;
     }
 
     // L'adresse du retour est-elle déjà sur la pile, juste avant cette instruction ? Une instruction en fait la place, et la suivante l'y range.
     private method(bool) keepsBack(note: FunctionNote, at: int) {
-        return note.saved.contains(REGISTER_BACK) && heightAt(note, at) > 0 && at > note.heights[0].at;
+        return note.saved.contains(registerBack()) && heightAt(note, at) > 0 && at > note.heights[0].at;
     }
 
     // Le C ne dit pas quelle place prennent ses fonctions : l'adresse où il reviendra dans le programme est quelque part sur la pile, juste après
@@ -105,7 +105,7 @@ class Debugger {
             let note = noteAt(word) ?? continue;
             if (!followsCall(map.code, word - map.base)) { continue; }
             var top = stack + i + 8;
-            if (REGISTER_BACK >= 0) {       // juste avant est rangé le registre qui dit où celle qui appelle a gardé les siens, en haut de sa place
+            if (registerBack() >= 0) {       // juste avant est rangé le registre qui dit où celle qui appelle a gardé les siens, en haut de sa place
                 if (i < 8 || words.littleIntAt(i - 8, 8) < top) { continue; }
                 top = words.littleIntAt(i - 8, 8) + 16 - heightAt(note, word - map.base);
             }
@@ -215,7 +215,7 @@ class Debugger {
     method(int?) panicAt() { return if (let n = map.notes.find(n => n.file < 0 && n.name == "panic")) map.base + n.start else null; }
 
     // Pourquoi, quand un fil vient d'y entrer.
-    method(string) panicText(t: Thread) { return reader.words(t.registers[REGISTER_GIVEN]); }
+    method(string) panicText(t: Thread) { return reader.words(t.registers[registerGiven()]); }
 
     // L'erreur que ce fil vient de lancer, s'il en est là.
     method(Place?) thrownBy(t: Thread) {

@@ -424,7 +424,7 @@ class DebugWriter {
                 if (isArm && pushed == 0 && f.saved.length > 0) {       // tous sont rangés aussitôt, deux par instruction
                     at += (f.saved.length + 1) / 2 * 4;
                     part.push(4); part.pushLittleInt(at - h.at, 4);
-                    for (let q in f.saved) { pushed++; part.push(0x80 | q); pushSmall(part, pushed); }
+                    for (let q in f.saved) { pushed++; if (!f.isFirst) { part.push(0x80 | q); pushSmall(part, pushed); } }
                 }
                 if (pushed < f.saved.length) { part.push(0x80 | numberOf(f.saved[pushed])); pushSmall(part, pushed + 2); pushed++; }
             }

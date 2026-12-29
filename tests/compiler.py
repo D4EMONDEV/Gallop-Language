@@ -25,6 +25,7 @@ Usage : compiler.py GALLOP [--avant ANCIEN] [--strict] [--ecrire] [nombre de pro
 """
 import itertools
 import os
+import platform
 import pty
 import random
 import re
@@ -2100,9 +2101,12 @@ def command_lines():
         others = [(test.__doc__, pool.submit(test)) for test in (interrupted, on_terminal, tests_on_terminal, other_compilers, in_order, before_pause)]
     problems = [f"ce n'est plus vrai : {what}" for what, result in others if not result.result()]
     reviewed = ROOT / "tests/commandes.txt"
+    on_arm = platform.machine() == "aarch64"        # « --arm64 » y donne un programme pour l'ordinateur où l'on est
     if "--ecrire" in sys.argv:
         reviewed.write_text("\n\n".join(results) + "\n")
     expected = re.split(r"\n\n(?=\S)", reviewed.read_text()[:-1]) if reviewed.exists() else []
+    if on_arm:
+        results, expected = ([r for r in some if "--arm64" not in r.split("\n")[0]] for some in (results, expected))
     for now, old in itertools.zip_longest(results, expected, fillvalue="(rien)"):
         if now != old:
             problems.append(f"tests/commandes.txt dit :\n{old}\nmaintenant :\n{now}")

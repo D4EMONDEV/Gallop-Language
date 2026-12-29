@@ -12,7 +12,6 @@
 // Les autres blocs imitent ce que fait un vrai programme : deux objets, deux débuts de tableau et leurs éléments, chacun lu et changé comme
 // l'annonce About (compiler/m_ir.gp). Un indice y est toujours vérifié, et une adresse peut-être nulle n'est lue qu'après un test : une
 // lecture faite trop tôt arrête le programme.
-import host;
 import m_arm64;
 import m_elf;
 import m_ir;
@@ -22,6 +21,7 @@ import m_registers;
 import m_select_arm64;
 import m_select_x64;
 import m_x64;
+import system;
 
 let FUNCTIONS = 14;         // par programme ; chacune n'appelle que les suivantes
 let BUDGET = 3_000_000;     // d'instructions suivies par l'interprète : au-delà, le programme ne sert à rien
@@ -670,7 +670,6 @@ class Interpreter {
             if (spent > BUDGET) { throw TooLong { }; }
             let b = if (x.b >= 0) ints[x.b] else x.n;
             let a = if (x.a >= 0) ints[x.a] else 0;
-            let isWhole = x.a >= 0 && x.b >= 0;
             let at = if (x.step is Load or Store or StoreNumber or AddNumber or Address or CountDown)
                 base(x.a) + (if (x.b >= 0) ints[x.b] * x.scale else 0) + x.n else 0;
             let p = if (x.a >= 0) reals[x.a] else 0.0; let q = if (x.b >= 0) reals[x.b] else 0.0;

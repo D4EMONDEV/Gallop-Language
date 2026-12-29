@@ -1,7 +1,14 @@
 // Ce qui change d'un système à l'autre dans la commande « gallop » elle-même. Ce fichier est celui de Linux ; dans gallop.exe, compiler/windows/ en a
 // un autre, avec les mêmes noms. Les programmes, eux, n'ont pas ce souci : c'est le moteur qui s'occupe des différences.
 
+import target;
+
+extern "machine" { private method(bool) onArm(); }
+
 let ON_WINDOWS = false;
+
+// La machine où tourne cette commande : c'est pour elle que sont les programmes, sauf demande contraire.
+method(Target) host() { return if (onArm()) Target.LinuxArm else Target.Linux; }
 
 // Ce chemin part-il de la racine, et non du dossier où l'on est ?
 method(bool) isWholePath(path: string) { return path.startsWith("/"); }

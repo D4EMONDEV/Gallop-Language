@@ -187,11 +187,11 @@ method(int) main(args: string[]) {
     checks.check("fichier incomplet", r.code == 1 && r.out.contains("abîmé ou incomplet"), r.out);
     r = spoil("abîmé.sh", "{ head -c \"$3\" \"$1\"; printf x; tail -c +$(($3 + 2)) \"$1\"; } > \"$2\"");
     checks.check("fichier abîmé", r.code == 1 && r.out.contains("abîmé ou incomplet"), r.out);
-    createFolder("${root}/arm");
-    writeFile("${root}/arm/uname", "#!/bin/sh\n[ \"$1\" = -s ] && echo Linux || echo aarch64\n");
-    makeExecutable("${root}/arm/uname");
-    r = (second with { path: "${root}/arm:${usual}" }).run(["sh", installer]);
-    checks.check("autre processeur", r.code == 1 && r.out.contains("« aarch64 »"), r.out);
+    createFolder("${root}/autre");
+    writeFile("${root}/autre/uname", "#!/bin/sh\n[ \"$1\" = -s ] && echo Linux || echo riscv64\n");
+    makeExecutable("${root}/autre/uname");
+    r = (second with { path: "${root}/autre:${usual}" }).run(["sh", installer]);
+    checks.check("autre processeur", r.code == 1 && r.out.contains("« riscv64 »"), r.out);
     deleteFile("${poor}/gzip");
     r = fourth.run(["sh", installer]);
     checks.check("sans gzip", r.code == 1 && r.out.contains("il manque la commande « gzip »"), r.out);

@@ -40,6 +40,7 @@ extern "machine" {
     private method(int) room();                                     // de la place qui ne sert qu'au moteur ; chaque tâche a la sienne
     private method(int) common();                                   // de même, mais la même pour toutes
     private method(bool) isCounting();                              // faut-il compter les objets, pour trouver les fuites ?
+    private method(bool) onArm();                                   // ce programme est-il pour un processeur ARM64 ?
     private method(bool) isTesting();                               // est-ce « gallop test » ?
     private method(bool) hasTasks();                                // le programme peut-il lancer des tâches ?
     private method stop();

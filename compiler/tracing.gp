@@ -1,50 +1,59 @@
-// Ce que tracer.gp et debugger.gp doivent savoir du processeur : ici x86-64. Un fichier du même nom prend la place de celui-ci dans la commande
-// pour ARM64, compiler/arm64/.
+// Ce que tracer.gp et debugger.gp doivent savoir du processeur, pour lequel ce « gallop » est fait : x86-64 ou ARM64.
+
+import system;
+
+private method(int) either(x64: int, arm: int) { return if (host() is LinuxArm) arm else x64; }
 
 // Les registres, dans l'ordre où Linux les donne : le premier argument, la prochaine instruction et le haut de la pile.
-let REGISTER_GIVEN = 14;
-let REGISTER_NEXT = 16;
-let REGISTER_STACK = 19;
-let REGISTERS = 27;
+method(int) registerGiven() { return either(14, 0); }
+method(int) registerNext() { return either(16, 32); }
+method(int) registerStack() { return either(19, 31); }
+method(int) registers() { return either(27, 34); }
+
+// Avec un x86-64, un appel met lui-même l'adresse du retour sur la pile : -1. Avec un ARM64, il la met dans ce registre, et la fonction appelée la garde
+// ensuite sur la pile, si elle en appelle d'autres.
+method(int) registerBack() { return either(-1, 30); }
 
 // L'instruction qui arrête un programme, sa taille, et de combien elle fait avancer.
-let TRAP = 0xCC;
-let TRAP_SIZE = 1;
-let AFTER_TRAP = 1;
-
-// Un appel met lui-même l'adresse du retour sur la pile.
-let REGISTER_BACK = -1;
+method(int) trap() { return either(0xCC, 0xD4200000); }
+method(int) trapSize() { return either(1, 4); }
+method(int) afterTrap() { return either(1, 0); }
 
 // L'instruction qui finit ici est-elle un appel ?
 method(bool) followsCall(code: int[], at: int) {
+    if (host() is LinuxArm) {
+        if (at < 4 || at % 4 != 0) { return false; }
+        let word = code.littleIntAt(at - 4, 4);
+        return word >> 26 == 0x25 || (word & 0xFFFFFC1F) == 0xD63F0000;
+    }
     if (at >= 5 && code[at - 5] == 0xE8) { return true; }
     for (let size in 2..7) { if (at >= size && code[at - size] == 0xFF && (code[at - size + 1] >> 3 & 7) == 2) { return true; } }
     return false;
 }
 
 // Les numéros des demandes faites à Linux.
-let CALL_READ = 0;
-let CALL_WRITE_AT = 18;
-let CALL_READ_AT = 17;
-let CALL_OPEN = 257;
-let CALL_CLOSE = 3;
-let CALL_PAGES = 9;
-let CALL_RETURN_PAGES = 11;
-let CALL_REMOVE = 263;
-let CALL_RENAME = 264;
-let CALL_CLONE = 56;
-let CALL_RUN = 59;
-let CALL_WAIT = 61;
-let CALL_QUIT = 231;
-let CALL_KILL = 62;
-let CALL_KILL_THREAD = 234;
-let CALL_TRACE = 101;
-let CALL_SIGNAL = 13;
-let CALL_HOLD_SIGNALS = 14;
-let CALL_SIGNAL_FILE = 289;
-let CALL_WATCH = 271;
-let CALL_SOCKET = 41;
-let CALL_BIND = 49;
-let CALL_LISTEN = 50;
-let CALL_ACCEPT = 288;
-let CALL_SEND = 44;
+method(int) callRead() { return either(0, 63); }
+method(int) callWriteAt() { return either(18, 68); }
+method(int) callReadAt() { return either(17, 67); }
+method(int) callOpen() { return either(257, 56); }
+method(int) callClose() { return either(3, 57); }
+method(int) callPages() { return either(9, 222); }
+method(int) callReturnPages() { return either(11, 215); }
+method(int) callRemove() { return either(263, 35); }
+method(int) callRename() { return either(264, 38); }
+method(int) callClone() { return either(56, 220); }
+method(int) callRun() { return either(59, 221); }
+method(int) callWait() { return either(61, 260); }
+method(int) callQuit() { return either(231, 94); }
+method(int) callKill() { return either(62, 129); }
+method(int) callKillThread() { return either(234, 131); }
+method(int) callTrace() { return either(101, 117); }
+method(int) callSignal() { return either(13, 134); }
+method(int) callHoldSignals() { return either(14, 135); }
+method(int) callSignalFile() { return either(289, 74); }
+method(int) callWatch() { return either(271, 73); }
+method(int) callSocket() { return either(41, 198); }
+method(int) callBind() { return either(49, 200); }
+method(int) callListen() { return either(50, 201); }
+method(int) callAccept() { return either(288, 242); }
+method(int) callSend() { return either(44, 206); }
