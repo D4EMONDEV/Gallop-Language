@@ -183,7 +183,8 @@ class Writer {
         let given = () => if (random(1..5) == 1) pick(wholes) else r.number(pick([0, 1, 1, 256, 257, -1]));
         r.copy(value, whole());
         r.copy(flag, given());
-        let end = r.label();
+        let end = r.label(); let middle = r.label();
+        if (random(1..4) == 1) { r.branch(pick(TESTS.copy()), pick(wholes), whole(), middle); }
         if (random(1..6) == 1) { r.branchNumber(Test.Equal, flag, pick([0, 1]), end); }
         r.branch(pick(TESTS.copy()), pick(wholes), whole(), end);
         if (random(1..2) == 1) { r.copy(value, whole()); r.copy(flag, given()); } else { r.copy(flag, given()); setWhole(whole()); }
@@ -191,6 +192,8 @@ class Writer {
             r.branch(pick(TESTS.copy()), pick(wholes), whole(), end);
             r.copy(flag, given());
         }
+        r.place(middle);            // on arrive aussi ici d'ailleurs, avec une autre réponse
+        if (random(1..2) == 1) { setWhole(whole()); }
         r.place(end);
         let asked = if (random(1..3) == 1) flag else r.applyNumber(Step.And, flag, pick([255, 255, 1, 0xFFFFFFFF]));
         let no = r.label();

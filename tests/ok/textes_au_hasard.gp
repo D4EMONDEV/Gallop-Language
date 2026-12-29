@@ -21,7 +21,8 @@ method(string[]) cut(s: string, by: char) {
 
 method main() {
     seedRandom(2026);
-    let kinds = [letters("abyzABYZ@[`{ 09"), letters("abcyzAZ éàçêùÉÀþÿ÷×ß"), letters("aÿŸœŒ½€ñÑ🐴ıİſÅå;"), letters(";;;a\n"), letters("a;é;")];
+    let kinds = [letters("abyzABYZ@[`{ 09"), letters("abcyzAZ éàçêùÉÀþÿ÷×ß"), letters("aÿŸœŒ½€ñÑ🐴ıİſÅå;"), letters(";;:a:"), letters("a;é;:")];
+    let lines = [letters("ab\n"), letters("aaaaaaaaaaaaaaaaaaaaaé\n"), letters("é\r\n🐴 "), letters("\n"), letters("abcdefghij klmnop")];
     var wrong = 0;
     for (let turn in 1..40000) {
         let s = made(kinds[turn % 5], random(0..35));
@@ -42,7 +43,7 @@ method main() {
     }
     let path = "${createTempFolder()!}/lignes.txt";
     for (let turn in 1..300) {
-        let s = made(kinds[turn % 5], random(0..200)).replace("\n\n", "\n");
+        let s = made(lines[turn % 5], random(0..200)).replace("\r", if (turn % 2 == 0) "" else "~");
         writeFile(path, s);
         let expected = cut(s, '\n');
         if (expected.last() == "") { expected.pop(); }

@@ -17,7 +17,7 @@ commande `gallop` y marche tout entière, avec son installateur. À chaque chang
 ### Encore plus rapide
 
 Les [dictionnaires, les textes et les fichiers](decisions.md#dictionnaires-textes-et-fichiers) vont plus vite, sans rien changer à votre programme : un tiers de temps en moins pour lire dans un dictionnaire d'un million de clés, trois fois
-moins s'il est petit, et cinq fois moins pour mettre en majuscules un texte plein d'accents. Gallop se compile aussi lui-même presque deux fois plus vite.
+moins s'il est petit, et cinq fois moins pour mettre en majuscules un texte plein d'accents. Gallop se compile aussi lui-même en 40 % de temps en moins.
 
 Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit programmes de mesure qui s'écrivent dans tous :
 

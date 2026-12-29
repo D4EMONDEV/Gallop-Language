@@ -58,11 +58,138 @@ method(bool) touches(w: Ins, l: Ins) {
     return !(w.about is Head) || w.b != NONE || l.b != NONE || isTogether();
 }
 
+// Combien d'instructions remplissent chaque registre.
 private method(int[]) countFillings(r: Routine) {
     let count = [0; r.reals.length];
     for (let p in r.params) { count[p]++; }
     for (let x in r.code) { if (x.to >= 0) { count[x.to]++; } }
     return count;
+}
+// De même, mais 1 veut dire que sa valeur ne change jamais là où on le lit.
+private method(int[]) countChanges(r: Routine) {
+    let count = countFillings(r);
+    countEarly(r, count);
+    return count;
+}
+
+// Un registre rempli à un seul endroit, mais peut-être lu avant, comme le nombre d'un « int? » d'abord null : dans une boucle, il garde alors la
+// valeur du tour d'avant, puis en change. Il compte donc pour deux. Renvoie false s'il n'y en a pas.
+method(bool) countEarly(r: Routine, count: int[]) {
+    if (!hasReturn(r)) { return false; }
+    let reads = EarlyReads { r: r, count: count };
+    reads.run();
+    return reads.isFound;
+}
+
+// Peut-on repasser au même endroit ? Le code rare, rangé à la fin, revient souvent en arrière, mais après l'endroit d'où l'on y est allé.
+private method(bool) hasReturn(r: Routine) {
+    let places = [NONE; r.depths.length];
+    let latest = [0; r.depths.length];          // le dernier endroit d'où l'on va vers cette étiquette
+    var now = 0; var isDead = false;
+    for (let i, x in r.code) {
+        if (i < r.coldAt) { now = i; }
+        if (x.step is Label) {
+            if (i >= r.coldAt) { now = if (isDead) latest[x.n] else max(now, latest[x.n]); }
+            places[x.n] = i;
+            isDead = false;
+            continue;
+        }
+        let to = if (x.step is Jump) x.n else if (isBranch(x.step)) x.c else NONE;
+        if (to != NONE) {
+            if (places[to] != NONE && (places[to] <= now || places[to] >= r.coldAt)) { return true; }
+            latest[to] = max(latest[to], now);
+        }
+        if (isEnd(x.step)) { isDead = true; }
+    }
+    return false;
+}
+
+private struct Way { from: int; at: int; to: int; }             // de cette portion, par cette instruction, vers cette étiquette
+private struct EarlyRead { portion: int; register: int; }
+private let LASTING = -2;           // rempli avant le premier saut, et donc partout ailleurs
+
+class EarlyReads {
+    let r: Routine;
+    let count: int[];
+    // On n'entre dans une portion que par son début, une étiquette, mais on peut en sortir au milieu. `here` : celle que l'on lit.
+    private var here: int = 0;
+    private var portions: int = 1;
+    private var filled: int[] = [];             // la portion qui remplit chaque registre
+    private var places: int[] = [];             // et l'instruction
+    private var seen: int[] = [];               // la dernière portion où l'on a noté sa lecture
+    private var numbers: int[] = [];            // son numéro, s'il faut le suivre
+    private let asked: int[] = [];
+    private let reads: EarlyRead[] = [];        // il n'y était pas encore rempli
+    private let ways: Way[] = [];
+    var isFound: bool = false;
+
+    method run() {
+        filled = [NONE; count.length]; places = [NONE; count.length]; seen = [NONE; count.length]; numbers = [NONE; count.length];
+        for (let v, n in count) { if (n != 1) { filled[v] = LASTING; } }         // rien à chercher
+        for (let p in r.params) { filled[p] = LASTING; }
+        let starts = [0; r.depths.length];
+        var isDead = false;
+        for (let i, x in r.code) {
+            if (x.step is Label) {
+                if (!isDead) { ways.push(Way { from: here, at: i, to: x.n }); }
+                isDead = false;
+                here = portions;
+                portions++;
+                starts[x.n] = here;
+                continue;
+            }
+            read(x.a);
+            read(x.b);
+            if (readsThird(x.step)) { read(x.c); }
+            if (hasList(x.step)) { for (let v in r.lists[x.c]) { read(v); } }
+            if (x.to >= 0 && filled[x.to] != LASTING) { places[x.to] = i; filled[x.to] = if (ways.length == 0) LASTING else here; }
+            if (x.step is Jump) { ways.push(Way { from: here, at: i, to: x.n }); } else if (isBranch(x.step)) { ways.push(Way { from: here, at: i, to: x.c }); }
+            if (isEnd(x.step)) { isDead = true; }
+        }
+        if (asked.length > 0) { follow(starts); }
+    }
+
+    private method read(v: int) {
+        if (v < 0) { return; }
+        let from = filled[v];
+        if (from == LASTING || from == here || seen[v] == here) { return; }
+        seen[v] = here;
+        if (numbers[v] == NONE) { numbers[v] = asked.length; asked.push(v); }
+        reads.push(EarlyRead { portion: here, register: v });
+    }
+
+    // Un bit par registre suivi : peut-on arriver au début de cette portion sans l'avoir rempli ?
+    private method follow(starts: int[]) {
+        let words = (asked.length + 63) / 64;
+        let open = [0; portions * words];
+        for (let k in 0..<words) { open[k] = -1; }
+        let kept = [-1; ways.length * words];           // ce que chaque chemin laisse sans le remplir
+        let first = [ways.length; portions];
+        for (let w in ways.length - 1..0 by -1) { first[ways[w].from] = w; }
+        for (let n, v in asked) {
+            let from = max(filled[v], 0);
+            for (let w in first[from]..<ways.length) {
+                if (ways[w].from != from) { break; }
+                if (ways[w].at >= places[v]) { kept[w * words + n / 64] &= ~(1 << n % 64); }
+            }
+        }
+        var isChanged = true;
+        while (isChanged) {
+            isChanged = false;
+            for (let w, way in ways) {
+                let to = starts[way.to];
+                for (let k in 0..<words) {
+                    let old = open[to * words + k];
+                    let now = old | (open[way.from * words + k] & kept[w * words + k]);
+                    if (now != old) { open[to * words + k] = now; if (to <= way.from) { isChanged = true; } }
+                }
+            }
+        }
+        for (let e in reads) {
+            let n = numbers[e.register];
+            if ((open[e.portion * words + n / 64] >>> n % 64 & 1) != 0) { count[e.register] = 2; isFound = true; }
+        }
+    }
 }
 method eachRead(r: Routine, x: Ins, action: (int) => void) {
     if (x.a >= 0) { action(x.a); }
@@ -370,7 +497,7 @@ class Reuser {
         let plan = Plan { r: r, isReader: isReader };
         plan.prepare();
         this.plan = plan;
-        count = countFillings(r);
+        count = countChanges(r);
         reads = countReads(r);
         for (let v in 0..<r.reals.length) { names.push(v); }
         findSmall();
@@ -610,7 +737,7 @@ class Mover {
         if (!plan.hasLoop) { return false; }
         blocks = plan.blocks;
         isEnding = plan.isEnding;
-        count = countFillings(r);
+        count = countChanges(r);
         given = [0; r.reals.length];
         for (let h in blocks.length - 1..1 by -1) { if (blocks[h - 1].isGate) { improve(plan, h); } }      // la plus petite d'abord
         if (hasMoved) { plan.write(); }

@@ -353,6 +353,7 @@ class Optimizer {
         for (let _ in 1..6) {
             isChanged = false;
             survey();
+            if (countEarly(r, count)) { for (let v, n in count) { if (n != 1) { origin[v] = -1; } } }
             for (let i in 0..<r.code.length) { r.code[i] = simpler(r.code[i], i); }
             clean();
             if (!isChanged) { break; }

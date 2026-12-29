@@ -3591,7 +3591,7 @@ Rien n'a changé dans le langage : les mêmes programmes vont plus vite. En mill
 | composer, découper et compter deux millions de mots | 308 | 228 |
 | lire et découper un fichier d'un million et demi de lignes | 167 | 127 |
 | trier trois millions d'entiers et 500 000 objets | 109 | 95 |
-| Gallop se compile lui-même | 3 989 | 2 217 |
+| Gallop se compile lui-même | 3 989 | 2 387 |
 
 - **La table d'un dictionnaire tient deux fois moins de place** : quatre octets par case au lieu de huit. Une plus grande part reste à portée du processeur. Et chaque valeur suit sa clé : la mémoire apporte les deux à la fois.
 - **Des clés qui se suivent**, comme 1, 2, 3, se dispersent mieux : presque chacune a sa case, et la trouve du premier coup.
@@ -4497,7 +4497,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
 - [tests/arm64.py](../tests/arm64.py) fait ces programmes pour les deux processeurs, et compare ce qu'ils affichent : voir [Pour un processeur ARM64](#pour-un-processeur-arm64).
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
-  adresses peut-être nulles, des indices vérifiés, des struct, des récursions.
+  adresses peut-être nulles, des indices vérifiés, des struct, des récursions, des `int?`. Ces derniers ont montré qu'un nombre rempli à un seul endroit, mais lu avant, comme celui d'un `int?` d'abord
+  `null`, change d'un tour de boucle à l'autre : l'optimisation cherche donc ceux qui sont dans ce cas, et ne les croit plus fixes.
 - [m_random_counts.gp](../compiler/m_random_counts.gp) éprouve de même l'étape qui enlève ces références, sur des fonctions justes ou abîmées exprès.
 - [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
   dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même

@@ -731,7 +731,7 @@ def without(text, new, old):
 
 JSON = {"fromJson", "parseJson", "toJson", "Json", "JsonError"}
 FRESH, ACCENTS = "bcdfghjklmnpqrstvwxz", "ñöüïëß"
-KEPT = re.compile(r"fait partie de Gallop|garde ce nom|n'est pas un nom : il dit|le nom d'un fichier|, un fichier C|Je ne sais pas ce que désigne")
+KEPT = re.compile(r"fait partie de Gallop|garde ce nom|n'est pas un nom : il dit|le nom d'un fichier|, un fichier C|, une bibliothèque|Je ne sais pas ce que désigne")
 
 
 def places_of(edits):
