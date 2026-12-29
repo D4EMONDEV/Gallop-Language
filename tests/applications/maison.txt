@@ -1,0 +1,72 @@
+une feuille blanche : Choisir, Rien | 
+    0 murs ; 
+le bouton de la feuille blanche : Piece, Rien | 
+    0 murs ; 
+une pièce : Choisir, UneSalle(Endroit { x: -250, y: 0 }) | Pièce ajoutée · Ctrl+Z pour annuler
+    4 murs ; Pièce 17,39
+une autre, un peu à côté : Choisir, UneSalle(Endroit { x: 145, y: 0 }) | Pièce ajoutée · Ctrl+Z pour annuler
+    7 murs ; Salon 17,76, Pièce 10,36
+3,50 m de large : Choisir, UneSalle(Endroit { x: -250, y: 0 }) | Pièce agrandie · Ctrl+Z pour annuler
+    7 murs ; Salon 17,76, Pièce 12,95
+pas un nombre : Choisir, UneSalle(Endroit { x: -250, y: 0 }) | « large » n'est pas une longueur en mètres
+    7 murs ; Salon 17,76, Pièce 12,95
+trois murs de plus : Mur, Rien | Mur ajouté · Ctrl+Z pour annuler
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+une porte, et pas deux : Porte, Rien | Il n'y a pas la place ici
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+    Porte 200 83 de l'autre côté
+une fenêtre et une baie : Fenetre, Rien | Baie vitrée ajoutée · Ctrl+Z pour annuler
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+deux meubles : Choisir, UnMeuble(1) | Meuble déplacé · Ctrl+Z pour annuler
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+copié, puis supprimé : Choisir, Rien | Meuble supprimé · Ctrl+Z pour annuler
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+un mur déplacé : Choisir, UnMur(1) | Mur déplacé · Ctrl+Z pour annuler
+    11 murs ; Salon 15,54, Pièce 15,59, Pièce 8,97
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+Ctrl+Z : Choisir, Rien | Annulé · Ctrl+Y pour refaire
+    11 murs ; Salon 17,76, Pièce 13,31, Pièce 7,59
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+une pièce de moins : Choisir, Rien | « Pièce » supprimée · Ctrl+Z pour annuler
+    7 murs ; Salon 17,76, Pièce 12,95
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+à 20 h 0, le soleil est à 16°
+3D : dans Salon
+3D : contre le mur, à -463 -100
+3D : la tête tournée, de 180° à 158°
+3D : d'en haut, true
+3D : une photo, true true
+3D : de retour, true
+rouverte : Choisir, Rien | 
+    7 murs ; Salon 17,76, Pièce 12,95
+    Fenêtre 255 120
+    Porte 200 83 de l'autre côté
+    Baie vitrée 200 180
+    Canapé -250 140 180° 200 x 90 0
+    Table basse -350 25 90° 110 x 60 0
+Ailleurs | La maison a changé dans une autre fenêtre : la voici

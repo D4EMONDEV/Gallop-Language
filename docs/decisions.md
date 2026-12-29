@@ -1537,14 +1537,14 @@ donc, d'après la documentation de la bibliothèque :
 - Un caractère du C n'est qu'un nombre : il s'annonce `uint8`, ou `uint32` pour un `wchar_t`, et `char(n)` en fait un caractère de Gallop.
 - La taille est exigée pour ce que la bibliothèque renvoie ou range en mémoire : résultats, champs, tableaux, variables. `int` y est refusé, avec une explication. Pour un simple
   paramètre, `int` suffit. Un `unsigned long` s'écrit `int64` : au-delà de 9 223 372 036 854 775 807, il paraît négatif.
-- Un nombre qui n'entre pas dans la taille annoncée arrête le programme, au lieu d'être coupé : `« crc32 » : 300 n'entre pas dans un « uint8 »`.
+- Un nombre qui n'entre pas dans la taille annoncée arrête le programme, au lieu d'être coupé : `Pour « crc32 », 300 n'entre pas dans un « uint8 ».`.
 - `uint8[]` est un tableau d'octets : la bibliothèque en reçoit une copie à la bonne taille, et ce qu'elle y change revient dans le tableau après l'appel.
 
 **Les vérifications.** `gallop check` et l'éditeur lisent la liste des noms de la bibliothèque : un nom qui n'y est pas est une erreur. Les types, eux, ne sont vérifiés par personne : une
 bibliothèque ne contient que des noms. Si elle n'est pas installée sur l'ordinateur où l'on construit, un avertissement le dit, et le programme se construit quand même.
 
 **Au départ du programme.** Toutes les bibliothèques annoncées sont chargées avant la première ligne de `main`. S'il en manque une, le programme s'arrête aussitôt :
-`la bibliothèque « libz.so.1 » n'est pas installée sur cet ordinateur`.
+`La bibliothèque « libz.so.1 » n'est pas installée sur cet ordinateur.`
 
 **Les struct** contiennent tous les champs de la bibliothèque, dans son ordre, avec leur taille : personne d'autre ne sait comment elle est rangée. Un `char nom[32]` y est un
 `uint8[32]`. Une struct annoncée pour une bibliothèque ne peut pas être donnée à une fonction annoncée avec un `.h`, ni l'inverse.
@@ -1908,7 +1908,7 @@ Exemples : [briques.gp](../examples/briques.gp), un casse-briques, et [peinture.
 | `w.wasPressed(Key.Space)` | elle vient de s'enfoncer ; vrai pour une seule image |
 | `w.wasTyped(Key.Down)` | de même, puis encore vrai de temps en temps si on la garde enfoncée : pour avancer dans une liste |
 | `w.typed` | le texte tapé depuis l'image d'avant, accents compris : `nom += w.typed` |
-| `w.mouseX`, `w.mouseY` | la place de la souris |
+| `w.mouseX`, `w.mouseY` | la place de la souris ; quand un bouton vient d'être enfoncé ou relâché, l'endroit exact où il l'a été, même si elle a bougé depuis |
 | `w.isMouseDown()`, `w.wasClicked()`, `w.wasReleased()` | le bouton gauche ; `w.wasClicked(MouseButton.Right)` pour un autre |
 | `w.wheel` | les crans de la molette, positifs vers le haut |
 | `w.elapsed` | les secondes passées depuis l'image d'avant, 0.1 au plus |
@@ -1916,6 +1916,7 @@ Exemples : [briques.gp](../examples/briques.gp), un casse-briques, et [peinture.
 - Les touches : `Key.A` à `Key.Z`, `Digit0` à `Digit9`, `Left`, `Right`, `Up`, `Down`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`,
   `PageUp`, `PageDown`, `Shift`, `Control`, `Alt` et `F1` à `F12`. Une lettre est celle que montre la touche : `Key.Z` est bien « Z » sur un clavier français.
 - Multiplier une vitesse par `elapsed` donne le même mouvement sur un ordinateur lent. La limite de 0.1 évite un bond après une pause.
+- Deux clics à deux endroits, même dans le temps d'une seule image, en prennent deux : `mouseX` et `mouseY` valent toujours pour le bouton que l'on vient de voir.
 - L'utilisateur peut agrandir la fenêtre : le dessin s'agrandit avec elle, entre deux bandes noires si les proportions changent. Les coordonnées, `width`
   et `height` restent les mêmes. `w.isFullScreen = true` prend tout l'écran, et `w.title = "..."` change le titre.
 
@@ -3109,8 +3110,8 @@ method affiche() {
   `static` ni `private`. Sur une valeur dont le type ne l'écrit pas, utiliser `string(x)`.
 - `toString` d'une struct ne peut pas la modifier, car `println` ne lui en donne qu'une copie. Et aucun `toString` ne peut
   afficher `this`, ce qui le rappellerait sans fin.
-- Une classe sans `toString` ne s'affiche pas, ce qui la contient non plus : « le champ « chien » est de type « Chien » ;
-  ajoutez « method(string) toString() » à « Chien » ». Une fonction ne s'affiche jamais. Un champ `private` ou un
+- Une classe sans `toString` ne s'affiche pas, ce qui la contient non plus. Le message dit où elle est, « le champ « chien » est de type « Chien » », et
+  la solution : « ajoute « method(string) toString() » à « Chien » ». Une fonction ne s'affiche jamais. Un champ `private` ou un
   `toString` lèvent cette interdiction, puisque l'on ne montre plus la valeur en question.
 - Une valeur dont le type est une interface s'affiche si cette interface déclare `toString`, avec ou sans corps.
 - Un champ `T?` ou un élément `T?` s'affiche, `null` compris. Seule, une valeur `T?` se teste d'abord, comme ailleurs.
@@ -3505,7 +3506,7 @@ method essai() {
 - L'objet passe avant ses champs : son destructeur peut donc encore s'en servir. Un objet qui en utilise un autre n'a qu'à
   le garder dans un champ pour être sûr de disparaître avant lui.
 - `this` s'utilise librement pendant le destructeur. S'il est encore utilisé ensuite (rangé dans un tableau, gardé par une
-  fonction), le programme s'arrête : « un objet « Balle » est encore utilisé après son destructeur ». Une référence `weak`
+  fonction), le programme s'arrête : « Un objet « Balle » sert encore après son destructeur ». Une référence `weak`
   vers cet objet se lit déjà `null`.
 - Un destructeur peut faire disparaître d'autres objets, en créer, et sauver un de ses champs en le rangeant ailleurs. S'il vide
   le champ que l'on est en train de remplacer, la nouvelle valeur, déjà rangée, disparaît aussitôt.
@@ -3838,6 +3839,27 @@ tests compris, sans une ligne de C.
 
 L'écrire a ajouté `fullPath`, `loadImage(chemin, largeur, hauteur)`, la date gardée par `copyFile`, et dans la bibliothèque `elements`, la barre d'avancement et la liste en grille. Trois gênes ont aussi changé le langage : `mot == "PNG"` quand `mot` peut être
 `null`, `?.` écrit une seule fois, et les tableaux constants dont on ne compte plus les valeurs.
+
+### Ma maison
+
+« Ma maison » (`applications/maison`) dessine le plan d'une maison à la souris, s'y promène en 3D et en tire des photos. Elle compte environ 3 600 lignes de Gallop, tests
+compris : c'est le plus grand de ces programmes.
+
+![Le plan d'une maison dans Ma maison](maison.png)
+
+- **Une pièce n'est écrite nulle part.** Le fichier ne contient que des murs, et `plan.gp` en retrouve les pièces : il suit les murs en tournant toujours du même côté, et chaque tour
+  fermé en est une. Déplacer un mur suffit donc à changer les deux pièces qu'il sépare. Un nom et une couleur tiennent à un point de la pièce, et la suivent.
+- **Tout est en centimètres entiers**, sauf ce qui tourne : deux murs qui se touchent ont exactement le même coin.
+- **Un meuble est décrit une seule fois**, par quelques blocs. Vus d'en haut, ils font son dessin sur le plan ; en 3D, le meuble lui-même.
+- **Le soleil** est calculé pour la ville, le jour et l'heure, à une fraction de degré : le matin, il entre bien par les fenêtres de l'est.
+- **La photo** suit la lumière avec `trace()`, du paquet [scene](https://gallop-packages.darklash.fr/scene). Une petite image d'essai mesure d'abord combien il en faut, comme un appareil
+  photo ; puis la grande avance par morceaux d'un vingtième de seconde, et la fenêtre répond toujours.
+- **Annuler** revient à une copie entière de la maison : `fromJson<Maison>(toJson(maison))`. Un objet de quelques milliers de caractères se copie bien plus vite qu'une image ne se dessine.
+
+![Le salon de cette maison, le soir](maison-soir.jpg)
+
+L'écrire a ajouté au paquet scene `makeModel` avec une image, `exposure` et `traceFor`, et corrigé la souris des fenêtres : tirer vite un mur partait d'un endroit où l'on n'avait pas appuyé,
+parce que seule la dernière place de la souris était retenue. Chaque clic a maintenant [la sienne](#clavier-et-souris).
 
 ### Mon site
 
@@ -4204,7 +4226,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle. Un faux registre y ment de toutes les façons : fausse empreinte, archive piégée,
   réponse incompréhensible. Le vrai est lancé par `tests/registre.py`, qui lui parle avec `gallop`, avec un navigateur mal élevé, à travers Nginx, et le coupe au milieu d'un envoi.
 - Les vérifications écrites en Gallop se lancent avec `bootstrap/gallop`, une version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
-- `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget » et une de « Mes photos ».
+- `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget », une de « Mes photos » et une de « Ma maison ».
   Il demande aussi des pages à l'aperçu de « Mon site », change un texte, et vérifie tous les liens de cette documentation.
 - `make test` compare aussi le JSON à celui de Python, avec `tests/hasard_json.py` : des types tirés au hasard, et des textes justes ou abîmés. Les valeurs lues,
   ou l'endroit de la première erreur, doivent être les mêmes.

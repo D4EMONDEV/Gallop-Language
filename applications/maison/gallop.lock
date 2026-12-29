@@ -1,0 +1,18 @@
+# Écrit par gallop, qui le met à jour lui-même : les paquets exacts de ce projet.
+# Gardez-le dans git, pour que tout le monde ait les mêmes.
+
+[commands]
+version = "1.0.0"
+sha256 = "54a66a05beb70507bccffc599a634fb767624689cc0598449c4ff5e5f0a839e7"
+
+[elements]
+version = "1.0.0"
+sha256 = "4c1edcefad1c627ad40beeca87dc3587aadedc2bab5728dcbd84cf8e53843d2e"
+
+[paths]
+version = "1.0.0"
+sha256 = "af426d3997c137b1ccd540b99dd24c98266f0784cb04279bcc7c8fbbaf996996"
+
+[scene]
+version = "1.2.0"
+sha256 = "2292efb1dc7d71d645ca9ae77000aab28457263f3a471aa832f4efd21f16d5d4"

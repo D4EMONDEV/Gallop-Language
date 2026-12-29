@@ -3,23 +3,20 @@
 // usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
 //   1. chaque projet : ses paquets, que gallop télécharge la première fois, gallop check, puis gallop test
-//   2. tests/applications/budget.gp et photos.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
-//      budget.txt et photos.txt (--ecrire les refait)
+//   2. tests/applications/budget.gp, photos.gp et maison.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
+//      budget.txt, photos.txt et maison.txt (--ecrire les refait)
 //   3. la ligne de commande de « Mon budget », avec un dossier personnel vide, un relevé et des fichiers abîmés
 //   4. celle de « Mes photos », avec quelques fausses photos
-//   5. celle de « Mon site », son aperçu tel que le demanderait un navigateur, et les liens de docs/, dont aucun ne doit être cassé
+//   5. celle de « Ma maison » : son plan en image, et ses refus
+//   6. celle de « Mon site », son aperçu tel que le demanderait un navigateur, et les liens de docs/, dont aucun ne doit être cassé
 import launch;
 
+// Suivi des paquets du programme.
 let SCENE = """
     name = "seance"
     version = "1.0.0"
 
     [packages]
-    budget = { path = "../budget" }
-    photos = { path = "../photos" }
-    elements = "1.0.0"
-    french = "1.0.0"
-    paths = "1.0.0"
 
     """;
 
@@ -115,10 +112,11 @@ method(int) main(args: string[]) {
     let play = (name: string) => {
         let scene = "${folder}/seance-${name}";
         createFolder(scene);
-        writeFile("${scene}/gallop.toml", SCENE);
-        // Les paquets de « Mon budget », déjà là : rien n'est téléchargé.
-        copyFolder("${folder}/budget/packages", "${scene}/packages");
-        copyFile("${folder}/budget/gallop.lock", "${scene}/gallop.lock");
+        let its = readFile("applications/${name}/gallop.toml")!.split("[packages]\n").last();
+        writeFile("${scene}/gallop.toml", "${SCENE}${name} = { path = \"../${name}\" }\n${its}");
+        // Ses paquets sont déjà là : rien n'est téléchargé.
+        copyFolder("${folder}/${name}/packages", "${scene}/packages");
+        copyFile("${folder}/${name}/gallop.lock", "${scene}/gallop.lock");
         copyFile("tests/applications/${name}.gp", "${scene}/main.gp");
         copyFile("tests/fenetre/pousse.gp", "${scene}/pousse.gp");
         writeFile("${folder}/reponse.txt", "");
@@ -126,20 +124,27 @@ method(int) main(args: string[]) {
         let played = run(["${folder}/joue-${name}", scene], folder);
         if (args.contains("--ecrire")) { writeFile("tests/applications/${name}.txt", played.out); }
         checks.check("la séance de ${name} se termine", "0", "${played.code}");
-        let wanted = readFile("tests/applications/${name}.txt")!.split('\n');
-        let got = played.out.split('\n');
+        var wanted = readFile("tests/applications/${name}.txt")!.split('\n');
+        var got = played.out.split('\n');
+        // Sans Vulkan, ce qui est en 3D ne se vérifie pas ; sur GitHub, rien ne doit être sauté.
+        if (getEnv("TOUT_VERIFIER") == null && got.any(l => l.startsWith("3D : absente"))) {
+            println("Vulkan manque : la visite en 3D n'est pas vérifiée");
+            wanted = wanted.filter(l => !l.startsWith("3D : "));
+            got = got.filter(l => !l.startsWith("3D : "));
+        }
         for (let i in 0..<max(wanted.length, got.length)) {
             checks.check("${name}.txt, ligne ${i + 1}", if (i < wanted.length) wanted[i] else "(rien)", if (i < got.length) got[i] else "(rien)");
         }
     };
     play("budget");
     play("photos");
+    play("maison");
     checks.check("dans la corbeille", "11", "${(listFolder("${folder}/foyer/.local/share/Trash/files") ?? []).length}");
 
     // La ligne de commande.
     let program = "${folder}/mon-budget";
     checks.ended("budget se construit", "", build(program, "${folder}/budget"));
-    let home = "${folder}/maison";
+    let home = "${folder}/chez-moi";
     createFolder(home);
     writeFile("${home}/releve.csv", STATEMENT);
     settings.push("HOME=${home}");
@@ -198,6 +203,26 @@ method(int) main(args: string[]) {
     checks.refused("dossier absent", "${home}/absent n'est pas un dossier.\n", look(["doublons", "${home}/absent"]));
     checks.check("ouvrir des photos", "code 124\n", shown(run(["timeout", "1", album, "vrac"], home)));
     checks.check("le dossier est retenu", "${home}/vrac", fromJson<Folder>(readFile("${home}/.local/share/photos/reglages.json") ?? "{}").dossier ?? "");
+
+    // « Ma maison », sans fenêtre.
+    let house = "${folder}/ma-maison";
+    checks.ended("maison se construit", "", build(house, "${folder}/maison"));
+    let draw = (words: string[]) => run([house] + words, home);
+    checks.refused("pas encore de maison", "Vous n'avez pas encore dessiné de maison. « --maison exemple » se sert de celle d'exemple.\n", draw(["plan", "plan.png"]));
+    checks.ended("le plan", "", draw(["plan", "plan.png", "--maison", "exemple"]));
+    checks.check("son image", "true", "${(fileSize("${home}/plan.png") ?? 0) > 20000}");
+    checks.refused("pas un .png", "« plan.jpg » doit finir par .png\n", draw(["plan", "plan.jpg", "--maison", "exemple"]));
+    checks.refused("pas cette pièce", "Il n'y a pas de pièce « grenier ». Il y a : Salon, Cuisine, Bureau, Salle de bains, Entrée, Chambre.\n",
+        draw(["photo", "a.png", "--maison", "exemple", "--piece", "grenier"]));
+    checks.refused("pas une heure", "« 25h » n'est pas une heure, comme 16h30.\n", draw(["photo", "a.png", "--maison", "exemple", "--heure", "25h"]));
+    let own = "${home}/.local/share/maison/maison.json";
+    createFolder("${home}/.local/share/maison");
+    writeFile(own, "{");
+    let torn = draw(["plan", "b.png"]);
+    checks.check("maison abîmée", "1 true {", "${torn.code} ${torn.out.startsWith("${own}, ")} ${readFile(own) ?? ""}");
+    deleteFile(own);
+    checks.check("ouvrir la maison", "code 124\n", shown(run(["timeout", "1", house], home)));
+    checks.check("la maison d'exemple ne garde rien", "code 124\n false", "${shown(run(["timeout", "1", house, "exemple"], home))} ${fileExists(own)}");
 
     // « Mon site ».
     let maker = "${folder}/mon-site";

@@ -1,0 +1,9 @@
+name = "maison"
+version = "1.0.0"
+description = "Ma maison : on dessine son plan, puis on s'y promène en 3D."
+
+[packages]
+elements = "1.0.0"
+paths = "1.0.0"
+commands = "1.0.0"
+scene = "1.2.0"

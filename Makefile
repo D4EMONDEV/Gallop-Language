@@ -218,6 +218,7 @@ installer: gallop
 	./gallop run tools/vsix.gp editors/vscode build/installer/gallop.vsix
 	cd applications/budget && ../../gallop packages > /dev/null
 	cd applications/photos && ../../gallop packages > /dev/null
+	cd applications/maison && ../../gallop packages > /dev/null
 	cd applications/site && ../../gallop packages > /dev/null
 	./gallop run installer/pack.gp build/installer dist
 
@@ -229,7 +230,7 @@ windows-archive: build/windows/gallop.exe
 	cp build/windows/gallop.exe LICENSE build/windows/gallop
 	cp installer/windows.txt build/windows/gallop/LISEZMOI.txt
 	cp -r examples build/windows/gallop
-	cp docs/*.md docs/*.png build/windows/gallop/docs
+	cp docs/*.md docs/*.png docs/*.jpg build/windows/gallop/docs
 	./gallop run tools/vsix.gp editors/vscode build/windows/gallop/gallop.vsix
 	find build/windows/gallop -exec touch -d 2026-01-01T00:00:00Z {} +
 	rm -f dist/gallop-0.1.0-windows-x86_64.zip
