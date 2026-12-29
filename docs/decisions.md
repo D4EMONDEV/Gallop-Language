@@ -3438,6 +3438,7 @@ Le détail est dans [Null](#null).
   prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin.
 - Au-delà de 1 Mo, une place libérée est gardée elle aussi, jusqu'à 32 Mo en tout (16 Mo par tâche) : un programme qui crée et oublie de grands tableaux ne redemande
   pas chaque fois de la mémoire à Linux. Au-delà, tout est rendu aussitôt.
+- À partir de 4 Mo, une place est demandée à Linux en [grandes pages](#dictionnaires-textes-et-fichiers), de 2 Mo chacune.
 
 ### Trouver une fuite
 
@@ -3527,27 +3528,27 @@ Les mêmes programmes, écrits de la façon habituelle dans chaque langage et do
 
 | Secondes | Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,15 | 0,16 | 0,26 | 0,42 | 0,45 | 1,04 | 5,67 | 9,93 |
-| [arbres](../benchmarks/arbres) d'objets | 0,15 | 0,29 | 0,46 | 0,14 | 0,35 | 0,26 | 1,86 | 2,10 |
-| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,35 | 0,20 | 0,32 | 0,69 | 0,43 | 0,82 | 0,60 | 1,84 |
-| lire et découper un [fichier](../benchmarks/fichier) | 0,18 | 0,11 | 0,11 | 0,54 | 0,24 | 0,67 | 1,04 | 0,42 |
-| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,09 | – | 0,04 | 0,12 | 0,16 | 0,71 | 1,71 | 2,05 |
-| produit de [matrices](../benchmarks/matrices) | 0,21 | 0,13 | 0,15 | 0,21 | 0,26 | 0,32 | 3,71 | 6,84 |
-| [planètes](../benchmarks/planetes), calcul en réels | 0,12 | 0,11 | 0,08 | 0,16 | 0,15 | 0,22 | 4,61 | 8,17 |
-| nombres [premiers](../benchmarks/premiers) | 0,16 | 0,15 | 0,16 | 0,19 | 0,18 | 0,22 | 1,25 | 1,55 |
-| composer et découper un [texte](../benchmarks/texte) | 0,31 | – | 0,22 | 0,57 | 0,48 | 0,78 | – | 1,05 |
-| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,12 | 0,49 | 0,19 | 0,37 | 0,51 | 1,87 | 1,53 | 2,01 |
-| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,07 | 1,09 | 1,72 | 1,73 | 2,98 | 11,5 | 15,9 |
-| mémoire, en Mo, en moyenne sur ces huit | 22 | 18 | 23 | 122 | 50 | 135 | 91 | 49 |
+| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,16 | 0,17 | 0,27 | 0,43 | 0,45 | 1,07 | 5,86 | 10,41 |
+| [arbres](../benchmarks/arbres) d'objets | 0,16 | 0,30 | 0,47 | 0,14 | 0,35 | 0,26 | 1,89 | 2,15 |
+| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,24 | 0,21 | 0,32 | 0,69 | 0,43 | 0,83 | 0,59 | 1,85 |
+| lire et découper un [fichier](../benchmarks/fichier) | 0,16 | 0,12 | 0,11 | 0,56 | 0,27 | 0,69 | 1,09 | 0,43 |
+| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,08 | – | 0,04 | 0,12 | 0,17 | 0,77 | 1,75 | 2,10 |
+| produit de [matrices](../benchmarks/matrices) | 0,22 | 0,14 | 0,15 | 0,21 | 0,27 | 0,34 | 3,84 | 7,53 |
+| [planètes](../benchmarks/planetes), calcul en réels | 0,13 | 0,11 | 0,08 | 0,17 | 0,15 | 0,23 | 4,73 | 8,65 |
+| nombres [premiers](../benchmarks/premiers) | 0,15 | 0,15 | 0,16 | 0,20 | 0,18 | 0,23 | 1,27 | 1,59 |
+| composer et découper un [texte](../benchmarks/texte) | 0,24 | – | 0,23 | 0,59 | 0,49 | 0,79 | – | 1,07 |
+| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,10 | 0,50 | 0,19 | 0,38 | 0,53 | 1,93 | 1,57 | 2,05 |
+| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,17 | 1,20 | 1,90 | 1,92 | 3,30 | 12,7 | 17,8 |
+| mémoire, en Mo, en moyenne sur ces huit | 21 | 18 | 23 | 122 | 50 | 134 | 91 | 49 |
 
 Ces programmes sont dans [benchmarks/](../benchmarks), avec les options de chaque compilateur et les règles suivies : `make benchmarks` refait ce tableau en cinq minutes environ.
 Celui-ci date du 29 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
 `qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. C et Rust restent nettement devant
-sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est sur les dictionnaires, Rust sur les planètes, les petites fonctions et le texte. Java fait
-jeu égal sur les arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire :
-87 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes, le 27 décembre.
+sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est un peu sur les dictionnaires et les planètes, Rust sur les planètes et les petites fonctions. Java va
+un peu plus vite sur les arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire :
+89 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes, le 27 décembre.
 
 Ce qui y contribue, sans rien changer au langage :
 
@@ -3557,7 +3558,7 @@ Ce qui y contribue, sans rien changer au langage :
 - **Les petits objets** ont leur [propre réserve de places](#mémoire).
 - **Le tri** de 512 entiers, réels ou critères, ou davantage, se fait chiffre par chiffre (en base 256), sans comparer. Celui des textes compare d'abord leurs huit
   premiers octets, déjà sous la main. Il reste stable.
-- **Un dictionnaire** garde le résumé de chaque clé à côté de sa place : la clé elle-même n'est presque jamais lue pour rien.
+- **Un dictionnaire** garde un résumé de chaque clé à côté de sa place : la clé elle-même n'est presque jamais lue pour rien. Sa table est [toute petite](#dictionnaires-textes-et-fichiers).
   Il sait aussi où commencent ses éléments : retirer toujours le premier, comme dans une file d'attente, reste immédiat.
 - **Un tableau** sait aussi où il commence : `removeAt(0)` et `insert(0, x)` sont immédiats, quelle que soit sa longueur. Au milieu, seul le côté le plus court se déplace.
 - **`s = s + "x"` et `s = "${s}x"`** ajoutent à la fin de `s`, comme `s += "x"`, sans recopier le début. De même pour un champ, un élément et `d[k] = (d[k] ?? "") + "x"`.
@@ -3577,6 +3578,32 @@ Ce qui y contribue, sans rien changer au langage :
   fait vraiment : une récursion sans fin remplit donc toujours la pile, et s'arrête avec son message. Une petite méthode qui s'appelle plusieurs fois, comme `fib`,
   fait en plus une partie de ces appels [sur place](#les-appels-récursifs).
 - Le compilateur retrouve les noms par des dictionnaires : le temps suit la taille du programme. Vérifier 16 000 méthodes prend un quart de seconde.
+
+### Dictionnaires, textes et fichiers
+
+Rien n'a changé dans le langage : les mêmes programmes vont plus vite. En millisecondes, sur le même ordinateur, au repos :
+
+| | Avant | Maintenant |
+|---|---:|---:|
+| cinq millions de lectures dans un dictionnaire d'un million de clés | 316 | 218 |
+| de même, avec mille clés | 98 | 29 |
+| `texte.toUpper()`, sur 25 Mo de mots qui ont tous un accent | 130 | 25 |
+| composer, découper et compter deux millions de mots | 308 | 228 |
+| lire et découper un fichier d'un million et demi de lignes | 167 | 127 |
+| trier trois millions d'entiers et 500 000 objets | 109 | 95 |
+| Gallop se compile lui-même | 3 989 | 2 217 |
+
+- **La table d'un dictionnaire tient deux fois moins de place** : quatre octets par case au lieu de huit. Une plus grande part reste à portée du processeur. Et chaque valeur suit sa clé : la mémoire apporte les deux à la fois.
+- **Des clés qui se suivent**, comme 1, 2, 3, se dispersent mieux : presque chacune a sa case, et la trouve du premier coup.
+- **`d[k] ?? 0`** ne demande plus deux fois si la clé existe. Le compilateur le voit partout où une réponse que l'on vient de ranger est redemandée aussitôt.
+- **Les textes se lisent huit octets à la fois**, jusqu'au bout : pour trouver la fin d'une ligne, découper, comparer, chercher une clé, et changer la casse de « é », « à » ou « ç » en même temps que celle des autres lettres.
+  Les morceaux d'un texte sans accent n'en ont pas non plus : leur longueur est connue sans la compter.
+- **Un grand tableau demande de grandes pages à Linux** : 2 Mo au lieu de 4 Ko, au-delà de 4 Mo. Le processeur s'y retrouve plus vite. Linux les donne s'il en a.
+- **Le compilateur relisait tous les appels déjà écrits** pour chaque petite boucle. Plus un programme était grand, plus c'était long.
+
+**Ce qui n'ira pas plus vite.** Le produit de matrices reste derrière C, qui ne vérifie aucun indice. Une seule vérification coûte, celle de `b[k][j]` : chaque ligne d'un `double[][]` est un tableau à part, dont il faut lire la longueur. Les
+autres vérifications ne coûtent rien, une fois mesurées. Pour `map` et `filter`, Rust reste devant car il ne fabrique aucun tableau entre les deux ; Gallop en fait un à chaque étape, et une fonction donnée à `map` peut donc sans
+surprise afficher ou changer quelque chose.
 
 ### Cinq lenteurs corrigées
 
@@ -3916,7 +3943,7 @@ qu'elle laissait ouvert :
 
 ## Pas encore disponible
 
-Gallop pour autre chose que Linux et Windows sur x86-64, 3D sous Windows (sous Linux, c'est le paquet [scene](https://gallop-packages.darklash.fr/scene)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop sur un Mac, ou sous Windows avec un processeur ARM64, 3D sous Windows (sous Linux, c'est le paquet [scene](https://gallop-packages.darklash.fr/scene)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -3930,8 +3957,10 @@ méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur 
 sh gallop-0.2.0-linux-x86_64.sh
 ```
 
+`make arm64-installer` fait de même `gallop-0.2.0-linux-arm64.sh`, pour un ordinateur qui a [un processeur ARM64](#pour-un-processeur-arm64). Chacun des deux refuse l'autre processeur en le disant.
+
 - Il installe la commande `gallop`, l'extension de VS Code s'il le trouve, le guide et les exemples, puis compile et lance un premier programme pour essayer.
-- Rien ne se compile là-bas pour installer Gallop, et rien ne se télécharge. La commande n'a besoin d'aucune bibliothèque : elle se lance sur n'importe quel Linux x86-64.
+- Rien ne se compile là-bas pour installer Gallop, et rien ne se télécharge. La commande n'a besoin d'aucune bibliothèque de plus que celle du C, qui est partout : elle se lance sur n'importe quel Linux qui a ce processeur.
 - Un compilateur C n'est [pas nécessaire](#du-programme-à-lexécutable).
 - Tout va dans `~/.local`, sans droits particuliers. `--prefix DOSSIER` en choisit un autre, comme `/usr/local` avec `sudo`.
 - Si le terminal ne connaît pas encore `~/.local/bin`, il propose d'ajouter une ligne à `~/.bashrc` ou `~/.zshrc`. Il ne le fait jamais sans réponse, sauf avec `--yes`.
@@ -4232,9 +4261,10 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   ou l'endroit de la première erreur, doivent être les mêmes.
 - `make test` parle enfin à `gallop lsp` comme un éditeur, avec `tests/editeur.py` : il doit montrer les mêmes erreurs que `gallop check`,
   expliquer chaque nom du projet, proposer chaque nom effacé des exemples, et répondre sans s'arrêter sur des programmes abîmés.
-- À chaque envoi, GitHub lance tout `make test`, partagé entre neuf machines Linux avec [tests.yml](../.github/workflows/tests.yml). Une dixième fabrique
+- À chaque envoi, GitHub lance tout `make test`, partagé entre neuf machines Linux avec [tests.yml](../.github/workflows/tests.yml). Une autre fabrique
+  `gallop` pour ARM64, que neuf vrais [ARM64](#pour-un-processeur-arm64) installent, avant de reconstruire Gallop avec lui et de passer les mêmes essais. Une dernière fabrique
   `gallop.exe`, que de vrais Windows essaient ensuite : ils lancent les programmes de `tests/`, la commande elle-même, son réseau, ses fenêtres, ses paquets et son
-  installateur. Sous chacun des deux systèmes, chaque paquet du registre est ajouté à un projet vide, et ses tests sont lancés, comme avec `make check-libraries`. Avec le réglage `TOUT_VERIFIER=1`, un essai qui se passerait d'un outil absent échoue, au lieu de le dire et de continuer.
+  installateur. Sur chacune de ces trois machines, chaque paquet du registre est ajouté à un projet vide, et ses tests sont lancés, comme avec `make check-libraries`. Avec le réglage `TOUT_VERIFIER=1`, un essai qui se passerait d'un outil absent échoue, au lieu de le dire et de continuer.
 - Un vrai Windows ne vérifie pas tout ce que `make windows` vérifie avec Wine : ni ce qu'entendent les haut-parleurs, ni le choix d'un fichier dans la fenêtre de
   Windows, ni les questions de l'installateur, car personne n'est là pour y répondre.
 - `make check-libraries`, avec `tests/libraries.gp`, prend en ligne la dernière version des [bibliothèques](#les-bibliothèques) et lance leurs tests avec ce Gallop. Chacune fait la
@@ -4252,9 +4282,9 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
 Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide à aucun autre compilateur, et le compilateur Gallop, son moteur et tous les
 programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
-- L'exécutable est un seul fichier, pour Linux et les processeurs x86-64 ; [une option](#pour-windows) en fait un pour Windows. Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
+- L'exécutable est un seul fichier, pour Linux et le processeur de l'ordinateur où l'on est. Une option en fait un [pour Windows](#pour-windows), une autre [pour un processeur ARM64](#pour-un-processeur-arm64). Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
   Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 13 Ko.
-- **Il ne marche que là** : ni sur un processeur ARM, comme celui d'un Raspberry Pi ou d'un Mac récent, ni sous macOS.
+- Il ne marche ni sous macOS, ni sur un processeur de 32 bits.
 - Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
   fenêtre, n'en demandent aucune.
@@ -4312,6 +4342,33 @@ Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des progr
 Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé quatre erreurs que Wine ne montrait pas, corrigées
 depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
 connecter à `localhost` prenait deux secondes.
+
+### Pour un processeur ARM64
+
+Le processeur d'un Raspberry Pi, d'un ordinateur portable à processeur Snapdragon ou de beaucoup de serveurs ne comprend pas les instructions d'un x86-64. Pour y donner un programme :
+
+```bash
+gallop build --arm64 jeu.gp
+```
+
+Il en sort `jeu`, un seul fichier, à copier sur un ordinateur sous Linux qui a un processeur ARM64, dit aussi « aarch64 ». Rien n'est à installer ici pour le fabriquer. `uname -m` dit quel processeur a un
+ordinateur : `x86_64` ou `aarch64`. Un Raspberry Pi convient s'il a un système de 64 bits.
+
+**Le même programme.** Aucune ligne n'est à changer, et il affiche la même chose, au dernier chiffre près. Il se sert des mêmes bibliothèques, au même moment : SDL3 pour une fenêtre, OpenSSL pour une adresse `https`.
+
+**Programmer là-bas.** La commande `gallop` y marche tout entière, avec les tests, les paquets, l'éditeur et le débogueur : voir [Installer](#installer). Les programmes qu'elle fait sont alors pour ARM64, sans rien
+demander. Elle ne sait pas en faire pour un Linux x86-64, seulement [pour Windows](#pour-windows).
+
+- Un bloc [`extern`](#appeler-du-c) qui nomme une bibliothèque, comme `"libz.so.1"`, ne demande rien de plus. S'il nomme un fichier `.h` ou `.c`, il faut ici un compilateur C qui travaille pour ARM64 : Gallop
+  cherche `aarch64-linux-gnu-gcc`, ou celui que nomme `GALLOP_CC`, et dit comment l'installer s'il manque.
+- Seule la fabrication change d'ordinateur : `gallop run --arm64` est refusé là où le programme ne se lancerait pas.
+- Un Mac récent a aussi un processeur ARM64, mais pas Linux : il ne lance pas ces programmes.
+
+Le résultat est le même jusque dans les cas que chaque processeur traite à sa façon. Un ARM64 répond 0 à une division par zéro, au lieu de s'arrêter ; il donne le plus grand entier quand un nombre à virgule est trop grand pour un
+`int` ; et il laisse un autre processeur voir deux écritures dans le désordre. Gallop vérifie donc lui-même la première, corrige la deuxième, et met de l'ordre là où [deux tâches](#tâches) se parlent.
+
+Tout cela est vérifié de deux façons. `make arm64`, sur un ordinateur x86-64, fait chaque programme de `tests/ok/` et de `tests/panique/` pour les deux processeurs, lance le second avec
+[QEMU](https://www.qemu.org), qui imite un ARM64, et compare. Et à chaque envoi, GitHub refait Gallop sur [un vrai ARM64](#un-compilateur-écrit-en-gallop), où il passe les mêmes essais que sur un x86-64.
 
 ### La commande gallop sous Windows
 
@@ -4399,7 +4456,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | deux à la fois | [m_pairs.gp](../compiler/m_pairs.gp) | calcule [deux éléments en une instruction](#deux-nombres-à-la-fois) dans les petites boucles sur des tableaux |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
-| code machine | [m_select.gp](../compiler/m_select.gp), `m_x64.gp` | écrit les octets de chaque instruction |
+| code machine | [m_select.gp](../compiler/m_select.gp), `m_machine.gp` | choisit les instructions qui font chacune des instructions simples ; `m_select_x64.gp` et `m_x64.gp` sont la part d'un x86-64, `m_select_arm64.gp` et `m_arm64.gp` celle d'un ARM64, qui écrivent leurs octets |
 | exécutable | [m_image.gp](../compiler/m_image.gp), [m_elf.gp](../compiler/m_elf.gp), [m_pe.gp](../compiler/m_pe.gp), [carried.gp](../compiler/carried.gp) | les range dans un fichier que Linux sait lancer, ou Windows ; le dernier y ajoute les fichiers de `inside` |
 | avec `--debug` | [m_debug.gp](../compiler/m_debug.gp) | décrit les lignes, les variables et les types, au format DWARF que lit gdb |
 
@@ -4408,15 +4465,15 @@ contient, un champ, un compteur de références. Remplir un élément ne change 
 ce que protège un test, comme `if (n != null)`, n'est lu avant ce test.
 
 Le moteur, dans [runtime/engine](../runtime/engine), est du Gallop ordinaire, à une exception près : le bloc `extern "machine"` de `machine.gp` lui permet de lire
-une adresse de la mémoire et d'appeler le système. Ces méthodes n'existent que là, dans `tracer.gp`, le débogueur, et dans le `system.gp` de Windows : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
+une adresse de la mémoire et d'appeler le système. Ces méthodes n'existent que là, dans `tracer.gp`, le débogueur, et dans `system.gp`, qui dit sur quelle machine est la commande : un programme n'y a pas accès. Seules les méthodes du moteur dont un programme se sert
 vont dans son exécutable.
 
 Ce qui dépend du système est à part : `linux/` et `windows/`, dans [runtime/engine](../runtime/engine) et dans ses dossiers `network/` et `graphics/`, ont les mêmes méthodes, écrites de
-deux façons. Un exécutable reçoit la partie commune et l'une des deux. Sous Windows, chaque appel nomme la fonction voulue, comme `ask("user32.GetDC", [fenetre])`, et le générateur
+deux façons. Un exécutable reçoit la partie commune et l'une des deux. Linux ne donne pas les mêmes numéros à ce qu'on lui demande sur tous les processeurs : `linux/x64/` et `linux/arm64/` ne contiennent que ces numéros. Sous Windows, chaque appel nomme la fonction voulue, comme `ask("user32.GetDC", [fenetre])`, et le générateur
 la note dans l'en-tête du fichier : c'est Windows qui la cherche au départ.
 
 Quand un programme lance des tâches, chacune est faite par un fil de Linux, que [tasks.gp](../runtime/engine/tasks.gp) lui demande directement, ou par la bibliothèque
-du C si le programme se sert d'une bibliothèque. Un registre du processeur, `gs`, donne à chaque fil l'adresse de ce qui n'appartient qu'à lui : les champs `static`,
+du C si le programme se sert d'une bibliothèque. Un registre du processeur, `gs` ou `tpidr_el0`, donne à chaque fil l'adresse de ce qui n'appartient qu'à lui : les champs `static`,
 l'erreur en cours, le texte en construction et ses places libres en mémoire. Il ne prend donc presque jamais de verrou. Seuls les tâches, les canaux et
 l'affichage sont communs. Les compteurs de références restent ordinaires, sans précaution particulière, puisqu'un objet n'appartient qu'à une tâche à la fois ; ceux des
 textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jamais. Un programme sans tâche n'a rien de tout cela.
@@ -4437,6 +4494,7 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   se lancer au même moment, que les [références](#des-références-que-lon-ne-compte-plus) soient toutes comptées ou non.
 - [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher
   la même chose que si une méthode refaisait le tableau à chaque fois : une constante ne change donc jamais.
+- [tests/arm64.py](../tests/arm64.py) fait ces programmes pour les deux processeurs, et compare ce qu'ils affichent : voir [Pour un processeur ARM64](#pour-un-processeur-arm64).
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions.

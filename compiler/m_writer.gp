@@ -352,17 +352,17 @@ class Writer {
     method release(type: Type, got: Got) {
         if (!hasRefs(type)) { return; }
         if (isBig(type)) { eachReference(type, got.at, false); return; }
-        releaseAddress(got.r, mayBeFixed(type));
+        releaseAddress(got.r, mayBeFixed(type), isText(underlying(type)));
     }
-    method releaseAddress(p: int) { releaseAddress(p, gen.hasTasks); }
-    private method releaseAddress(p: int, mayBeFixed: bool) {
+    method releaseAddress(p: int) { releaseAddress(p, gen.hasTasks, false); }
+    private method releaseAddress(p: int, mayBeFixed: bool, isText: bool) {
         let end = r.label();
         let last = r.label();
         r.branchNumber(Test.Equal, p, 0, end);
         if (mayBeFixed) { skipFixed(p, end); }
         r.countDown(Spot { base: p, about: About.Count }, 4, last);
         r.away(last, () => {
-            run("destroy", [p]);
+            run(if (isText) "destroyText" else "destroy", [p]);
             r.jump(end);
         });
         r.place(end);
@@ -384,7 +384,7 @@ class Writer {
             if (!isWeak && isBig(type)) { eachReference(type, spot, isKept); return; }
             let p = r.load(spot);
             if (isWeak) { run(if (isKept) "weakRetain" else "weakRelease", [p]); }
-            else if (isKept) { retainAddress(p, true, mayBeFixed(type)); } else { releaseAddress(p, mayBeFixed(type)); }
+            else if (isKept) { retainAddress(p, true, mayBeFixed(type)); } else { releaseAddress(p, mayBeFixed(type), isText(underlying(type))); }
         };
         if (base.shape is Fixed(element, count)) {
             let size = sizeOf(element);
@@ -442,7 +442,7 @@ class Writer {
     method release(k: Kept) {
         if (let action = k.action) { action(); return; }
         if (k.isWalked) { r.addNumber(Spot { base: k.got.r, offset: MAP_WALKERS, about: About.Head }, -1, 4); }
-        if (k.isBox) { releaseAddress(k.got.r, false); } else { release(k.type, k.got, k.isWeak); }
+        if (k.isBox) { releaseAddress(k.got.r, false, false); } else { release(k.type, k.got, k.isWeak); }
     }
 
     // Calcule v et transmet la propriété du résultat à l'appelant.
@@ -1126,13 +1126,14 @@ class Writer {
     }
 
     method(Spot) valueAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES, about: About.Head }), i, sizeOf(elementOf(type)), aboutItem(elementOf(type)));
+        return elementAt(r.load(Spot { base: map, offset: MAP_VALUES, about: About.Head }), i, entrySize(type), aboutItem(elementOf(type)));
     }
     method(Spot) keyAt(type: Type, map: int, i: int) {
-        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), i, keySize(type), aboutItem(keyOf(type)));
+        return elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), i, entrySize(type), aboutItem(keyOf(type)));
     }
     // Une clé plus petite qu'un int en prend toute la place : le moteur les compare toutes de la même façon.
     private method(int) keySize(type: Type) { return if (isStruct(keyOf(type))) sizeOf(keyOf(type)) else 8; }
+    private method(int) entrySize(type: Type) { return keySize(type) + sizeOf(elementOf(type)); }
 
     method(Got) writeIndex(v: Value, base: Value, index: Value, isTransient: bool) {
         if (isMap(base.type)) { return writeMapIndex(v.type, base, index, isTransient); }

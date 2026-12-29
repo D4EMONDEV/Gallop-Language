@@ -99,6 +99,8 @@ class X64 extends Machine {
 
     override method move(to: int, from: int) { if (to != from) { pair(0, true, 0x89, from, to, false); } }
 
+    method moveHalf(to: int, from: int) { pair(0, false, 0x89, from, to, false); }
+
     override method set(to: int, n: int) {
         if (n == 0) { pair(0, false, 0x31, to, to, false); }
         else { setKeeping(to, n); }
@@ -316,10 +318,20 @@ class X64 extends Machine {
                 let t = labels[o.label];
                 return o.at < h.at && o.at >= top && t != top;      // dans celle-ci, ou autour de l'endroit où l'on revient
             };
-            if (!back.any(isOther) && !holes.any(c => c.function >= 0 && c.at > top && c.at < h.at)) { found.push(top); }
+            if (!back.any(isOther) && !hasCall(top, h.at)) { found.push(top); }
         }
         found.sort();
         return found;
+    }
+
+    // Y a-t-il un appel entre ces deux endroits ? `holes` est dans l'ordre et contient aussi ceux des fonctions déjà écrites : on part de la fin.
+    private method(bool) hasCall(from: int, to: int) {
+        for (let i in holes.length - 1..0 by -1) {
+            let h = holes[i];
+            if (h.at <= from) { return false; }
+            if (h.function >= 0 && h.at < to) { return true; }
+        }
+        return false;
     }
 
     // Autant d'octets qui ne font rien, en aussi peu d'instructions que possible.
@@ -392,6 +404,7 @@ private method(string) written(action: (X64) => void) {
 test "écrit les instructions comme les attend le processeur" {
     check(written(m => m.move(RAX, RDI)) == "48 89 f8");
     check(written(m => m.move(R12, RSI)) == "49 89 f4");
+    check(written(m => m.moveHalf(RAX, RDI)) == "89 f8" && written(m => m.moveHalf(R12, R12)) == "45 89 e4");
     check(written(m => m.set(RCX, 0)) == "31 c9");
     check(written(m => m.set(R9, 5)) == "41 b9 05 00 00 00");
     check(written(m => m.set(RAX, -1)) == "48 c7 c0 ff ff ff ff");

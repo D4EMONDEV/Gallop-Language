@@ -5,6 +5,26 @@ résumé : Ce que chaque version de Gallop a apporté.
 
 # Nouveautés
 
+## Depuis la 0.2.0
+
+Ceci est dans les sources, et fera partie de la prochaine version.
+
+### Il marche aussi sur ARM64
+
+`gallop build --arm64 jeu.gp` fait un programme pour un ordinateur sous Linux qui a [un processeur ARM64](decisions.md#pour-un-processeur-arm64), comme un Raspberry Pi ou beaucoup de serveurs, sans quitter le vôtre. La
+commande `gallop` y marche tout entière, avec son installateur. À chaque changement de Gallop, tout cela est essayé sur un vrai ARM64.
+
+### Encore plus rapide
+
+Les [dictionnaires, les textes et les fichiers](decisions.md#dictionnaires-textes-et-fichiers) vont plus vite, sans rien changer à votre programme : un tiers de temps en moins pour lire dans un dictionnaire d'un million de clés, trois fois
+moins s'il est petit, et cinq fois moins pour mettre en majuscules un texte plein d'accents. Gallop se compile aussi lui-même presque deux fois plus vite.
+
+Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit programmes de mesure qui s'écrivent dans tous :
+
+| Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1,17 | 1,20 | 1,90 | 1,92 | 3,30 | 12,7 | 17,8 |
+
 ## Gallop 0.2.0
 
 29 décembre 2026
@@ -156,7 +176,7 @@ pages, et [« Ma maison »](../applications/maison), où l'on dessine un plan po
 
 ### Ce qui manque encore
 
-Gallop ne connaît que Linux et Windows, sur un processeur x86-64, et la 3D ne marche que sous Linux. La liste complète est [dans la référence](decisions.md#pas-encore-disponible).
+À sa sortie, cette version ne connaissait que Linux et Windows, sur un processeur x86-64, et la 3D ne marche que sous Linux. La liste complète est [dans la référence](decisions.md#pas-encore-disponible).
 
 ### Passer à la 0.2
 

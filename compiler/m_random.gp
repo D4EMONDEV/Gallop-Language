@@ -50,7 +50,7 @@ let TESTS = [Test.Equal, Test.NotEqual, Test.Less, Test.GreaterEqual, Test.LessE
     Test.BelowEqual, Test.Above];
 let REAL_TESTS = [Test.Equal, Test.NotEqual, Test.Less, Test.GreaterEqual, Test.LessEqual, Test.Greater];
 let SIZES = [1, 2, 4, 8, -1, -2, -4];
-let ODD = [0, 1, -1, 2, 3, 5, 7, 8, 9, 63, 64, 127, 128, 255, 256, -128, -129, 65535, 0x7FFFFFFF, 0x80000000, -0x80000000, -0x80000001,
+let ODD = [0, 1, -1, 2, 3, 5, 7, 8, 9, 63, 64, 127, 128, 255, 256, -128, -129, 65535, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, -0x80000000, -0x80000001,
     0x123456789ABCDEF, 1 << 63, ~(1 << 63)];
 
 // --- Le hasard ---
@@ -117,6 +117,7 @@ class Writer {
         if (lent != NONE && random(1..5) == 1) { useLent(); return; }
         var kind = random(1..40);
         while (isReader && kind > 18 && kind < 25) { kind = random(1..40); }
+        if (random(1..12) == 1) { answer(); return; }
         if (isPlainLoop && kind > 7) { if (kind == 8) { call(); } else { typedStep(); } return; }
         if (kind > 25) { typedStep(); return; }
         match (kind) {
@@ -173,6 +174,37 @@ class Writer {
             }
             else => call();
         }
+    }
+
+    // Une réponse rangée selon un chemin, puis demandée aussitôt après, comme « d[k] ?? 0 ». Parfois un seul des chemins la connaît, ou la demande
+    // porte sur autre chose.
+    method answer() {
+        let flag = r.register(); let value = r.register();
+        let given = () => if (random(1..5) == 1) pick(wholes) else r.number(pick([0, 1, 1, 256, 257, -1]));
+        r.copy(value, whole());
+        r.copy(flag, given());
+        let end = r.label();
+        if (random(1..6) == 1) { r.branchNumber(Test.Equal, flag, pick([0, 1]), end); }
+        r.branch(pick(TESTS.copy()), pick(wholes), whole(), end);
+        if (random(1..2) == 1) { r.copy(value, whole()); r.copy(flag, given()); } else { r.copy(flag, given()); setWhole(whole()); }
+        if (random(1..4) == 1) {
+            r.branch(pick(TESTS.copy()), pick(wholes), whole(), end);
+            r.copy(flag, given());
+        }
+        r.place(end);
+        let asked = if (random(1..3) == 1) flag else r.applyNumber(Step.And, flag, pick([255, 255, 1, 0xFFFFFFFF]));
+        let no = r.label();
+        r.branchNumber(pick([Test.Equal, Test.Equal, Test.NotEqual, Test.Less, Test.Greater]), asked, pick([0, 0, 1]), no);
+        setWhole(value);
+        if (random(1..3) == 1) { setWhole(asked); }
+        if (random(1..2) == 1) {
+            let done = r.label();
+            r.jump(done);
+            r.place(no);
+            setWhole(whole());
+            r.place(done);
+        } else { r.place(no); }
+        if (random(1..4) == 1) { setWhole(flag); }
     }
 
     method useLent() {

@@ -229,16 +229,16 @@ class ValueReader {
         let all: Part[] = [];
         let keys = tracer.number(object + MAP_KEYS); let values = tracer.number(object + MAP_VALUES);
         let hashes = tracer.read(tracer.number(object + MAP_HASHES), 4 * min(tracer.number(object + MAP_USED), LONGEST));
-        let keySize = map.layouts.size(key); let valueSize = map.layouts.size(value);
+        let size = tracer.number(object + MAP_STEP);
         var rank = 0;
         for (let i in 0..<hashes.length / 4) {
             if (hashes.littleIntAt(4 * i, 4) == 0) { continue; }
             if (rank >= first + count) { break; }
             if (rank >= first) {
                 depthOfKeys++;                      // une clé peut être un objet qui contient ce dictionnaire
-                let name = if (depthOfKeys > 2) "…" else show(Place { type: key, at: keys + i * keySize }, 60, depthOfKeys);
+                let name = if (depthOfKeys > 2) "…" else show(Place { type: key, at: keys + i * size }, 60, depthOfKeys);
                 depthOfKeys--;
-                all.push(Part { name: name, place: Place { type: value, at: values + i * valueSize } });
+                all.push(Part { name: name, place: Place { type: value, at: values + i * size } });
             }
             rank++;
         }

@@ -348,8 +348,17 @@ class DebugWriter {
             Map(value, key) => {
                 openObject(name, MAP_SIZE);
                 fieldAt("length", wholeAt(), MAP_LENGTH);
-                fieldAt("keys", row(key, [0x97, 6], beside(MAP_USED - MAP_KEYS)), MAP_KEYS);
-                fieldAt("values", row(value, [0x97, 6], beside(MAP_USED - MAP_VALUES)), MAP_VALUES);
+                let entry = info.length;                // chaque valeur suit sa clé
+                let size = if (isStruct(key)) layouts.size(key) else 8;
+                openBody("entry", size + layouts.size(value));
+                field("key", key, 0, true);
+                field("value", value, size, true);
+                info.push(0);
+                let entries = info.length;
+                info.push(16); info.pushLittleInt(entry, 4); calculation([0x97, 6]);
+                info.push(17); calculation(beside(MAP_USED - MAP_KEYS) + [0x31, 0x1C]);
+                info.push(0);
+                fieldAt("entries", entries, MAP_KEYS);
                 info.push(0);
             }
             else => { info.push(14); info.push(8); }

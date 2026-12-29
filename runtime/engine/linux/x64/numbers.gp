@@ -29,6 +29,7 @@ private let CALL_ALARM = 290;               // un fichier qui ne sert qu'à rév
 private let CALL_PAGES = 9;                 // prendre, rendre, agrandir et protéger de la mémoire
 private let CALL_RETURN_PAGES = 11;
 private let CALL_STRETCH = 25;
+private let CALL_ADVISE = 28;
 private let CALL_PROTECT = 10;
 private let CALL_CLONE = 56;                // un double de ce programme
 private let CALL_RUN = 59;                  // devenir un autre programme

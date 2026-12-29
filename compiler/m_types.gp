@@ -336,7 +336,8 @@ class TypeWriter {
         r.place(missing);
         w.retain(type, key);
         let added = w.engine("enterKey", [map, hash]);
-        w.storeTo(w.elementAt(r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), added, w.sizeOf(type)), key, type);
+        let step = r.load(Spot { base: map, offset: MAP_STEP, about: About.Head });         // la taille des valeurs dépend du dictionnaire
+        w.storeTo(Spot { base: r.load(Spot { base: map, offset: MAP_KEYS, about: About.Head }), index: r.apply(Step.Multiply, added, step) }, key, type);
         r.leave(added);
     }
 

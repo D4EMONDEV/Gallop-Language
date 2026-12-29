@@ -233,6 +233,10 @@ class Allocator {
                     }
                 }
                 if (x.step is Return && x.a >= 0) { wishes[x.a] = 0; }
+                if (cpu.byDivision.length > 0 && x.to >= 0 && wishes[x.to] < 0) {       // là où le processeur laisse le résultat
+                    if (x.step is Divide or DivideWhole) { wishes[x.to] = cpu.byDivision[0]; }
+                    if (x.step is Modulo or ModuloWhole or MultiplyHigh or MultiplySigned) { wishes[x.to] = cpu.byDivision[1]; }
+                }
             }
             forEach(z.before, v => { if (until[v] >= 0) { occupy(v, z.first * 3); } });
         }

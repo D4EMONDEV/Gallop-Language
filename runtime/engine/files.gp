@@ -92,12 +92,23 @@ private method(int) fileLines(path: int, type: int) {
     return list;
 }
 
+private method(int) endOfLine(from: int, last: int) {
+    var at = from;
+    while (at + 8 <= last) {
+        let block = peek(at) ^ 10 * ONES;
+        let found = (block - ONES) & ~block & HIGHS;
+        if (found != 0) { return at + (lowestOne(found) >> 3); }
+        at += 8;
+    }
+    while (at < last && peek1(at) != 10) { at++; }
+    return at;
+}
+
 private method(int) linesOf(from: int, last: int, type: int) {
     let list = newList(type, 0, 8);
     var at = from;
     while (at < last) {                     // la dernière ligne n'a pas toujours de fin de ligne
-        var end = at;
-        while (end < last && peek1(end) != 10) { end++; }
+        let end = endOfLine(at, last);
         let size = end - at;
         let hasReturn = size > 0 && peek1(end - 1) == 13;
         pushWord(list, textFromBytes(at, if (hasReturn) size - 1 else size));

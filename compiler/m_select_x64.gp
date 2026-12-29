@@ -270,6 +270,12 @@ class X64Selector extends Selector {
     private method writeSimple(x: Ins) {
         let op = match (x.step) { Add => 0x01; Subtract => 0x29; And => 0x21; Or => 0x09; else => 0x31; };
         let home = homeOf(x.to);
+        if (x.step is And && x.b < 0 && x.n == 0xFFFFFFFF) {        // copier 32 bits met les autres à zéro
+            let to = target(x.to, R11);
+            m.moveHalf(to, whole(x.a, to));
+            keep(x.to, to);
+            return;
+        }
         // Une valeur gardée en mémoire change sur place.
         if (home < 0 && home == homeOf(x.a) && home != NOWHERE) {
             if (x.b < 0) { m.applyNumberTo(op, spillOf(home), x.n, 8); }

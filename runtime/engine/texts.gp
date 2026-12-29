@@ -21,6 +21,13 @@ private method(int) textOf(from: int, count: int) {
     return at;
 }
 
+// Un morceau de ce texte. Si celui-ci n'a que des caractères d'un octet, le morceau aussi : inutile de les compter un jour.
+private method(int) partOf(s: int, from: int, count: int) {
+    let part = textOf(s + 40 + from, count);
+    if (peek(s + 24) == peek(s + 16)) { poke(part + 24, count); }
+    return part;
+}
+
 private method(int) countOnes(n: int) {
     let pairs = n - (n >>> 1 & 0x5555555555555555);
     let fours = (pairs & 0x3333333333333333) + (pairs >>> 2 & 0x3333333333333333);
@@ -115,8 +122,30 @@ private method(int) charsIn(from: int, count: int) {
     return chars;
 }
 
+// N'y a-t-il ici que des caractères d'un octet, comme les lettres sans accent ?
+private method(bool) isPlain(from: int, count: int) {
+    if (count < 8) {
+        var all = 0;
+        for (let i in 0..<count) { all |= peek1(from + i); }
+        return all < 0x80;
+    }
+    let last = count - 8;
+    var i = 0;
+    while (i < last) {
+        if (peek(from + i) & HIGHS != 0) { return false; }
+        i += 8;
+    }
+    return peek(from + last) & HIGHS == 0;
+}
+
 // Un texte venu de l'extérieur : un octet qui n'est pas de l'UTF-8 valide est remplacé par U+FFFD.
 private method(int) textFromBytes(from: int, count: int) {
+    if (!isPlain(from, count)) { return textFromAny(from, count); }
+    let s = textOf(from, count);
+    poke(s + 24, count);
+    return s;
+}
+private method(int) textFromAny(from: int, count: int) {
     var size = 0;
     var chars = 0;
     var i = 0;
@@ -154,8 +183,17 @@ private method(bool) sameBytes(a: int, b: int, count: int) {
     return true;
 }
 
+// La place d'un texte est faite de 16 octets, une ou plusieurs fois : on peut y lire huit octets à la fois, même s'il finit avant.
 private method(bool) sameText(a: int, b: int) {
-    return a == b || peek(a + 16) == peek(b + 16) && sameBytes(a + 40, b + 40, peek(a + 16));
+    if (a == b) { return true; }
+    let length = peek(a + 16);
+    if (peek(b + 16) != length) { return false; }
+    var i = 0;
+    while (i + 8 <= length) {
+        if (peek(a + 40 + i) != peek(b + 40 + i)) { return false; }
+        i += 8;
+    }
+    return i == length || (peek(a + 40 + i) ^ peek(b + 40 + i)) << 8 * (i + 8 - length) == 0;
 }
 
 // Où commence le caractère i, avec 0 <= i <= longueur.
@@ -193,7 +231,7 @@ private method(int) lastCharOf(s: int, where: string) {
 private method(int) substring(s: int, start: int, end: int, where: string) {
     if (start < 0 || end < start || end > lengthOf(s)) { panic("« substring(${start}, ${end}) » sort du texte, qui ${sizeText(lengthOf(s), "caractère")}.", where); }
     let from = placeOfChar(s, start);
-    return textOf(s + 40 + from, placeOfChar(s, end) - from);
+    return partOf(s, from, placeOfChar(s, end) - from);
 }
 
 // Le même texte, avec une référence de plus.
@@ -267,7 +305,7 @@ private method(int) trimText(s: int) {
     var to = peek(s + 16);
     while (from < to && isBlank(peek1(s + 40 + from))) { from++; }
     while (to > from && isBlank(peek1(s + 39 + to))) { to--; }
-    return if (to - from < peek(s + 16)) textOf(s + 40 + from, to - from) else again(s);
+    return if (to - from < peek(s + 16)) partOf(s, from, to - from) else again(s);
 }
 
 private method(int) splitText(s: int, separator: int, type: int, where: string) {
@@ -275,12 +313,32 @@ private method(int) splitText(s: int, separator: int, type: int, where: string) 
     if (size == 0) { panic("« split » ne sait pas couper avec un texte vide.\nSolution : pour voir les caractères un à un, écris « for (let c in texte) ».", where); }
     let list = newList(type, 0, 8);
     var from = 0;
+    if (size == 1) { from = splitAtByte(s, peek1(separator + 40), list); }
     while (true) {
         let at = findBytes(s, separator, from);
-        pushWord(list, textOf(s + 40 + from, (if (at < 0) peek(s + 16) else at) - from));
+        pushWord(list, partOf(s, from, (if (at < 0) peek(s + 16) else at) - from));
         if (at < 0) { return list; }
         from = at + size;
     }
+}
+
+// Coupe à chacun de ces octets, en en regardant huit à la fois. Renvoie où commence ce qui reste à couper, à la fin du texte.
+private method(int) splitAtByte(s: int, byte: int, list: int) {
+    let all = byte * ONES;
+    var from = 0;
+    var i = 0;
+    while (i + 8 <= peek(s + 16)) {
+        let block = peek(s + 40 + i) ^ all;
+        var found = ~((block & ~HIGHS) + ~HIGHS | block | ~HIGHS);          // un bit pour chaque octet nul, et pour aucun autre
+        while (found != 0) {
+            let at = i + (lowestOne(found) >> 3);
+            pushWord(list, partOf(s, from, at - from));
+            from = at + 1;
+            found &= found - 1;
+        }
+        i += 8;
+    }
+    return from;
 }
 
 private method(int) replaceText(s: int, x: int, by: int, isFirst: bool, where: string) {

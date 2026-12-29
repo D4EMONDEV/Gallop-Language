@@ -15,10 +15,10 @@ let ERROR_WHERE = 16; let ERROR_VALUE = 24;
 // Le message d'une valeur null suivie de « ! ».
 let NULL_USED = "Cette valeur est null, et « ! » disait le contraire.\nSolution : teste-la d'abord avec « != null », ou donne une autre valeur avec « ?? ».";
 
-// Un dictionnaire : ses entrées se suivent dans trois tableaux (clés, valeurs, et un résumé de chaque clé, 0 si elle est supprimée). Un
-// quatrième donne la place d'une entrée d'après ce résumé.
+// Un dictionnaire : ses entrées se suivent dans un tableau, chaque valeur après sa clé, et un autre a un résumé de chaque clé, 0 si elle est supprimée.
+// Un troisième donne la place d'une entrée d'après ce résumé.
 let MAP_LENGTH = 16; let MAP_USED = 24; let MAP_ROOM = 32; let MAP_FIRST = 40; let MAP_KEYS = 48; let MAP_VALUES = 56;
-let MAP_HASHES = 64; let MAP_TABLE = 72; let MAP_MASK = 80; let MAP_WALKERS = 88; let MAP_KEY_SIZE = 96; let MAP_VALUE_SIZE = 104; let MAP_SIZE = 112;
+let MAP_HASHES = 64; let MAP_TABLE = 72; let MAP_BITS = 80; let MAP_WALKERS = 88; let MAP_KEY_SIZE = 96; let MAP_STEP = 104; let MAP_SIZE = 112;
 
 // La description d'un type, vers laquelle pointe chaque objet.
 let READER_LIST = 24;       // le morceau de fichier qu'une boucle parcourt : voir runtime/engine/readers.gp

@@ -8,6 +8,7 @@
 // 6. Une fonction qui finit par s'appeler elle-même recommence à son début (m_recursion.gp). Une petite qui s'appelle plusieurs fois fait ces appels sur place.
 // 7. Une fonction qui répond souvent dès ses premières lignes ne range rien avant de savoir s'il faut aller plus loin.
 // 8. Un morceau qui mène ailleurs se place juste avant là où il mène : un saut de moins.
+// 9. Un chemin sur lequel la réponse d'un test est déjà connue passe devant lui sans s'arrêter.
 //
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
 import m_counts;
@@ -26,13 +27,16 @@ private let ITSELF = 2000;          // la longueur d'une fonction recopiée en e
 private let NESTED = 26;            // au plus, pour une fonction dont chaque copie est une boucle dans l'autre
 private let NESTED_LONG = 400;      // et sa longueur, une fois recopiée
 // Les méthodes du moteur qui servent rarement : les appels qui y mènent sont mis à l'écart, et ne gênent plus le reste.
-private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "appendSlowly", "growList", "destroy", "panic", "farCase", "openRoom",
+private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "appendSlowly", "growList", "destroy", "destroyText", "panic", "farCase", "openRoom",
     "runDestructor", "wait"];
 // Ces fonctions du moteur ne retirent 1 à aucun compteur de références, et n'en regardent aucun : la première note seulement, dans un texte, combien
 // il a de lettres. Voir m_counts.gp.
 private let QUIET = ["countChars"];
 private let LEAST = -0x80000000;
 private let MOST = 0x7FFFFFFF;
+
+// Un test atteint par une étiquette : où il est, le registre dont il dépend, et ce que l'on en garde.
+private struct Asked { at: int; value: int; mask: int; }
 
 class Optimizer {
     let routines: Routine?[];           // chaque fonction, par son numéro
@@ -113,7 +117,8 @@ class Optimizer {
         simplify();
         addPlainly();
         turnLoops();
-        reuse();
+        reuse();                                // les petites struct sont maintenant dans des registres
+        if (jumpAhead()) { simplify(); reuse(); }
         if (Holder { r: f, isReader: isReader, isQuiet: isQuiet }.run()) { clean(); reuse(); }
         if (Mover { r: f, isReader: isReader }.run()) { reuse(); }
         Pairer { r: f, isReader: isReader }.run();
@@ -458,7 +463,7 @@ class Optimizer {
             if (n != null) { return known(x, n); }
         }
         if (b == null) { return x; }
-        if (x.b >= 0 && fits(b)) { isChanged = true; x.b = NONE; x.n = b; }
+        if (x.b >= 0 && (fits(b) || x.step is And && b == 0xFFFFFFFF)) { isChanged = true; x.b = NONE; x.n = b; }
         if (x.b >= 0) { return x; }
         let n = x.n;
         match (x.step) {
@@ -663,6 +668,84 @@ class Optimizer {
             if (let label = afters[i]) { out.push(Ins { step: Step.Label, n: label }); }
         }
         r.setCode(main, cold);
+    }
+
+    // « d[k] ?? 0 » range d'abord si la clé existe, puis le demande aussitôt : chacun des deux chemins connaît pourtant la réponse.
+    private method(Asked?) askedAt(label: int) {
+        var i = firstAt(follow(label));
+        var value = NONE; var mask = -1;
+        if (i < code.length && code[i].step is And && code[i].b == NONE && reads[code[i].to] == 1) {
+            value = code[i].a; mask = code[i].n;
+            let kept = code[i].to;
+            i++;
+            while (i < code.length && code[i].step is Nothing) { i++; }
+            if (i < code.length && code[i].a != kept) { return null; }
+        }
+        if (i >= code.length || !(code[i].step is Branch) || code[i].b != NONE) { return null; }
+        return Asked { at: i, value: if (value == NONE) code[i].a else value, mask: mask };
+    }
+
+    // Le nombre que contient ce registre juste avant cette instruction, si on vient de l'y mettre.
+    private method(int?) numberBefore(v: int, at: int) {
+        for (let k in at - 1..max(at - 12, if (at >= r.coldAt) r.coldAt else 0) by -1) {
+            let x = code[k];
+            if (x.step is Label || ends(x.step)) { return null; }
+            if (x.to != v) { continue; }
+            if (x.step is Number) { return x.n; }
+            if (!(x.step is Copy)) { return null; }
+            return numberIn(x.a) ?? (if (origin[x.a] >= 0 && code[origin[x.a]].step is Number) code[origin[x.a]].n else null);
+        }
+        return null;
+    }
+
+    private method(bool) jumpAhead() {
+        survey();
+        labels = [-1; r.depths.length];
+        for (let i, x in code) { if (x.step is Label) { labels[x.n] = i; } }
+        let isTurn = [false; r.depths.length];      // l'étiquette d'une boucle : on n'y entre que par son début
+        for (let i, x in code) {
+            if (x.step is Jump && labels[x.n] < i) { isTurn[x.n] = true; }
+            if ((x.step is Branch or BranchReal or CountDown) && labels[x.c] < i) { isTurn[x.c] = true; }
+        }
+        let targets = [NONE; code.length];
+        let afters: int[int] = [];
+        var isFound = false;
+        for (let i, x in code) {
+            let isTest = x.step is Branch or BranchReal;
+            if (!isTest && !(x.step is Jump or Label)) { continue; }
+            let label = if (isTest) x.c else x.n;
+            if (isTurn[label] || isTurn[follow(label)]) { continue; }
+            let asked = askedAt(label) ?? continue;
+            // Un saut pris parce que ce registre vaut ce nombre le dit aussi.
+            let isSame = x.step is Branch && x.test is Equal && x.b == NONE && x.a == asked.value;
+            let n = (if (isSame) x.n else numberBefore(asked.value, i)) ?? continue;
+            let test = code[asked.at];
+            if (isSo(test.test, n & asked.mask, test.n)) { targets[i] = follow(test.c); }
+            else {
+                if (afters[asked.at] == null) {
+                    var k = asked.at;
+                    while (k > 0 && !(code[k].step is Label)) { k--; }
+                    r.depths.push(if (code[k].step is Label) r.depths[code[k].n] else 0);
+                    afters[asked.at] = r.depths.length - 1;
+                }
+                targets[i] = afters[asked.at]!;
+            }
+            isFound = true;
+        }
+        if (!isFound) { return false; }
+        let main: Ins[] = []; let cold: Ins[] = [];
+        for (let i, x in code) {
+            let out = if (i < r.coldAt) main else cold;
+            if (targets[i] == NONE) { out.push(x); }
+            else if (x.step is Branch or BranchReal) { out.push(x with { c: targets[i] }); }
+            else {
+                out.push(Ins { step: Step.Jump, n: targets[i] });
+                if (x.step is Label) { out.push(x); }
+            }
+            if (let label = afters[i]) { out.push(Ins { step: Step.Label, n: label }); }
+        }
+        r.setCode(main, cold);
+        return true;
     }
 
     private method removeUnreached() {

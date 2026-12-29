@@ -138,12 +138,10 @@ private method detachMap(map: int) {
     let place = peek(map + 32);
     let used = peek(map + 24);
     poke4(map + 88, 0);                     // les « for » en cours sont ceux de l'original
-    for (let part in [48, 56]) {
-        let size = peek(map + part + 48);
-        poke(map + part, copyData(peek(map + part), used * size, place * size));
-    }
+    let size = peek(map + 104);
+    placeEntries(map, copyData(peek(map + 48), used * size, place * size));
     poke(map + 64, copyData(peek(map + 64), used * 4, place * 4));
-    poke(map + 72, copyData(peek(map + 72), place * 16, place * 16));
+    if (place == 0) { forgetTable(map); } else { poke(map + 72, copyData(peek(map + 72), place * 8, place * 8)); }
 }
 
 // Une clé que l'on retrouve d'après l'adresse d'un objet : sa copie en a une autre.

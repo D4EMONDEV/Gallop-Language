@@ -96,6 +96,21 @@ private method(int) changeBlock(block: int, first: int) {
     return block ^ (isAfter & ~isBeyond & HIGHS) >>> 2;
 }
 
+// De même si les seuls accents sont ceux du français : « é », « à », « ç »... occupent l'octet 0xC3 puis un second, que la casse change comme celui
+// d'une lettre. Renvoie -1 s'il y a autre chose, que l'on regarde alors caractère par caractère. Un 0xC3 à la fin reste pour la fois suivante.
+private method(int) changeAccents(block: int, isUpper: bool) {
+    let high = block & HIGHS;
+    let low = block & ~HIGHS;
+    let leads = high & HIGHS - (low ^ 0x43 * ONES);             // les octets qui valent 0xC3
+    let seconds = high & ~leads;
+    if (seconds != leads << 8) { return -1; }
+    let first = if (isUpper) 0x20 else 0;
+    if (isUpper && seconds & HIGHS - (low ^ 0x3F * ONES) != 0) { return -1; }       // « ÿ » change de taille
+    let letters = low + (if (isUpper) 128 - 97 else 128 - 65) * ONES & ~(low + (if (isUpper) 128 - 123 else 128 - 91) * ONES) & ~block;
+    let accents = low + (128 - first) * ONES & ~(low + (128 - first - 31) * ONES) & ~(HIGHS - (low ^ (first + 0x17) * ONES)) & seconds;       // ni « × » ni « ÷ »
+    return block ^ ((letters | accents) & HIGHS) >>> 2;
+}
+
 private method(int) changeTextCase(s: int, isUpper: bool) {
     let length = peek(s + 16);
     let start = Engine.textTop;
@@ -109,6 +124,15 @@ private method(int) changeTextCase(s: int, isUpper: bool) {
             poke(openText(8), other);
             Engine.textTop += 8;
             i += 8;
+            continue;
+        }
+        let made = if (i + 8 <= length) changeAccents(block, isUpper) else -1;
+        if (made != -1) {
+            if (made != block) { hasChanged = true; }
+            let count = if (block >>> 56 == 0xC3) 7 else 8;
+            poke(openText(8), made);
+            Engine.textTop += count;
+            i += count;
             continue;
         }
         let c = readChar(s + 40 + i);

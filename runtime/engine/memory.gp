@@ -16,8 +16,8 @@ private let COUNTS = 2048;
 private let SPARES = 2600;
 private let LARGE = 3200;                   // et ses grandes places libres : seules celles après LAST_KEPT s'en servent
 
-private method(int) kindOf(size: int) {
-    if (size <= 256) { return (size + 15) >> 4; }
+private method(int) kindOf(size: int) { return if (size <= 256) (size + 15) >> 4 else largeKind(size); }
+private method(int) largeKind(size: int) {
     let bit = highestOne(size - 1);
     return 4 * bit + ((size - 1) >>> (bit - 2)) - 19;
 }
@@ -386,6 +386,12 @@ private method destroy(o: int) {
             dropFrom(peek(Engine.waiting + Engine.waitingLength * 8));
         }
     }
+}
+
+// Un texte ne garde rien d'autre en vie, et n'a pas de destructeur : sa place se rend tout de suite.
+private method destroyText(o: int) {
+    let kind = peek4(o + 4) - ONE_WEAK;
+    if (kind <= LAST_KEPT && !isCounting()) { keepPlace(o, kind); } else { destroy(o); }
 }
 
 private method wait(o: int, place: int) {

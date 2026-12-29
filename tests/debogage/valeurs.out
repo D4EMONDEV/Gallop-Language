@@ -41,8 +41,8 @@ a = 233 U'é'
 $1 = {length = 2, items = {1, 2}}
 $2 = {length = 4, text = "deux"}
 $3 = {length = 3, text = "Zoé"}
-$4 = {length = 2, keys = {0x…, 0x…}, values = {12, 9}}
-$5 = {length = 1, keys = {{x = 1, y = 1}}, values = {{nom = 0x…, age = {exists = true, value = 9}, notes = 0x…, ou = {exists = false, value = {x = 0, y = 0}}}}}
+$4 = {length = 2, entries = {{key = 0x…, value = 12}, {key = 0x…, value = 9}}}
+$5 = {length = 1, entries = {{key = {x = 1, y = 1}, value = {nom = 0x…, age = {exists = true, value = 9}, notes = 0x…, ou = {exists = false, value = {x = 0, y = 0}}}}}}
 $6 = {case = Rond, centre = {x = 5, y = 6}, rayon = 1.5}
 $7 = {case = Mot, texte = "été"}
 $8 = {nom = "Rex", age = 3, fiche = {nom = "Rex", age = {exists = false}, notes = {1, 2}, ou = {exists = false}}}
