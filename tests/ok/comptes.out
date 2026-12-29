@@ -1,0 +1,39 @@
+9 b2
+46857 57
+vider
+  b2 s'en va
+  b1 s'en va
+  encore là : b0
+  b0 s'en va
+remplacer
+  remplacée : b2
+  b2 s'en va
+  remplacée : b4
+  b4 s'en va
+  neuve 4 s'en va
+  b3 s'en va
+  neuve 2 s'en va
+  b1 s'en va
+  b0 s'en va
+garder
+  b3 s'en va
+  b1 s'en va
+  b0 s'en va
+  gardée : b2
+  b2 s'en va
+  puis autre
+  autre s'en va
+défaire
+  quitte b1
+  b1 s'en va
+  quitte b2
+  b2 s'en va
+  quitte b3
+  b3 s'en va
+fin
+  b0 s'en va
+  b4 s'en va
+  b3 s'en va
+  b2 s'en va
+  b1 s'en va
+  b0 s'en va

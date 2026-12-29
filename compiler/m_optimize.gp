@@ -10,6 +10,7 @@
 // 8. Un morceau qui mène ailleurs se place juste avant là où il mène : un saut de moins.
 //
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
+import m_counts;
 import m_ir;
 import m_loops;
 import m_pairs;
@@ -27,6 +28,9 @@ private let NESTED_LONG = 400;      // et sa longueur, une fois recopiée
 // Les méthodes du moteur qui servent rarement : les appels qui y mènent sont mis à l'écart, et ne gênent plus le reste.
 private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "appendSlowly", "growList", "destroy", "panic", "farCase", "openRoom",
     "runDestructor", "wait"];
+// Ces fonctions du moteur ne retirent 1 à aucun compteur de références, et n'en regardent aucun : la première note seulement, dans un texte, combien
+// il a de lettres. Voir m_counts.gp.
+private let QUIET = ["countChars"];
 private let LEAST = -0x80000000;
 private let MOST = 0x7FFFFFFF;
 
@@ -35,6 +39,7 @@ class Optimizer {
     private let isRare: bool[] = [];
     let isOnce: bool[] = [];            // appelée à un seul endroit, et connue de personne d'autre
     private let states: int[] = [];     // 0 : à faire, 1 : en cours, 2 : faite
+    private let isQuiet: bool[] = [];   // elle ne touche à aucun compteur de références
     private let isReader: bool[] = [];  // elle calcule et lit, mais ne change rien
     private let costs: int[] = [];      // le nombre d'instructions qui servent d'habitude ; 0 : à ne pas recopier
 
@@ -51,7 +56,7 @@ class Optimizer {
         states.pushAll([0; routines.length]);
         costs.pushAll([0; routines.length]);
         isReader.pushAll([false; routines.length]);
-        for (let f in routines) { isRare.push(f != null && RARE.contains(f.name)); }
+        for (let f in routines) { isRare.push(f != null && RARE.contains(f.name)); isQuiet.push(f != null && QUIET.contains(f.name)); }
         findOnce();
         for (let i in 0..<routines.length) { improve(i); }
     }
@@ -109,6 +114,7 @@ class Optimizer {
         addPlainly();
         turnLoops();
         reuse();
+        if (Holder { r: f, isReader: isReader, isQuiet: isQuiet }.run()) { clean(); reuse(); }
         if (Mover { r: f, isReader: isReader }.run()) { reuse(); }
         Pairer { r: f, isReader: isReader }.run();
         Keeper { r: f, isReader: isReader }.run();
@@ -679,10 +685,11 @@ class Optimizer {
         var depth = 0;
         for (let i, x in code) {
             if (!isReached[i]) { isChanged = true; continue; }
-            if (x.step is Jump) {           // vers ce qui suit
+            if (x.step is Jump or Branch or BranchReal) {           // vers ce qui suit
+                let to = if (x.step is Jump) x.n else x.c;
                 var next = i + 1;
                 let limit = if (i < r.coldAt) min(r.coldAt, code.length) else code.length;
-                while (next < limit && (!isReached[next] || code[next].step is Label && code[next].n != x.n)) { next++; }
+                while (next < limit && (!isReached[next] || code[next].step is Label && code[next].n != to)) { next++; }
                 if (next < limit && code[next].step is Label) { isChanged = true; continue; }
             }
             if (x.step is Label) {

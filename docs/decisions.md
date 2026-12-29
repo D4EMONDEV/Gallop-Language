@@ -3526,32 +3526,33 @@ Les mêmes programmes, écrits de la façon habituelle dans chaque langage et do
 
 | Secondes | Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,14 | 0,15 | 0,24 | 0,39 | 0,42 | 0,95 | 5,30 | 9,01 |
-| [arbres](../benchmarks/arbres) d'objets | 0,13 | 0,25 | 0,42 | 0,12 | 0,31 | 0,23 | 1,68 | 1,89 |
-| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,33 | 0,20 | 0,31 | 0,61 | 0,41 | 0,79 | 0,57 | 1,76 |
-| lire et découper un [fichier](../benchmarks/fichier) | 0,17 | 0,10 | 0,09 | 0,44 | 0,20 | 0,60 | 0,95 | 0,37 |
-| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,07 | – | 0,04 | 0,10 | 0,14 | 0,65 | 1,56 | 1,91 |
-| produit de [matrices](../benchmarks/matrices) | 0,19 | 0,12 | 0,13 | 0,18 | 0,23 | 0,30 | 3,37 | 6,27 |
-| [planètes](../benchmarks/planetes), calcul en réels | 0,14 | 0,11 | 0,07 | 0,16 | 0,14 | 0,22 | 4,51 | 8,07 |
-| nombres [premiers](../benchmarks/premiers) | 0,15 | 0,14 | 0,15 | 0,18 | 0,17 | 0,21 | 1,23 | 1,52 |
-| composer et découper un [texte](../benchmarks/texte) | 0,30 | – | 0,21 | 0,57 | 0,46 | 0,76 | – | 1,02 |
-| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,11 | 0,47 | 0,18 | 0,37 | 0,51 | 1,83 | 1,49 | 1,97 |
-| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,04 | 1,06 | 1,64 | 1,69 | 2,94 | 11,4 | 15,6 |
-| mémoire, en Mo, en moyenne sur ces huit | 22 | 18 | 23 | 122 | 49 | 134 | 91 | 49 |
+| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,15 | 0,16 | 0,26 | 0,42 | 0,45 | 1,04 | 5,67 | 9,93 |
+| [arbres](../benchmarks/arbres) d'objets | 0,15 | 0,29 | 0,46 | 0,14 | 0,35 | 0,26 | 1,86 | 2,10 |
+| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,35 | 0,20 | 0,32 | 0,69 | 0,43 | 0,82 | 0,60 | 1,84 |
+| lire et découper un [fichier](../benchmarks/fichier) | 0,18 | 0,11 | 0,11 | 0,54 | 0,24 | 0,67 | 1,04 | 0,42 |
+| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,09 | – | 0,04 | 0,12 | 0,16 | 0,71 | 1,71 | 2,05 |
+| produit de [matrices](../benchmarks/matrices) | 0,21 | 0,13 | 0,15 | 0,21 | 0,26 | 0,32 | 3,71 | 6,84 |
+| [planètes](../benchmarks/planetes), calcul en réels | 0,12 | 0,11 | 0,08 | 0,16 | 0,15 | 0,22 | 4,61 | 8,17 |
+| nombres [premiers](../benchmarks/premiers) | 0,16 | 0,15 | 0,16 | 0,19 | 0,18 | 0,22 | 1,25 | 1,55 |
+| composer et découper un [texte](../benchmarks/texte) | 0,31 | – | 0,22 | 0,57 | 0,48 | 0,78 | – | 1,05 |
+| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,12 | 0,49 | 0,19 | 0,37 | 0,51 | 1,87 | 1,53 | 2,01 |
+| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,07 | 1,09 | 1,72 | 1,73 | 2,98 | 11,5 | 15,9 |
+| mémoire, en Mo, en moyenne sur ces huit | 22 | 18 | 23 | 122 | 50 | 135 | 91 | 49 |
 
 Ces programmes sont dans [benchmarks/](../benchmarks), avec les options de chaque compilateur et les règles suivies : `make benchmarks` refait ce tableau en cinq minutes environ.
-Celui-ci date du 28 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
+Celui-ci date du 29 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
 `qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. C et Rust restent nettement devant
 sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est sur les dictionnaires, Rust sur les planètes, les petites fonctions et le texte. Java fait
 jeu égal sur les arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire :
-87 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes.
+87 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes, le 27 décembre.
 
 Ce qui y contribue, sans rien changer au langage :
 
 - **Une valeur seulement lue n'est pas comptée.** Une variable `let`, un paramètre et les champs `let` que l'on atteint par eux ne peuvent pas disparaître
-  pendant qu'on s'en sert : le compilateur n'ajoute donc ni ne retire de référence. `var` l'y oblige : l'objet peut être remplacé entre-temps.
+  pendant qu'on s'en sert : le compilateur n'ajoute donc ni ne retire de référence. Pour `var`, il compte, car l'objet peut être remplacé
+  entre-temps, sauf s'il voit que [rien ne le peut](#des-références-que-lon-ne-compte-plus).
 - **Les petits objets** ont leur [propre réserve de places](#mémoire).
 - **Le tri** de 512 entiers, réels ou critères, ou davantage, se fait chiffre par chiffre (en base 256), sans comparer. Celui des textes compare d'abord leurs huit
   premiers octets, déjà sous la main. Il reste stable.
@@ -3651,14 +3652,66 @@ C ne vérifie aucun indice. Gallop les vérifie tous, en une fois, avant de comm
   le programme au bon endroit, avec le bon message.
 - **Deux fois le même tableau.** Dans `t[i] += t[i - 1]`, chaque tour attend le précédent : rien ne change. Si cela dépend des tableaux que reçoit la méthode, leurs adresses sont
   comparées avant de commencer.
-- **Quelles boucles ?** Celles qui n'ont ni `if`, ni appel qui reste un appel, et qui avancent d'un en un : `for (let x in t)`, `0..<n`, ou un `while` qui en fait autant. Pas encore `0..n - 1`,
-  ni `by 2`. Les octets gardent aussi leur boucle, de même qu'une division ou une multiplication entre deux entiers inconnus.
+- **Quelles boucles ?** Celles qui n'ont ni `if`, ni appel qui reste un appel, et qui avancent d'un en un : `for (let x in t)`, `0..<n`, `0..n - 1`, `1..n`, ou un `while` qui en fait autant.
+  Pas `by 2`. Les octets gardent aussi leur boucle, de même qu'une division ou une multiplication entre deux entiers inconnus.
 - **Sans rien demander de plus au processeur** : ces instructions existent sur tous ceux où Gallop fonctionne. D'autres vont par quatre ou par huit, mais un ordinateur un peu ancien ne les a pas.
+
+**`0..n - 1` va maintenant aussi vite que `0..<n`** : 0,13 ns par élément au lieu de 0,54 pour `b[i] = a[i] * 0.5 + 1.0`. Le dernier tour se reconnaissait avant d'avancer, car la dernière
+valeur peut être le plus grand des entiers, et cela coupait la boucle en deux morceaux. Elle avance maintenant d'abord, puis compare à ce qui suit la dernière valeur : c'est juste aussi au bout
+des entiers, où ce nombre est le plus petit de tous.
+
+**Et avec un `if` ?** En centièmes de nanoseconde par élément, pour des nombres tirés au hasard :
+
+| | Gallop | C, `gcc -O2` | C, `gcc -O3` |
+|---|---:|---:|---:|
+| le plus grand de nombres à virgule | 57 | 139 | 133 |
+| le plus grand d'entiers | 40 | 74 | 71 |
+| additionner les entiers plus grands que 50 | 89 | 77 | 74 |
+| compter les nombres à virgule plus grands que 50 | 101 | 67 | 33 |
+| mettre à zéro les nombres à virgule plus petits que 10 | 79 | 71 | 34 |
+| `b[i] = if (a[i] > 50.0) 50.0 else a[i]` | 166 | 54 | 43 |
+
+Ces boucles restent faites un tour à la fois. Pour les entiers, il n'y a rien à gagner : le processeur ne sait pas en comparer deux d'un coup sans instructions plus récentes. Pour les nombres à
+virgule, on irait deux à quatre fois plus vite, mais dans des boucles que les programmes écrits en Gallop jusqu'ici n'ont presque jamais.
 
 Une autre cause de lenteur a disparu en chemin : écrire dans un tableau de nombres obligeait à relire où commencent les lignes d'un `double[][]`, au cas où l'on viendrait de les changer. Un
 nombre ne peut pas prendre la place de l'adresse d'une ligne : le compilateur le sait maintenant.
 
 `tests/ok/par_deux.gp` et [tests/hasard_paires.py](../tests/hasard_paires.py) comparent ces boucles à celles de `--debug`, où rien n'est amélioré.
+
+### Des références que l'on ne compte plus
+
+Chaque objet, texte ou tableau sait combien de variables et de champs le désignent : à zéro, il disparaît. Voir [la mémoire](#mémoire). Dans une boucle, ce compte coûtait parfois plus cher que le
+travail lui-même :
+
+```gallop
+class Point { var x: double; var vx: double; }
+
+method avance(points: Point[], dt: double) {
+    for (let p in points) { p.x += p.vx * dt; }
+}
+```
+
+`p` ajoutait 1 au compteur du point, puis le retirait à la fin du tour. Or le tableau garde déjà ce point, et rien dans la boucle ne peut l'en retirer : le compilateur le voit, et ne compte plus.
+En centièmes de nanoseconde par élément :
+
+| | Avant | Maintenant |
+|---|---:|---:|
+| avancer chaque objet, comme ci-dessus | 121 | 70 |
+| garder le plus grand, `if (p.x > grand.x) { grand = p; }` | 139 | 62 |
+| deux voisins, `t[i - 1]` et `t[i]` | 226 | 111 |
+| la longueur de chaque texte | 124 | 75 |
+| additionner de petits tableaux de quatre nombres | 317 | 200 |
+| des objets, ou `null` | 109 | 84 |
+| suivre une chaîne, `p = p.suivant` | 170 | 150 |
+
+- **Rien ne change dans le programme** : chaque objet disparaît au même moment, et les [destructeurs](#destructeurs) se lancent dans le même ordre.
+- **Quand ?** Une référence n'est plus comptée si, tant que la variable la tient, rien ne peut en retirer une autre ni regarder un compteur. Dès qu'une méthode qui change quelque chose est appelée,
+  ou qu'un objet est remplacé dans un tableau ou un champ, tout reste compté.
+- **Les chemins sont tous suivis** : `if`, `break`, boucles l'une dans l'autre, variable qui passe d'un objet à un autre. Au moindre doute, on compte.
+
+[compiler/m_random_counts.gp](../compiler/m_random_counts.gp) invente des fonctions, dont beaucoup sont fausses exprès, et les suit pas à pas avant et après cette étape : les compteurs doivent être
+les mêmes partout où l'on peut les voir. [tests/hasard_comptes.py](../tests/hasard_comptes.py) fait de même avec des programmes entiers, où des objets disparaissent au milieu des boucles.
 
 ### Objets, tableaux et textes
 
@@ -4320,6 +4373,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
 | les récursions | [m_recursion.gp](../compiler/m_recursion.gp) | change le dernier appel d'une fonction à elle-même en boucle, et choisit combien de fois faire les autres sur place |
 | ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
+| ce qui n'est pas à compter | [m_counts.gp](../compiler/m_counts.gp) | enlève les [références que rien ne peut voir](#des-références-que-lon-ne-compte-plus) |
 | deux à la fois | [m_pairs.gp](../compiler/m_pairs.gp) | calcule [deux éléments en une instruction](#deux-nombres-à-la-fois) dans les petites boucles sur des tableaux |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
 | registres | [m_registers.gp](../compiler/m_registers.gp) | choisit ce qui reste dans l'un des registres du processeur, et ce qui va en mémoire |
@@ -4357,11 +4411,14 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   doivent compter pareil.
 - [tests/hasard_paires.py](../tests/hasard_paires.py) invente des boucles sur des tableaux, parfois deux fois le même, avec des indices décalés et des arrêts en route : faites
   [deux éléments à la fois](#deux-nombres-à-la-fois) ou non, elles doivent donner les mêmes nombres.
+- [tests/hasard_comptes.py](../tests/hasard_comptes.py) fait disparaître des objets au milieu de boucles qui les parcourent, les gardent ou les échangent. Leurs destructeurs doivent
+  se lancer au même moment, que les [références](#des-références-que-lon-ne-compte-plus) soient toutes comptées ou non.
 - [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher
   la même chose que si une méthode refaisait le tableau à chaque fois : une constante ne change donc jamais.
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions.
+- [m_random_counts.gp](../compiler/m_random_counts.gp) éprouve de même l'étape qui enlève ces références, sur des fonctions justes ou abîmées exprès.
 - [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
   dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même
   chose, ou s'arrêter au même endroit.

@@ -370,7 +370,8 @@ class StatementWriter {
         w.leave(s.ends);
     }
 
-    // `for (let i in 1..10)`. Le dernier tour est reconnu avant d'avancer : la dernière valeur peut être le plus grand des entiers.
+    // `for (let i in 1..10)`. La dernière valeur peut être le plus grand des entiers : ce qui la suit est alors le plus petit, et le dernier tour se
+    // reconnaît par « différent de », pas par « plus petit que ».
     method writeForRange(x: Variable, range: TypedRange, body: TypedBlock) {
         let r = w.r;
         w.enter();
@@ -393,6 +394,7 @@ class StatementWriter {
             r.copy(left, w.engine("countSteps", [i, last, by, r.number(if (range.isExclusive) 1 else 0), w.where(range.step!.span)]));
             r.branchNumber(Test.Equal, left, 0, end);
         }
+        let limit = if (!isShort || range.isExclusive) last else if (r.numbers[last] != null) r.number(r.numbers[last]! + 1) else r.applyNumber(Step.Add, last, 1);
         r.depth++;
         let top = r.label();
         let next = r.label();
@@ -405,9 +407,8 @@ class StatementWriter {
         writeAll(body);
         r.place(next);
         if (isShort) {
-            if (!range.isExclusive) { r.branch(Test.Equal, i, last, end); }
             r.applyTo(i, Step.Add, i, by);
-            if (range.isExclusive) { r.branch(Test.Less, i, last, top); } else { r.jump(top); }
+            r.branch(if (range.isExclusive || r.numbers[limit] != null && r.numbers[limit]! > r.numbers[last]!) Test.Less else Test.NotEqual, i, limit, top);
         } else {
             r.applyTo(left, Step.Subtract, left, r.number(1));
             r.branchNumber(Test.Equal, left, 0, end);

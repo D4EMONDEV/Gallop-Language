@@ -77,6 +77,15 @@ class Writer:
         if self.random.random() < 0.2:
             lines.insert(0, f"let v = {self.real()};")
             lines.append(f"{self.random.choice(REALS)}[i] = v;")
+        if self.random.random() < 0.2:      # une valeur gardée d'un tour à l'autre
+            kept, use = self.random.choice([(f"avant = {self.whole()};", "{}[i] = avant;"), ("avant = {}[i];", "{}[i] = avant + i;"),
+                                            (f"avantVrai = {self.real()};", None)])
+            use = use.format(self.random.choice(WHOLES)) if use else f"{self.random.choice(REALS)}[i] = avantVrai * 0.5;"
+            both = [use, kept.format(self.random.choice(WHOLES)) if "{}" in kept else kept]
+            if self.random.random() < 0.2:
+                both.reverse()
+            at = self.random.randint(0, len(lines))
+            lines[at:at] = both
         end = self.random.choice(["n", "a.length", "z + n", str(self.random.randint(0, 40))])
         limit = f"{end}" if stops else f"min({end}, a.length - {self.reach})"
         if self.random.random() < 0.3:      # une fin connue d'avance
@@ -84,11 +93,23 @@ class Writer:
         start = self.random.choice([str(self.back), str(self.back), str(self.back + 1), f"z + {self.back}"])
         if stops and self.random.random() < 0.6:        # `a[i - 1]` dès le premier tour
             start = self.random.choice(["0", "0", "0", "0 - z", "-1"])
+        far = limit if stops else "end"
+        head, foot, form = [], [], self.random.random()
+        if form < 0.4:
+            head = [f"    for (let i in {start}..<{far}) {{"]
+        elif form < 0.7:
+            head = [f"    for (let i in {start}..{far} - 1) {{"]
+        elif form < 0.8:
+            head = [f"    let dernier = {far} - 1;", f"    for (let i in {start}..dernier) {{"]
+        else:
+            head = [f"    var i = {start};", f"    while (i < {far}) {{" if form < 0.9 else f"    while (i <= {far}{'' if stops and self.random.random() < 0.6 else ' - 1'}) {{"]
+            lines.append("i++;")
+            foot = ["    println(i);"]
         return [f"method l{k}(a: double[], b: double[], c: double[], p: int[], q: int[], r: int[], m: double[][], k: double, n: int, z: int) {{",
-                "    var total = 5; var sum = 0.25;",
+                "    var total = 5; var sum = 0.25; var avant = 3; var avantVrai = 1.5;",
                 *([] if stops else [f"    let end = {limit};"]),
-                f"    for (let i in {start}..<{limit if stops else 'end'}) {{ {' '.join(lines)} }}",
-                '    println("${total} ${sum}");', "}"]
+                *head, "        " + " ".join(lines), "    }", *foot,
+                '    println("${total} ${sum}' + (" ${avant} ${avantVrai}" if self.random.random() < 0.4 else "") + '");', "}"]
 
     def program(self):
         pick = self.random.choice

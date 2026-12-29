@@ -102,6 +102,7 @@ class Plan {
     let isEnding: bool[] = [];      // cette étiquette mène, sans retour possible, à l'arrêt du programme
     let places: int[] = [];         // le bloc de chaque étiquette
     var hasLoop: bool = false;
+    var givesLast: bool = false;    // un objet y est rendu, juste avant cet arrêt
 
     // Peut changer la mémoire n'importe où.
     method(bool) isWild(x: Ins) {
@@ -127,7 +128,8 @@ class Plan {
                 Stop => { isDead = true; }
                 Return => { isDead = false; }
                 Jump => { isDead = isEnding[x.n]; }
-                Branch, BranchReal, CountDown => { isDead = isDead && isEnding[x.c]; }
+                Branch, BranchReal => { isDead = isDead && isEnding[x.c]; }
+                CountDown => { isDead = isDead && isEnding[x.c]; givesLast = givesLast || isDead; }
                 Label => { isEnding[x.n] = isDead; }
                 else => {}
             }

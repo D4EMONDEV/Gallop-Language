@@ -72,7 +72,7 @@ class Pairer {
             let b = plan.blocks[h];
             if (!plan.blocks[h - 1].isGate || b.isCold || b.isWild || b.code.length < 4 || b.code.length > MOST_STEPS) { continue; }
             let back = b.code.last();
-            if (!(b.code[0].step is Label) || !(back.step is Branch) || back.c != b.code[0].n || !(back.test is Less) || back.a < 0) { continue; }
+            if (!(b.code[0].step is Label) || !(back.step is Branch) || back.c != b.code[0].n || !(back.test is Less or LessEqual or NotEqual) || back.a < 0) { continue; }
             if (b.code.any(x => !isKnown(x.step)) || plan.bodyOf(h).length != 1) { continue; }
             if (reads.length == 0) { reads = countReads(r); findSources(plan); }
             if (!prepare(b, h, plan)) { continue; }
@@ -123,10 +123,11 @@ class Pairer {
         after = label(depth);
         limit = fresh(false);
         gate.push(Ins { step: Step.Branch, test: Test.Less, a: i, n: 0, c: before });
+        let more = if (end.test is LessEqual) 1 else 0;
         if (end.b >= 0) {
-            gate.push(Ins { step: Step.Branch, test: Test.LessEqual, a: end.b, n: 0, c: before });      // `limit - 4` ne doit pas déborder
-            gate.push(Ins { step: Step.Copy, to: limit, a: end.b });
-        } else { gate.push(Ins { step: Step.Number, to: limit, n: end.n }); }
+            gate.push(Ins { step: Step.Add, to: limit, a: end.b, n: more });
+            gate.push(Ins { step: Step.Branch, test: Test.LessEqual, a: limit, n: 0, c: before });      // `limit - 4` ne doit pas déborder
+        } else { gate.push(Ins { step: Step.Number, to: limit, n: end.n + more }); }
         for (let x in body) { if (!follow(x, plan, given)) { return false; } }
         if (!isUseful || !areApart()) { return false; }
         if (least < 0) { gate.push(Ins { step: Step.Branch, test: Test.Less, a: i, n: -least, c: before }); }
@@ -163,7 +164,7 @@ class Pairer {
         all.push(Ins { step: Step.Add, to: i, a: i, n: count * 2 });
         all.push(Ins { step: Step.Branch, test: Test.LessEqual, a: i, b: latest, c: again });
         all.pushAll(tail);
-        all.push(Ins { step: Step.Branch, test: Test.GreaterEqual, a: i, b: end.b, n: end.n, c: after });
+        all.push(Ins { step: Step.Branch, test: if (end.test is LessEqual) Test.Greater else Test.GreaterEqual, a: i, b: end.b, n: end.n, c: after });
         all.push(Ins { step: Step.Label, n: before });
         return all;
     }
@@ -370,7 +371,7 @@ class Pairer {
     private method(bool) bound(v: int, b: int, n: int) {
         if (laneOf(v) is Turn(plus)) {
             least = min(least, plus);
-            if (plus == 0 && b == end.b && (b >= 0 || n == end.n)) { return true; }
+            if (plus == 0 && !(end.test is LessEqual) && b == end.b && (b >= 0 || n == end.n)) { return true; }
             var bound = b;
             if (b < 0) { bound = numberIn(gate, n - plus); }
             else if (plus != 0) { bound = fresh(false); gate.push(Ins { step: Step.Subtract, to: bound, a: b, n: plus }); }
@@ -450,7 +451,7 @@ class Pairer {
     private method(int) readsThirdOf(x: Ins) { return if (x.step is Store) x.c else NONE; }
 
     private method(bool) followTotal(x: Ins) {
-        if (!isTotal(x.to) || x.step is Subtract && x.b == x.to) { return false; }
+        if (x.to < 0 || !isTotal(x.to) || x.step is Subtract && x.b == x.to) { return false; }
         let by = if (x.a == x.to) x.b else x.a;
         // Ajouter le même nombre à chaque tour, ou une valeur qui vient elle-même du tour d'avant.
         if (by < 0 && x.a != x.to) { return false; }

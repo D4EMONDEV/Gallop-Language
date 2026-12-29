@@ -729,6 +729,7 @@ def without(text, new, old):
     return text.replace(new, old)
 
 
+JSON = {"fromJson", "parseJson", "toJson", "Json", "JsonError"}
 FRESH, ACCENTS = "bcdfghjklmnpqrstvwxz", "ñöüïëß"
 KEPT = re.compile(r"fait partie de Gallop|garde ce nom|n'est pas un nom : il dit|le nom d'un fichier|, un fichier C|Je ne sais pas ce que désigne")
 
@@ -825,6 +826,8 @@ def random_renames(server, first, amount):
             new = "".join(rnd.choice(FRESH if c.isascii() else ACCENTS) for c in old) if is_fresh else rnd.choice(others)
             if new == old or old.startswith("gp_"):
                 continue
+            if old in JSON:
+                continue    # écrit une seule fois, il fait lire à Gallop tout ce qui sert au JSON, que l'arbre montre aussi : voir modules.gp
             where = f"{seed}:{number} {path.relative_to(folder)}:{row}:{column} {old} -> {new}"
             uri = uri_of(path)
             e.open(uri, text)

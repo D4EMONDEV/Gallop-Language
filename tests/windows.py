@@ -49,9 +49,14 @@ def run(gallop, source, folder):
     # 60 secondes : Wine est lent à lancer des tâches quand la machine est occupée.
     # Dans des fichiers : le service de Wine, que lance le premier programme, garderait un tube ouvert après lui.
     out, err = folder / f"{name}.sortie", folder / f"{name}.erreurs"
+    # Un signal de Linux, que ne verrait pas un programme de Windows : c'est Wine qui tombe, une fois sur quelques milliers, quand un fil finit en
+    # même temps que le programme. Un programme en C de dix lignes le fait aussi. Tombé deux fois, ce ne serait plus un hasard.
     try:
-        with out.open("wb") as o, err.open("wb") as e:
-            done = subprocess.run([*WINE, exe, *args], cwd=ROOT / "tests", input=expected(source, ".in") or b"", stdout=o, stderr=e, timeout=60, env=ENVIRONMENT)
+        for _ in range(2):
+            with out.open("wb") as o, err.open("wb") as e:
+                done = subprocess.run([*WINE, exe, *args], cwd=ROOT / "tests", input=expected(source, ".in") or b"", stdout=o, stderr=e, timeout=60, env=ENVIRONMENT)
+            if done.returncode >= 0 or os.name == "nt":
+                break
     except subprocess.TimeoutExpired:
         return "ne finit pas"
     except OSError as error:
