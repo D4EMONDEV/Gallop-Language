@@ -2532,7 +2532,7 @@ method main() { println(degrade(10)); }
 | `gallop new mon-jeu` | crée le dossier d'un projet |
 | `gallop run [arguments]`, `gallop build` | sans fichier : `main.gp`, ou à défaut le fichier qui porte le nom du projet ; même depuis un sous-dossier |
 | `gallop test`, `gallop check` | sans fichier : tous les fichiers `.gp` du projet |
-| `gallop search [mot]` | montre les paquets du [registre](#le-registre), ou ceux dont le nom ou la description contient ce mot |
+| `gallop search [mot]` | montre les paquets du [registre](#le-registre), ou ceux dont le nom ou la description contient ce mot ; avec le nom d'un paquet, ses versions aussi |
 | `gallop add elements [1.1.0]` | ajoute la version la plus récente d'un paquet du registre, ou celle-ci ; change aussi celle d'un paquet déjà là |
 | `gallop add adresse [1.1.0]` | de même, pour n'importe quel dépôt git ; gallop [prévient](#ailleurs-que-dans-le-registre) que ce n'est pas sécurisé |
 | `gallop add ../outils` | ajoute un dossier de cet ordinateur : on se sert toujours de ce qu'il contient |
@@ -2582,6 +2582,15 @@ method main() {
 - Un nom du fichier courant ne se précise pas. S'il est aussi dans un import, il faut le renommer, ou le rendre `private` dans l'autre fichier.
 
 ### Versions
+
+Toutes les versions d'un paquet restent dans le registre, et chacun choisit la sienne :
+
+```bash
+gallop search markdown          # ses versions : 1.0.2, 1.0.1
+gallop add markdown             # la plus récente
+gallop add markdown 1.0.1       # celle-là ; aussi pour revenir en arrière, si le projet a déjà markdown
+gallop update markdown          # de nouveau la plus récente
+```
 
 - Une version a trois nombres : `1.2.0`, et l'étiquette `v1.2.0` dans un dépôt git. Le premier change quand les programmes doivent s'adapter, le deuxième pour une
   nouveauté, le troisième pour une correction. Un dépôt sans étiquette de ce genre ne s'ajoute pas encore.

@@ -182,7 +182,7 @@ private method(bool) isPackageFolder(place: string) {
     return files != null && (!isProjectName(place) || files.any(f => f == PROJECT_FILE || f.endsWith(".gp")));
 }
 
-// Montre les paquets du registre qui parlent de ce mot, ou tous.
+// Montre les paquets du registre qui parlent de ce mot, ou tous. Si ce mot est le nom de l'un d'eux, ses versions aussi.
 method(int) searchPackages(word: string?) {
     let problems: string[] = [];
     let list = readCatalog(problems) ?? return fail(sentence(problems[0]));
@@ -191,7 +191,12 @@ method(int) searchPackages(word: string?) {
     if (found.length == 0) { println("aucun paquet ne parle de « ${word ?? ""} » ; « gallop search » les montre tous"); return 0; }
     let width = found.map(p => p.name.length).max()!;
     for (let p in found) { println("${p.name.alignLeft(width)}  ${p.description}"); }
-    println("\npour en ajouter un : gallop add ${found[0].name}");
+    println("");
+    let named = found.find(p => p.name == (word ?? "").toLower().replace("_", "-"));
+    if (named == null) { println("pour en ajouter un : gallop add ${found[0].name}"); return 0; }
+    let versions = newestFirst(versionsAt(registeredAddress(named.name), problems) ?? return fail(sentence(problems[0])));
+    println("versions : ${listed(versions)}\npour l'ajouter : gallop add ${named.name}");
+    if (versions.length > 1) { println("pour choisir sa version : gallop add ${named.name} ${versions[1]}"); }
     return 0;
 }
 

@@ -243,7 +243,7 @@ def add_tests(lab):
     check("en même temps : reste", ["formes"], lab.packages("jeu"))
     check("en même temps : intact", "", lab.git("jeu/packages/formes", "status", "--porcelain"))
 
-    for args, wanted in (([url, "1.5.0"], "Je n'arrive pas à télécharger formes 1.5.0 : ce dépôt n'a pas de version 1.5.0 ; la plus récente est la 1.11.0"),
+    for args, wanted in (([url, "1.5.0"], "Je n'arrive pas à télécharger formes 1.5.0 : ce dépôt n'a pas de version 1.5.0 ; choisis parmi 1.11.0, "),
                          ([url, "v1.2.0"], "« v1.2.0 » n'est pas une version. Solution : écris trois nombres, comme « 1.2.0 »."),
                          (["../absent"], "« ../absent » n'est ni un dossier, ni l'adresse d'un dépôt git"),
                          (["http://exemple.fr/a"], "Cette adresse n'est pas protégée. Solution : écris « https:// »."),
@@ -373,6 +373,9 @@ def registry_tests(lab):
     check("search", (0, "couleurs   Des Dégradés\nmon-outil  Un marteau\n\npour en ajouter un : gallop add couleurs\n", ""), lab.gallop("jeu", "search"))
     check("search : un mot", (0, "mon-outil  Un marteau\n\npour en ajouter un : gallop add mon-outil\n", ""), lab.gallop(".", "search", "MARTEAU"))
     check("search : un accent", (0, "couleurs  Des Dégradés\n\npour en ajouter un : gallop add couleurs\n", ""), lab.gallop(".", "search", "dégradés"))
+    check("search : un nom", (0, "couleurs  Des Dégradés\n\nversions : 1.2.0, 1.0.0\npour l'ajouter : gallop add couleurs\npour choisir sa version : gallop add couleurs 1.0.0\n", ""), lab.gallop(".", "search", "couleurs"))
+    check("search : un nom, une seule version", (0, "mon-outil  Un marteau\n\nversions : 2.0.0\npour l'ajouter : gallop add mon-outil\n", ""), lab.gallop(".", "search", "Mon-Outil"))
+    check("add : une version absente, une seule version", has("il n'a pas de version 9.0.0 ; la seule est la 2.0.0."), lab.gallop("jeu", "add", "mon-outil", "9.0.0")[2])
     check("search : rien", (0, "aucun paquet ne parle de « avion » ; « gallop search » les montre tous\n", ""), lab.gallop(".", "search", "avion"))
     check("search : un mot de trop", (1, "", "Erreur, gallop : « b » est de trop.\n"), lab.gallop(".", "search", "a", "b"))
 
@@ -383,7 +386,7 @@ def registry_tests(lab):
     check("add : un accent", "é\n", lab.read("jeu/packages/couleurs/sous/été.txt"))
     check("add : encore", (0, "couleurs 1.2.0 : déjà là\n", ""), lab.gallop("jeu", "add", "couleurs"))
     check("add : une version", (0, "couleurs 1.2.0 → 1.0.0\n", lab.got("couleurs 1.0.0", r.place)), lab.gallop("jeu", "add", "couleurs", "1.0.0"))
-    check("add : une version absente", has("Je n'arrive pas à télécharger couleurs 1.9.0 : il n'a pas de version 1.9.0 ; la plus récente est la 1.2.0."), lab.gallop("jeu", "add", "couleurs", "1.9.0")[2])
+    check("add : une version absente", has("Je n'arrive pas à télécharger couleurs 1.9.0 : il n'a pas de version 1.9.0 ; choisis parmi 1.2.0, 1.0.0."), lab.gallop("jeu", "add", "couleurs", "1.9.0")[2])
     check("add : avec un tiret", (0, "mon_outil 2.0.0 ajouté\n", lab.got("mon_outil 2.0.0", r.place)), lab.gallop("jeu", "add", "mon-outil"))
     check("add : avec un _", (0, "mon_outil 2.0.0 : déjà là\n", ""), lab.gallop("jeu", "add", "mon_outil"))
     lab.write("jeu", {"main.gp": "import couleurs;\nimport mon_outil;\nmethod main() { println(teinte() + frappe()); }\n"})

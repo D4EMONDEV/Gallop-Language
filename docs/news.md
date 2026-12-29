@@ -41,6 +41,7 @@ Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit prog
 
 ### Et aussi
 
+- `gallop search markdown` montre les versions de ce paquet, et `gallop add markdown 1.0.1` en [choisit une](decisions.md#versions). Demander une version qui n'existe pas donne la liste de celles qui existent.
 - Un texte JSON qui s'arrête trop tôt est signalé à l'endroit où il s'arrête, et non plus à son premier caractère.
 - Deux défauts rares de l'optimisation sont corrigés : dans une boucle, une valeur gardée du tour d'avant pouvait se perdre. Ils ont été trouvés avec des programmes inventés au hasard, et aucun vrai programme connu
   n'était touché. En cas de doute, refaites vos programmes avec cette version.

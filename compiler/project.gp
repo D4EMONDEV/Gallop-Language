@@ -381,7 +381,7 @@ class Project {
             deleteWholeFolder(folder);
             let all = versionsOf(address, []) ?? [];
             problems.push(if (all.length == 0 || all.contains(version)) result.problem
-                else "ce dépôt n'a pas de version ${version} ; la plus récente est la ${latest(all, null)!}");
+                else "ce dépôt n'a pas de version ${version}${otherwise(all)}");
             return null;
         }
         writeFile("${folder}/.git/gallop", commitIn("${folder}/") ?? "");

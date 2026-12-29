@@ -38,6 +38,31 @@ method(Version?) latest(versions: Version[], like: Version?) {
     return best;
 }
 
+// De la plus récente à la plus ancienne.
+method(Version[]) newestFirst(versions: Version[]) {
+    let sorted: Version[] = [];
+    var left = versions;
+    while (let v = latest(left, null)) {
+        sorted.push(v);
+        left = left.filter(other => other != v);
+    }
+    return sorted;
+}
+
+private let MOST_SHOWN = 8;
+
+// « 1.2.0, 1.1.0, 1.0.0 », ou les plus récentes s'il y en a trop.
+method(string) listed(versions: Version[]) {
+    let sorted = newestFirst(versions).map(v => string(v));
+    let more = sorted.length - MOST_SHOWN;
+    return if (more > 1) "${sorted.slice(0, MOST_SHOWN).join(", ")} et ${more} plus anciennes" else sorted.join(", ");
+}
+
+// Pour qui demande une version qui n'existe pas : celles qui existent. Vide s'il n'y en a aucune.
+method(string) otherwise(versions: Version[]) {
+    return if (versions.length == 0) "" else if (versions.length == 1) " ; la seule est la ${versions[0]}" else " ; choisis parmi ${listed(versions)}";
+}
+
 // --- Adresses -----------------------------------------------------------------------
 
 // L'adresse complète de ce dépôt, ou null si ce n'en est pas une. « github.com/zoe/couleurs » suffit.

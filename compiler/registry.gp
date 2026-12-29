@@ -113,8 +113,13 @@ method(string[]?) publishedVersions(name: string, problems: string[]) { return r
 // Les versions que l'on peut choisir, ou null après avoir noté pourquoi dans `problems`.
 method(Version[]?) versionsAt(address: string, problems: string[]) {
     if (!isRegistered(address)) { return versionsOf(address, problems); }
+    return shownIn(releasesOf(registeredName(address), problems) ?? return null);
+}
+
+// Celles que leur auteur conseille encore.
+private method(Version[]) shownIn(releases: Release[]) {
     let versions: Version[] = [];
-    for (let r in releasesOf(registeredName(address), problems) ?? return null) {
+    for (let r in releases) {
         let version = parseVersion(r.version);
         if (version != null && !r.isHidden) { versions.push(version); }
     }
@@ -135,8 +140,7 @@ method(string?) unpack(address: string, version: Version, expected: string, fold
         if (releases.length == 0) { problems.push("il n'est pas dans le registre"); return null; }
         let found = releases.find(r => r.version == "${version}");
         if (found == null) {
-            let newest = latest(releases.filter(r => !r.isHidden && parseVersion(r.version) != null).map(r => parseVersion(r.version)!), null);
-            problems.push("il n'a pas de version ${version}" + (if (newest != null) " ; la plus récente est la ${newest}" else ""));
+            problems.push("il n'a pas de version ${version}${otherwise(shownIn(releases))}");
             return null;
         }
         wanted = found.sha256;

@@ -1159,7 +1159,7 @@ gallop test
 Un projet peut se servir du code de quelqu'un d'autre, un **paquet**. `gallop search` montre ceux que l'on connaît, `gallop add french` télécharge celui-là et le note dans
 `gallop.toml`, et `import french;` l'utilise : `println(euros(123450));` affiche alors « 1 234,50 € ». Leur présentation est sur [gallop-packages.darklash.fr](https://gallop-packages.darklash.fr).
 Un paquet qui n'y est pas s'ajoute par son adresse,
-`gallop add https://github.com/zoe/couleurs` ; gallop prévient alors que ce n'est pas sécurisé. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
+`gallop add https://github.com/zoe/couleurs` ; gallop prévient alors que ce n'est pas sécurisé. Et `gallop add french 1.0.0` prend cette version-là, plutôt que la plus récente. Tout est expliqué dans [Projets et paquets](decisions.md#projets-et-paquets).
 
 ## 18. Un programme complet
 

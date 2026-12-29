@@ -282,7 +282,7 @@ def whole_tests(s, gallop, folder, env):
         subprocess.run(["git", *args], cwd=folder / "couleurs", env=env, check=True)
     code, out, err = run("couleurs", "publish", "1.0.0", typed="oui\n")
     check("gallop publish", (0, True, ""), (code, f"couleurs 1.0.0 est dans le registre : {s.place}/couleurs\n" in out, err))
-    check("gallop search", (0, "couleurs  Des couleurs\n\npour en ajouter un : gallop add couleurs\n", ""), run(".", "search", "couleurs"))
+    check("gallop search", (0, "couleurs  Des couleurs\n\nversions : 1.0.0\npour l'ajouter : gallop add couleurs\n", ""), run(".", "search", "couleurs"))
     run(".", "new", "jeu")
     check("gallop add", (0, "couleurs 1.0.0 ajouté\n"), run("jeu", "add", "couleurs")[:2])
     (folder / "jeu/main.gp").write_text("import couleurs;\nmethod main() { println(rouge()); }\n")

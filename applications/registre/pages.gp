@@ -179,6 +179,7 @@ private let AIDE = """
     ```bash
     gallop search tableaux        # les paquets qui parlent de ce mot
     gallop add maths              # la plus récente version de maths
+    gallop add maths 1.0.0        # cette version-là ; « gallop search maths » les montre toutes
     gallop update                 # passe aux versions plus récentes qui conviennent
     ```
 
@@ -199,7 +200,7 @@ private let AIDE = """
     - Un paquet du registre ne dépend que d'autres paquets du registre.
     - `README.md` présente le paquet sur sa page. Les images du paquet y sont montrées, pas celles d'autres sites.
     - L'archive contient ce que git retient sous l'étiquette de la version, 10 Mo au plus. `.gitattributes` peut en écarter des fichiers : `essais export-ignore`.
-    - **Une version publiée ne change jamais.** Pour corriger, publiez la suivante.
+    - **Une version publiée ne change jamais**, et les anciennes restent. Pour corriger, publiez la suivante.
 
     ## Avoir confiance
 
