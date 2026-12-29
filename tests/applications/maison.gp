@@ -75,7 +75,7 @@ method Essai.promene() {
 method main(args: string[]) {
     let chemin = "${args[0]}/maison.json";
     let w = Window("Essai", 1200, 760);
-    let ouvre = () => App(Page(w), Dossier(Fichier { chemin: chemin }, Fichier { chemin: chemin }.relis()), () => date(2026, 6, 21).addMinutes(16 * 60 + 34));
+    let ouvre = () => App(Page(w), Dossier(fichierDe(chemin), fichierDe(chemin).read() ?? Maison { }), () => date(2026, 6, 21).addMinutes(16 * 60 + 34));
     var app = ouvre();
     var e = Essai { app: app };
     e.avance();

@@ -9,6 +9,7 @@ import gallop.archive;
 import gallop.git;
 import gallop.zip;
 import sqlite;
+import website;
 
 // Masquee : elle n'est plus proposée, mais ceux qui s'en servent déjà la trouvent toujours. Retiree : ses fichiers n'existent plus ; son numéro ne resservira pas.
 enum Etat { Visible, Masquee, Retiree }
@@ -35,9 +36,7 @@ struct Publiee {
 struct Membre { nom: string; cles: int; paquets: int; }        // cles : 0 s'il ne peut plus publier
 
 // Une demande que le registre n'accepte pas. `statut` : la réponse du web.
-exception Refus { statut: int; message: string; }
-
-private method(Refus) refus(statut: int, message: string) { return Refus { statut: statut, message: message }; }
+private method(WebError) refus(statut: int, message: string) { return WebError { status: statut, message: message }; }
 
 private let TABLES = """
     create table if not exists personnes (id integer primary key, nom text not null unique, cle text unique);
@@ -216,7 +215,7 @@ private method(int[]) paquet(nom: string, version: string, suite: string) {
 }
 
 private method(string) essaie(action: () => void) {
-    try { action(); return ""; } catch (e: Refus) { return "${e.statut} ${e.message}"; }
+    try { action(); return ""; } catch (e: WebError) { return "${e.status} ${e.message}"; }
 }
 
 test "une clé dit qui publie, et ne se relit pas" {

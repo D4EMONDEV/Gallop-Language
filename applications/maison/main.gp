@@ -9,6 +9,7 @@ import app;
 import catalogue;
 import commands;
 import dessin;
+import documents;
 import dossier;
 import elements;
 import exemple;
@@ -43,7 +44,7 @@ private method(Maison) celle(chemin: string?) {
     if ((chemin ?? "") == "exemple") { return maisonDExemple(); }
     let la = chemin ?? fichierHabituel();
     if (!fileExists(la)) { throw CommandError { message: if (chemin == null) "Vous n'avez pas encore dessiné de maison. « --maison exemple » se sert de celle d'exemple." else "${la} n'existe pas" }; }
-    try { return lis(la); } catch (e: FichierIllisible) { throw CommandError { message: e.message }; }
+    try { return fichierDe(la).read()!; } catch (e: DocumentError) { throw CommandError { message: e.message }; }
 }
 
 private method enregistre(image: Canvas, chemin: string) {
@@ -80,19 +81,18 @@ private method(bool) tient(n: int, plus: int) { return n >= 0 && n <= plus; }
 
 // null : la maison d'exemple.
 private method(int) ouvre(chemin: string?) {
-    try { lance(Fichier { chemin: chemin }); }
+    try { lance(fichierDe(chemin)); }
     catch (e: MediaError) { eprintln("Pas de fenêtre : ${e.message}"); return 1; }
     return 0;
 }
 
-private method lance(fichier: Fichier) {
+private method lance(fichier: Document<Maison>) {
     let page = Page(Window("Ma maison", 1200, 760));
     var maison = Maison { };
-    try { maison = if (fichier.chemin == null) maisonDExemple() else fichier.relis(); }
-    catch (e: FichierIllisible) {
-        let ancienne = fichier.relisAncien();
-        if (!demandeLaCopie(page, e.message, ancienne != null) || ancienne == null || !fichier.metsDeCote()) { return; }
-        fichier.garde(ancienne);
+    try { maison = if (fichier.path == null) maisonDExemple() else fichier.read() ?? Maison { }; }
+    catch (e: DocumentError) {
+        let ancienne = fichier.previous();
+        if (!demandeLaCopie(page, e.message, ancienne != null) || ancienne == null || !fichier.save(ancienne)) { return; }
         maison = ancienne;
     }
     let app = App(page, Dossier(fichier, maison), () => now());

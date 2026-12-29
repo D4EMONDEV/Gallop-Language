@@ -10,8 +10,8 @@ version = "1.0.0"
 sha256 = "2948d7b409acd7b2f8a85d652bd322110c1a26c28d61aa729f0ddb43813d3bb8"
 
 [markdown]
-version = "1.0.1"
-sha256 = "6f5c610a7392f440330794658d7cbf7d49f58c4c9ed03e4e60d0685de48b5b34"
+version = "1.0.2"
+sha256 = "67cf4f7aeb3e85cb5cdb80ae59b536578f36c74db3d7b46eb90c09503d9d5794"
 
 [paths]
 version = "1.0.0"
@@ -20,3 +20,7 @@ sha256 = "af426d3997c137b1ccd540b99dd24c98266f0784cb04279bcc7c8fbbaf996996"
 [sqlite]
 version = "1.0.0"
 sha256 = "34812606dfd527fecf9e7443a2103f96662732d6028f61464081d499a5e734e2"
+
+[website]
+version = "1.0.0"
+sha256 = "a49afac523e7c7f0830e21dfdd2fc920bb20e91c2f2ed6aaf4fdf4378d4ee4e1"

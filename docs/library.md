@@ -1319,10 +1319,13 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 
 | Paquet | Pour |
 |---|---|
+| [charts](https://gallop-packages.darklash.fr/charts) | courbes, barres, points et camemberts, dans une fenêtre ou une image |
 | [commands](https://gallop-packages.darklash.fr/commands) | les commandes d'un programme, son aide et ses refus |
 | [csv](https://gallop-packages.darklash.fr/csv) | lire et écrire les tableaux des tableurs et des banques |
+| [documents](https://gallop-packages.darklash.fr/documents) | enregistrer le travail de quelqu'un sans jamais le perdre |
 | [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français |
+| [game](https://gallop-packages.darklash.fr/game) | des jeux en 2D : décors, collisions, caméra, personnages animés |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, Fourier, équations et statistiques |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
@@ -1330,6 +1333,7 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal |
 | [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main |
+| [website](https://gallop-packages.darklash.fr/website) | un site ou un petit service : adresses, pages, formulaires |
 | [zip](https://gallop-packages.darklash.fr/zip) | faire, lire et ouvrir des archives ZIP |
 
 `gallop search`, ou [gallop-packages.darklash.fr](https://gallop-packages.darklash.fr), montre ceux du moment. Une bibliothèque écrite en C, installée sur l'ordinateur, [s'appelle directement](decisions.md#appeler-du-c).

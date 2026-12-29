@@ -1759,6 +1759,8 @@ serve(8080, r => Response { body: "Bonjour ${r.path}" });
 
 Exemple : [livre.gp](../examples/livre.gp), un livre d'or.
 
+Pour un site de plusieurs pages, avec des adresses comme `/joueurs/12`, des formulaires et des protections, voir la bibliothèque [website](https://gallop-packages.darklash.fr/website).
+
 ### Messages UDP
 
 ```gallop
@@ -1980,8 +1982,8 @@ if (w.button(120, 20, "Enregistrer") && let chemin = w.chooseNewFile("dessin.png
 - C'est la boîte de dialogue du système, avec ses dossiers habituels. Le programme attend la réponse, et la fenêtre reste dessinée.
 - Le résultat est le chemin choisi, ou `null` si l'utilisateur renonce. Si la boîte ne peut pas s'ouvrir, une `MediaError` dit pourquoi.
 
-Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles, graphiques), voir la bibliothèque
-[elements](https://gallop-packages.darklash.fr/elements) : `gallop add elements`.
+Pour davantage (onglets, listes qui défilent, cases à cocher, pastilles), voir la bibliothèque [elements](https://gallop-packages.darklash.fr/elements) : `gallop add elements`. Pour des courbes et des
+barres avec leurs axes, voir [charts](https://gallop-packages.darklash.fr/charts).
 
 ### Images
 
@@ -2601,10 +2603,13 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 
 | Paquet | Ce qu'il apporte |
 |---|---|
+| [charts](https://gallop-packages.darklash.fr/charts) | courbes, barres, points et camemberts, dans une fenêtre ou une image : `chart.line("2026", values)`, `chart.save("annee.png", 900, 460)` |
 | [commands](https://gallop-packages.darklash.fr/commands) | les commandes d'un programme, écrites une fois comme dans une aide : `app.command("ranger DOSSIER [--deplacer]", "range les photos", a => ...)` |
 | [csv](https://gallop-packages.darklash.fr/csv) | lire et écrire les tableaux des tableurs et des banques : `parseCsv(text)`, `toCsv(rows, ';')` |
+| [documents](https://gallop-packages.darklash.fr/documents) | garder le travail de quelqu'un sans jamais le perdre : une écriture coupée n'abîme rien, l'ancienne copie reste, un fichier illisible est mis de côté : `Document<Budget> { path: path }.save(budget)` |
 | [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
+| [game](https://gallop-packages.darklash.fr/game) | des jeux en 2D : un décor écrit en texte, des collisions, une caméra et des personnages animés : `level.move(player, seconds)` |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
@@ -2612,10 +2617,11 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
 | [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
+| [website](https://gallop-packages.darklash.fr/website) | un site ou un petit service : `site.get("/joueurs/NOM", v => v.page(...))`, des formulaires, un dossier de fichiers, et les protections de base |
 | [zip](https://gallop-packages.darklash.fr/zip) | faire, lire et ouvrir des archives ZIP : `zipFolder("photos", "photos.zip")`, `unzip("photos.zip", "copie")` ; la compression est écrite en Gallop |
 
-- Leurs noms sont en anglais, comme ceux du langage. `commands`, `csv`, `elements`, `french`, `markdown` et `paths` viennent de code que les [vrais programmes](#de-vrais-programmes)
-  avaient dû écrire eux-mêmes, `terminal` d'une bataille navale jouée au clavier, et `zip` de l'extension pour VS Code, qui est une archive.
+- Leurs noms sont en anglais, comme ceux du langage. `commands`, `csv`, `documents`, `elements`, `french`, `markdown`, `paths` et `website` viennent de code que les
+  [vrais programmes](#de-vrais-programmes) avaient dû écrire eux-mêmes, `terminal` d'une bataille navale jouée au clavier, et `zip` de l'extension pour VS Code, qui est une archive.
 - Un mot seul, après `gallop add`, est d'abord un dossier du projet, s'il contient du Gallop, puis un paquet du registre.
 
 ### Le registre
@@ -3824,15 +3830,16 @@ le même ordinateur, sur batterie :
 ### Mon budget
 
 « Mon budget » (`applications/budget`) note ce que l'on gagne et ce que l'on dépense, et montre où part l'argent. Il compte environ 1 100 lignes de Gallop, sans une
-ligne de C, et sert de banc d'essai au langage. Ses éléments de fenêtre, ses montants en français et ses relevés sont dans des [bibliothèques](#les-bibliothèques).
+ligne de C, et sert de banc d'essai au langage. Ses éléments de fenêtre, ses graphiques, ses montants en français, ses relevés et son enregistrement sont dans des [bibliothèques](#les-bibliothèques).
 
 ![Un mois de Mon budget](budget.png)
 
 Ce qu'il fait des possibilités du langage :
 
 - **Les montants sont des `int`**, en centimes : aucune addition ne perd un centime. La bibliothèque `french` les lit et les écrit en français.
-- **Le fichier** est du [JSON](#json) lisible, avec `fromJson<Budget>` et `toJson`. Il est remplacé d'un coup par `replaceFile`, la version d'avant la séance reste
+- **Le fichier** est du [JSON](#json) lisible, confié au paquet [documents](https://gallop-packages.darklash.fr/documents) : il est remplacé d'un coup, la version d'avant la séance reste
   dans `budget.json.ancien`, et un fichier illisible n'est jamais écrasé.
+- **L'année** est dessinée par le paquet [charts](https://gallop-packages.darklash.fr/charts) : la souris montre les montants d'un mois, et un clic l'ouvre.
 - **Annuler** garde le budget entier en JSON avant chaque changement ; `change("...", () => { ... })` reçoit le changement à faire.
 - **Les tests** du fichier et des opérations sont à côté du code. `tests/applications.gp` joue en plus une séance entière au clavier et à la souris.
 
@@ -3915,7 +3922,7 @@ Gallop, tests compris. C'est le premier de ces programmes sans fenêtre : du tex
 ### Le registre des paquets
 
 Le [registre](#le-registre) (`applications/registre`) est lui-même un programme en Gallop, d'environ 750 lignes : un seul exécutable, posé sur un serveur derrière Nginx. Il garde
-les paquets dans un dossier et le reste dans une base [sqlite](https://gallop-packages.darklash.fr/sqlite), montre leurs pages avec
+les paquets dans un dossier et le reste dans une base [sqlite](https://gallop-packages.darklash.fr/sqlite), répond à chaque adresse avec [website](https://gallop-packages.darklash.fr/website), montre leurs pages avec
 [markdown](https://gallop-packages.darklash.fr/markdown), et partage avec la commande `gallop` les fichiers qui disent ce qu'est un paquet : les deux ont donc les mêmes règles.
 
 - **Rien de ce qu'un paquet contient ne s'exécute**, ni sur le serveur, ni dans le navigateur de celui qui le lit. Une page web qui s'y trouve est montrée comme du texte.

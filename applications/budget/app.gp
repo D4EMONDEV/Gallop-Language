@@ -1,5 +1,6 @@
 // L'application : ce qui est à l'écran, et ce que l'on peut annuler.
 import dates;
+import documents;
 import ecrans;
 import elements;
 import fichier;
@@ -10,7 +11,7 @@ private let ANNULATIONS = 100;      // gardées en mémoire
 
 class App {
     let page: Page;
-    let fichier: Fichier;
+    let fichier: Document<Budget>;
     let calendrier: () => DateTime;     // donne le jour qu'il est
     var budget: Budget;
     var mois: DateTime;                 // le premier jour du mois montré
@@ -42,14 +43,14 @@ class App {
     }
 
     private method garde(texte: string) {
-        if (fichier.aChange()) { relis("Le fichier a changé pendant ce temps : recommencez"); }
-        else if (fichier.garde(budget)) { dis(texte, 4); }
-        else { dis("Impossible d'écrire ${fichier.chemin ?? ""}", 10); }
+        if (fichier.hasChanged()) { relis("Le fichier a changé pendant ce temps : recommencez"); }
+        else if (fichier.save(budget)) { dis(texte, 4); }
+        else { dis("Impossible d'écrire ${fichier.path ?? ""}", 10); }
     }
 
     // Un import, ou une autre fenêtre, vient de modifier le fichier : ce qu'il contient l'emporte.
     private method relis(texte: string) {
-        try { budget = fichier.relis(); } catch (e: FichierIllisible) { dis(e.message, 10); return; }
+        try { budget = relisLe(fichier); } catch (e: DocumentError) { dis(e.message, 10); return; }
         avant.clear();
         apres.clear();
         categories.liste.selected = -1;
@@ -100,7 +101,7 @@ class App {
             raccourcis();
             if (clock() - verifie > 1) {
                 verifie = clock();
-                if (fichier.aChange()) { relis("Le fichier a changé ailleurs : le voici"); }
+                if (fichier.hasChanged()) { relis("Le fichier a changé ailleurs : le voici"); }
             }
         }
         match (ecran) { 0 => mensuel.dessine(this); 1 => annuel.dessine(this); else => categories.dessine(this); }

@@ -8,6 +8,7 @@ import commands;
 import french;
 import magasin;
 import reponses;
+import website;
 
 private let PORT = 8420;
 
@@ -43,7 +44,7 @@ method(int) main(args: string[]) {
         let abimees = ouvre().abimees();
         return dis(abimees.length == 0, "toutes les archives sont intactes", "archives abîmées ou absentes : ${abimees.join(", ")}");
     });
-    try { return app.run(args); } catch (e: Refus) { return dis(false, "", e.message); }
+    try { return app.run(args); } catch (e: WebError) { return dis(false, "", e.message); }
 }
 
 private method(int) dis(estFait: bool, fait: string, sinon: string) {
@@ -71,6 +72,7 @@ private method(int) servir() {
     let m = ouvre();
     let port = (getEnv("REGISTRE_PORT") ?? "").toInt() ?? PORT;
     eprintln("registre prêt sur http://localhost:${port}, avec ${count(m.catalogue().length, "paquet")}");
-    try { serve("127.0.0.1", port, r => reponds(m, r)); } catch (e: NetworkError) { return dis(false, "", e.message); }
+    try { let site = leSite(m);
+        serve("127.0.0.1", port, r => site.answer(r)); } catch (e: NetworkError) { return dis(false, "", e.message); }
     return 0;
 }

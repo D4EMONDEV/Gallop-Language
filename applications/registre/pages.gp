@@ -8,7 +8,7 @@ import site.couleurs;
 private let DEPOT = "https://github.com/D4EMONDEV/Gallop-Language";
 private let SITE = "https://d4emondev.github.io/Gallop-Language/";
 
-private method(string) page(titre: string, contenu: string, resume: string) {
+method(string) page(titre: string, contenu: string, resume: string) {
     return """
         <!doctype html>
         <html lang="fr">
@@ -32,10 +32,6 @@ private method(string) page(titre: string, contenu: string, resume: string) {
         </html>
 
         """;
-}
-
-method(string) pageErreur(statut: int, message: string) {
-    return page("Paquets Gallop", "<h1>${if (statut == 404) "Introuvable" else "Un problème"}</h1>\n<p>${propre(message)}</p>\n<p><a href=\"/\">Tous les paquets</a></p>", "");
 }
 
 method(string) pageCatalogue(paquets: Publiee[], mot: string) {
@@ -237,7 +233,7 @@ test "la présentation ne fait rien sortir du paquet" {
 
 test "rien de ce que dit un paquet ne devient une balise" {
     let v = exemple();
-    let html = pagePaquet(v, [v], "# x") + pageCatalogue([v], "<i>\"") + pageErreur(404, "<i>") + pageFichiers(v, ["a<i>.gp"], "/rien");
+    let html = pagePaquet(v, [v], "# x") + pageCatalogue([v], "<i>\"") + page("<i>", "", "<i>") + pageFichiers(v, ["a<i>.gp"], "/rien");
     check(!html.contains("<marteau>") && !html.contains("<b>") && !html.contains("<i>") && html.contains("Un &lt;marteau&gt; &amp; &quot;co&quot;"));
     check(html.contains("gallop add mon-outil</code>") && html.contains("import</span> mon_outil;") && html.contains("href=\"/maths\""));
     let vieille = v with { version: "0.9.0" };

@@ -96,6 +96,14 @@ class Server:
         c.close()
         return r.status, {k.lower(): v for k, v in r.getheaders()}, body
 
+    def visit(self, path):
+        """Comme un navigateur, qui suit une adresse remplacée par une autre."""
+        status, headers, body = self.ask(path, Accept="text/html")
+        while status == 301:
+            assert re.match(r"/(?!/)", headers["location"]), headers["location"]        # « //ailleurs.fr » sortirait du registre
+            status, headers, body = self.ask(headers["location"], Accept="text/html")
+        return status, headers, body
+
     def send(self, key, data):
         status, _, body = self.ask("/api/packages", "POST", data, Authorization=f"Bearer {key}")
         return status, json.loads(body).get("error", "")
@@ -162,10 +170,11 @@ def server_tests(s):
     check("un nom accentué", "é".encode(), s.ask("/mon-outil/1.0.0/brut/dossier/%C3%A9t%C3%A9%20%26%20co.txt")[2])
     check("la feuille de style", (200, "text/css; charset=utf-8"), (lambda r: (r[0], r[1]["content-type"]))(s.ask("/-/style.css")))
     for path in ("/rien", "/mon-outil/9.9.9", "/mon-outil/1.0.0/brut/absent", "/mon-outil/1.0.0/autre/a.png", "/mon-outil/1.0.0/brut", "/mon-outil/1.0.0/brut/dossier", "/mon-outil/1.0.0/brut//etc/passwd",
-                 "/-/", "/-/rien", "//", "/api", "/api/", "/api/packages/", "/api/packages/a/b", "/files/", "/files/.zip", "/files/-.zip", "/files/mon-outil-1.0.0", "/files/registre.db", "/files/mon-outil-1.0.0.zip/x",
+                 "/-/", "/-/rien", "//rien.fr/", "/api", "/api/", "/api/packages/a/b", "/files/", "/files/.zip", "/files/-.zip", "/files/mon-outil-1.0.0", "/files/registre.db", "/files/mon-outil-1.0.0.zip/x",
                  "/%3Cscript%3E", "/mon-outil'--", "/%00", "/a%2Fb"):
-        status, _, body = s.ask(path)
+        status, _, body = s.visit(path)
         check(f"absent {path}", (404, False), (status, b"<script" in body))
+    check("une page n'a qu'une adresse", ["/", "/api/packages", "/mon-outil?q=a%26b"], [s.ask(p)[1].get("location") for p in ("//", "/api/packages/", "/mon-outil/?q=a%26b")])
     for path in "/mon-outil/1.0.0/brut/../../../registre.db", "/mon-outil/1.0.0/brut/%2e%2e/%2e%2e/%2e%2e/registre.db", "/..", "/files/../registre.db":
         check(f"sortir du dossier {path}", 400, s.ask(path)[0])
     for verb in "POST", "PUT", "DELETE", "PATCH":

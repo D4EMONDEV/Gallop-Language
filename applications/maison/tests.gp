@@ -1,5 +1,6 @@
 // gallop test
 import catalogue;
+import documents;
 import dossier;
 import exemple;
 import fichier;
@@ -271,7 +272,7 @@ test "la visite commence dans la pièce demandée, hors des meubles" {
 // --- Annuler, garder ---
 
 test "annuler et refaire" {
-    let d = Dossier(Fichier { chemin: null }, boite());
+    let d = Dossier(fichierDe(null), boite());
     d.change("Nom", "nom", () => { d.maison.nom = "A"; });
     d.change("Nom", "nom", () => { d.maison.nom = "AB"; });                // la suite du même mot
     d.change("Mur", "", () => { d.maison.ajouteMur(la(300, 0), la(300, 400)); });
@@ -292,21 +293,12 @@ test "annuler et refaire" {
     check(d.aDire()! == "Rien à refaire" && d.maison.nom == "C");
 }
 
-test "la maison se garde, et un fichier abîmé n'est jamais perdu" {
-    let dossier = createTempFolder()!;
-    let chemin = "${dossier}/sous/maison.json";
-    let f = Fichier { chemin: chemin };
-    check(f.relis() == Maison { });
+test "la maison se garde, et se relit la même" {
+    let chemin = "${createTempFolder()!}/sous/maison.json";
+    let f = fichierDe(chemin);
+    check(f.read() == null);
     let m = maisonDExemple();
-    check(f.garde(m) && !f.aChange() && Fichier { chemin: chemin }.relis() == m);
-    // Une autre séance : celle d'avant est mise de côté.
-    let g = Fichier { chemin: chemin };
-    var n = g.relis();
-    n.nom = "Une autre";
-    check(g.garde(n) && f.aChange() && f.relisAncien()!.nom == m.nom && f.relis().nom == "Une autre");
-    writeFile(chemin, "{\"version\": 1, \"murs\": 3}");
-    let refus = (texte: string) => { writeFile(chemin, texte); try { f.relis(); return ""; } catch (e: FichierIllisible) { return e.message.replace(chemin, "maison.json"); } };
-    check(refus("{").startsWith("maison.json, "));
-    check(refus("{\"version\": 2}") == "maison.json vient d'une version plus récente de Ma maison");
-    check(f.metsDeCote() && !fileExists(chemin) && fileExists(chemin + ".illisible-1"));
+    check(f.save(m) && !f.hasChanged() && fichierDe(chemin).read() == m);
+    writeFile(chemin, "{\"version\": ${VERSION + 1}}");
+    try { f.read(); check(false); } catch (e: DocumentError) { check(e.message.contains("version plus récente")); }
 }

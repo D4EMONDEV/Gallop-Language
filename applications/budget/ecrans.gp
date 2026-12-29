@@ -1,5 +1,6 @@
 // Les trois écrans : un mois, une année, et les catégories.
 import app;
+import charts;
 import dates;
 import elements;
 import elements.charts;
@@ -130,20 +131,15 @@ class EcranAnnee {
 
         let z = area(MARGE, HAUT, w.width - 2 * MARGE, 316);
         page.card(z);
-        let series = [
-            Series { name: "Revenus", color: chartColor(2), values: gains.map(c => c / 100.0) },
-            Series { name: "Dépenses", color: chartColor(4), values: pertes.map(c => c / 100.0) }
-        ];
-        var x = z.x + 20;
-        for (let s in series) {
-            w.circle(x + 6, z.y + 23, 6, s.color);
-            w.text(x + 18, z.y + 14, s.name, 15, ink());
-            x += w.textWidth(s.name, 15) + 46;
-        }
-        let survole = page.histogram(area(z.x + 12, z.y + 44, z.width - 32, z.height - 52), rangs.map(m => capitalized(shortMonthName(m + 1))), series, v => roundEuros(round(v * 100)));
+        let mois = Chart("");
+        mois.names = rangs.map(m => capitalized(shortMonthName(m + 1)));
+        mois.unit = "€";
+        mois.bars("Revenus", gains.map(c => c / 100.0)).color = chartColor(2);
+        mois.bars("Dépenses", pertes.map(c => c / 100.0)).color = chartColor(4);
+        mois.draw(w, z.x + 20, z.y + 16, z.width - 40, z.height - 28);
+        let survole = mois.over();
         if (survole >= 0) {
-            let texte = "${capitalized(monthName(survole + 1))} : ${signedEuros(gains[survole])}, ${signedEuros(-pertes[survole])}, reste ${signedEuros(gains[survole] - pertes[survole])}";
-            w.textRight(z.right() - 20, z.y + 14, texte, 15, ink());
+            w.textRight(z.right() - 20, z.y + 14, "reste ${signedEuros(gains[survole] - pertes[survole])} en ${monthName(survole + 1)}", 15, ink());
             if (page.wasClicked(z)) { app.mois = date(annee, survole + 1, 1); app.ecran = 0; }
         }
 

@@ -1,80 +1,23 @@
 // Le fichier où le budget est gardé, et les relevés en .csv que l'on échange avec une banque ou un tableur.
 import csv;
 import dates;
+import documents;
 import french;
 import modele;
 import paths;
 
-// Un fichier que l'on ne peut pas lire, sans perdre ce qu'il contient.
-exception FichierIllisible { message: string; }
+// Le budget gardé, ou un nouveau s'il n'y en a pas encore.
+method(Budget) relisLe(fichier: Document<Budget>) { return corrige(fichier.read() ?? nouveauBudget()); }
 
-class Fichier {
-    let chemin: string?;            // null : rien n'est gardé, pour l'exemple
-    private var estCopie: bool = false; // la version d'avant cette séance est déjà mise de côté
-    private var connu: string? = null;  // ce qu'il contenait la dernière fois
-
-    // Le budget gardé, ou un nouveau s'il n'y en a pas encore.
-    method(Budget) relis() {
-        if (let chemin = this.chemin && fileExists(chemin)) {
-            connu = readFile(chemin);
-            if (let texte = connu) { return comprends(chemin, texte); }
-            throw FichierIllisible { message: "${chemin} ne s'ouvre pas" };
+// Le fichier a pu être modifié à la main : ses dates ont une heure, ou ses opérations une catégorie qui n'existe pas.
+method(Budget) corrige(b: Budget) {
+    for (let o in b.operations) {
+        o.jour = o.jour.sansHeure();
+        if (b.categorie(o.categorie) == null) {
+            b.categories.push(Categorie { nom: o.categorie, couleur: b.categories.length, estRevenu: o.centimes > 0 });
         }
-        return nouveauBudget();
     }
-
-    // Quelqu'un d'autre l'a-t-il modifié depuis ?
-    method(bool) aChange() {
-        return if (let chemin = this.chemin && let texte = readFile(chemin)) texte != (connu ?? "") else false;
-    }
-
-    method(string) ancien() { return "${chemin ?? ""}.ancien"; }
-
-    // Ce qu'il contenait avant la dernière séance ; null si cela ne se lit pas non plus.
-    method(Budget?) relisAncien() {
-        let texte = readFile(ancien()) ?? return null;
-        try { return comprends(ancien(), texte); } catch (e: FichierIllisible) { return null; }
-    }
-
-    // Range à côté un fichier illisible, sans rien perdre : la version d'avant peut alors prendre sa place.
-    method(bool) metsDeCote() {
-        let chemin = this.chemin ?? "";
-        for (let i in 1..1000) { if (moveFile(chemin, "${chemin}.illisible-${i}")) { return true; } }
-        return false;
-    }
-
-    // Écrit tout, sans qu'il manque jamais un fichier entier, même si l'ordinateur s'éteint. Faux si c'est impossible.
-    method(bool) garde(b: Budget) {
-        let chemin = this.chemin ?? return true;
-        createFolder(folderOf(chemin));
-        if (!estCopie && fileExists(chemin)) {
-            deleteFile(ancien());
-            estCopie = copyFile(chemin, ancien());
-        }
-        estCopie = true;
-        let neuf = chemin + ".neuf";
-        let texte = toJson(b, 1);
-        if (!writeFile(neuf, texte) || !replaceFile(neuf, chemin)) { deleteFile(neuf); return false; }
-        connu = texte;
-        return true;
-    }
-}
-
-private method(Budget) comprends(chemin: string, texte: string) {
-    try {
-        let version = parseJson(texte)["version"].toInt() ?? 0;
-        if (version > 1) { throw FichierIllisible { message: "${chemin} vient d'une version plus récente de Mon budget" }; }
-        let b = fromJson<Budget>(texte);
-        for (let o in b.operations) {   // le fichier a pu être modifié à la main
-            o.jour = o.jour.sansHeure();
-            if (b.categorie(o.categorie) == null) {
-                b.categories.push(Categorie { nom: o.categorie, couleur: b.categories.length, estRevenu: o.centimes > 0 });
-            }
-        }
-        return b;
-    } catch (e: JsonError) {
-        throw FichierIllisible { message: "${chemin}, ${e.message}" };
-    }
+    return b;
 }
 
 // Là où les applications rangent ce qui appartient à l'utilisateur.
@@ -137,48 +80,24 @@ method(string) releve(b: Budget) {
 }
 
 test "garde un budget et le relit" {
-    let dossier = createTempFolder()!;
-    let f = Fichier { chemin: "${dossier}/sous/budget.json" };
-    let b = f.relis();
+    let chemin = "${createTempFolder()!}/sous/budget.json";
+    let f = Document<Budget> { path: chemin };
+    let b = relisLe(f);
     check(b.operations.length == 0 && b.categories.length == 9);
     b.operations.push(Operation { jour: date(2026, 12, 24), libelle: "Marché \"bio\"", categorie: "Courses", centimes: -4250 });
-    check(f.garde(b) && f.garde(b) && !fileExists(f.ancien()));     // rien n'existait avant cette séance
-    let relu = Fichier { chemin: f.chemin }.relis();
-    check(toJson(relu) == toJson(b));
-
-    // La séance suivante met de côté ce qu'il y avait avant elle.
-    let suivante = Fichier { chemin: f.chemin };
-    check(!f.aChange() && suivante.aChange());
-    relu.operations.pop();
-    check(suivante.garde(relu) && suivante.garde(relu));
-    check(f.aChange() && !suivante.aChange() && !Fichier { chemin: null }.aChange());
-    check(fromJson<Budget>(readFile(suivante.ancien())!).operations.length == 1);
-    check(listFolder("${dossier}/sous")! == ["budget.json", "budget.json.ancien"]);
-
-    // Le fichier s'abîme : la version d'avant prend sa place, et rien n'est perdu.
-    writeFile(f.chemin!, "{");
-    let sauvee = Fichier { chemin: f.chemin };
-    let ancien = sauvee.relisAncien()!;
-    check(ancien.operations.length == 1 && sauvee.metsDeCote() && sauvee.garde(ancien) && sauvee.garde(nouveauBudget()));
-    check(sauvee.relisAncien()!.operations.length == 1 && sauvee.garde(ancien));
-    check(Fichier { chemin: f.chemin }.relis().operations.length == 1);
-    check(listFolder("${dossier}/sous")! == ["budget.json", "budget.json.ancien", "budget.json.illisible-1"]);
-    writeFile(f.ancien(), "?");
-    check(f.relisAncien() == null);
+    check(f.save(b));
+    check(toJson(relisLe(Document<Budget> { path: chemin })) == toJson(b));
 }
 
-test "refuse un fichier abîmé sans y toucher" {
-    let dossier = createTempFolder()!;
-    let chemin = "${dossier}/b.json";
+test "refuse un fichier abîmé, et remet en ordre ce qu'une main a changé" {
+    let chemin = "${createTempFolder()!}/b.json";
     for (let texte in ["{", "[]", "{\"version\": 2, \"categories\": [], \"operations\": []}", "{\"categories\": [{\"nom\": 3}]}"]) {
         writeFile(chemin, texte);
-        var message = "";
-        try { Fichier { chemin: chemin }.relis(); } catch (e: FichierIllisible) { message = e.message; }
-        check(message.startsWith(chemin) && message.length > chemin.length + 10);
+        try { relisLe(Document<Budget> { path: chemin }); check(false); } catch (e: DocumentError) { }
         check(readFile(chemin)! == texte);
     }
     writeFile(chemin, "{\"categories\": [], \"operations\": [{\"date\": \"2026-12-24T10:00:00\", \"libelle\": \"x\", \"categorie\": \"Neuve\", \"centimes\": -1}]}");
-    let b = Fichier { chemin: chemin }.relis();
+    let b = relisLe(Document<Budget> { path: chemin });
     check(b.categories.map(c => c.nom) == ["Neuve"] && b.operations[0].jour == date(2026, 12, 24));
 }
 

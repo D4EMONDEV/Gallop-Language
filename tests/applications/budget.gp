@@ -1,4 +1,5 @@
 // Mon budget, joué au clavier et à la souris par pousse.gp. tests/applications.gp compare la sortie à budget.txt.
+import documents;
 import budget.app;
 import budget.dates;
 import budget.exemple;
@@ -53,10 +54,10 @@ method dernieres(b: Budget, n: int) {
 }
 
 method main(args: string[]) {
-    let fichier = Fichier { chemin: "${args[0]}/budget.json" };
+    let fichier = Document<Budget> { path: "${args[0]}/budget.json" };
     let w = Window("Essai", 1000, 700);
     let noel = date(2026, 12, 25);
-    let e = Essai { app: App { page: Page(w), fichier: fichier, calendrier: () => noel, budget: fichier.relis(), mois: date(2026, 12, 1) } };
+    let e = Essai { app: App { page: Page(w), fichier: fichier, calendrier: () => noel, budget: relisLe(fichier), mois: date(2026, 12, 1) } };
     let app = e.app;
     e.dis("au début");
 
@@ -117,7 +118,7 @@ method main(args: string[]) {
     e.avecCtrl(121);
     e.dis("Ctrl+Y deux fois");
     e.avecCtrl(122);
-    println("dans le fichier : ${fromJson<Budget>(readFile(fichier.chemin!)!).operations.length}");
+    println("dans le fichier : ${fromJson<Budget>(readFile(fichier.path!)!).operations.length}");
 
     // Chercher ne laisse pas Suppr effacer une opération.
     e.clic(200, 156);
@@ -174,14 +175,14 @@ method main(args: string[]) {
     println("${app.budget.categories.length} catégories");
 
     // Un autre programme modifie le fichier : rien ne se perd.
-    let autre = Fichier { chemin: fichier.chemin };
-    let b = autre.relis();
+    let autre = Document<Budget> { path: fichier.path };
+    let b = relisLe(autre);
     println(importe(b, "23/12/2026;Train;-58\n22/12/2026;Train;-58\n"));
-    autre.garde(b);
+    autre.save(b);
     app.change("Trop tard", () => { app.budget.operations.clear(); });
     e.dis("changé ailleurs");
     importe(b, "21/12/2026;Vélo;-10\n");
-    autre.garde(b);
+    autre.save(b);
     sleep(1.1);
     e.avance();
     e.dis("relu tout seul");

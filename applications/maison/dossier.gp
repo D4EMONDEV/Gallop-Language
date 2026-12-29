@@ -1,14 +1,14 @@
 // La maison sur laquelle on travaille : ce que l'on y change, ce que l'on peut annuler, et son fichier.
 import catalogue;
 import exemple;
-import fichier;
+import documents;
 import modele;
 import plan;
 
 private let ANNULATIONS = 200;
 
 class Dossier {
-    let fichier: Fichier;
+    let fichier: Document<Maison>;
     var maison: Maison;
     var plan: Plan;
     let magasin: Magasin = Magasin { };
@@ -22,7 +22,7 @@ class Dossier {
     private var message: string = "";
     private var finMessage: double = 0;
 
-    constructor(fichier: Fichier, maison: Maison) {
+    constructor(fichier: Document<Maison>, maison: Maison) {
         this.fichier = fichier;
         this.maison = maison;
         plan = Plan(maison);
@@ -74,12 +74,12 @@ class Dossier {
     method garde() {
         if (!aGarder) { return; }
         aGarder = false;
-        if (fichier.aChange()) { relis("La maison a changé dans une autre fenêtre : la voici. Recommencez."); }
-        else if (!fichier.garde(maison)) { dis("Impossible d'écrire ${fichier.chemin ?? ""}", 10); }
+        if (fichier.hasChanged()) { relis("La maison a changé dans une autre fenêtre : la voici. Recommencez."); }
+        else if (!fichier.save(maison)) { dis("Impossible d'écrire ${fichier.path ?? ""}", 10); }
     }
 
     private method relis(texte: string) {
-        try { montre(fichier.relis()); } catch (e: FichierIllisible) { dis(e.message, 10); return; }
+        try { montre(fichier.read() ?? Maison { }); } catch (e: DocumentError) { dis(e.message, 10); return; }
         avant.clear();
         apres.clear();
         tour++;
@@ -105,7 +105,7 @@ class Dossier {
         if (aGarder && clock() - quand > 0.5) { garde(); }
         if (!aGarder && clock() - verifie > 1) {
             verifie = clock();
-            if (fichier.aChange()) { relis("La maison a changé dans une autre fenêtre : la voici"); }
+            if (fichier.hasChanged()) { relis("La maison a changé dans une autre fenêtre : la voici"); }
         }
     }
 }

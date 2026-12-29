@@ -8,6 +8,7 @@
 import app;
 import commands;
 import dates;
+import documents;
 import elements;
 import exemple;
 import fichier;
@@ -28,24 +29,23 @@ method(int) main(args: string[]) {
 
 // null : un budget inventé.
 private method(int) ouvrir(chemin: string?) {
-    try { montre(Fichier { chemin: chemin }); }
+    try { montre(Document<Budget> { path: chemin }); }
     catch (e: MediaError) { eprintln("Pas de fenêtre : ${e.message}"); return 1; }
     return 0;
 }
 
-method montre(fichier: Fichier) {
+method montre(fichier: Document<Budget>) {
     let page = Page(Window("Mon budget", 1000, 700));
     var budget = nouveauBudget();
-    try { budget = if (fichier.chemin == null) budgetDExemple(aujourdhui()) else fichier.relis(); }
-    catch (e: FichierIllisible) {
-        let ancien = fichier.relisAncien();
-        if (!demandeLaCopie(page, e.message, ancien != null) || ancien == null || !fichier.metsDeCote()) { return; }
-        fichier.garde(ancien);
-        budget = ancien;
+    try { budget = if (fichier.path == null) budgetDExemple(aujourdhui()) else relisLe(fichier); }
+    catch (e: DocumentError) {
+        let ancien = fichier.previous();
+        if (!demandeLaCopie(page, e.message, ancien != null) || ancien == null || !fichier.save(ancien)) { return; }
+        budget = corrige(ancien);
     }
     let app = App { page: page, fichier: fichier, calendrier: aujourdhui, budget: budget, mois: aujourdhui().debutDuMois() };
     let revenues = budget.rattrape(aujourdhui());
-    if (revenues > 0 && fichier.garde(budget)) { app.dis("${revenues} opération${if (revenues > 1) "s" else ""} de chaque mois ajoutée${if (revenues > 1) "s" else ""}", 5); }
+    if (revenues > 0 && fichier.save(budget)) { app.dis("${revenues} opération${if (revenues > 1) "s" else ""} de chaque mois ajoutée${if (revenues > 1) "s" else ""}", 5); }
     while (page.window.isOpen()) {
         app.dessine();
         page.window.show();
@@ -55,22 +55,22 @@ method montre(fichier: Fichier) {
 
 private method(int) importer(chemin: string) {
     let texte = readFile(chemin) ?? { eprintln("Impossible de lire ${chemin}"); return 1; };
-    let fichier = Fichier { chemin: fichierHabituel() };
+    let fichier = Document<Budget> { path: fichierHabituel() };
     try {
-        let budget = fichier.relis();
+        let budget = relisLe(fichier);
         let bilan = importe(budget, texte);
-        if (bilan.ajoutees > 0 && !fichier.garde(budget)) { eprintln("Impossible d'écrire ${fichier.chemin!}"); return 1; }
+        if (bilan.ajoutees > 0 && !fichier.save(budget)) { eprintln("Impossible d'écrire ${fichier.path!}"); return 1; }
         println(bilan.enMots());
         return 0;
-    } catch (e: FichierIllisible) { eprintln(e.message); return 1; }
+    } catch (e: DocumentError) { eprintln(e.message); return 1; }
 }
 
 private method(int) exporter(chemin: string) {
     if (fileExists(chemin)) { eprintln("${chemin} existe déjà."); return 1; }
     try {
-        let budget = Fichier { chemin: fichierHabituel() }.relis();
+        let budget = relisLe(Document<Budget> { path: fichierHabituel() });
         if (!writeFile(chemin, releve(budget))) { eprintln("Impossible d'écrire ${chemin}"); return 1; }
         println("${budget.operations.length} opérations écrites dans ${chemin}.");
         return 0;
-    } catch (e: FichierIllisible) { eprintln(e.message); return 1; }
+    } catch (e: DocumentError) { eprintln(e.message); return 1; }
 }

@@ -25,6 +25,19 @@ Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit prog
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 1,17 | 1,20 | 1,90 | 1,92 | 3,30 | 12,7 | 17,8 |
 
+### Quatre paquets de plus
+
+- [documents](https://gallop-packages.darklash.fr/documents) garde le travail de quelqu'un sans jamais le perdre : une écriture coupée n'abîme rien, la copie d'avant reste, et un fichier illisible est mis de côté.
+- [website](https://gallop-packages.darklash.fr/website) fait un site ou un petit service : des adresses comme `/joueurs/NOM`, des pages, des formulaires, et les protections de base.
+- [charts](https://gallop-packages.darklash.fr/charts) dessine des courbes, des barres, des points et des camemberts, dans une fenêtre ou dans une image.
+- [game](https://gallop-packages.darklash.fr/game) fait des jeux en 2D : un décor écrit en texte, des collisions, une caméra qui suit et des personnages animés.
+
+`gallop add charts`, par exemple, en ajoute un à votre projet. Mon budget, Ma maison et le registre des paquets s'en servent déjà.
+
+### Et aussi
+
+- Un texte JSON qui s'arrête trop tôt est signalé à l'endroit où il s'arrête, et non plus à son premier caractère.
+
 ## Gallop 0.2.0
 
 29 décembre 2026
