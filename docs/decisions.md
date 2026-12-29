@@ -4498,7 +4498,7 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
 - [m_random.gp](../compiler/m_random.gp) éprouve l'optimisation, les registres et le code machine seuls : des fonctions tirées au hasard sont d'abord suivies pas à pas, puis traduites, et
   l'exécutable doit donner les mêmes nombres. Elles imitent ce que font les vrais programmes : des boucles sur des objets et des tableaux qui sont parfois les mêmes, des
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions, des `int?`. Ces derniers ont montré qu'un nombre rempli à un seul endroit, mais lu avant, comme celui d'un `int?` d'abord
-  `null`, change d'un tour de boucle à l'autre : l'optimisation cherche donc ceux qui sont dans ce cas, et ne les croit plus fixes.
+  `null`, change d'un tour de boucle à l'autre : l'optimisation et le choix des registres cherchent donc ceux qui sont dans ce cas, et ne les croient plus fixes.
 - [m_random_counts.gp](../compiler/m_random_counts.gp) éprouve de même l'étape qui enlève ces références, sur des fonctions justes ou abîmées exprès.
 - [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
   dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même

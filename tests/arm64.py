@@ -14,6 +14,7 @@ Sur un vrai ordinateur ARM64, « make test » vérifie bien plus : QEMU ne montr
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,8 @@ def compare(gallop, options, source):
 
 
 def main():
+    for s in (signal.SIGINT, signal.SIGQUIT):       # ignorés d'avance, QEMU ne les montrerait pas aux programmes
+        signal.signal(s, signal.SIG_DFL)
     if not QEMU:
         print("arm64 : « qemu-aarch64 » n'est pas installé, rien n'est vérifié")
         return 1 if os.environ.get("TOUT_VERIFIER") else 0

@@ -296,7 +296,7 @@ class Writer {
         var kind = random(1..15);
         if ((kind is 5 or 6) && isPlainLoop && random(1..5) != 1) { kind = random(7..15); }     // presque toujours les mêmes objets
         match (kind) {
-            1, 2, 3, 4 => useField(pick(objects));
+            1, 2, 3 => useField(pick(objects));
             5 => r.copy(pick(objects), if (random(1..2) == 1) pick(objects) else pointer(pick(OBJECTS.copy())));
             6 => r.copy(pick(maybes), r.apply(Step.Multiply, pick(objects), r.applyNumber(Step.And, pick(wholes), 1)));
             7, 8 => {
@@ -320,7 +320,7 @@ class Writer {
                 let place = Spot { base: r.address(Spot { base: blockBase(COUNTS) }), offset: pick([0, 4]), about: About.Count };
                 if (canWrite) { r.addNumber(place, random(-1..1), 4); } else { use(r.load(place, 4)); }
             }
-            13 => useOption();
+            4, 13 => useOption();
             14 => { if (isPlainLoop && random(1..2) == 1) { r.copy(pick(indexes), r.applyNumber(Step.And, pick(wholes), 7)); } else { usePlain(); } }
             else => usePlain();
         }
@@ -381,7 +381,7 @@ class Writer {
         for (let _ in 1..random(1..2)) { heads.push(r.copyOf(pointer(pick(HEADS.copy())))); }
         for (let _ in 1..2) { indexes.push(r.copyOf(r.applyNumber(Step.And, pick(wholes), 7))); fields.push(someField()); }
         items.push(r.copyOf(pointer(ITEMS)));
-        for (let _ in 1..random(0..2)) {
+        for (let _ in 1..random(1..3)) {
             let s = r.slot(16);
             options.push(s);
             r.store(Spot { base: slotBase(s), offset: 8 }, r.number(0), 1);

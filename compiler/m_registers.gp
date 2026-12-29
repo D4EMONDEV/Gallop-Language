@@ -140,6 +140,7 @@ class Allocator {
 
     private method findShared() {
         let seen = [-1; ranks.length];
+        let filled = [-1; ranks.length];
         let note = (v: int, zone: int) => {
             if (seen[v] == -1) { seen[v] = zone; }
             else if (seen[v] != zone && ranks[v] < 0) { ranks[v] = shared.length; shared.push(v); }
@@ -154,10 +155,34 @@ class Allocator {
                 if (x.b >= 0) { note(x.b, i); }
                 if (readsThird(x.step)) { note(x.c, i); }
                 if (hasList(x.step)) { for (let v in r.lists[x.c]) { if (r.numbers[v] == null) { note(v, i); } } }
-                if (x.to >= 0) { note(x.to, i); }
+                if (x.to >= 0) {
+                    // Lu ici avant d'y être rempli : dans une boucle, il vient du tour d'avant.
+                    if (seen[x.to] == i && filled[x.to] != i && comesBack(i)) { note(x.to, -3); }
+                    note(x.to, i);
+                    filled[x.to] = i;
+                }
             }
         }
     }
+
+    // Peut-on repasser par cette zone ?
+    private method(bool) comesBack(zone: int) {
+        if (lastAsked == zone) { return lastAnswer; }
+        lastAsked = zone;
+        lastAnswer = false;
+        let seen = [false; zones.length];
+        let open = zones[zone].next.copy();
+        while (open.length > 0) {
+            let i = open.pop();
+            if (i == zone) { lastAnswer = true; break; }
+            if (seen[i]) { continue; }
+            seen[i] = true;
+            open.pushAll(zones[i].next);
+        }
+        return lastAnswer;
+    }
+    private var lastAsked: int = -1;
+    private var lastAnswer: bool = false;
 
     private method findLives() {
         let words = (shared.length + 63) / 64;
