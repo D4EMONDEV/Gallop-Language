@@ -5,7 +5,7 @@ Il faut Windows 10 ou 11, sur un processeur x86-64. Rien d'autre n'est à instal
 
 1. Mettre Gallop en place
 
-Le plus simple est l'installateur, gallop-0.2.0-windows-x86_64-setup.exe, qui fait tout ce qui suit et sait retirer Gallop. Sans lui :
+Le plus simple est l'installateur, gallop-0.3.0-windows-x86_64-setup.exe, qui fait tout ce qui suit et sait retirer Gallop. Sans lui :
 
 Déplacez ce dossier là où il restera, par exemple dans votre dossier personnel :
 

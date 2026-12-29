@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L'installateur de « make windows-installer », lancé par Wine ou par un vrai Windows : il installe Gallop, puis rend Windows comme il l'a trouvé.
 
-  python3 tests/installateur_windows.py dist/gallop-0.2.0-windows-x86_64-setup.exe [ici] [ailleurs] [options]
+  python3 tests/installateur_windows.py dist/gallop-0.3.0-windows-x86_64-setup.exe [ici] [ailleurs] [options]
 
 Il change les réglages de l'utilisateur de Windows. Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE, et un WINEPREFIX
 jetable. Un vrai Windows doit l'être aussi, et ORDINATEUR_JETABLE=1 le dit ; « ailleurs », où quelqu'un répond au clavier, n'est vérifié qu'avec Wine.
@@ -16,7 +16,7 @@ if not ON_WINDOWS:
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = Path(sys.argv[1]).resolve()
-VERSION = SETUP.name.split("-")[1]      # gallop-0.2.0-windows-x86_64-setup.exe
+VERSION = SETUP.name.split("-")[1]      # gallop-0.3.0-windows-x86_64-setup.exe
 APPLICATION = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Gallop"
 FAKE_CODE = '@echo off\r\necho %* >> "%JOURNAL%"\r\necho bavardage\r\nif exist "%JOURNAL%.refus" exit /b 1\r\n'
 count, problems = 0, []

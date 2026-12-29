@@ -2,8 +2,8 @@
 # Gardez-le dans git, pour que tout le monde ait les mêmes.
 
 [charts]
-version = "1.0.0"
-sha256 = "fbea7afdaa5de81f37bdc51595bc635ad71e7eb389e6f4a50b69feaa1799d455"
+version = "1.0.1"
+sha256 = "c42fd7762038e338fbea5eec5c45b7ab5c3c5d3757012b089070ce6f645dc384"
 
 [commands]
 version = "1.0.0"

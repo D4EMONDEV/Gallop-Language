@@ -38,8 +38,8 @@ method(int) main(args: string[]) {
     let build = args[0];
     let output = args[1];
     let machine = args[2];
-    let name = read("${build}/version").trim();                         // Gallop 0.2.0
-    let file = "${name.toLower().replace(" ", "-")}-linux-${machine}.sh";   // gallop-0.2.0-linux-x86_64.sh
+    let name = read("${build}/version").trim();                         // Gallop 0.3.0
+    let file = "${name.toLower().replace(" ", "-")}-linux-${machine}.sh";   // gallop-0.3.0-linux-x86_64.sh
 
     // Ce qui ira dans le dossier choisi, à la même place.
     let inside = "${build}/inside";

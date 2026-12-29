@@ -2,7 +2,7 @@
     "name": "gallop",
     "displayName": "Gallop",
     "description": "Pour le langage Gallop : couleurs, erreurs et corrections pendant la frappe, survol, définition, utilisations, renommage, plan, complétion, boutons Lancer, Déboguer et Tester",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "publisher": "gallop",
     "license": "MIT",
     "icon": "icon.png",

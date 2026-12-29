@@ -1,5 +1,5 @@
 gallop
-    ! Gallop 0.2.0
+    ! Gallop 0.3.0
     !
     ! Usage :
     !   gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
@@ -43,7 +43,7 @@ gallop
     = 2
 
 gallop --help
-    Gallop 0.2.0
+    Gallop 0.3.0
 
     Usage :
       gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
@@ -87,7 +87,7 @@ gallop --help
     = 0
 
 gallop -h
-    Gallop 0.2.0
+    Gallop 0.3.0
 
     Usage :
       gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
@@ -131,7 +131,7 @@ gallop -h
     = 0
 
 gallop help
-    Gallop 0.2.0
+    Gallop 0.3.0
 
     Usage :
       gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
@@ -175,11 +175,11 @@ gallop help
     = 0
 
 gallop --version
-    Gallop 0.2.0
+    Gallop 0.3.0
     = 0
 
 gallop run --version
-    Gallop 0.2.0
+    Gallop 0.3.0
     = 0
 
 gallop --absent
@@ -199,7 +199,7 @@ gallop -
     = 1
 
 gallop ''
-    ! Gallop 0.2.0
+    ! Gallop 0.3.0
     !
     ! Usage :
     !   gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)
@@ -303,7 +303,7 @@ gallop check bon.gp lit.gp
     = 1
 
 gallop help bon.gp
-    Gallop 0.2.0
+    Gallop 0.3.0
 
     Usage :
       gallop run fichier.gp [arguments]  compile et exécute ; les arguments vont à main(args)

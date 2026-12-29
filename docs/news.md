@@ -5,9 +5,14 @@ résumé : Ce que chaque version de Gallop a apporté.
 
 # Nouveautés
 
-## Depuis la 0.2.0
+## Gallop 0.3.0
 
-Ceci est dans les sources, et fera partie de la prochaine version.
+29 décembre 2026
+
+La 0.2 faisait des programmes entiers pour Linux et pour Windows. La 0.3 les fait aussi pour les processeurs ARM64, les rend plus rapides, et apporte quatre paquets.
+
+**Vos programmes ne changent pas.** Le langage est le même que celui de la 0.2 : rien ne s'y ajoute et rien n'en disparaît. Il suffit d'installer la nouvelle version, puis de refaire un programme pour qu'il
+profite de la vitesse.
 
 ### Il marche aussi sur ARM64
 
@@ -37,6 +42,8 @@ Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit prog
 ### Et aussi
 
 - Un texte JSON qui s'arrête trop tôt est signalé à l'endroit où il s'arrête, et non plus à son premier caractère.
+- Deux défauts rares de l'optimisation sont corrigés : dans une boucle, une valeur gardée du tour d'avant pouvait se perdre. Ils ont été trouvés avec des programmes inventés au hasard, et aucun vrai programme connu
+  n'était touché. En cas de doute, refaites vos programmes avec cette version.
 
 ## Gallop 0.2.0
 

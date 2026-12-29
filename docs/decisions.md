@@ -3958,13 +3958,13 @@ méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur 
 
 ## Installer
 
-`make installer` fabrique `dist/gallop-0.2.0-linux-x86_64.sh`, un seul fichier à copier sur un autre ordinateur :
+`make installer` fabrique `dist/gallop-0.3.0-linux-x86_64.sh`, un seul fichier à copier sur un autre ordinateur :
 
 ```bash
-sh gallop-0.2.0-linux-x86_64.sh
+sh gallop-0.3.0-linux-x86_64.sh
 ```
 
-`make arm64-installer` fait de même `gallop-0.2.0-linux-arm64.sh`, pour un ordinateur qui a [un processeur ARM64](#pour-un-processeur-arm64). Chacun des deux refuse l'autre processeur en le disant.
+`make arm64-installer` fait de même `gallop-0.3.0-linux-arm64.sh`, pour un ordinateur qui a [un processeur ARM64](#pour-un-processeur-arm64). Chacun des deux refuse l'autre processeur en le disant.
 
 - Il installe la commande `gallop`, l'extension de VS Code s'il le trouve, le guide et les exemples, puis compile et lance un premier programme pour essayer.
 - Rien ne se compile là-bas pour installer Gallop, et rien ne se télécharge. La commande n'a besoin d'aucune bibliothèque de plus que celle du C, qui est partout : elle se lance sur n'importe quel Linux qui a ce processeur.
@@ -3983,10 +3983,10 @@ Pour qui a les sources, `make install` et `make install-vscode` suffisent.
 
 ### Installer sous Windows
 
-`make windows-installer`, sous Linux, fabrique `dist/gallop-0.2.0-windows-x86_64-setup.exe`, un seul fichier de 3,2 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
+`make windows-installer`, sous Linux, fabrique `dist/gallop-0.3.0-windows-x86_64-setup.exe`, un seul fichier de 3,3 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
 
 ```text
-Installation de Gallop 0.2.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
+Installation de Gallop 0.3.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
   ? Pour vous seul, sans droit particulier. Continuer ? [O/n]
   ✓ la commande gallop, le guide et les exemples
   ✓ « gallop » est connu des terminaux que vous ouvrirez
@@ -4379,7 +4379,7 @@ Tout cela est vérifié de deux façons. `make arm64`, sur un ordinateur x86-64,
 
 ### La commande gallop sous Windows
 
-Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. Le plus simple est [son installateur](#installer-sous-windows). `make windows-archive`, sous Linux, fabrique `dist/gallop-0.2.0-windows-x86_64.zip` : cette commande,
+Pour programmer en Gallop sans avoir Linux, il y a `gallop.exe`, un seul fichier. Le plus simple est [son installateur](#installer-sous-windows). `make windows-archive`, sous Linux, fabrique `dist/gallop-0.3.0-windows-x86_64.zip` : cette commande,
 l'extension de VS Code, le guide et les exemples. On déballe l'archive où l'on veut, puis [LISEZMOI.txt](../installer/windows.txt) dit comment ajouter ce dossier au `Path`.
 
 ```text

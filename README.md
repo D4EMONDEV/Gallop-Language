@@ -5,9 +5,10 @@
 # Gallop
 
 Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
-Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur : pour Linux, et [pour Windows](docs/decisions.md#pour-windows).
+Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur : pour Linux, sur un processeur
+x86-64 ou [ARM64](docs/decisions.md#pour-un-processeur-arm64), et [pour Windows](docs/decisions.md#pour-windows).
 
-**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, la référence, et [ce qu'apporte la version 0.2](docs/news.md).
+**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, la référence, et [ce qu'apporte la version 0.3](docs/news.md).
 
 ```gallop
 class Player {
@@ -34,7 +35,7 @@ sans rien importer.
 Sur un ordinateur sous Linux, un seul fichier suffit :
 
 ```bash
-sh gallop-0.2.0-linux-x86_64.sh
+sh gallop-0.3.0-linux-x86_64.sh
 ```
 
 `make installer` le fabrique, dans `dist/`, et `make arm64-installer` celui d'un ordinateur à [processeur ARM64](docs/decisions.md#pour-un-processeur-arm64), comme un Raspberry Pi. Ce qu'il fait, et comment l'enlever, est dans [la référence](docs/decisions.md#installer).

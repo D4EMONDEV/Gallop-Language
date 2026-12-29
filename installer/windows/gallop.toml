@@ -1,5 +1,5 @@
 name = "setup"
-version = "0.2.0"
+version = "0.3.0"
 description = "L'installateur de Gallop pour Windows, un seul fichier : voir « make windows-installer »."
 
 [packages]
