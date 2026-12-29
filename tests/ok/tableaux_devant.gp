@@ -69,7 +69,7 @@ method main() {
 
     // Une boucle voit les changements, comme avant.
     let u = [1, 2, 3, 4, 5, 6];
-    for (let x in u) { printf("${x} "); if (x % 2 == 1) { u.removeAt(0); } }
+    for (let x in u) { printf("${x} "); if (x % 2 == 1) { u.removeAt(0); } } //! Retirer un élément de « u » pendant qu'on le parcourt
     println(u);
 
     // Une copie pour une autre tâche part du premier élément, et ce qui reste devant ne la suit pas.

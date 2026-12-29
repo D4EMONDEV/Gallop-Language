@@ -190,12 +190,15 @@ un début
     ╰─ Solution : teste-la d'abord avec « != null », ou donne une autre valeur avec
        « ?? ».
   ✗ une récursion sans fin
-    ╭─ Erreur
+    ╭─ Erreur ── essais/echecs.gp:16:5
     │
-    │  Ce test s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    │  sansFin(n + 1);
+    │  ^^^^^^^^^^^^^^
+    │  « sansFin » s'appelle elle-même trop de fois : il n'y a plus de place pour
+    │  un appel de plus.
     │
-    ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
-       de taille fixe est trop grand.
+    ╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+       boucle.
   ✗ un arrêt brutal
     ╭─ Erreur
     │

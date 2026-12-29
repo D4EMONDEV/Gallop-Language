@@ -86,7 +86,7 @@ method main() {
     c.etiquette = etiquette("remplacee");
     c.etiquette.noeud = Noeud { valeur: 8 };
     println("${copie.etiquette.texte} ${c.etiquette.texte} ${copie.etiquette.noeud.valeur}${c.etiquette.noeud.valeur}");
-    c = c;
+    c = c; //! Cette ligne ne change rien : « c » y reçoit sa propre valeur.
     println(c.etiquette.texte);
 
     println("${choisir(Noeud { valeur: 1 }, Noeud { valeur: 2 }, false).valeur}");
@@ -94,7 +94,7 @@ method main() {
 
     // Une affectation de soi à soi, puis d'un champ de soi.
     var n = Noeud { valeur: 1, suivant: Noeud { valeur: 2 } };
-    n = n;
+    n = n; //! Cette ligne ne change rien : « n » y reçoit sa propre valeur.
     n = n.suivant!;
     println("${n.valeur}");
 

@@ -1,5 +1,6 @@
 // Le parser : jetons -> arbre syntaxique (descente récursive).
 import ast;
+import habits;
 import shared;
 import source;
 import token;
@@ -25,6 +26,8 @@ class Parser {
     private var inner: Block[] = [];        // ces blocs, dans les expressions de l'instruction que l'on lit
     var header: Extern? = null; // dans extern "..." { ... } : ce bloc
     var errorPos: int = -1;     // jeton de la dernière erreur : jamais deux messages au même endroit
+    private var hasLoose: bool = false;     // des lignes sont en dehors de toute méthode : on l'a déjà dit
+    private var hasCommas: bool = false;    // des virgules séparent les cas de ce « match », ou les champs de cette struct : on l'a déjà dit
 
     // --- Jetons ---
 
@@ -61,9 +64,25 @@ class Parser {
         errorPos = pos;
     }
 
+    // De même, quand ce que l'on voulait écrire est clair : l'analyse continue comme si c'était fait.
+    private method correct(span: Span, message: string) {
+        error(span, message);
+        panic = false;
+    }
+
+    // Ce qui est écrit là, s'il tient en peu de place ; sinon, `other`.
+    private method(string) written(span: Span, other: string) {
+        let text = source.text.substring(span.start, span.end());
+        return if (text.length > 30 || text.contains("\n")) other else text;
+    }
+
     method(bool) expect(kind: Kind, context: string) {
         if (panic) { return false; }
         if (accept(kind)) { return true; }
+        if (pos != errorPos && isChange()) {
+            error(here(), "${kindName(current().kind)} change une variable, et ne donne pas de valeur.\nSolution : écris-le sur sa propre ligne, avant ou après celle-ci.");
+            return false;
+        }
         var span = here();
         if (kind == Kind.Semicolon || at(Kind.End)) { // pointe juste après ce qui précède
             let before = previous().span();
@@ -71,6 +90,19 @@ class Parser {
         }
         error(span, missing(kindName(kind), context));
         return false;
+    }
+
+    private method(bool) isChange() {
+        return match (current().kind) {
+            PlusPlus, MinusMinus, PlusAssign, MinusAssign, StarAssign, SlashAssign, PercentAssign, OtherwiseAssign => true;
+            else => false;
+        };
+    }
+
+    // Comme expect, pour ce qui ferme ce que `open` a ouvert : si l'on ne le trouve pas, on montre où.
+    private method expectEnd(open: Span, context: string) {
+        let isNew = !panic && pos != errorPos;
+        if (!expect(Kind.RightBrace, context) && isNew) { source.note(open, "Ouvert ici"); }
     }
 
     // `problem` : message si ce n'est pas du tout un nom.
@@ -135,6 +167,15 @@ class Parser {
             if (!isName && at(Kind.Less)) { error(here(), "« ${name} » n'attend aucun type entre « < » et « > »."); }
             let args: TypeRef[] = if (isName && at(Kind.Less)) parseTypeArgs() else [];
             type = TypeRef { span: since(start), shape: Shape.Named(name, args) };
+        } else if (accept(Kind.LeftBracket)) {      // [string: int]
+            let first = parseType();
+            let second = if (accept(Kind.Colon)) parseType() else null;
+            if (accept(Kind.RightBracket)) {
+                let element = written(first.span, "type");
+                correct(since(start), if (second == null) "Dans un type, les crochets viennent après.\nSolution : écris « ${element}[] »."
+                    else "Un dictionnaire s'écrit avec le type de ses valeurs devant, et celui de ses clés entre crochets.\nSolution : écris « ${written(second.span, "valeur")}[${element}] ».");
+                type = TypeRef { span: since(start), shape: if (second == null) Shape.List(first) else Shape.Map(second, first) };
+            } else { error(start, "Il manque un type ici."); }
         } else {
             error(start, "Il manque un type ici.");
         }
@@ -391,9 +432,23 @@ class Parser {
             if (at(Kind.If)) { result = parseIfValue(); }
             else if (atLambda()) { result = parseLambda(); }
             else { result = parseBinary(1); }
+            if (at(Kind.Question) && !panic) { result = parseChoice(result); }
         }
         leave();
         return result;
+    }
+
+    // n > 2 ? a : b
+    private method(Expr) parseChoice(condition: Expr) {
+        let sign = advance().span();
+        let first = parseExpr();
+        if (panic || !accept(Kind.Colon)) {
+            error(sign, "Je ne comprends pas ce « ? ».\nSolution : pour choisir entre deux valeurs, écris « if (condition) a else b ».");
+            return condition;
+        }
+        let second = parseExpr();
+        correct(sign, "« ? » et « : » ne choisissent pas entre deux valeurs.\nSolution : écris « if (${written(condition.span, "condition")}) ${written(first.span, "a")} else ${written(second.span, "b")} ».");
+        return Expr { span: since(condition.span), kind: ExprKind.If(condition, first, second) };
     }
 
     method(Expr) parseString() {
@@ -430,6 +485,11 @@ class Parser {
     method(Expr[]) parseList(end: Kind, parseItem: () => Expr) {
         let list: Expr[] = [];
         while (!at(end) && !panic) {
+            if (end == Kind.RightParen && at(Kind.Name) && peek(1) == Kind.Colon) {
+                correct(here(), "Les valeurs se donnent dans l'ordre, sans dire leur nom.\nSolution : retire « ${current().text}: ».");
+                advance();
+                advance();
+            }
             list.push(parseItem());
             if (!accept(Kind.Comma)) { break; }
         }
@@ -443,6 +503,15 @@ class Parser {
         let args = parseList(Kind.RightParen, parseItem);
         expect(Kind.RightParen, "après les arguments");
         return args;
+    }
+
+    // Le « ; » après un cas ou un champ. Avec des virgules partout, un seul message suffit.
+    private method endItem(what: string, context: string) {
+        if (at(Kind.Comma) && !panic) {
+            if (!hasCommas) { correct(here(), "${what} se termine par « ; ».\nSolution : remplace cette virgule par « ; »."); }
+            hasCommas = true;
+            advance();
+        } else if (!hasCommas || !at(Kind.RightBrace)) { expect(Kind.Semicolon, context); }
     }
 
     method(Expr) parseObject(name: Name) {
@@ -531,6 +600,13 @@ class Parser {
             }
             LeftParen => {
                 advance();
+                if (isTypeWord(current().kind) && peek(1) == Kind.RightParen) {     // (int) 3.5
+                    let type = advance();
+                    advance();
+                    correct(since(span), "Pour convertir une valeur, les parenthèses vont autour d'elle, pas du type.\nSolution : écris « ${type.text}(valeur) ».");
+                    let value = parseUnary();
+                    return Expr { span: since(span), kind: ExprKind.Convert(Name { text: type.text, span: type.span() }, value) };
+                }
                 let inner = parseExpr();
                 expect(Kind.RightParen, "pour fermer la parenthèse");
                 return Expr { span: since(span), kind: inner.kind }; // les parenthèses comprises
@@ -541,8 +617,23 @@ class Parser {
                 panic = false; // l'intention est claire
                 return parseIfValue();
             }
+            LeftBrace => {
+                if (peek(1) is StringStart or Integer or Character or RightBrace || peek(1) == Kind.Name && peek(2) == Kind.Colon) {
+                    error(span, "Un tableau et un dictionnaire s'écrivent entre crochets.\nSolution : écris « [1, 2] », ou « [\"Zoé\": 12] » pour un dictionnaire.");
+                }
+            }
+            PlusPlus, MinusMinus => error(span, "${kindName(token.kind)} se met après la variable, et sur sa propre ligne.\nSolution : écris « i${written(span, "")}; ».");
             Name => {
                 advance();
+                if (at(Kind.Name) && token.text == "new") {
+                    correct(span, "« new » est de trop : le nom de la classe suffit.\nSolution : écris « ${current().text}${if (peek(1) == Kind.LeftBrace) " { ... }" else "(...)"} ».");
+                    return parsePrimary();
+                }
+                if (at(Kind.Name) && token.text == "lambda") { error(span, "Une fonction courte s'écrit avec « => ».\nSolution : écris « ${current().text} => ... »."); }
+                if (at(Kind.StringStart) && token.text == "f" && tokens[pos].start == token.start + 1) {
+                    correct(span, "« f » est de trop devant un texte.\nSolution : retire-le : « \${...} » suffit pour y mettre une valeur.");
+                    return parseString();
+                }
                 let types = if (at(Kind.Less) && atTypeArgs()) parseTypeArgs() else null;
                 let name = Name { text: token.text, span: span, types: types };
                 if (at(Kind.LeftBrace)) { return parseObject(name); }
@@ -628,7 +719,9 @@ class Parser {
     method(Expr) parseUnary() {
         let token = current();
         let span = token.span();
-        let op = match (token.kind) { Minus => Op.Negate; Bang => Op.Not; Tilde => Op.BitNot; else => null; };
+        let isNot = atWord("not") && peek(1) is Name or True or False or This;
+        if (isNot) { correct(span, "« not » s'écrit « ! ».\nSolution : écris « !${tokens[pos + 1].text} »."); }
+        let op = match (token.kind) { Minus => Op.Negate; Bang => Op.Not; Tilde => Op.BitNot; else => if (isNot) Op.Not else null; };
         if (op == null) { return parsePostfix(); }
         advance();
         if (token.kind == Kind.Minus && at(Kind.Integer) && peek(1) != Kind.Dot) {
@@ -686,13 +779,39 @@ class Parser {
                 left = parseSteps(left);
                 continue;
             }
-            let op = operator();
+            if (at(Kind.In) && priority(Op.Equal) >= minimum) {         // 1 in t
+                let sign = advance().span();
+                let list = parseBinary(priority(Op.Equal) + 1);
+                correct(sign, "« in » ne sert qu'à parcourir, dans un « for ».\nSolution : écris « ${written(list.span, "t")}.contains(${written(left.span, "valeur")}) ».");
+                left = Expr { span: join(left.span, list.span), kind: ExprKind.Call(list, Name { text: "contains", span: sign }, [left]) };
+                continue;
+            }
+            let op = operator() ?? spokenOperator();
             if (op == null || priority(op) < minimum) { break; }
+            let sign = here();
             skipOperator();
+            if (op == Op.Multiply && at(Kind.Star)) {
+                advance();
+                correct(since(sign), "« ** » n'existe pas.\nSolution : écris « pow(${written(left.span, "a")}, ${written(here(), "b")}) ».");
+            } else if (op is Equal or NotEqual && at(Kind.Assign)) {
+                advance();
+                correct(since(sign), "Deux signes suffisent.\nSolution : écris « ${opText(op)} ».");
+            } else if (op == Op.Less && at(Kind.Greater)) {
+                advance();
+                correct(since(sign), "« <> » n'existe pas.\nSolution : écris « != ».");
+            }
             let right = if (op == Op.Otherwise) parseOtherwise() else parseBinary(priority(op) + 1);
             left = Expr { span: join(left.span, right.span), kind: ExprKind.Binary(op, left, right) };
         }
         return left;
+    }
+
+    // « and » et « or » : aucun nom ne peut venir juste après une valeur.
+    private method(Op?) spokenOperator() {
+        if (!atWord("and") && !atWord("or") || !(startsPattern(peek(1)) || peek(1) is LeftParen or Bang or This)) { return null; }
+        let op = if (atWord("and")) Op.And else Op.Or;
+        correct(here(), "« ${current().text} » s'écrit « ${opText(op)} ».\nSolution : écris « a ${opText(op)} b ».");
+        return op;
     }
 
     // « is », après une valeur et devant un motif ; ailleurs, c'est un nom comme un autre.
@@ -794,7 +913,13 @@ class Parser {
         let name = expectName("Il manque le nom d'un paramètre.");
         if (!isTyped && !at(Kind.Colon)) { return Param { name: name, type: null }; }
         expect(Kind.Colon, "après le nom du paramètre : nom: type");
-        return Param { name: name, type: parseType() };
+        let type = parseType();
+        if (at(Kind.Assign) && !panic) {
+            correct(here(), "Un paramètre n'a pas de valeur choisie d'avance.\nSolution : écris une seconde méthode du même nom, sans « ${name.text} », qui appelle celle-ci.");
+            advance();
+            parseExpr();
+        }
+        return Param { name: name, type: type };
     }
 
     // Une fonction commence ici : x =>, (), (x), (x, ou (x:. Une parenthèse suivie d'un
@@ -902,7 +1027,7 @@ class Parser {
     }
 
     method(Expr) parseCondition(keyword: string) {
-        expect(Kind.LeftParen, "après « ${keyword} »");
+        expect(Kind.LeftParen, "après « ${keyword} » : ${keyword} (${if (keyword == "match") "valeur" else "condition"}) { ... }");
         let condition = parseTests();
         if (at(Kind.Assign)) { error(here(), "« = » donne une valeur, il ne compare pas.\nSolution : pour comparer, écris « == »."); }
         if (at(Kind.Comma) && condition.kind is Is) { error(here(), "Après « is », les cas ne se séparent pas par une virgule.\nSolution : écris « c is 'a' or 'b' »."); }
@@ -930,6 +1055,7 @@ class Parser {
                 error(here(), "Avec « || », je ne saurais pas si la valeur nommée par « let » existe.\nSolution : écris deux « if ».");
             }
             if (!panic) { result = parseBinary(result, 1); }
+            if (at(Kind.Question) && !panic) { result = parseChoice(result); }
         }
         leave();
         return result;
@@ -1009,10 +1135,13 @@ class Parser {
     method(Choice) parseMatch(isValue: bool) {
         let start = advance().span();
         let choice = Choice { span: start, value: parseCondition("match"), isValue: isValue };
+        let open = here();
         if (!enter() || !expect(Kind.LeftBrace, "pour ouvrir le « match »")) {
             leave();
             return choice;
         }
+        let hadCommas = hasCommas;
+        hasCommas = false;
         while (!at(Kind.RightBrace) && !at(Kind.End) && !panic) {
             let before = pos;
             choice.arms.push(parseArm(isValue));
@@ -1021,22 +1150,37 @@ class Parser {
                 if (pos == before) { advance(); }
             }
         }
+        hasCommas = hadCommas;
         if (panic) { skipBraces(); } // l'analyse reprendra après l'accolade fermante de ce match
         leave();
-        expect(Kind.RightBrace, "pour fermer le « match »");
+        expectEnd(open, "pour fermer le « match »");
         return choice;
     }
 
     method(Arm) parseArm(isValue: bool) {
         let start = here();
         let patterns: Pattern[] = [];
-        let isElse = accept(Kind.Else);
+        if (atWord("case") && startsPattern(peek(1))) {
+            correct(start, "« case » est de trop : un cas commence par sa valeur.\nSolution : écris « 1 => ...; ».");
+            advance();
+        }
+        var isElse = accept(Kind.Else);
+        if (!isElse && (atWord("_") || atWord("default")) && peek(1) is Arrow or Colon) {
+            correct(here(), "Tous les autres cas se disent « else ».\nSolution : écris « else => ...; ».");
+            advance();
+            isElse = true;
+        }
         if (!isElse) {
             patterns.push(parsePattern());
             while (!panic && accept(Kind.Comma)) { patterns.push(parsePattern()); }
             if (!panic && atOr()) { error(here(), "Dans un « match », les cas se séparent par une virgule.\nSolution : écris « Nord, Sud => ... »."); }
         }
-        expect(Kind.Arrow, "après le motif : motif => ...");
+        if (at(Kind.Colon) && !panic && pos == errorPos + 1 + patterns.length) {
+            advance();                      // « case 1: », déjà signalé
+        } else if (at(Kind.Colon) && !panic) {
+            correct(here(), "Un cas et ce qu'il fait sont séparés par « => ».\nSolution : écris « 1 => ...; ».");
+            advance();
+        } else { expect(Kind.Arrow, "après le motif : motif => ..."); }
         var body: Stmt? = null;
         var value: Expr? = null;
         if (isValue) {
@@ -1064,7 +1208,7 @@ class Parser {
                     }
                 }
                 value = parseExpr();
-                expect(Kind.Semicolon, "après la valeur du cas");
+                endItem("Chaque cas d'un « match »", "après la valeur du cas");
             }
         } else if (!panic) {
             body = parseStmt();
@@ -1140,8 +1284,9 @@ class Parser {
             }
             return Stmt { span: start, kind: StmtKind.ForEach(name, second, values, parseBlock()) };
         }
-        let first = if (at(Kind.Semicolon)) null else parseSimple();
-        expect(Kind.Semicolon, "après l'initialisation : for (init; condition; pas)");
+        let isTyped = atTypedName();        // for (int i = 0; ...)
+        let first = if (at(Kind.Semicolon)) null else if (isTyped) parseTyped(true) else parseSimple();
+        if (!isTyped) { expect(Kind.Semicolon, "après l'initialisation : for (init; condition; pas)"); }
         let condition = if (at(Kind.Semicolon)) null else parseExpr();
         expect(Kind.Semicolon, "après la condition : for (init; condition; pas)");
         let step = if (at(Kind.RightParen)) null else parseSimple();
@@ -1174,13 +1319,17 @@ class Parser {
             Return, Throw, Break, Continue => statement = parseExit();
             Try => return parseTry();
             Catch, Finally => error(start, "Il n'y a pas de « try » avant ce « ${current().text} ».\nSolution : écris d'abord « try { ... } ».");
+            Else => error(start, "Il n'y a pas de « if » avant ce « else ».\nSolution : écris d'abord « if (condition) { ... } ».");
             else => {
                 if (atGive()) {
                     advance();
                     if (at(Kind.Semicolon)) { error(here(), "« give » attend une valeur.\nSolution : écris « give x; »."); }
                     hasGiven = true;
                     statement = Stmt { span: start, kind: StmtKind.Give(parseExpr()) };
-                } else { statement = parseSimple(); }
+                }
+                else if (at(Kind.Name) && isBadStart()) { return parseHabit(); }
+                else if (atTypedName()) { return parseTyped(false); }
+                else { statement = parseSimple(); }
             }
         }
         if (isGiving && at(Kind.RightBrace) && !panic && statement.kind is Evaluate) {
@@ -1188,6 +1337,76 @@ class Parser {
             panic = false;
             return statement;
         }
+        expect(Kind.Semicolon, "à la fin de l'instruction");
+        return statement;
+    }
+
+    // elif (...), switch (...) : ces mots seraient des noms de méthodes comme les autres, s'il n'y avait pas ce qui les suit.
+    private method(bool) isBadStart() {
+        let word = current().text;
+        if (isMethodWord(word)) { return peek(1) == Kind.Name; }
+        if (statementHabit(word) == null) { return false; }
+        return match (word) {
+            "do", "loop", "repeat", "except", "rescue" => peek(1) is LeftBrace or Colon;
+            "pass" => peek(1) == Kind.Semicolon;
+            "raise", "using", "defer", "case", "when" => peek(1) is Name or StringStart or Integer;
+            else => {                       // le bloc qui suit la parenthèse
+                if (peek(1) != Kind.LeftParen) { give peek(1) is Name or Integer; }
+                var i = 2;
+                var open = 1;
+                while (open > 0 && !(peek(i) is End or Semicolon)) {
+                    if (peek(i) == Kind.LeftParen) { open++; }
+                    if (peek(i) == Kind.RightParen) { open--; }
+                    i++;
+                }
+                give peek(i) == Kind.LeftBrace;
+            }
+        };
+    }
+
+    private method(Stmt) parseHabit() {
+        let start = here();
+        let word = current().text;
+        if (isMethodWord(word)) {
+            error(start, "Une méthode ne se déclare pas à l'intérieur d'une autre.\nSolution : sors-la de celle-ci, et écris « method ${tokens[pos + 1].text}(...) { ... } ».");
+            return Stmt { span: start, kind: StmtKind.Break };
+        }
+        error(start, "« ${word} » n'existe pas.\nSolution : ${statementHabit(word)!}.");
+        if (word is "elif" or "elsif" or "elseif" or "elseIf" && peek(1) == Kind.LeftParen) {
+            panic = false;
+            return parseIf();
+        }
+        if (peek(1) == Kind.LeftBrace) {        // do { ... } while (...);
+            panic = false;
+            advance();
+            let block = parseBlock();
+            if (word == "do" && accept(Kind.While)) { parseCondition("while"); accept(Kind.Semicolon); }
+            return Stmt { span: start, kind: StmtKind.Nested(block) };
+        }
+        return Stmt { span: start, kind: StmtKind.Break };
+    }
+
+    // int n = 3; ou const n = 3; : un type, ou un mot que l'on prend pour un, puis un nom.
+    private method(bool) atTypedName() {
+        let end = skipType(0, 0);
+        return end > 0 && peek(end) == Kind.Name && peek(end + 1) is Assign or Semicolon or Colon;
+    }
+
+    private method(Stmt) parseTyped(isCounter: bool) {
+        let start = here();
+        let word = current().text;
+        let end = skipType(0, 0);
+        let name = tokens[pos + end].text;
+        let isLet = isLetWord(word) && end == 1;
+        let type = if (isLet) "" else ": " + written(join(start, tokens[pos + end - 1].span()), "type");
+        let value = if (peek(end + 1) == Kind.Assign) " = ..." else "";
+        correct(join(start, tokens[pos + end - 1].span()), if (isCounter) "Une variable qui change commence par « var ».\nSolution : écris « var ${name}${value}; », ou plus simplement « for (let ${name} in 0..<10) { ... } »."
+            else "Une variable commence par « let », ou par « var » si elle change ensuite.\nSolution : écris « ${if (value == "") "var" else "let"} ${name}${if (value == "") type else ""}${value}; ».");
+        for (let _ in 1..end) { advance(); }
+        let named = expectName("Il manque le nom de la variable.");
+        let typeRef = if (accept(Kind.Colon)) parseType() else null;
+        let given = if (accept(Kind.Assign)) parseExpr() else null;
+        let statement = Stmt { span: since(start), kind: StmtKind.Let(named, bindingOf(false, true), typeRef, given) };
         expect(Kind.Semicolon, "à la fin de l'instruction");
         return statement;
     }
@@ -1226,6 +1445,7 @@ class Parser {
 
     method(Block) parseBlock() {
         let block = Block { close: here() };
+        let open = here();
         if (panic || !expect(Kind.LeftBrace, "pour ouvrir le bloc")) { return block; }
         if (enter()) {
             while (!at(Kind.RightBrace) && !at(Kind.End) && !atDeclaration()) {
@@ -1243,7 +1463,7 @@ class Parser {
             error(here(), "« ${current().text} » n'a rien à faire dans ${if (inTest) "un test" else "une méthode"}.\nSolution : il manque sans "
                 + "doute « } » un peu plus haut.");
         } else {
-            expect(Kind.RightBrace, "pour fermer le bloc");
+            expectEnd(open, "pour fermer le bloc");
         }
         return block;
     }
@@ -1350,10 +1570,24 @@ class Parser {
             expect(Kind.LeftParen, "après le nom de la méthode");
         }
         let params = parseParams();
+        if (!isConstructor && !panic && (at(Kind.Colon) || at(Kind.Minus) && peek(1) == Kind.Greater)) {        // f(x: int): int
+            let sign = here();
+            if (advance().kind == Kind.Minus) { advance(); }
+            result = parseType();
+            correct(since(sign), "Le type de ce que donne une méthode s'écrit juste après « method ».\nSolution : écris « method(${written(result.span, "type")}) ${name.text}(...) ».");
+        }
+        let isShort = at(Kind.Arrow) && !panic;
+        if (isShort) {
+            error(here(), "Une méthode a toujours des accolades.\nSolution : écris « { return ...; } ».");
+            while (!at(Kind.End) && !atDeclaration() && !at(Kind.Semicolon)) { advance(); }
+            panic = !at(Kind.Semicolon);
+        }
         let isForeign = header != null;
-        let isForgotten = words.isInAbstract && !words.isAbstract && !isConstructor && at(Kind.Semicolon) && !panic;
-        let hasBody = !isInInterface && !words.isAbstract && !isForgotten && !isForeign || at(Kind.LeftBrace);
-        if (isForeign && hasBody && !panic) {
+        let isForgotten = words.isInAbstract && !words.isAbstract && !isConstructor && !isShort && at(Kind.Semicolon) && !panic;
+        let hasBody = !isInInterface && !words.isAbstract && !isForgotten && !isForeign && !isShort || at(Kind.LeftBrace);
+        if (isShort) {
+            expect(Kind.Semicolon, "après la valeur");
+        } else if (isForeign && hasBody && !panic) {
             error(name.span, "« ${name.text} » est écrite en C : elle n'a pas de corps ici.\nSolution : termine par « ; », ou ferme avant le bloc "
                 + "« extern ».");
             panic = false;
@@ -1379,7 +1613,7 @@ class Parser {
         return Method {
             header: header, host: host, name: name, typeParams: typeParams, isConstructor: isConstructor, isPrivate: isPrivate,
             isProtected: words.visibility == Visibility.Protected, isStatic: words.isStatic, isAbstract: words.isAbstract,
-            isOverride: words.isOverride, result: result, params: params, body: if (hasBody) parseBlock() else null
+            isOverride: words.isOverride, result: result, params: params, body: if (hasBody) parseBlock() else if (isShort) Block { close: here() } else null
         };
     }
 
@@ -1551,7 +1785,11 @@ class Parser {
         if (type.kind == DeclKind.Class) {
             let isWeak = accept(Kind.Weak);
             let isLet = accept(Kind.Let);
-            if (!isLet && !accept(Kind.Var)) {
+            if (!isLet && atTypedName()) {
+                let end = skipType(0, 0);
+                let type = written(join(here(), tokens[pos + end - 1].span()), "type");
+                error(here(), "Un champ commence par « var », ou par « let » s'il ne change pas.\nSolution : écris « var ${tokens[pos + end].text}: ${type}${if (peek(end + 1) == Kind.Assign) " = ..." else ""}; ».");
+            } else if (!isLet && !accept(Kind.Var)) {
                 error(here(), "Je ne comprends pas ce que tu déclares dans cette classe.\nSolution : commence par « let », « var », « method », « constructor » ou « destructor ».");
             }
             binding = bindingOf(isWeak, !isLet);
@@ -1560,6 +1798,10 @@ class Parser {
         } else if (at(Kind.Let) || at(Kind.Var) || at(Kind.Weak)) {
             error(here(), "Un champ d${if (type.kind == DeclKind.Struct) "e struct" else "'exception"} s'écrit sans « ${current().text} ».\n"
                 + "Solution : écris « nom: type; ».");
+        }
+        if (atTypedName()) {
+            let end = skipType(0, 0);
+            error(here(), "Le nom d'un champ vient avant son type.\nSolution : écris « ${tokens[pos + end].text}: ${written(join(here(), tokens[pos + end - 1].span()), "type")}; ».");
         }
         let name = expectName("Il manque le nom d'un champ.");
         expect(Kind.Colon, "après le nom du champ : nom: type");
@@ -1571,7 +1813,7 @@ class Parser {
             panic = false;
             parseJsonName(name);
         }
-        expect(Kind.Semicolon, "après le champ");
+        endItem("Chaque champ", "après le champ");
         type.fields.push(Field {
             name: name, isPrivate: visibility == Visibility.Private, isProtected: visibility == Visibility.Protected,
             binding: binding, type: fieldType, json: json, value: value
@@ -1655,6 +1897,7 @@ class Parser {
 
     // Les champs, méthodes et constructeurs d'un type, jusqu'à son accolade fermante.
     method parseMembers(type: TypeDecl) {
+        hasCommas = false;
         while (!at(Kind.RightBrace) && !at(Kind.End) && !isTypeDecl(declared())) { // sinon, « } » oubliée
             let before = pos;
             let visibility = parseVisibility(type.kind);
@@ -1796,6 +2039,17 @@ class Parser {
                     error(here(), "Un cas sans données s'écrit sans parenthèses.\nSolution : écris « ${name.text} ».");
                 }
                 while (!at(Kind.RightParen) && !panic) {
+                    let end = if (peek(1) == Kind.Colon) -1 else skipType(0, 0);
+                    if (end > 0 && peek(end) is Comma or RightParen or Name) {      // Rond(double), Rond(double rayon)
+                        let type = written(join(here(), tokens[pos + end - 1].span()), "type");
+                        let isNamed = peek(end) == Kind.Name;
+                        correct(here(), if (isNamed) "Le nom d'une donnée vient avant son type.\nSolution : écris « ${tokens[pos + end].text}: ${type} »."
+                            else "Il manque le nom de cette donnée.\nSolution : écris par exemple « ${name.text}(valeur: ${type}) ».");
+                        parseType();
+                        if (isNamed) { advance(); }
+                        if (!accept(Kind.Comma)) { break; }
+                        continue;
+                    }
                     let field = expectName("Il manque le nom d'une donnée.");
                     expect(Kind.Colon, "après le nom de la donnée : nom: type");
                     let fieldType = parseType();
@@ -2060,6 +2314,47 @@ class Parser {
     }
 
     // `word` : le « private » ou « public » que l'on vient de lire.
+    // Une déclaration écrite autrement, ou une instruction en dehors de toute méthode. false si cela ne ressemble à rien de tel.
+    private method(bool) refuseHabit() {
+        let first = current();
+        let next = tokens[min(pos + 1, tokens.length - 1)].text;
+        if (at(Kind.Name) && isMethodWord(first.text) && peek(1) == Kind.Name) {
+            error(here(), "Une méthode commence par « method ».\nSolution : écris « method ${next}(...) { ... } », ou « method(TYPE) ${next}(...) { ... } » si elle donne une valeur.");
+        } else if (at(Kind.Name) && isLetWord(first.text) && peek(1) == Kind.Name) {
+            error(here(), "Une constante commence par « let ».\nSolution : écris « let ${next} = ...; ».");
+        } else if (at(Kind.Name) && first.text is "using" or "include" or "require" or "from" or "use" or "package" && peek(1) is Name or StringStart) {
+            error(here(), "Pour se servir d'un autre fichier, on l'importe.\nSolution : écris « import nom; », sans « .gp ».");
+        } else {
+            let end = skipType(0, 0);
+            let name = if (end > 0 && peek(end) == Kind.Name) tokens[pos + end].text else "";
+            let type = if (name == "") "" else written(join(here(), tokens[pos + end - 1].span()), "TYPE");
+            if (name != "" && peek(end + 1) == Kind.LeftParen) {
+                error(here(), "Une méthode commence par « method ».\nSolution : écris « method${if (type is "void" or "Void") "" else "(${type})"} ${name}(...) { ... } ».");
+            } else if (name != "" && peek(end + 1) is Assign or Semicolon) {
+                error(here(), "Une constante commence par « let ».\nSolution : écris « let ${name} = ...; ».");
+            } else if (at(Kind.Name) && peek(1) is LeftParen or Dot or Assign or PlusPlus or LeftBracket || current().kind is If or For or While or Match or Return or Try) {
+                if (!hasLoose) { error(here(), "Cette ligne est en dehors de toute méthode : rien ne la lancerait.\nSolution : écris-la dans « method main() { ... } »."); }
+                hasLoose = true;
+            } else { return false; }
+        }
+        skipDeclaration();
+        panic = false;
+        return true;
+    }
+
+    // Jusqu'à la fin de cette déclaration mal écrite : son « ; », ou l'accolade qui ferme son bloc.
+    private method skipDeclaration() {
+        var open = 0;
+        advance();
+        while (!at(Kind.End) && !(open == 0 && atDeclaration())) {
+            let kind = current().kind;
+            if (kind == Kind.LeftBrace) { open++; }
+            if (kind == Kind.RightBrace) { open--; }
+            advance();
+            if (open < 0 || open == 0 && kind is Semicolon or RightBrace) { return; }
+        }
+    }
+
     method parseDeclaration(word: string?) {
         let isPrivate = (word ?? "") == "private";
         if (word != null && (at(Kind.Private) || at(Kind.Public))) {
@@ -2120,6 +2415,10 @@ class Parser {
                     error(here(), "Je ne comprends pas ce test.\nSolution : écris « ${TEST_USAGE} ».");
                 } else if (atWord("extern")) {
                     error(here(), "Je ne comprends pas ce bloc « extern ».\nSolution : écris « ${EXTERN_USAGE} ».");
+                } else if (at(Kind.RightBrace)) {
+                    error(here(), "Cette accolade est de trop : elle ne ferme rien.\nSolution : retire-la, ou retire celle qui a fermé trop tôt un peu plus haut.");
+                } else if (word == null && refuseHabit()) {
+                    return;
                 } else {
                     error(here(), if (word != null) "Je ne comprends pas ce que tu déclares après « ${word} ».\nSolution : continue par « let », « method », « class », « struct », « enum », « interface » ou « exception »."
                         else "Je ne comprends pas ce que tu déclares ici.\nSolution : commence par « let », « method », « class », « struct », « enum », « interface », « exception » ou « test ».");

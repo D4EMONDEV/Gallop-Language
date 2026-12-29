@@ -6,6 +6,7 @@ import constants;
 import conversions;
 import externs;
 import generics;
+import habits;
 import json_types;
 import modules;
 import name_index;
@@ -708,7 +709,7 @@ class Declarations {
         if (symbol == null && args.length == 0 && (sizeOfWhole(name) != null || name == "uint64")) { return sizedWhole(name, at); }
         if (symbol == null) {
             error(at, if (here.findConstant(name) != null) "« ${name} » est une constante, pas un type."
-                else "Je ne connais pas le type « ${name} ».${suggestImport(name)}${typeHint(name)}");
+                else "Je ne connais pas le type « ${name} ».${if (suggestImport(name) != "") suggestImport(name) else if (typeHint(name) != "") typeHint(name) else typeHabit(name)}");
             return types.error;
         }
         return if (isAmbiguous(name, at, false)) types.error else Generics { program: this }.resolve(symbol, args, at);

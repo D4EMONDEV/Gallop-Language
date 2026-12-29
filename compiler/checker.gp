@@ -13,6 +13,7 @@ import externs;
 import flow;
 import frame;
 import generics;
+import habits;
 import json_types;
 import lexer;
 import modules;
@@ -845,6 +846,15 @@ class Checker {
         return result;
     }
 
+    // t[-1] est le dernier élément dans d'autres langages.
+    private method checkPlace(base: Value, index: Value) {
+        let place = constantOf(index) ?? return;
+        if (place >= 0) { return; }
+        let name = program.here.module.source.text.substring(base.span.start, base.span.end());
+        error(index.span, "Il n'y a pas de place ${place} : la première est 0.\nSolution : " + (if (place == -1) "pour le dernier, écris « ${name}.last() »."
+            else "pour compter depuis la fin, écris « ${name}[${name}.length - ${-place}] »."));
+    }
+
     method(Value) checkIndex(span: Span, base: Value, index: Value) {
         let result = newValue(span, types.error, ValueKind.Index(base, index));
         let type = underlying(base.type);
@@ -853,6 +863,7 @@ class Checker {
             List(element) => {
                 if (checkNotNull(base)) {
                     coerceOrError(index, types.intType, "l'indice");
+                    checkPlace(base, index);
                     result.type = element;
                 }
             }
@@ -870,6 +881,7 @@ class Checker {
             String => {
                 if (checkNotNull(base)) {
                     coerceOrError(index, types.intType, "l'indice");
+                    checkPlace(base, index);
                     result.type = types.charType;
                 }
             }
@@ -1171,9 +1183,21 @@ class Checker {
         let hint = if (joint != "") joint else if (isGap) "\nSolution : écris « début.daysUntil(fin) »." else if (isShift) "\nSolution : écris « date.addDays(nombre) »."
             else if ((op is Equal or NotEqual) && isRange(b) && stepOf(b, types) == a) "\nSolution : pour savoir si cette valeur en fait partie, écris « (0..9).contains(x) » ou « x is 0..9 »."
             else if (isMixed) "\nSolution : mets la valeur dans le texte, « \"\${...}\" »." else if (callHint(left) != "") callHint(left)
-            else if (callHint(right) != "") callHint(right) else bitsHint(op, left, right);
+            else if (callHint(right) != "") callHint(right) else if (bitsHint(op, left, right) != "") bitsHint(op, left, right) else if (compares) compareHint(op, left, right) else "";
         error(span, "« ${opText(op)} » ne s'applique pas à un « ${typeName(a)} » et un « ${typeName(b)} ».${hint}");
         return result;
+    }
+
+    // s[0] == "a", 1 < x < 5 et "a" < "b"
+    method(string) compareHint(op: Op, left: Value, right: Value) {
+        let written = (v: Value) => program.here.module.source.text.substring(v.span.start, v.span.end());
+        if (left.type == types.charType && right.kind is Text(text) && text.length == 1) { return "\nSolution : un seul caractère s'écrit entre apostrophes, « '${text}' »."; }
+        if (left.type == types.stringType && right.type == types.charType) { return "\nSolution : un texte s'écrit entre guillemets, même d'un seul caractère."; }
+        if (left.kind is Binary(first, _, middle) && first is Less or LessEqual or Greater or GreaterEqual && op is Less or LessEqual or Greater or GreaterEqual) {
+            return "\nSolution : compare en deux fois, « ${written(left)} && ${written(middle)} ${opText(op)} ${written(right)} ».";
+        }
+        let isOrder = op is Less or LessEqual or Greater or GreaterEqual;
+        return if (isOrder && left.type == types.stringType && right.type == types.stringType) "\nSolution : pour ranger des textes dans l'ordre, mets-les dans un tableau, et utilise « sort() »." else "";
     }
 
     // Un tableau, même [] dont on ne connaît pas encore les éléments.
@@ -1428,8 +1452,10 @@ class Checker {
             error(span, if (type.isEnum()) "« ${name} » est un enum, pas une valeur.\nSolution : écris « ${name}.Cas »."
                 else "« ${name} » est un type, pas une valeur.${if (type.isException()) "\nSolution : pour en créer une, écris « ${name} { } »." else ""}");
         } else if (!isHiddenHere(named)) {
-            let hint = program.suggestCase(name);
-            error(span, "Je ne connais pas le nom « ${name} ».${if (hint != "") hint else mathHint(name)}");
+            var hint = program.suggestCase(name);
+            if (hint == "") { hint = mathHint(name); }
+            if (hint == "") { hint = valueHabit(name); }
+            error(span, "Je ne connais pas le nom « ${name} ».${hint}");
         }
         return invalid(span);
     }

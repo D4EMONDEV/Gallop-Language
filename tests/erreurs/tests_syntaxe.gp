@@ -24,6 +24,6 @@ test "le suivant" { println(3) } //! « test » n'a rien à faire dans un test. 
 
 method f() {
     test "dans une méthode" { } //! « test » n'a rien à faire dans une méthode. Solution : il manque sans doute « } » un peu plus haut.
-} //! Je ne comprends pas ce que tu déclares ici. Solution : commence par « let », « method », « class », « struct », « enum », « interface », « exception » ou « test ».
+} //! Cette accolade est de trop : elle ne ferme rien. Solution : retire-la, ou retire celle qui a fermé trop tôt un peu plus haut.
 
 test "le dernier" { } fin //! Je ne comprends pas ce que tu déclares ici. Solution : commence par « let », « method », « class », « struct », « enum », « interface », « exception » ou « test ».

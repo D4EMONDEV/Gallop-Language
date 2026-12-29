@@ -22,7 +22,7 @@ method main() {
     println(objets.map(x => x.nom));
     let points = [p, match (n) { 2 => { try { give p; } finally { p.x = 9; p = Point { x: 5, nom: texte(5) }; } } else => p; }, p];
     println(points);
-    println(compte([s, match (n) { 2 => { try { try { give s; } finally { s += "a"; } } finally { s = s; s += "b"; } } else => ""; }, s]));
+    println(compte([s, match (n) { 2 => { try { try { give s; } finally { s += "a"; } } finally { s = s; s += "b"; } } else => ""; }, s])); //! Cette ligne ne change rien : « s » y reçoit sa propre valeur.
     // Le « finally » qui entoure tout le reste ne change rien à ce qui est déjà fini.
     try { println(s + match (n) { 2 => { give "!"; } else => ""; }); } finally { s = "fini"; }
     println(s);

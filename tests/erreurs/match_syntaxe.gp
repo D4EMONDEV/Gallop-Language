@@ -8,8 +8,8 @@ method main(d: Dir) {
     match (d) { Nord -> 1; else => 2; } //! Il manque « => » après le motif. Solution : écris « motif => ... ».
     match (d) { Nord => println(1) else => println(2); } //! Il manque « ; » à la fin de l'instruction.
     let a = 1; let b = ; //! Il manque une valeur ici.
-    match (d) { case Nord => 1; } //! Il manque « => » après le motif. Solution : écris « motif => ... ».
-    match d { Nord => {} } //! Il manque « ( » après « match ».
+    match (d) { case Nord => 1; } //! « case » est de trop : un cas commence par sa valeur. Solution : écris « 1 => ...; ».
+    match d { Nord => {} } //! Il manque « ( » après « match ». Solution : écris « match (valeur) { ... } ».
     let x = 5 //! Il manque « ; » à la fin de l'instruction.
 }
 enum { A } //! Il manque le nom de l'enum.

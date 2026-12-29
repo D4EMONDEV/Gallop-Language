@@ -93,7 +93,7 @@ private class Fixer {
         }
         for (let o in named) {
             let isCalled = o.item.entry != Entry.Constant || kindAt(i + 1) != Kind.LeftParen;
-            if (isCalled && o.item.host == "") { addImport(m, o.file.name); }
+            if (isCalled && (o.item.host == "" || o.item.host == hostAt(tokens()[i].start))) { addImport(m, o.file.name); }
         }
         // cartes.Point : c'est peut-être un fichier que l'on oublie d'importer.
         for (var last = i; kindAt(last + 1) == Kind.Dot && kindAt(last + 2) == Kind.Name; last += 2) {
@@ -104,6 +104,11 @@ private class Fixer {
                 if (items.any(item => item.name == name && !item.isPrivate)) { addImport(m, f.name); }
             }
         }
+    }
+
+    // Le type auquel s'ajoute la méthode écrite à cet endroit : elle appelle les autres sans dire sur quelle valeur.
+    private method(string?) hostAt(at: int) {
+        return analysis.outline().find(o => o.host != "" && o.span.start <= at && at < o.span.end())?.host;
     }
 
     method addImport(m: Message, name: string) {
@@ -313,6 +318,8 @@ test "ajoute les imports qui manquent" {
     let other = "method main() { println(absent); COTE(); }";
     check(corrected(other) == other);
     check(corrected("method main() { \"a\".crie(); }") == "import plan;\n\nmethod main() { \"a\".crie(); }");
+    let bare = "method string.fort() { crie(); }\nmethod main() { }";
+    check(corrected(bare) == "import plan;\n\n" + bare);
     let wrong = "method main() { 'a'.crie(); crie(); \"a\".double2(); }";
     check(corrected(wrong) == wrong);
 }

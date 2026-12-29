@@ -418,7 +418,7 @@ class TypeWriter {
             }
             else => {
                 flush();
-                Builtins { w: w }.addPart(type, got);
+                Builtins { w: w }.addPart(type, got, 0);
             }
         }
     }

@@ -76,7 +76,7 @@ class Image {
         }
         for (let b in blocks) {
             let from = placeInFile(b);
-            for (let l in b.links) { write(from + l.at, if (l.function >= 0) codeAddress + starts[l.function] else blocks[l.base].place + l.offset, 8); }
+            for (let l in b.links) { write(from + l.at, if (l.code >= 0) codeAddress + l.code else if (l.function >= 0) codeAddress + starts[l.function] else blocks[l.base].place + l.offset, 8); }
         }
         if (locals.length > 0) {
             write(placeInFile(locals[0]), own, 8);

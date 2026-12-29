@@ -6,7 +6,7 @@ method f(t: string?) {
     let d = t ?? ; //! Il manque une valeur ici.
     let e = (x => t ??= "a"); //! Dans une fonction courte, on ne peut pas changer une variable. Solution : ajoute des accolades, « x => { ... } ».
     t ??; //! Il manque une valeur ici.
-    let y = t ??= 3; //! Il manque « ; » à la fin de l'instruction.
+    let y = t ??= 3; //! « ??= » change une variable, et ne donne pas de valeur. Solution : écris-le sur sa propre ligne, avant ou après celle-ci.
     let z = ?? 3; //! Il manque une valeur ici.
     let w = t ??? 3; //! Il manque une valeur ici.
 }

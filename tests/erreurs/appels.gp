@@ -13,7 +13,7 @@ method main() {
     g(true); //! Aucune méthode « g » n'accepte (bool).
     h(1, 2); //! Plusieurs méthodes « h » acceptent (int, int), et je ne sais pas laquelle choisir.
     zut(); //! Je ne connais pas la méthode « zut ».
-    P(); //! « P » n'a pas de constructeur. Solution : écris « P { champ: valeur } ».
+    P(); //! « P » n'a pas de constructeur. Solution : écris « P { pv: ... } ».
     p(); //! « p » est une variable, pas une méthode.
     p.vole(); //! « P » n'a pas de méthode « vole ».
     p.soigne; //! Cette ligne ne fait rien. Solution : « soigne » est une méthode ; pour l'appeler, écris « soigne() ».

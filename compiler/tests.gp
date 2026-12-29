@@ -224,7 +224,7 @@ test "ne signale une faute de frappe qu'une fois" {
     check(errors.length == 2);
     check(errors[0].startsWith("2:14 "));               // juste après le 1, où manque le « ; »
     check(errors[1].startsWith("3:15 "));
-    check(parseErrors("method main() { { { }").length == 1);
+    check(parseErrors("method main() { { { }").filter(m => !m.endsWith("Ouvert ici")).length == 1);
 }
 
 test "refuse un programme trop imbriqué au lieu de remplir la pile" {

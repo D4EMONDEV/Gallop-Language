@@ -54,7 +54,7 @@ method dictionnaires() {
 
 // Des types que le programme ne fait que comparer.
 method rares(a: bool[]?, b: char[][string]?, c: int[Case], d: int[Case]) {
-    println("${a != null && a == a} ${b != null && b == b} ${c == d}");
+    println("${a != null && [a] == [a]} ${b != null && [b] == [b]} ${c == d}");
 }
 
 method contenus() {

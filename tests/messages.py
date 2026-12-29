@@ -22,7 +22,8 @@ COMMON = 8          # vu dans autant de vérifications, un message est courant
 
 # Le début du nom des fichiers de tests/erreurs, pour chaque chapitre.
 CHAPTERS = [
-    ("Ponctuation et écriture", "syntaxe lexique litteraux chaines caracteres commentaire utf8 multiligne flux"),
+    ("Les habitudes d'un autre langage", "habitudes"),
+    ("Ponctuation et écriture", "accolade syntaxe lexique litteraux chaines caracteres commentaire utf8 multiligne flux"),
     ("Noms et déclarations", "noms declarations main public membres mutabilite facultatif casse constantes"),
     ("Types, copies et affichage", "types copier egalite affichage is un"),
     ("Null", "null dernier"),

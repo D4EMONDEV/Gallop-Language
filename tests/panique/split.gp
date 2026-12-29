@@ -1,2 +1,2 @@
-//! split.gp:2:17 « split » ne sait pas couper avec un texte vide.
-method main() { "a".split(""); }
+//! split.gp:2:25 « split » ne sait pas couper avec un texte vide.
+method main() { println("a".split("")); }

@@ -2786,7 +2786,7 @@ $ gallop check joueur.gp
 - **`Solution`** dit quoi écrire à la place, quand Gallop le sait. **`Pourquoi`** donne la raison d'une règle, quand elle surprend. Ni l'un ni l'autre n'est
   toujours là : une faute de frappe n'a pas besoin d'explication.
 - Une ligne trop longue est coupée autour de l'endroit fautif. Les autres endroits utiles, comme une déclaration, sont montrés sous la phrase.
-- Une erreur est rouge ; un avertissement (`Attention`) et un [conseil](#conseils) (`Conseil`) sont jaunes et n'empêchent rien. Les couleurs disparaissent dans un
+- Une erreur est rouge ; un [avertissement](#ce-que-gallop-trouve-étrange) (`Attention`) et un [conseil](#conseils) (`Conseil`) sont jaunes et n'empêchent rien. Les couleurs disparaissent dans un
   fichier, ou si la variable `NO_COLOR` existe.
 - Un éditeur montre la même phrase sous le code, sans le cadre.
 - `make messages` rassemble toutes ces phrases dans une page, `build/messages.html`, où l'on peut les relire et noter des corrections. Quand l'une d'elles a changé
@@ -2816,6 +2816,116 @@ Un exécutable fait par `gallop build` n'emporte pas les lignes de son programme
 celui à qui on le donne ne lit pas son code.
 
 Ces erreurs-là ne s'attrapent pas : ce sont des fautes à corriger. Celles qui peuvent arriver à un programme juste sont des [exceptions](#exceptions).
+
+### Une méthode qui s'appelle sans fin
+
+Chaque appel prend un peu de place en mémoire tant qu'il n'est pas fini. Une méthode qui s'appelle elle-même trop de fois n'en a donc plus, et le message dit laquelle :
+
+<!-- fichier: compte.gp -->
+```gallop
+method(int) compte(n: int) {
+    return n + compte(n - 1);
+}
+
+method main() {
+    println(compte(3));
+}
+```
+
+```console
+$ gallop run compte.gp
+╭─ Erreur ── compte.gp:2:16
+│
+│  return n + compte(n - 1);
+│             ^^^^^^^^^^^^^
+│  « compte » s'appelle elle-même trop de fois : il n'y a plus de place pour un
+│  appel de plus.
+│
+╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+   boucle.
+```
+
+- Quand deux méthodes s'appellent l'une l'autre, le message montre celle qui revient le plus souvent.
+- Le programme s'arrête avec le code 101, comme pour les autres fautes, et ce qu'il a déjà affiché n'est pas perdu. Il en va de même dans une tâche, sous Windows et sur ARM64.
+- L'exécutable garde pour cela l'endroit de chaque appel qui peut revenir à son point de départ : 40 octets chacun. Un programme sans récursion n'a rien de plus.
+- Un vrai accès interdit à la mémoire ne peut venir que d'une fonction du C à qui l'on a donné une mauvaise valeur : le message le dit, et le code est 139.
+
+### Ce que Gallop trouve étrange
+
+Certaines lignes sont permises, mais ne font sûrement pas ce que l'on croit. Gallop les signale par une `Attention`, qui n'empêche pas de lancer le programme :
+
+<!-- fichier: moyenne.gp -->
+```gallop
+method(double) moyenne(total: int, combien: int) {
+    return total / combien;
+}
+
+method main() {
+    println(moyenne(7, 2));
+}
+```
+
+```console
+$ gallop run moyenne.gp
+╭─ Attention ── moyenne.gp:2:12
+│
+│  return total / combien;
+│         ^^^^^^^^^^^^^^^
+│  Cette division entre deux int oublie ce qui est après la virgule.
+│
+╰─ Solution : écris « double(total) / combien ».
+
+3.0
+```
+
+| Ligne | Ce qui est étrange |
+|---|---|
+| `let m: double = a / b;` | la division entre deux `int` a déjà perdu ce qui suit la virgule |
+| `faits / total * 100` | de même : multiplier d'abord, `100 * faits / total` |
+| `x = x;` | la variable reçoit sa propre valeur ; il manque sans doute `this.` |
+| `if (n != 1 \|\| n != 2)`, `if (n < 0 && n > 120)` | la condition est toujours vraie, ou toujours fausse |
+| `for (let x in t) { t.removeAt(0); }` | retirer un élément pendant le parcours fait sauter le suivant |
+| `t.map(x => x * 2);` | rien ne garde le nouveau tableau |
+
+- `double(a / b)` dit que l'on veut bien oublier la virgule. Rien n'est dit non plus d'un résultat exact, comme `6 / 2`, ni d'une division donnée à une méthode : pour placer un
+  dessin, `largeur / 2` convient.
+- Quand il n'y a aucun doute, c'est une erreur : `s.trim();` tout seul sur sa ligne calcule un texte que personne ne garde, et `t[-1]` n'existe jamais.
+- Seuls les noms et les nombres comptent : Gallop ne suit pas les valeurs d'une ligne à l'autre. Il préfère se taire que d'accuser une ligne juste.
+
+### Les habitudes d'un autre langage
+
+Écrire `and`, `new`, `elif` ou `int n = 3;` donne ce qu'il faut écrire à la place, et la suite du programme est vérifiée quand même :
+
+<!-- fichier: habitude.gp -->
+```gallop
+method main() {
+    int age = 12;
+    println(age > 17 ? "adulte" : "enfant");
+}
+```
+
+```console
+$ gallop check habitude.gp
+╭─ Erreur ── habitude.gp:2:5
+│
+│  int age = 12;
+│  ^^^
+│  Une variable commence par « let », ou par « var » si elle change ensuite.
+│
+╰─ Solution : écris « let age = ...; ».
+
+╭─ Erreur ── habitude.gp:3:22
+│
+│  println(age > 17 ? "adulte" : "enfant");
+│                   ^
+│  « ? » et « : » ne choisissent pas entre deux valeurs.
+│
+╰─ Solution : écris « if (age > 17) "adulte" else "enfant" ».
+
+2 erreurs
+```
+
+Ces mots ne sont pas réservés : `val`, `loop`, `from` ou `do` restent des noms comme les autres. Gallop ne les remarque que là où ils ne peuvent rien vouloir dire.
 
 ## Enums et match
 
@@ -4351,7 +4461,7 @@ faire un programme qui ne marcherait pas.
 - Une adresse de cet ordinateur qui refuse une connexion le dit tout de suite, alors que d'habitude Windows insiste pendant deux secondes. Et un port ne sert qu'à un serveur à la fois,
   comme sous Linux ; Windows, lui, laisserait deux programmes le prendre.
 - `https` vérifie le certificat d'un site avec ceux que Windows connaît. Les plus vieux sites, que Linux refuse, sont refusés aussi.
-- La pile a 8 Mo comme sous Linux, et une récursion sans fin s'arrête avec le même message et le même code, 139.
+- La pile a 8 Mo comme sous Linux, et une [récursion sans fin](#une-méthode-qui-sappelle-sans-fin) s'arrête avec le même message et le même code, 101.
 
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
 [tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait

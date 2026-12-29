@@ -9,6 +9,7 @@ import declarations;
 import display;
 import bytes;
 import m_arm64;
+import m_circles;
 import m_copies;
 import m_debug;
 import m_elf;
@@ -81,6 +82,7 @@ class Generator {
     let isArm: bool;
     let showsCode: bool;                // une erreur d'exécution montre la ligne du programme, et pas seulement son numéro
     private let imports: Import[string] = [];       // les fonctions de Windows dont il se sert, par bibliothèque
+    private let sites: Site[] = [];             // les appels écrits dans le programme : voir m_circles.gp
     private let fromC: bool[int] = [];              // les fonctions que le C appelle peut-être
     private let entries: int[int] = [];             // et celles qu'il appelle lui-même : la méthode du moteur, par son entrée
     let shown: Shown[] = [];            // les variables qu'il peut montrer
@@ -299,9 +301,37 @@ class Generator {
                 }
             }
         }
+        keepCircles(order, starts.length, blocks);
         let block = DataBlock { isFixed: true, align: 16 };
         reals = RealNumbers { block: block, number: add(block) };
         for (let r in order) { write(r); }
+        fillCircles();
+    }
+
+    // --- Les méthodes qui s'appellent elles-mêmes : voir m_circles.gp ---
+
+    method(int) addSite(s: Site) { sites.push(s); return sites.length; }
+
+    // Le nombre d'appels, puis pour chacun, dans l'ordre : l'adresse où il revient, son endroit dans le programme, ce qu'il faut en dire, de quoi
+    // les compter, et à quelle distance est le précédent. Sans endroit, il vient de la bibliothèque.
+    method(int) circleBlock() { return blockOf("appels qui reviennent", () => add(DataBlock { bytes: [0; 8].copy() })); }
+    private method fillCircles() {
+        let table = blocks[circleBlock()];
+        let calls = machine.holes.filter(h => h.site != 0);
+        calls.sortBy(h => h.at);
+        for (let b in 0..7) { table.bytes[b] = calls.length >> 8 * b & 0xFF; }
+        for (let h in calls) {
+            let at = table.bytes.length;
+            table.links.push(Link { at: at, code: h.at + 4 });
+            if (h.site != UNNAMED) {
+                let site = sites[h.site - 1];
+                table.links.push(Link { at: at + 8, base: literal(placeOf(site.file, site.span)) });
+                table.links.push(Link { at: at + 16, base: literal("« ${site.name} » s'appelle elle-même trop de fois : il n'y a plus de place pour un appel de plus.\n"
+                    + "Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une boucle.") });
+            }
+            table.bytes.pushAll([0; 32]);
+            table.bytes.pushLittleInt(h.depth, 8);
+        }
     }
 
     private method translate(task: Task) {

@@ -20,6 +20,8 @@ struct Hole {
     offset: int = 0;
     isLocal: bool = false;      // la distance entre ce bloc et le début de ce qui appartient à la tâche
     kind: int = 0;              // comment l'écrire : chaque processeur a les siennes
+    site: int = 0;              // l'endroit du programme où est cet appel, s'il faut le retenir, ou UNNAMED : voir m_circles.gp
+    depth: int = 0;             // dans ce cas, de combien d'octets l'appel de la fonction où il est se trouve plus haut dans la pile
 }
 
 // Ce que m_debug.gp veut savoir de chaque fonction, avec --debug.
@@ -82,6 +84,7 @@ abstract class Machine {
     let code: int[] = [];               // un octet par case
     let holes: Hole[] = [];             // les fonctions et les blocs, dont l'adresse n'est connue qu'à la fin
     var hasOwner: bool = false;         // un registre donne ce qui appartient à la tâche en cours
+    var depth: int = 0;                 // voir Hole.depth
 
     method byte(b: int) { code.push(b); }
     method four(n: int) { code.pushLittleInt(n & 0xFFFFFFFF, 4); }

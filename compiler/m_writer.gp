@@ -8,6 +8,7 @@
 import ast;
 import conversions;
 import m_builtins;
+import m_circles;
 import m_debug;
 import m_ir;
 import m_layout;
@@ -158,6 +159,8 @@ class Writer {
 
     // La ligne du programme, pour une erreur d'exécution.
     method(int) where(span: Span) { return literal(gen.placeOf(file, span)); }
+    // L'endroit où le programme appelle cette méthode, s'il est à lui : voir m_circles.gp.
+    method(int) site(span: Span, name: string) { return if (file.isLibrary) 0 else gen.addSite(Site { file: file, span: span, name: name }); }
     method(int) literal(text: string) { return r.address(Spot { base: blockBase(gen.literal(text)) }); }
     method(int) block(number: int) { return r.address(Spot { base: blockBase(number) }); }
     method(int) typeBlock(type: Type) { return block(gen.typeBlock(type)); }
@@ -1197,7 +1200,7 @@ class Writer {
         if (function == NONE) { function = gen.callee(target); }
         // Une erreur lancée par ce que le langage fournit montre la ligne du programme qui s'en sert.
         if (target.module.isLibrary && (target.risk.isReal || gen.hasTasks) && !file.isLibrary) { r.store(gen.site(), where(v.span)); }
-        return finishCall(v.type, target.risk, given, (to, all) => r.call(to, function, all));
+        return finishCall(v.type, target.risk, given, (to, all) => r.call(to, function, all, site(v.span, target.name())));
     }
 
     // Une fonction ou une variable du C : voir m_foreign.gp.
@@ -1242,7 +1245,7 @@ class Writer {
         let others = args.map(a => given(write(a, false), a.type));
         var result = Got { };
         change(receiver.type, place, at => {
-            result = finishCall(v.type, Risk { }, [r.address(at)] + others, (to, all) => r.call(to, gen.callee(target), all));
+            result = finishCall(v.type, Risk { }, [r.address(at)] + others, (to, all) => r.call(to, gen.callee(target), all, site(v.span, target.name())));
         });
         checkThrown(target.risk);       // après avoir rangé la struct : ce qui est modifié le reste
         return result;

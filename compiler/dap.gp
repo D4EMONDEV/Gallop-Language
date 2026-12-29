@@ -291,7 +291,8 @@ class DebugSession {
                 Crashed(t, signal) => {
                     tracer.halt();
                     errorTitle = "Le programme s'arrête";
-                    error = crashText(signal);
+                    error = crashText(t, signal);
+                    hasCrashed = true;
                     stopped(t, "exception", []);
                 }
                 Broke(t) => { tracer.halt(); if (!arrive(t)) { tracer.resume(); } }
@@ -307,9 +308,9 @@ class DebugSession {
         tell("terminated", []);
     }
 
-    private method(string) crashText(signal: int) {
+    private method(string) crashText(t: Thread, signal: int) {
         return match (signal) {
-            11 => "accès interdit à la mémoire (récursion infinie, ou tableaux de taille fixe trop grands ?)";
+            11 => if (let name = endless(debugger.frames(t))) "« ${name} » s'appelle elle-même trop de fois : il n'y a plus de place pour un appel de plus" else "accès interdit à la mémoire";
             7 => "accès impossible à la mémoire";
             8 => "calcul impossible";
             4 => "instruction inconnue du processeur";
@@ -317,10 +318,24 @@ class DebugSession {
         };
     }
 
+    // La méthode qui remplit la pile à force de s'appeler ; null si ce n'est pas la cause.
+    private method(string?) endless(frames: Frame[]) {
+        if (frames.length < DEEPEST) { return null; }
+        let counts: int[string] = [];
+        var most: string? = null;
+        for (let f in frames) {
+            if (f.note.file < 0) { continue; }
+            (counts[f.note.name] ?? 0) += 1;
+            if (most == null || counts[f.note.name]! > counts[most]!) { most = f.note.name; }
+        }
+        return most;
+    }
+
     // Ce fil est sur un point d'arrêt : faut-il s'y arrêter vraiment ?
     private method(bool) arrive(t: Thread) {
         let at = t.at();
         if (at == debugger.panicAt()) {
+            if (hasCrashed) { return false; }       // on s'est déjà arrêté sur la faute elle-même
             errorTitle = "Le programme s'arrête";
             error = debugger.panicText(t);
             stopped(t, "exception", []);
@@ -396,6 +411,7 @@ class DebugSession {
     }
 
     private var errorTitle: string = "";
+    private var hasCrashed: bool = false;       // le système a arrêté le programme : on l'a déjà montré
     private method stopped(t: Thread, reason: string, ids: int[]) {
         isRunning = false;
         step = Step.None;

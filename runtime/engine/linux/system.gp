@@ -70,7 +70,47 @@ private method(bool) skipTo(file: int, place: int) { return system(CALL_SKIP, fi
 
 // --- Le reste ---
 
-private method begin(stack: int) { Shared.stack = stack; }
+private method begin(stack: int) {
+    Shared.stack = stack;
+    let spare = askPages(SPARE);
+    if (spare != 0) { giveSpareStack(spare); watchFaults(); }
+}
+
+// --- La pile est pleine ---
+// Linux envoie alors un signal, comme pour tout accès interdit à la mémoire. Il appelle faultFound sur une autre pile, puisque la première n'a
+// plus de place : chaque fil a la sienne.
+
+private let SPARE = 131072;
+
+private method giveSpareStack(spare: int) {
+    let at = room() + STATE;
+    poke(at, spare);
+    poke(at + 8, 0);
+    poke(at + 16, SPARE);
+    system(CALL_SPARE_STACK, at, 0, 0);
+}
+
+private method watchFaults() {
+    let at = room() + STATE;
+    // Une seule fois, même pendant qu'il est appelé (0x80000000 et 0x40000000) : une autre faute arrête aussitôt le programme. Puis sur la pile
+    // que l'on vient de donner (0x08000000), avec ce qu'il faut savoir de la faute (4). x86-64 exige le reste, qui ne sert que pour revenir.
+    poke(at, codeOf("faultFound"));
+    poke(at + 8, 0xCC000004);
+    poke(at + 16, codeOf("faultFound"));
+    poke(at + 24, 0);
+    systemLong(CALL_SIGNAL, 11, at, 0, 8, 0, 0);
+}
+
+private method faultFound(signal: int, what: int, state: int) {
+    let place = peek(what + 16);                        // l'adresse interdite, et où en était la pile
+    let top = peek(state + STACK_POINTER);
+    if (place > top - 65536 && place < top + STACK) {
+        // Ce qui est juste au-dessus n'est peut-être pas encore à nous ; plus haut, si.
+        let from = (place | 7) + 1 + 65536;
+        panicDeep(from, if (Engine.task == 0) min(from + 1_048_576, Shared.stack) else from + 1_048_576);
+    }
+    system(CALL_KILL, system(CALL_ME, 0, 0, 0), signal, 0);     // une autre faute : celui qui a lancé le programme dira laquelle
+}
 
 private method fillRandom(to: int) {        // 8 octets
     if (system(CALL_RANDOM, to, 8, 0) != 8) { panic("Le système ne me donne pas de nombre au hasard.", null); }

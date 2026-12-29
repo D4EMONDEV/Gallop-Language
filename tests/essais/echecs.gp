@@ -51,7 +51,7 @@ test "la première des deux" {
 }
 
 test "au deuxième tour, dans une fonction" {
-    [1, 2, 3].map(x => {
+    let _ = [1, 2, 3].map(x => {
         check(x < 2);
         return x;
     });

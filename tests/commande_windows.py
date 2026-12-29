@@ -166,7 +166,7 @@ def paths(lab):
           flat(lab.wine("build", "jeu.gp", "-o", "rien\\jeu.exe", where=folder)))
     check("le même que fait Linux", lab.wanted["jeu.exe"], print_of(folder / "jeu.exe"))
     code, out, err = flat(lab.wine("run", "pile.gp", where=folder))
-    check("run : récursion sans fin", (139, "", "Erreur : Le programme s'est arrêté d'un coup : la place des appels est pleine. Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand.\n"), (code, out, err))
+    check("run : récursion sans fin", (101, "avant\n", "Erreur, pile.gp:1:32 : « f » s'appelle elle-même trop de fois : il n'y a plus de place pour un appel de plus. Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une boucle.\n"), (code, out, err))
     check("run : une faute", (101, "", "Erreur, faute.gp:1:41 : La place 3 n'existe pas : le tableau n'a qu'un élément, à la place 0.\n"), flat(lab.wine("run", "faute.gp", where=folder)))
     check("aide", (0, [], ""), (lambda c, o, e: (c, [w for w in ("--windows", "--debug", "gdb", "GALLOP_CC") if w in o], e))(*lab.wine("--help")))
     check("debug", (1, "", "Erreur, gallop : Suivre un programme pas à pas n'existe pas encore sous Windows.\n"), flat(lab.wine("debug", "jeu.gp", where=folder)))

@@ -43,7 +43,7 @@ enum Step {
     CountDown,              // enlève 1 au nombre rangé à a + n, et va à l'étiquette c s'il vaut alors 0
     Address,                // to = a + b × scale + n
     Function,               // to = l'adresse de la fonction n
-    Call,                   // to = la fonction n, avec les arguments c
+    Call,                   // to = la fonction n, avec les arguments c ; size : l'endroit du programme, ou 0 : voir m_circles.gp
     CallAt,                 // to = la fonction dont a est l'adresse, avec les arguments c
     CallC,                  // de même pour une fonction du C ; les `scale` derniers arguments vont sur la pile ; n : l'emplacement où
                             // ranger rax, rdx, xmm0 et xmm1, plus 1, ou 0
@@ -306,7 +306,8 @@ class Routine {
 
     method(int) list(args: int[]) { lists.push(args); return lists.length - 1; }
 
-    method call(to: int, function: int, args: int[]) { emit(Ins { step: Step.Call, to: to, n: function, c: list(args) }); }
+    method call(to: int, function: int, args: int[]) { call(to, function, args, 0); }
+    method call(to: int, function: int, args: int[], site: int) { emit(Ins { step: Step.Call, to: to, n: function, c: list(args), size: site }); }
     method callAt(to: int, code: int, args: int[]) { emit(Ins { step: Step.CallAt, to: to, a: code, c: list(args) }); }
 
     // Une fonction du C. `stacked` : ce qu'elle attend sur la pile. `results` : un emplacement pour tous les registres où elle rend une struct, ou
@@ -462,4 +463,5 @@ struct Link {
     base: int = NONE;                   // un autre bloc, à partir de son octet `offset`
     offset: int = 0;
     function: int = NONE;               // ou une fonction
+    code: int = NONE;                   // ou un endroit du code
 }

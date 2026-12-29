@@ -6,7 +6,7 @@ method main() {
     let b: char = "a"; //! Pour la variable « b », j'attendais un « char », et tu donnes un « string ».
     let c = 'a' + 'b'; //! « + » ne s'applique pas à un « char » et un « char ».
     let d = 'a' + 1; //! « + » ne s'applique pas à un « char » et un « int ».
-    if ('a' == "a") {} //! « == » ne s'applique pas à un « char » et un « string ».
+    if ('a' == "a") {} //! « == » ne s'applique pas à un « char » et un « string ». Solution : un seul caractère s'écrit entre apostrophes, « 'a' ».
     let e = char("a"); //! Je ne sais pas transformer un « string » en « char ».
     let f = int("5"); //! Je ne sais pas transformer un « string » en « int ». Solution : utilise « texte.toInt() ».
     let g = double("5"); //! Je ne sais pas transformer un « string » en « double ». Solution : utilise « texte.toDouble() ».

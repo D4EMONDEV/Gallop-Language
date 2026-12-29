@@ -10,7 +10,7 @@ method(N) objet(k: int, suite: N?) { return N { v: k, w: k * 3, p: neuf(k), t: [
 method(int) calcul(p0: N, p1: double) {
     var somme = 41;
     somme = somme * 7 + zero(p0.suite);
-    if (somme > somme) {
+    if (somme > somme) { //! Cette comparaison est toujours fausse.
         var i1 = 2;
         while (i1 > 0 && (p0.suite?.v ?? somme) >= p0.lit(somme) || somme % 3 == 2) {
         }

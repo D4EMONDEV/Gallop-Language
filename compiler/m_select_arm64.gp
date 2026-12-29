@@ -54,6 +54,7 @@ class Arm64Selector extends Selector {
         note?.saved?.pushAll(saved);
         let whole = frame + saved.length * 8;
         let first = firstPart();
+        m.depth = whole;        // LINK est toujours tout en haut
         if (whole == 0) { return; }
         m.addNumber(SP, SP, -first);
         height(first);
@@ -216,7 +217,7 @@ class Arm64Selector extends Selector {
             }
             Address => { let to = target(x.to, cpu.spare); m.address(to, placeOf(x)); keep(x.to, to); }
             Function => { let to = target(x.to, cpu.spare); m.function(to, x.n); keep(x.to, to); }
-            Call => { give(r.lists[x.c], 0, NONE); m.call(x.n); receiveResult(x); }
+            Call => { give(r.lists[x.c], 0, NONE); m.call(x.n, x.size); receiveResult(x); }
             CallAt => {
                 m.move(cpu.other, whole(x.a, cpu.other));       // garde l'adresse pendant que les arguments prennent leur place
                 give(r.lists[x.c], 0, NONE);

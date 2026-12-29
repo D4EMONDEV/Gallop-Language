@@ -23,7 +23,7 @@ method f(x: int) {
       ${x} fin //! de fin. Solution : déplace-la vers la droite, ou eux vers la gauche.
         """);
     println("""
-        ${"a} //! pour fermer ce texte.
+        ${"a} //! pour fermer ce texte. Solution : ajoute-le à la fin de la ligne ; un texte de plusieurs lignes s
       suite
         ${x}
         """);

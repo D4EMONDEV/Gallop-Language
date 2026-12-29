@@ -83,8 +83,10 @@ def panique(gallop, chemin):
         return f"{chemin} : code {code}\n{sortie}", {}
     _, fichier, ligne, colonne, texte = dits[-1]
     phrase = re.split(r" (?:Pourquoi|Solution) : ", texte)[0]
-    endroit = f"{os.path.basename(fichier)}:{ligne}:{colonne} " if fichier else ""
-    return None, {chemin: re.sub(r"//! [^\r\n]*", lambda _: "//! " + endroit + phrase, lis(chemin), count=1)}
+    texte = lis(chemin)
+    # Une marque sans endroit veut dire que plusieurs lignes conviennent.
+    endroit = f"{os.path.basename(fichier)}:{ligne}:{colonne} " if fichier and re.search(r"//! \S+\.gp:\d", texte) else ""
+    return None, {chemin: re.sub(r"//! [^\r\n]*", lambda _: "//! " + endroit + phrase, texte, count=1)}
 
 
 def main():

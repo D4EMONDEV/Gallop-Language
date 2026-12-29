@@ -350,7 +350,8 @@ class X64 extends Machine {
             });
         }
     }
-    method call(number: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, kind: CALL }); four(0); }
+    method call(number: int) { call(number, 0); }
+    method call(number: int, site: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, kind: CALL, site: site, depth: depth }); four(0); }
     method callAt(r: int) { pair(0, false, 0xFF, 2, r, false); }
     method leave() { code.push(0xC3); }
     method system() { code.push(0x0F); code.push(0x05); }

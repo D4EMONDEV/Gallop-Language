@@ -19,5 +19,5 @@ let CACHEE = (; // passée sous silence : après une instruction, un « let » v
 enum Ici { A }
 private 3; //! Je ne comprends pas ce que tu déclares après « private ». Solution : continue par « let », « method », « class », « struct », « enum », « interface » ou « exception ».
 enum Apres { A }
-println("a"); //! Je ne comprends pas ce que tu déclares ici. Solution : commence par « let », « method », « class », « struct », « enum », « interface », « exception » ou « test ».
+println("a"); //! Cette ligne est en dehors de toute méthode : rien ne la lancerait. Solution : écris-la dans « method main() { ... } ».
 method main() {}

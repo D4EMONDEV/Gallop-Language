@@ -694,6 +694,7 @@ gallop run attention.gp
     ! │         ^^^
     ! │  « bon » est déjà importé plus haut.
     ! ╰─
+    !
     = 0
 
 gallop check attention.gp
@@ -1985,7 +1986,9 @@ gallop check bloc_ouvert.gp
     ! │  ${1 + "a
     ! │        ^
     ! │  Il manque « " » pour fermer ce texte.
-    ! ╰─
+    ! │
+    ! ╰─ Solution : ajoute-le à la fin de la ligne ; un texte de plusieurs lignes
+    !    s'écrit entre « """ ».
     !
     ! 1 erreur
     = 1
@@ -2152,10 +2155,9 @@ gallop check essais.gp
     ! │
     ! │  }
     ! │  ^
-    ! │  Je ne comprends pas ce que tu déclares ici.
+    ! │  Cette accolade est de trop : elle ne ferme rien.
     ! │
-    ! ╰─ Solution : commence par « let », « method », « class », « struct »,
-    !    « enum », « interface », « exception » ou « test ».
+    ! ╰─ Solution : retire-la, ou retire celle qui a fermé trop tôt un peu plus haut.
     !
     ! 5 erreurs
     = 1
@@ -2324,7 +2326,8 @@ gallop check versions.gp
     ! ├─ versions.gp:9:13 ── Avec T = string, demandé ici
     ! │  println(plusGrand("a", "b"));
     ! │          ^^^^^^^^^^^^^^^^^^^
-    ! ╰─
+    ! ╰─ Solution : pour ranger des textes dans l'ordre, mets-les dans un tableau, et
+    !    utilise « sort() ».
     !
     ! ╭─ Erreur ── versions.gp:2:49
     ! │
@@ -2534,10 +2537,9 @@ gallop test essais.gp
     ! │
     ! │  }
     ! │  ^
-    ! │  Je ne comprends pas ce que tu déclares ici.
+    ! │  Cette accolade est de trop : elle ne ferme rien.
     ! │
-    ! ╰─ Solution : commence par « let », « method », « class », « struct »,
-    !    « enum », « interface », « exception » ou « test ».
+    ! ╰─ Solution : retire-la, ou retire celle qui a fermé trop tôt un peu plus haut.
     !
     ! 5 erreurs
     = 1
@@ -2895,40 +2897,52 @@ gallop types tailles.gp
     = 0
 
 gallop run --debug tombe.gp
-    ! ╭─ Erreur ── gallop
+    ! ╭─ Erreur ── tombe.gp:1:32
     ! │
-    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │  method(int) f(n: int) { return f(n + 1) + n; }
+    ! │                                 ^^^^^^^^
+    ! │  « f » s'appelle elle-même trop de fois : il n'y a plus de place pour un
+    ! │  appel de plus.
     ! │
-    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
-    !    de taille fixe est trop grand.
-    = 139
+    ! ╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+    !    boucle.
+    = 101
 
 gallop run tombent.gp 1
-    ! ╭─ Erreur ── gallop
+    ! ╭─ Erreur ── tombent.gp:1:77
     ! │
-    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │  … : int) { if (n == 0) { return 1; } return premier(0) + premier(n + 1); }
+    ! │                                                           ^^^^^^^^^^^^^^
+    ! │  « premier » s'appelle elle-même trop de fois : il n'y a plus de place pour
+    ! │  un appel de plus.
     ! │
-    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
-    !    de taille fixe est trop grand.
-    = 139
+    ! ╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+    !    boucle.
+    = 101
 
 gallop run tombent.gp 2
-    ! ╭─ Erreur ── gallop
+    ! ╭─ Erreur ── tombent.gp:2:61
     ! │
-    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │  … (n: int) { if (n == 0) { return 1; } return deux(n + 1) + deux(n + 2); }
+    ! │                                                ^^^^^^^^^^^
+    ! │  « deux » s'appelle elle-même trop de fois : il n'y a plus de place pour un
+    ! │  appel de plus.
     ! │
-    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
-    !    de taille fixe est trop grand.
-    = 139
+    ! ╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+    !    boucle.
+    = 101
 
 gallop run tombent.gp 3
-    ! ╭─ Erreur ── gallop
+    ! ╭─ Erreur ── tombent.gp:3:70
     ! │
-    ! │  Le programme s'est arrêté d'un coup : il a touché à une mémoire interdite.
+    ! │  … dans(n: int) { if (n == 0) { return 1; } return dedans(dedans(n + 1)); }
+    ! │                                                           ^^^^^^^^^^^^^
+    ! │  « dedans » s'appelle elle-même trop de fois : il n'y a plus de place pour un
+    ! │  appel de plus.
     ! │
-    ! ╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau
-    !    de taille fixe est trop grand.
-    = 139
+    ! ╰─ Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une
+    !    boucle.
+    = 101
 
 gallop run tue.gp 9
     ! ╭─ Erreur ── gallop

@@ -8,6 +8,7 @@ import checker;
 import commands;
 import dap;
 import declarations;
+import doubts;
 import externs;
 import frame;
 import lexer;
@@ -279,12 +280,14 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
         let checker = Checker(program);
         program.run();
         typed = checker.run();
+        if (report.errors == 0) { doubt(program, typed); }
         if (report.errors == 0 && command is "check" or "build") { advise(checker); }
     }
     if (!report.print()) { return null; }
     if (typed == null || report.errors > 0) { report.printCount(); return null; }
     if (command == "types") { showTypes(program, typed); }
     if (!isBuilt(command)) { return null; }
+    if (command != "build" && report.messages.length > 0) { eprintln(""); }     // avant ce qu'affiche le programme
 
     let main = program.main;
     let isTest = command == "test";
@@ -391,7 +394,7 @@ class Build {
             7 => "il a voulu lire une mémoire qui n'existe pas.";
             8 => "il a fait un calcul impossible.";
             9 => "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire.";
-            11 => "il a touché à une mémoire interdite.\nPourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand.";
+            11 => "il a touché à une mémoire interdite.\nPourquoi : cela vient sans doute d'une fonction d'un bloc « extern », à qui l'on a donné une mauvaise valeur.";
             15 => "un autre programme l'a demandé.";
             else => null;
         };

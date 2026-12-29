@@ -98,6 +98,8 @@ $ gallop check rate.gp
 1 erreur
 ```
 
+Quand une ligne est permise mais ne fait sûrement pas ce que l'on croit, Gallop le signale par une `Attention`, et lance quand même le programme.
+
 Dans VS Code, l'extension de Gallop ajoute les couleurs, ces erreurs soulignées pendant que l'on tape, et des boutons « Lancer » et « Déboguer ».
 
 **Dans la suite, un exemple sans `method main()` montre seulement ce qu'elle contient.** Pour l'essayer, placez-le entre ses accolades. Dans les messages, `essai.gp:2:1` est
@@ -1315,6 +1317,8 @@ Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque stan
 partie du langage dans le détail.
 
 ## Si vous connaissez un autre langage
+
+Quand une habitude d'ailleurs ne marche pas ici, [le message](decisions.md#les-habitudes-dun-autre-langage) donne ce qu'il faut écrire à la place. L'essentiel :
 
 - Une fonction s'appelle une **méthode**, même en dehors d'une classe, et son type de retour suit le mot : `method(int) f(x: int)`.
 - `let` et `var` valent partout : variables, champs, boucles. Les paramètres ne se modifient pas.

@@ -160,7 +160,7 @@ private method readEnvironment() {
 }
 
 // --- Fautes ---
-// Une récursion infinie remplit la pile : Windows appelle alors cette méthode, qui dit pourquoi le programme s'arrête.
+// Windows appelle cette méthode quand la pile est pleine, ou après un accès interdit à la mémoire : elle dit pourquoi le programme s'arrête.
 
 private let PROGRAM = 0x400000;             // voir compiler/m_pe.gp
 
@@ -177,8 +177,12 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
     let place = peek(peek(what) + 16) - PROGRAM;
     let isOurs = place >= 0 && place < peek4(PROGRAM + peek4(PROGRAM + 0x3C) + 0x50);
     if (!isOurs && kind != 0xC00000FD) { return 0; }
+    if (kind == 0xC00000FD) {
+        let from = peek(peek(what + 8) + 0x98) + 65536;     // là où en était la pile
+        Shared.isFull = true;
+        panicDeep(from, from + 1_048_576);
+    }
     let why = match (kind) {
-        0xC00000FD => "la place des appels est pleine.\n│\n╰─ Pourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau\n   de taille fixe est trop grand.\n";
         0xC0000005 => "il a touché à une mémoire interdite.\n╰─\n";
         0xC000001D => "le processeur ne connaît\n│  pas l'une de ses instructions.\n╰─\n";
         else => null;

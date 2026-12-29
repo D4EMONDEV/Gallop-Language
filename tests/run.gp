@@ -4,7 +4,7 @@
 //                       X.in, s'il existe, est fourni sur l'entrée standard ; X.args donne un
 //                       argument par ligne, où $TMP est un dossier vide propre au test ; X.err est
 //                       ce qui doit aller sur la sortie d'erreur, rien s'il n'existe pas ; X.code, le
-//                       code de fin, 0 s'il n'existe pas
+//                       code de fin, 0 s'il n'existe pas ; une ligne marquée « //! texte » doit recevoir cet avertissement
 //   tests/erreurs/X.gp  doit être refusé ; chaque ligne fautive porte « //! texte attendu »
 //                       (plusieurs textes séparés par « | »), et aucune autre erreur n'est admise ;
 //                       les fichiers du dossier X/, que X.gp importe, suivent la même règle
@@ -71,10 +71,11 @@ struct Runner {
         for (let a in readLines("${path}.args") ?? []) { words.push(a.replace("$TMP", folder)); }
         let r = gallopRun(words, if (fileExists("${path}.in")) "${path}.in" else null);
         deleteWholeFolder(folder);
-        if (r.code != companion(path, "code", "0").trim().toInt()! || r.err != companion(path, "err", "")) {
+        let isDoubtful = marksIn("${path}.gp").length > 0;
+        if (r.code != companion(path, "code", "0").trim().toInt()! || !isDoubtful && r.err != companion(path, "err", "")) {
             return "code ${r.code}\n${r.err}";
         }
-        return different(companion(path, "out", ""), r.out);
+        return (if (isDoubtful) checkMarks(path, r.err) else null) ?? different(companion(path, "out", ""), r.out);
     }
 
     method(string?) checkTests(path: string) {
@@ -100,11 +101,15 @@ struct Runner {
 
     method(string?) checkErrors(path: string) {
         let r = gallopRun(["check", "${path}.gp"], null);
-        if (r.code != 1) { return "code ${r.code} au lieu de 1\n${r.err}"; }
+        return if (r.code != 1) "code ${r.code} au lieu de 1\n${r.err}" else checkMarks(path, r.err);
+    }
+
+    // Chaque ligne marquée « //! texte » a-t-elle ce message, et aucune autre ?
+    method(string?) checkMarks(path: string, err: string) {
         let missing = marksIn("${path}.gp");
         for (let f in filesIn(path)) { missing.pushAll(marksIn(f)); }
         let extra: Mark[] = [];
-        for (let f in framesIn(r.err)) {
+        for (let f in framesIn(err)) {
             let words = f.place.split(':');     // « dossier/fichier.gp:12:5 »
             if (words.length < 3) { continue; }
             let found = Mark { line: "${words[0].split('/').pop()}:${words[words.length - 2]}", text: near(f.text) };

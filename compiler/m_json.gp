@@ -527,7 +527,7 @@ class JsonCode {
             var name = k.r;
             if (!isText(key)) {
                 let start = r.copyOf(r.load(w.gen.textTop()));
-                Builtins { w: w }.addPart(key, k);
+                Builtins { w: w }.addPart(key, k, 0);
                 name = w.engine("endText", [start]);
             }
             run("jsonMember", [here, name]);

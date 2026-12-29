@@ -37,6 +37,7 @@ extern "machine" {
     private method(int) callReal(code: int, a: int, x: double);     // x : un nombre à virgule de 32 bits
     private method(int) codeOf(name: string);                       // l'adresse de cette méthode du moteur, que le C peut appeler
     private method(int) textType();                                 // la description du type « string »
+    private method(int) circles();                                  // les appels d'une méthode par elle-même : voir compiler/m_circles.gp
     private method(int) room();                                     // de la place qui ne sert qu'au moteur ; chaque tâche a la sienne
     private method(int) common();                                   // de même, mais la même pour toutes
     private method(bool) isCounting();                              // faut-il compter les objets, pour trouver les fuites ?
@@ -153,6 +154,7 @@ private class Shared {
     static var inputEnd: int = 0;
     static var trouble: int = 0;            // sous Windows, les messages d'erreur d'un programme sans terminal : voir windows/start.gp
     static var isEnding: bool = false;      // et ses fenêtres ne répondent plus : il montre ces messages, puis s'arrête
+    static var isFull: bool = false;        // sa pile est pleine : il s'arrête sans prévenir ses bibliothèques
     static var temps: int = 0;              // les dossiers provisoires à effacer à la fin, et ce qui le fait : voir folders.gp
     static var tidy: int = 0;
     static var carried: int = 0;            // le chemin de celui où le programme sort les fichiers qu'il emporte : voir files.gp

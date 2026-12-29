@@ -5,6 +5,17 @@ résumé : Ce que chaque version de Gallop a apporté.
 
 # Nouveautés
 
+## Depuis la 0.3.0
+
+Gallop aide mieux celui qui se trompe. Le langage est le même.
+
+- **[Une méthode qui s'appelle sans fin](decisions.md#une-méthode-qui-sappelle-sans-fin)** est nommée, avec sa ligne. Avant, le message parlait seulement de mémoire interdite.
+- **[Ce qui est permis mais étrange](decisions.md#ce-que-gallop-trouve-étrange)** est signalé : une division entre deux `int` rangée dans un `double`, une condition toujours vraie, un élément
+  retiré pendant qu'on parcourt son tableau.
+- **[Les habitudes d'un autre langage](decisions.md#les-habitudes-dun-autre-langage)** donnent ce qu'il faut écrire à la place, comme `let n = 3;` pour `int n = 3;`.
+- Une accolade oubliée montre celle qui reste ouverte, et une accolade en trop le dit.
+- Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
+
 ## Gallop 0.3.0
 
 29 décembre 2026

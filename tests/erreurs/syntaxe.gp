@@ -20,7 +20,7 @@ method main() {
 
 method autre() {
     if (x = 5) {} //! « = » donne une valeur, il ne compare pas. Solution : pour comparer, écris « == ».
-    if x { } //! Il manque « ( » après « if ».
+    if x { } //! Il manque « ( » après « if ». Solution : écris « if (condition) { ... } ».
     println("${}"); //! Il n'y a rien entre « ${ » et « } ». Solution : mets-y une valeur, ou retire-les.
     f(1, 2; //! Il manque « ) » après les arguments.
     extends Panne; //! Il manque une valeur ici.

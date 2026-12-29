@@ -14,7 +14,7 @@ private let GUARD = 65536;                  // personne n'y touche : une récurs
 
 private method(bool) startThread(t: int) {
     let size = peek(ownPlace() + OWN_SIZE);
-    let stack = if (Shared.libc != 0) 0 else STACK;
+    let stack = SPARE + (if (Shared.libc != 0) 0 else STACK);           // d'abord sa pile de secours : voir giveSpareStack
     var place = Shared.places;
     if (place != 0) {
         Shared.places = peek(place + OWN_NEXT);
@@ -28,14 +28,14 @@ private method(bool) startThread(t: int) {
     } else {
         let at = systemLong(CALL_PAGES, 0, stack + wholePages(size), 3, 0x4022, -1, 0);
         if (at < 0 && at > -4096) { return false; }
-        if (stack > 0) { system(CALL_PROTECT, at, GUARD, 0); }
+        if (stack > SPARE) { system(CALL_PROTECT, at + SPARE, GUARD, 0); }
         place = at + stack;
     }
     poke(place + OWN_ADDRESS, place);
     poke(place + OWN_SIZE, size);
     poke(place + OWN_TASK, t);
     var isStarted = false;
-    if (stack == 0) { isStarted = startWithC(place); }
+    if (stack == SPARE) { isStarted = startWithC(place); }
     else {
         poke4(place + OWN_LIFE, 1);
         isStarted = spawn(place, place + OWN_LIFE, codeOf("workInThread"), place, stack + wholePages(size)) > 0;
@@ -52,6 +52,8 @@ private method(bool) startWithC(place: int) {
 // Par où commence un fil. Renvoie la mémoire à rendre à Linux, ou 0.
 private method(int) workInThread(place: int) {
     settleThread(place);                    // à partir d'ici, il retrouve ce qui lui appartient
+    let start = place - SPARE - (if (Shared.libc != 0) 0 else STACK);
+    giveSpareStack(start);
     doTasks(peek(place + OWN_TASK));
     leaveMemory();
     let whole = wholePages(peek(place + OWN_SIZE));
@@ -64,8 +66,8 @@ private method(int) workInThread(place: int) {
     }
     unlock(TASKS);
     if (isKept) { return 0; }
-    if (Shared.libc == 0) { return place - STACK; }
-    system(CALL_RETURN_PAGES, place, whole, 0);
+    if (Shared.libc == 0) { return start; }
+    system(CALL_RETURN_PAGES, start, SPARE + whole, 0);
     return 0;
 }
 

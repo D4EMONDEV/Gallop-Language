@@ -2,6 +2,7 @@
 import advice;
 import checker;
 import declarations;
+import doubts;
 import display;
 import json;
 import lexer;
@@ -78,7 +79,7 @@ private method(Analysis) analyse(source: Source, openFiles: string[string], watc
     let known = if (report.errors > 0) report.messages.copy() else report.messages;
     program.run();
     let typed = checker.run();
-    if (report.errors == 0) { advise(checker); }
+    if (report.errors == 0) { doubt(program, typed); advise(checker); }
     return Analysis {
         path: path, text: text, tokens: tokens, messages: known, program: program, checker: checker, typed: typed,
         report: report

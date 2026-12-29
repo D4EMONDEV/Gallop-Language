@@ -73,6 +73,68 @@ private method panicShift(n: int, where: string) {
     panic("Un décalage attend un nombre de bits positif, et tu donnes ${n}.\nSolution : pour aller dans l'autre sens, échange « << » et « >> ».", where);
 }
 
+// La pile est pleine : trop d'appels attendent leur réponse. L'appel qui revient le plus souvent de `from` à `end` en est la cause. On n'y prend
+// rien à personne : la faute a pu arriver pendant que le moteur rangeait sa mémoire, et le message se fait donc dans des pages neuves.
+private method panicDeep(from: int, end: int) {
+    Engine.text = askPages(FRESH_TEXT);
+    Engine.textTop = 0;
+    Engine.textRoom = if (Engine.text == 0) 0 else FRESH_TEXT;
+    let call = mostCalled(from, end);
+    if (call == 0) { panic(TOO_DEEP, null); }
+    panic(sharedText(peek(call + 16)), sharedText(peek(call + 8)));
+}
+private let FRESH_TEXT = 65536;
+private let TOO_DEEP = "Le programme n'a plus de place pour ses appels et ses tableaux de taille fixe.\nPourquoi : une méthode s'appelle peut-être elle-même sans fin, ou un tableau de taille fixe est trop grand.";
+
+// Il reste aussi dans la pile des adresses d'appels déjà finis. On remonte donc d'un appel à celui qui l'a fait, tant que la table les connaît ;
+// si elle ne les connaît pas tous, on compte simplement tout ce qui ressemble à l'un d'eux.
+private method(int) mostCalled(from: int, end: int) {
+    if (peek(circles()) == 0) { return 0; }
+    var start = from;
+    while (start < min(from + 65536, end) && !isChain(start, end)) { start += 8; }
+    var at = start;
+    let isKnown = at < min(from + 65536, end);
+    if (!isKnown) { at = from; }
+    while (at < end) {
+        let call = callAt(at);
+        if (call != 0) { poke(call + 24, peek(call + 24) + 1); }
+        at += if (isKnown && call != 0) peek(call + 32) else 8;
+    }
+    var best = 0;
+    for (let i in 0..<peek(circles())) {
+        let call = circles() + 8 + i * CALL_SIZE;
+        if (peek(call + 8) != 0 && peek(call + 24) > (if (best == 0) 0 else peek(best + 24))) { best = call; }
+    }
+    return best;
+}
+private let CALL_SIZE = 40;                 // voir circleBlock, dans compiler/m_program.gp
+
+// Peut-on remonter d'appel en appel à partir d'ici, jusqu'au bout ou assez longtemps ?
+private method(bool) isChain(start: int, end: int) {
+    var at = start;
+    for (let _ in 1..1000) {
+        let call = callAt(at);
+        if (call == 0) { return false; }
+        at += peek(call + 32);
+        if (at >= end) { return true; }
+    }
+    return true;
+}
+
+// L'appel qui doit revenir à l'adresse rangée ici ; 0 si ce n'en est pas une. La table est dans l'ordre.
+private method(int) callAt(at: int) {
+    let back = peek(at);
+    let first = circles() + 8;
+    var low = 0;
+    var high = peek(circles()) - 1;
+    if (back < peek(first) || back > peek(first + high * CALL_SIZE)) { return 0; }
+    while (low < high) {
+        let middle = (low + high) / 2;
+        if (peek(first + middle * CALL_SIZE) < back) { low = middle + 1; } else { high = middle; }
+    }
+    return if (peek(first + low * CALL_SIZE) == back) first + low * CALL_SIZE else 0;
+}
+
 private method(string) noPlace(i: int, length: int, what: string, item: string) {
     return "La place ${i} n'existe pas : ${what} ${if (length == 0) "est vide" else if (length == 1) "n'a qu'un ${item}, à la place 0"
         else "a ${length} ${item}s, de 0 à ${length - 1}"}.";

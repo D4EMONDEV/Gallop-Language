@@ -94,17 +94,27 @@ class Statements {
                 error(v.span, if (isDate(target.result)) "« ${name} » ne change pas la date, elle en donne une nouvelle.\nSolution : "
                     + "écris « t = t.${name}(...) »." else "Cette ligne ne fait rien : « ${name} » donne une valeur, et personne ne s'en sert.");
             }
-            Builtin(_, name, _) => {
+            Builtin(receiver, name, _) => {
                 if (isError(v.type)) { return; }        // déjà signalé
                 if (isBitMethod(name)) { error(v.span, "« ${name} » ne change pas le nombre, elle en donne un autre.\nSolution : garde le résultat, « let x = n.${name}() »."); }
                 match (name) {
-                    "toBytes", "toText", "intAt", "littleIntAt", "doubleAt", "littleDoubleAt", "last", "flatten" =>
+                    "toBytes", "toText", "intAt", "littleIntAt", "doubleAt", "littleDoubleAt", "last", "flatten", "slice", "copy", "join", "split", "keys", "values", "get",
+                    "sum", "contains", "indexOf", "lastIndexOf", "startsWith", "endsWith", "toInt", "toDouble", "toDate" =>
                         error(v.span, "« ${name} » donne une valeur, et ne change rien.\nSolution : garde le résultat, « let x = ... ».");
+                    "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "round", "floor", "ceil", "pow", "min", "max" =>
+                        error(v.span, if (receiver != null) "« ${name} » donne une valeur, et ne change rien.\nSolution : garde le résultat, « let x = ... »."
+                            else "« ${name} » ne change pas le nombre qu'on lui donne, elle en calcule un autre.\nSolution : garde le résultat, « x = ${name}(...) ».");
+                    // Ce qu'on leur donne agit peut-être.
+                    "map", "filter" => checker.program.here.module.source.warning(v.span, "« ${name} » ne change pas ${if (receiver!.type.shape is String) "le texte, elle en" else "le tableau, elle en"} "
+                        + "donne un nouveau, et personne ne le garde.\nSolution : écris « let x = ... » ; pour faire quelque chose avec chacun, écris plutôt « for (let x in t) { ... } ».");
+                    "any", "all", "find" => checker.program.here.module.source.warning(v.span, "« ${name} » donne une réponse, et personne ne la lit.\nSolution : garde-la, « let x = ... », "
+                        + "ou écris « for (let x in t) { ... } » pour faire quelque chose avec chacun.");
                     else => {}
                 }
-                if (!isAligning(name) && !isReplacing(name) && !isCasing(name)) { return; }
-                let example = if (isReplacing(name)) "texte = texte.${name}(...)"
-                    else if (isCasing(name)) "texte = texte.${name}()" else "println(nom.${name}(...))";
+                let isCut = name is "trim" or "substring";
+                if (!isAligning(name) && !isReplacing(name) && !isCasing(name) && !isCut) { return; }
+                let example = if (isReplacing(name) || name == "substring") "texte = texte.${name}(...)"
+                    else if (isCasing(name) || isCut) "texte = texte.${name}()" else "println(nom.${name}(...))";
                 error(v.span, "« ${name} » ne change pas le texte, elle en donne un nouveau.\nSolution : écris par exemple « "
                     + example + " ».");
             }
@@ -121,6 +131,8 @@ class Statements {
                 if (value.kind is Call(receiver, name, args) && receiver == null && name.text == "super") {
                     return done(span, checkSuper(s, name, args));
                 }
+                let report = checker.program.here.module.source.report;
+                let before = report.found;
                 let v = checker.check(value);
                 checker.checkGuessed(v);
                 if ((!isCall(v) || v.kind is Builtin(_, name, _) && name == NEW_RANGE) && v.type != types.error && !(v.kind is OrLeave)) {
@@ -128,7 +140,7 @@ class Statements {
                     let isForgotten = hint == "" && giving != null;
                     error(v.span, "Cette ligne ne fait rien.${if (isForgotten) "\nSolution : pour que le cas donne cette valeur, écris « give ...; »." else hint}");
                 }
-                checkUnused(v);
+                if (report.found == before) { checkUnused(v); }
                 flow.assumeStayed(v);
                 var ends = false;
                 if (v.kind is Builtin(receiver, name, args)) {

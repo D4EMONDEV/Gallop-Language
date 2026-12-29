@@ -8,6 +8,7 @@ import conversions;
 import declarations;
 import externs;
 import generics;
+import habits;
 import json_types;
 import rows;
 import source;
@@ -276,7 +277,7 @@ class Calls {
             error(name.span, if (type.isEnum()) "« ${name.text} » est un enum.\nSolution : écris « ${name.text}.Cas »."
                 else if (type.isInterface()) "« ${name.text} » est une interface : elle ne crée pas d'objet.\nSolution : crée un objet d'une classe qui l'implémente."
                 else if (type.isForeign()) whyMadeInC(name.text)
-                else "« ${name.text} » n'a pas de constructeur.\nSolution : écris « ${name.text} { champ: valeur } ».");
+                else "« ${name.text} » n'a pas de constructeur.\nSolution : écris ${if (type.module.isLibrary && type.name() == "DateTime") DATE_USAGE else "« ${objectExample(name.text, type)} »"}.");
         } else if (above != null && variable == null) {
             error(name.span, "« ${name.text} » est un champ, pas une méthode.\nSolution : retire les parenthèses.");
         } else if (variable != null) {
@@ -293,9 +294,17 @@ class Calls {
             if (hint == "") { hint = checkHint(name.text); }
             if (hint == "") { hint = taskHint(name.text); }
             if (hint == "") { hint = Added { program: program }.callHint(name.text); }
+            if (hint == "") { hint = callHabit(name.text); }
             error(name.span, "Je ne connais pas la méthode « ${name.text} ».${hint}");
         }
         return checker.invalid(span);
+    }
+
+    // P { x: ..., y: ... } : ce qu'il faut lui donner.
+    private method(string) objectExample(name: string, type: TypeSymbol) {
+        let needed = type.fields.filter(f => f.decl.value == null && !(f.type.shape is Nullable)).map(f => "${f.decl.name.text}: ...");
+        let some = if (needed.length > 3) needed.slice(0, 3) + ["..."] else needed;
+        return if (some.length == 0) "${name} { }" else "${name} { ${some.join(", ")} }";
     }
 
     // Pile(10) ou Pile<int>(10). `isNamed` : ce nom est celui du type, et non un T qui le désigne.
@@ -967,7 +976,7 @@ class Calls {
                 "readInt", "getInt", "toInt" => if (element == types.intType) "\nSolution : utilise « intAt(place, octets) »." else "";
                 else => textHint(type, name);
             };
-            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} ».${hint}");
+            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} ».${if (hint == "") memberHabit(name.text) else hint}");
             return;
         }
         if (isByteMethod(name.text) && element != types.intType) {
@@ -1236,7 +1245,7 @@ class Calls {
                 "pushAll", "putAll", "addAll", "merge", "update", "extend" => "\nSolution : utilise « setAll(autre) ».";
                 else => textHint(type, name);
             };
-            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} ».${hint}");
+            error(name.span, "« ${typeName(type)} » n'a pas de méthode « ${name.text} ».${if (hint == "") memberHabit(name.text) else hint}");
             return;
         }
         if (type.shape is Map(value, key)) {
@@ -1276,7 +1285,7 @@ class Calls {
                 "chars", "toCharArray", "map", "forEach" => "\nSolution : un texte se parcourt directement, « for (let c in texte) » ou « texte.all(c => ...) ».";
                 else => casingHint(name.text);
             };
-            error(name.span, "« string » n'a pas de méthode « ${name.text} ».${hint}");
+            error(name.span, "« string » n'a pas de méthode « ${name.text} ».${if (hint == "") memberHabit(name.text) else hint}");
             return;
         }
         if (isAligning(name.text)) {

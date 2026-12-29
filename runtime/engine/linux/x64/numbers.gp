@@ -45,6 +45,8 @@ private let CALL_WATCH = 271;               // attendre plusieurs fichiers à la
 private let CALL_CLOCK = 228;
 private let CALL_RANDOM = 318;
 private let CALL_SIGNAL = 13;               // ce que fait un signal, ceux que l'on retient, ceux qui attendent, et en prendre un
+private let CALL_SPARE_STACK = 131;         // la pile où Linux appelle ce qui reçoit un signal
+private let CALL_KILL = 62;
 private let CALL_HOLD_SIGNALS = 14;
 private let CALL_HELD_SIGNALS = 127;
 private let CALL_TAKE_SIGNAL = 128;
@@ -64,6 +66,7 @@ private let CALL_OPTION = 55;
 // Où Linux range la sorte d'un fichier et ses droits, puis son propriétaire : voir STATE.
 private let STATE_KIND = 24;
 private let STATE_OWNER = 28;
+private let STACK_POINTER = 160;                // et rsp, dans ce qu'il donne avec un signal
 
 private let OPEN_FOLDER = 0x90000;
 private let OPEN_REAL_FOLDER = 0xB0000;         // échoue sur un lien

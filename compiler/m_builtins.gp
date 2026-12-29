@@ -71,15 +71,16 @@ class Builtins {
         if (v.kind is Text(value)) { w.run("addText", [w.literal(value)]); return; }
         let symbol = v.type.symbol;
         if (symbol != null && hasText(symbol)) { w.run("addText", [writeOwnText(v).r]); return; }
-        addPart(v.type, w.write(v, !runsText(v.type, [])));
-        if (runsText(v.type, [])) { w.checkThrown(w.gen.texts); }
+        let runs = runsText(v.type, []);
+        addPart(v.type, w.write(v, !runs), if (runs) w.site(v.span, "toString") else 0);
+        if (runs) { w.checkThrown(w.gen.texts); }
     }
 
-    // Ajoute cette valeur au texte en construction.
-    method addPart(type: Type, got: Got) {
+    // Ajoute cette valeur au texte en construction. `site` : l'endroit qui l'affiche, s'il peut lancer un « toString » du programme.
+    method addPart(type: Type, got: Got, site: int) {
         if (hasContent(type)) {
             if (isAnyException(type)) { w.run("addError", [got.r]); return; }
-            w.r.call(NONE, w.gen.show(type), [w.given(got, type)]);
+            w.r.call(NONE, w.gen.show(type), [w.given(got, type)], site);
             return;
         }
         match (type.shape) {
@@ -89,7 +90,7 @@ class Builtins {
             Int => w.run("addInt", [got.r]);
             Double => w.run("addDouble", [got.r]);
             Float => w.run("addFloat", [got.r]);
-            else => w.r.call(NONE, w.gen.show(type), [got.r]);      // un enum
+            else => w.r.call(NONE, w.gen.show(type), [got.r], site);        // un enum
         }
     }
 
@@ -98,7 +99,7 @@ class Builtins {
         let symbol = v.type.symbol!;
         let m = textMethod(symbol)!;
         let object = w.given(w.write(v, false), v.type);
-        return w.finishCall(m.result, m.risk, [object], (to, all) => w.r.call(to, w.gen.chosen(m, symbol), all));
+        return w.finishCall(m.result, m.risk, [object], (to, all) => w.r.call(to, w.gen.chosen(m, symbol), all, w.site(v.span, m.name())));
     }
 
     // --- Affichage, saisie, fichiers et système ---
@@ -1015,6 +1016,7 @@ class Builtins {
                 return Got { r: to };
             }
             "textType" => return Got { r: w.block(w.gen.textType()) };
+            "circles" => return Got { r: w.block(w.gen.circleBlock()) };
             "isCounting" => return Got { r: flag(w.gen.isLeakCheck) };
             "onArm" => return Got { r: flag(w.gen.isArm) };
             "isTesting" => return Got { r: flag(w.gen.isTest) };

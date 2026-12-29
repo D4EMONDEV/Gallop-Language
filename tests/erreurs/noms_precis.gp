@@ -17,7 +17,7 @@ method main() {
     println(cartes); //! Je ne connais pas le nom « cartes ». Solution : c'est un fichier importé ; écris « cartes.Nom » pour ce qu'il déclare.
     println(trace(1)); //! « trace(int) » est déclaré dans noms_precis.gp et dans noms_precis/cartes.gp : je ne sais pas lequel choisir. Solution : renomme le tien, ou écris « cartes.trace » pour l'autre.
     let e = cartes.Couleur; //! « cartes.Couleur » est un enum, pas une valeur. Solution : écris « cartes.Couleur.Cas ».
-    let g = cartes.Point(1, 2); //! « cartes.Point » n'a pas de constructeur. Solution : écris « cartes.Point { champ: valeur } ».
+    let g = cartes.Point(1, 2); //! « cartes.Point » n'a pas de constructeur. Solution : écris « cartes.Point { x: ..., y: ... } ».
     let h = cartes.Animal { nom: "a" }; //! « cartes.Animal » a un constructeur. Solution : crée l'objet avec « cartes.Animal(...) ».
     let i = cartes.TAILLE(3); //! « cartes.TAILLE » est une constante, pas une méthode.
     let j: int[cartes.RIEN] = [1]; //! Je ne connais pas le nom « cartes.RIEN ». Pourquoi : noms_precis/cartes.gp ne déclare rien de ce nom.

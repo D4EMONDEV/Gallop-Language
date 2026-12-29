@@ -40,10 +40,16 @@ class Number(str):
     """Un nombre à virgule ou à exposant, tel qu'il est écrit."""
 
 
+class MinusZero(int):
+    """« -0 » : l'entier 0, mais un double en garde le signe."""
+    def __str__(self):
+        return "-0"
+
+
 def loads(text):
     def refuse(word):
         raise ValueError(word)
-    return json.loads(text, object_pairs_hook=Pairs, parse_float=Number, parse_constant=refuse)
+    return json.loads(text, object_pairs_hook=Pairs, parse_float=Number, parse_int=lambda t: MinusZero() if t == "-0" else int(t), parse_constant=refuse)
 
 
 # Un chemin est vide pour la valeur entière ; sinon il commence par « . » ou « [ », et ce « . » ne se montre pas.

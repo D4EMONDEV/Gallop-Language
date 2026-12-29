@@ -19,7 +19,7 @@ method main() {
     println("${f} ${d} ${f == 0.1} ${d == 0.1} ${f * 3} ${f + 0.2}");
     let r = R { f: 1, d: 2 };
     println("${r.f} ${r.d} ${r.f / 3} ${r.d / 3}");
-    let demi: float = 1 / 2;
+    let demi: float = 1 / 2; //! Cette division entre deux int oublie ce qui est après la virgule. Solution : écris « 1.0 / 2 ».
     println("${demi} ${16777216.0} ${float(16777217)}");
 
     println("${int(3.99)} ${int(-3.99)} ${int(1e30)} ${int(-1e30)} ${int(zero / zero)} ${float(7) / 2} ${double(1) / 3}");

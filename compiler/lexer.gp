@@ -39,6 +39,7 @@ class Lexer {
     let tokens: Token[] = [];
     let inserts: Insert[] = [];
     var pos: int = 0;
+    private var hasOpenText: bool = false;  // un texte jamais fermé : le guillemet suivant semblerait en ouvrir un autre, à tort
 
     constructor(source: Source) {
         this.source = source;
@@ -235,7 +236,8 @@ class Lexer {
         while (true) {
             let c = peek(0);
             if (atEnd() || c == '\n') {
-                source.error(open, 1, "Il manque « \" » pour fermer ce texte.");
+                if (!hasOpenText) { source.error(open, 1, "Il manque « \" » pour fermer ce texte.\nSolution : ajoute-le à la fin de la ligne ; un texte de plusieurs lignes s'écrit entre « \"\"\" »."); }
+                hasOpenText = true;
                 while (inserts.length > 0) {
                     let block = inserts.pop().block;
                     if (block != null) { // la suite de ce texte n'est pas du code
@@ -481,7 +483,9 @@ class Lexer {
         pos++;
         kind = symbols["${c}"];
         if (kind == null) {
-            source.error(start, 1, unexpected(c));
+            source.error(start, 1, if (c == '$' && peek(0) == '"') "« $ » est de trop devant un texte.\nSolution : retire-le, et mets chaque valeur dans « \${...} »." else unexpected(c));
+            if (c == '#') { while (!(peek(0) is '\n' or '\0')) { pos++; } }       // sans doute un commentaire
+            if (c == '`') { while (!(peek(0) is '`' or '\n' or '\0')) { pos++; } if (peek(0) == '`') { pos++; } }
             return;
         }
         if (inserts.length > 0) {
@@ -507,6 +511,8 @@ private method(string) unexpected(c: char) {
         '“', '”', '«', '»' => "Ces guillemets ne sont pas ceux de Gallop.\nSolution : écris les textes entre « \" ».";
         '\u{A0}', '\u{202F}' => "Cette espace est insécable.\nSolution : remplace-la par une espace normale.";
         '\u{FFFD}' => NOT_UTF8;
+        '#' => "Un commentaire commence par « // ».\nSolution : remplace « # » par « // ».";
+        '`' => "Un texte s'écrit entre guillemets.\nSolution : écris « \"...\" », ou « \"\"\" » pour plusieurs lignes.";
         else => "Je ne comprends pas le caractère « ${c} » ici.";
     };
 }

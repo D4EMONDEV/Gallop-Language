@@ -9,7 +9,7 @@ method main() {
     let m = -"s"; //! « - » ne s'applique pas à un « string ».
     let n = 5.0 % 2; //! « % » ne s'applique qu'à des « int ».
     let o = 1 / 0; //! On ne peut pas diviser par zéro. Pourquoi : une division par 0 n'a pas de résultat.
-    let p = "a" < "b"; //! « < » ne s'applique pas à un « string » et un « string ».
+    let p = "a" < "b"; //! « < » ne s'applique pas à un « string » et un « string ». Solution : pour ranger des textes dans l'ordre, mets-les dans un tableau, et utilise « sort() ».
     let q = S { x: 1 } < S { x: 1 }; //! « < » ne s'applique pas à un « S » et un « S ».
     let r: float = 1e300; //! Ce nombre est trop grand pour un « float ».
     let s = int("5"); //! Je ne sais pas transformer un « string » en « int ». Solution : utilise « texte.toInt() ».

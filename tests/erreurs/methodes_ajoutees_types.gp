@@ -13,7 +13,7 @@ method(string) DateTime.toString() { return ""; } //! « toString » ne s'ajoute
 method(string) Pile<int>.toString() { return ""; } //! « toString » ne s'ajoute pas. Pourquoi : println ne la trouverait pas. Solution : écris-la dans « Pile ».
 method(int) T.a<T>() { return 1; } //! « T » serait n'importe quel type. Solution : dis auquel s'ajoute cette méthode, comme « T[] ».
 method(int) (int) => bool.b() { return 1; } //! Aucune méthode ne s'ajoute à une fonction. Solution : donne-la plutôt en paramètre.
-method(int) Exception.c() { return 1; } //! Je ne connais pas le type « Exception ».
+method(int) Exception.c() { return 1; } //! Je ne connais pas le type « Exception ». Solution : déclare la tienne, « exception Erreur { message: string; } ».
 method(int) Inconnu.d() { return 1; } //! Je ne connais pas le type « Inconnu ».
 method(int) void.e() { return 1; } //! « void » ne sert que comme type de retour d'une méthode.
 method(int) int[].f() { return 1; }

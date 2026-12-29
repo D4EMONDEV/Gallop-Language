@@ -32,6 +32,7 @@ class X64Selector extends Selector {
 
     protected override method settle() {
         note?.saved?.pushAll(saved);
+        m.depth = frame + saved.length * 8 + 8;
         for (let i, q in saved) {
             m.push(q); height(16 + i * 8);
             if (r.file != NONE && i == 0) { m.move(RBP, RSP); }
@@ -191,7 +192,7 @@ class X64Selector extends Selector {
             CountDown => { m.applyNumberTo(0x29, placeOf(x), 1, x.size); m.jumpIf(4, x.c); }
             Address => { let to = target(x.to, R11); m.address(to, placeOf(x)); keep(x.to, to); }
             Function => { let to = target(x.to, R11); m.function(to, x.n); keep(x.to, to); }
-            Call => { give(r.lists[x.c], 0, NONE); m.call(x.n); receiveResult(x); }
+            Call => { give(r.lists[x.c], 0, NONE); m.call(x.n, x.size); receiveResult(x); }
             CallAt => {
                 // r10 garde l'adresse pendant que les arguments prennent leur place.
                 m.move(R10, whole(x.a, R10));

@@ -377,7 +377,7 @@ def une_faute():
 def sans_fin():
     with Editor(HERE / "fautes.gp", ["sans fin"]) as e:
         same(e.start()[0], "exception")
-        assert "récursion infinie" in e.body["text"], e.body
+        same(e.body["text"].split(" : ")[0], "« sansFin » s'appelle elle-même trop de fois")
         assert len(e.frames) > 1000 and set(e.names()) == {"sansFin"}
         same(e.go()[0], "fin")
 

@@ -418,7 +418,8 @@ class Arm64 extends Machine {
         while (holes.length > holeCount) { holes.pop(); }
     }
 
-    method call(number: int) { holes.push(Hole { at: code.length, function: number, kind: LINKED }); word(0x94000000); }
+    method call(number: int) { call(number, 0); }
+    method call(number: int, site: int) { holes.push(Hole { at: code.length, function: number, kind: LINKED, site: site, depth: depth }); word(0x94000000); }
     method callAt(r: int) { word(0xD63F0000 | r << 5); }
     method leave() { word(0xD65F03C0); }
     method system() { word(0xD4000001); }
