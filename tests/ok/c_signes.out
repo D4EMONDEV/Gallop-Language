@@ -1,0 +1,30 @@
+Boite { m: Mesure { x: 392.0, n: -2147483648 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: -2147483647 } } }
+Mesure { x: 392.0, n: -2147483647 }
+Boite { m: Mesure { x: 0.5, n: -2147483648 } } Court { grand: -2147483648, petit: 0 } Caisse { b: Boite { m: Mesure { x: 2.0, n: -1073741824 } } }
+Mesure { x: 2.0, n: -1073741824 }
+Mesure { x: 3.0, n: 2147460000 }
+Boite { m: Mesure { x: 392.0, n: -58 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: -57 } } }
+Mesure { x: 392.0, n: -57 }
+Boite { m: Mesure { x: 0.5, n: -58 } } Court { grand: -58, petit: -58 } Caisse { b: Boite { m: Mesure { x: 2.0, n: -29 } } }
+Mesure { x: 2.0, n: -29 }
+Mesure { x: 3.0, n: -116 }
+Boite { m: Mesure { x: 392.0, n: -1 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: 0 } } }
+Mesure { x: 392.0, n: 0 }
+Boite { m: Mesure { x: 0.5, n: -1 } } Court { grand: -1, petit: -1 } Caisse { b: Boite { m: Mesure { x: 2.0, n: 0 } } }
+Mesure { x: 2.0, n: 0 }
+Mesure { x: 3.0, n: -1 }
+Boite { m: Mesure { x: 392.0, n: 0 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: 1 } } }
+Mesure { x: 392.0, n: 1 }
+Boite { m: Mesure { x: 0.5, n: 0 } } Court { grand: 0, petit: 0 } Caisse { b: Boite { m: Mesure { x: 2.0, n: 0 } } }
+Mesure { x: 2.0, n: 0 }
+Mesure { x: 3.0, n: 0 }
+Boite { m: Mesure { x: 392.0, n: 1 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: 2 } } }
+Mesure { x: 392.0, n: 2 }
+Boite { m: Mesure { x: 0.5, n: 1 } } Court { grand: 1, petit: 1 } Caisse { b: Boite { m: Mesure { x: 2.0, n: 0 } } }
+Mesure { x: 2.0, n: 0 }
+Mesure { x: 3.0, n: 1 }
+Boite { m: Mesure { x: 392.0, n: 2147483646 } } 5 1.5 Caisse { b: Boite { m: Mesure { x: -436.0, n: 2147483647 } } }
+Mesure { x: 392.0, n: 2147483647 }
+Boite { m: Mesure { x: 0.5, n: 2147483646 } } Court { grand: 2147483646, petit: -2 } Caisse { b: Boite { m: Mesure { x: 2.0, n: 1073741823 } } }
+Mesure { x: 2.0, n: 1073741823 }
+Mesure { x: 3.0, n: -2147460004 }

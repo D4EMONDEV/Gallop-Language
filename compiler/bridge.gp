@@ -325,6 +325,10 @@ class Bridge {
 
 // Écrit avant les fichiers C, dont les macros pourraient changer ces noms.
 private let HELPERS = """
+    // Avec -O2, GCC pour ARM64 oublie parfois le signe d'un entier reçu dans une struct : vu avec sa version 15.2, et dans du C sans Gallop.
+    #if defined(__aarch64__) && defined(__GNUC__) && !defined(__clang__)
+    #pragma GCC optimize("no-split-wide-types")
+    #endif
     #define _GNU_SOURCE
     #include <stdbool.h>
     #include <stddef.h>

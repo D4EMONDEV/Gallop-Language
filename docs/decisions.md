@@ -4403,6 +4403,8 @@ chaque fonction annoncée une forme connue d'avance ; le compilateur C en fait u
 
 Un bloc qui [nomme la bibliothèque elle-même](#nommer-la-bibliothèque), comme `extern "libz.so.1"`, s'en passe.
 
+Pour ARM64, le pont demande à GCC de se passer d'une de ses optimisations, « split wide types » : avec elle, GCC 15.2 oublie parfois le signe d'un petit entier reçu dans une struct. [tests/ok/c_signes.gp](../tests/ok/c_signes.gp) le vérifie.
+
 Gallop essaie `cc`, puis `gcc`, puis `clang`. `GALLOP_CC` en impose un autre, qui est alors le seul essayé, et `GALLOP_CFLAGS` lui donne des options de plus. S'il n'y en a
 aucun, le message donne la commande à taper sur ce système :
 
