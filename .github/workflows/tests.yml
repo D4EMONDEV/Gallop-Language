@@ -99,7 +99,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: make windows-installer build/windows/reponses.json
+      - run: sudo apt-get update -q && sudo apt-get install -yq gcc-mingw-w64-x86-64 zip       # le compilateur C ne sert qu'aux essais des fenêtres
+      - run: make windows-tests
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -130,6 +131,7 @@ jobs:
           - { nom: les bibliothèques, essai: commande_windows.py build/windows/reponses.json $GALLOP bibliothèques }
           - { nom: "l'éditeur", essai: commande_windows.py build/windows/reponses.json $GALLOP éditeur }
           - { nom: le réseau, essai: reseau.py $GALLOP --windows }
+          - { nom: les récursions, essai: recursions.py $GALLOP --windows }
           - { nom: les fenêtres, essai: fenetre.py $GALLOP --windows }
           - { nom: "l'installateur", essai: installateur_windows.py dist/*-setup.exe }
     steps:
@@ -144,3 +146,26 @@ jobs:
         env:
           AUTORITES: magasin            # il apprend une autorité inventée, puis l'oublie
           ORDINATEUR_JETABLE: 1
+
+  # L'archive que l'on emporte sur un PC : dépliée ailleurs, et lancée comme le ferait un double-clic.
+  pc-windows:
+    name: Windows, tout d'un coup
+    needs: pour-windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist/*-essais.zip) "$HOME/Zoé d'Été"
+          & "$HOME/Zoé d'Été/gallop-essais/essais.cmd" automatiques
+          $code = $LASTEXITCODE
+          Get-Content -Encoding utf8 "$HOME/Zoé d'Été/gallop-essais/rapport.txt"
+          exit $code
+        env:
+          SANS_PAUSE: 1

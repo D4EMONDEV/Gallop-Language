@@ -120,7 +120,7 @@ method(Output) capture(program: string, args: string[]) {
     // git en écrit souvent plusieurs, dans la langue de l'ordinateur : « fatal: », « erreur : ». La première dit l'essentiel.
     let marked = errors.find(l => ["fatal", "error", "erreur"].any(word => l.startsWith(word)) && l.contains(": "));
     var problem = if (marked != null) marked.substring(marked.indexOf(": ")! + 2) else if (errors.length > 0) errors.pop() else "code ${code}";
-    if (code == 127) { problem = "« ${program} » est introuvable.\nSolution : installe-le."; }
+    if (code == 127) { problem = "« ${program} » est introuvable.\nSolution : installe-le"; }
     return Output { isOk: code == 0, text: text, problem: problem };
 }
 
@@ -218,5 +218,5 @@ test "garde ce qu'affiche un programme" {
     check(!bad.isOk);
     check(bad.problem == "pourquoi");
     check(shell("exit 3").problem == "code 3");
-    check(capture("gallop-absent", []).problem == "« gallop-absent » est introuvable.\nSolution : installe-le.");
+    check(capture("gallop-absent", []).problem == "« gallop-absent » est introuvable.\nSolution : installe-le");
 }

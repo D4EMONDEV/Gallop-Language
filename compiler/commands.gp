@@ -411,7 +411,7 @@ method(int) publish(versionText: string, runTests: () => int) {
         return askRegistry(project, version) ?? sendTo(project, version, bytes);
     }
     let changes = gitIn(folder, ["status", "--porcelain"]);
-    if (!changes.isOk) { return fail(changes.problem); }
+    if (!changes.isOk) { return fail("${changes.problem}."); }
     if (changes.text != "") {
         let lines = changes.text.split('\n').filter(l => l != "");
         return fail("Ces fichiers ont changé depuis le dernier commit :\n"

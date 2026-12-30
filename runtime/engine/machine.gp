@@ -135,6 +135,7 @@ private class Engine {
     static var firstItem: int = 0;      // le rang du premier élément reçu en dernier, pour parallelMap
     static var printing: int = 0;       // ce fil affiche : combien de fois il a demandé le verrou
     static var isStopping: bool = false;    // c'est lui qui arrête le programme
+    static var isAtFault: bool = false;     // il a débordé de sa pile, ou touché à une mémoire interdite : voir watchFaults
     static var copies: int = 0;
     static var copyCount: int = 0;
     static var copyRoom: int = 0;

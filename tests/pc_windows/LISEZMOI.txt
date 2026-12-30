@@ -1,0 +1,51 @@
+ESSAYER GALLOP SUR UN VRAI PC SOUS WINDOWS
+
+Environ vingt minutes, dont cinq où il n'y a rien à faire. Il faut Windows 10 ou 11, sur un processeur x86-64.
+
+
+1. D'abord, le contrôle intelligent des applications
+
+Un PC neuf sous Windows 11 a souvent ce réglage, qui refuse tout programme que Microsoft ne connaît pas encore. Aucun bouton ne permet alors de
+passer outre, et Gallop ne peut pas servir : ni lui, ni aucun des programmes que l'on écrit avec.
+
+    Sécurité Windows > Contrôle des applications et du navigateur > Contrôle intelligent des applications
+
+    - « Désactivé », ou absent : tout va bien.
+    - « Évaluation » : Windows décide seul, et peut l'activer plus tard.
+    - « Activé » : rien de ce qui suit ne se lancera.
+
+Le désactiver est une décision à prendre soi-même : Windows ne bloquera plus d'avance les programmes inconnus, ceux que l'on télécharge par erreur
+compris. L'antivirus et SmartScreen, eux, restent en place. Selon la version de Windows, le réactiver plus tard peut demander de le réinstaller.
+
+
+2. Ce dont les essais se servent
+
+Dans un terminal (clic droit sur le menu Démarrer, « Terminal ») :
+
+    winget install Python.Python.3.14
+    winget install Git.Git
+    winget install Microsoft.VisualStudioCode
+
+Gallop, lui, n'a besoin de rien : c'est pour ses essais, et pour vérifier son extension.
+
+
+3. Lancer
+
+Déplier toute l'archive dans un dossier, par exemple Documents, puis double-cliquer sur essais.cmd.
+
+    - Si un écran bleu dit « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ».
+    - Pendant une ou deux minutes, des fenêtres s'ouvrent toutes seules : ne toucher à rien.
+    - Si l'antivirus écarte un fichier, ne pas l'éteindre : noter le nom du fichier, c'est un résultat comme un autre.
+    - Si Windows demande si un programme peut accéder au réseau, « Annuler » suffit : tout se passe dans l'ordinateur.
+    - À la fin, une fenêtre pose treize questions : l'écran, la souris, le clavier, le son, la corbeille, puis l'installateur, le terminal, VS Code et
+      le jeu d'échecs. On peut en passer, et revenir en arrière.
+
+
+4. Le résultat
+
+Tout est dans rapport.txt, à côté de ce fichier : c'est lui qu'il faut montrer. Le nom de l'utilisateur n'y est pas, sauf si une remarque le dit.
+
+    essais.cmd automatiques     refait les essais, sans les questions
+    essais.cmd questions 9      reprend les questions à partir de la neuvième
+
+Rien ne reste dans Windows, à part ce que l'on installe soi-même.

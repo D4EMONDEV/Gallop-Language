@@ -2606,6 +2606,7 @@ gallop update markdown          # de nouveau la plus récente
   l'explique et donne la commande pour l'accepter. Une archive du registre dont l'empreinte a changé est toujours refusée : une version publiée n'y change jamais.
 - Les paquets sont dans `packages/`, que git ignore. Ce dossier peut être effacé : `gallop run` le refait. Une fois qu'il est là, gallop n'a plus besoin du réseau.
 - Un dossier de `packages/` que l'on a modifié n'est jamais effacé : gallop s'arrête et le dit.
+- Plusieurs `gallop` peuvent préparer le même projet en même temps. Chacun télécharge de son côté, puis met le paquet en place d'un seul geste ; le premier suffit, et les autres jettent le leur.
 
 ### Les bibliothèques
 
@@ -2850,6 +2851,7 @@ $ gallop run compte.gp
 
 - Quand deux méthodes s'appellent l'une l'autre, le message montre celle qui revient le plus souvent.
 - Le programme s'arrête avec le code 101, comme pour les autres fautes, et ce qu'il a déjà affiché n'est pas perdu. Il en va de même dans une tâche, sous Windows et sur ARM64.
+- Si plusieurs tâches remplissent leur pile au même moment, comme dans un `parallelMap`, la première donne son message et les autres attendent la fin du programme.
 - L'exécutable garde pour cela l'endroit de chaque appel qui peut revenir à son point de départ : 40 octets chacun. Un programme sans récursion n'a rien de plus.
 - Un vrai accès interdit à la mémoire ne peut venir que d'une fonction du C à qui l'on a donné une mauvaise valeur : le message le dit, et le code est 139.
 
@@ -4602,6 +4604,7 @@ faire un programme qui ne marcherait pas.
 - `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
 - `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance. `isExecutable` répond donc `true` pour `.exe`, `.com`, `.bat` et `.cmd`.
 - `setFileDate` refuse une date d'avant 1601, que Windows ne sait pas noter.
+- Le presse-papiers n'est qu'à un programme à la fois, et l'historique de Windows (touche Windows et « V ») s'en empare après chaque copie. Copier et coller attendent donc leur tour, un quart de seconde au plus.
 - `open` ouvre un fichier avec le programme que Windows associe à la fin de son nom ; s'il n'y en a pas, il répond `false`.
 - Pendant que l'utilisateur déplace ou agrandit une fenêtre, le programme attend ; son image, elle, suit la nouvelle taille.
 - Une police se cherche dans le dossier des polices de Windows. Sans `font`, c'est Segoe UI qui écrit, au lieu de DejaVu Sans : un texte n'a donc pas tout à fait la même largeur.
@@ -4615,6 +4618,10 @@ Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des progr
 Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé quatre erreurs que Wine ne montrait pas, corrigées
 depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
 connecter à `localhost` prenait deux secondes.
+
+**Sur son propre PC.** `make windows-tests` prépare `dist/gallop-0.3.0-windows-essais.zip`, à déplier sur un PC sous Windows : un double-clic sur `essais.cmd` y relance ces essais, sans rien y fabriquer. Puis
+[une fenêtre](../tests/pc_windows/main.gp), écrite en Gallop, pose treize questions sur ce qu'un programme ne peut pas vérifier seul : le son, le vrai clavier, la corbeille, l'installateur, VS Code. Tout va dans
+`rapport.txt`. [LISEZMOI.txt](../tests/pc_windows/LISEZMOI.txt), dans l'archive, dit quoi installer avant, et comment savoir si Windows refuse les programmes qu'il ne connaît pas.
 
 ### Pour un processeur ARM64
 
@@ -4770,6 +4777,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   elles doivent donner la même chose que leurs tours soient écrits l'un après l'autre ou non.
 - [tests/hasard_limites.py](../tests/hasard_limites.py) invente des calculs tout près du plus grand et du plus petit `int`, dans des boucles, des tableaux et des récursions. Python, dont les entiers
   n'ont pas de fin, dit pour chaque appel la réponse exacte, ou [l'arrêt et ses deux nombres](#un-nombre-trop-grand).
+- [tests/recursions.py](../tests/recursions.py) remplit la pile de toutes les façons : des appels petits ou énormes, seuls ou à deux, dans le programme, dans une tâche ou dans plusieurs à la fois. Chacun doit s'arrêter
+  avec [son message](#une-méthode-qui-sappelle-sans-fin).
 - [tests/hasard_comptes.py](../tests/hasard_comptes.py) fait disparaître des objets au milieu de boucles qui les parcourent, les gardent ou les échangent. Leurs destructeurs doivent
   se lancer au même moment, que les [références](#des-références-que-lon-ne-compte-plus) soient toutes comptées ou non.
 - [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher

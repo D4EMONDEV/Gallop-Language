@@ -179,6 +179,7 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
     if (!isOurs && kind != 0xC00000FD) { return 0; }
     if (kind == 0xC00000FD) {
         let from = peek(peek(what + 8) + 0x98) + 65536;     // là où en était la pile
+        stopOthers();                                       // une autre tâche a pu déborder en même temps
         Shared.isFull = true;
         panicDeep(from, from + 1_048_576);
     }

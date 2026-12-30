@@ -274,8 +274,18 @@ private method(int) countClicks(x: int, y: int) {
 
 // --- Le presse-papiers ---
 
+// Un seul programme à la fois peut l'ouvrir, et celui qui en garde l'historique le fait juste après chaque copie : on insiste, un quart de seconde au plus.
+private method(bool) openClipboard(w: int) {
+    if (peek(w + HANDLE) == 0) { return false; }
+    for (let i in 1..25) {
+        if (askShort("user32.OpenClipboard", [peek(w + HANDLE)]) != 0) { return true; }
+        ask("Sleep", [10]);
+    }
+    return false;
+}
+
 private method(int) windowClipboard(w: int) {
-    if (peek(w + HANDLE) == 0 || askShort("user32.OpenClipboard", [peek(w + HANDLE)]) == 0) { return textOf(0, 0); }
+    if (!openClipboard(w)) { return textOf(0, 0); }
     let data = ask("user32.GetClipboardData", [13]);
     let at = if (data == 0) 0 else ask("GlobalLock", [data]);
     let start = Engine.textTop;
@@ -288,7 +298,7 @@ private method(int) windowClipboard(w: int) {
     return again(addressOf(textAt(text).replace("\r\n", "\n")));
 }
 private method windowCopy(w: int, text: int) {
-    if (peek(w + HANDLE) == 0 || askShort("user32.OpenClipboard", [peek(w + HANDLE)]) == 0) { return; }
+    if (!openClipboard(w)) { return; }
     askShort("user32.EmptyClipboard", []);
     let lines = sharedText(text).replace("\r\n", "\n").replace("\n", "\r\n");
     let wide = wideOf(addressOf(lines) + TEXT);

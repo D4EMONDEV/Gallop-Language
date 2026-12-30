@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = "--windows" in sys.argv
 LAUNCH = WINE if IS_WINDOWS else []
 EXE = ".exe" if IS_WINDOWS else ""
+POUSSEUR = ["x86_64-w64-mingw32-gcc", "-O1", "-static"]
 failures = []
 count = 0
 
@@ -492,7 +493,11 @@ def main():
             shutil.copy(sources / "windows/pousse.gp", sources / "pousse.gp")
             shutil.copy(sources / "windows/touches.gp", sources)
             programs = ["fenetres", "fichiers", "choisit", "touches"]
-            subprocess.run(["x86_64-w64-mingw32-gcc", "-O1", "-o", str(folder / "pousse.exe"), str(sources / "windows/pousse.c"), "-lws2_32", "-lgdi32"], check=True)
+            if ready := os.environ.get("POUSSE_EXE"):       # déjà fait, pour un ordinateur sans compilateur C
+                shutil.copy(ready, folder / "pousse.exe")
+            else:
+                subprocess.run([*POUSSEUR, "-o", str(folder / "pousse.exe"), str(sources / "windows/pousse.c"), "-lws2_32", "-lgdi32"], check=True)
+            enlarged = int(subprocess.run([*LAUNCH, str(folder / "pousse.exe")], capture_output=True, text=True, env=env, check=True).stdout)
             launch = [*LAUNCH, str(folder / "pousse.exe")]
         for program in programs:
             subprocess.run([*build, str(sources / f"{program}.gp"), "-o", str(folder / f"{program}{EXE}")], cwd=ROOT, env=env, check=True)
@@ -505,14 +510,17 @@ def main():
         if asks("fenetres"):
             (folder / "champs.ttf").write_bytes(font())
             reference = ROOT / "tests/fenetre/fenetres.txt"
+            same = lambda text: text
+            if IS_WINDOWS and enlarged != 96:       # il y a plus de pixels ; et la cinquième lettre d'un champ de quatre lettres et demie se voit plus ou moins
+                same = lambda text: re.sub(r"(?m)^(.{20} [AB.]{4})[AB.] \[", r"\1? [", text.replace("\n400 x 200\n", f"\n{400 * enlarged // 96} x {200 * enlarged // 96}\n"))
             # Sur un vrai écran, le bureau s'en mêle : il peut donner ou reprendre le clavier en pleine épreuve. Une vraie faute, elle, revient toujours.
             for _ in range(3 if IS_WINDOWS else 1):
                 r = subprocess.run([*launch, str(folder / f"fenetres{EXE}"), str(folder / "champs.ttf")], capture_output=True, text=True, timeout=120, env=env)
-                if r.stdout == reference.read_text():
+                if same(r.stdout) == same(reference.read_text()):
                     break
             if "--ecrire" in sys.argv:
                 reference.write_text(r.stdout)
-            wanted, got = reference.read_text().split("\n"), (r.stdout + r.stderr).split("\n")
+            wanted, got = same(reference.read_text()).split("\n"), same(r.stdout + r.stderr).split("\n")
             for i in range(max(len(wanted), len(got))):
                 check(f"fenetres.txt, ligne {i + 1}", wanted[i] if i < len(wanted) else None, got[i] if i < len(got) else None)
             if IS_WINDOWS:

@@ -110,6 +110,7 @@ test: self unit machine check-programs check-pages check-compiler check-editor c
 check-programs: gallop
 	$(SEED) run tests/run.gp ./gallop
 	$(SEED) run tests/run.gp ./gallop --debug
+	python3 tests/recursions.py ./gallop
 
 # Le numéro du compilateur est aussi celui de l'extension, de l'installateur et des pages qui le citent.
 NUMBERED := README.md docs/decisions.md docs/news.md installer/windows.txt installer/windows/gallop.toml editors/vscode/package.json
@@ -189,6 +190,7 @@ check-debuggers: gallop
 windows: gallop build/windows/gallop.exe
 	@set -- $${WINE:-wine}; command -v "$$1" > /dev/null || { echo "« make windows » demande Wine, qui lance les programmes de Windows"; exit 1; }
 	python3 tests/windows.py ./gallop
+	python3 tests/recursions.py ./gallop --windows
 	python3 tests/reseau.py ./gallop --windows
 	python3 tests/fenetre.py ./gallop --windows
 	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe
@@ -293,6 +295,26 @@ windows-installer: windows-archive
 	./gallop --version > build/installer/windows/version
 	cd build && ../gallop build --windows installer/windows/uninstall.gp -o installer/windows/uninstall.exe
 	cd build && ../gallop build --windows installer/windows/main.gp -o ../dist/gallop-$(VERSION)-windows-x86_64-setup.exe
+
+# De quoi essayer tout Gallop sur un vrai PC sous Windows, sans y fabriquer quoi que ce soit : une archive à déplier, et un fichier à double-cliquer.
+# Les fins de ligne d'un .cmd, et du texte que lit le Bloc-notes, sont celles de Windows.
+WINDOWS_TESTS := build/essais-windows/gallop-essais
+windows-tests: windows-installer build/windows/reponses.json build/windows/pousse.exe build/windows/a-la-main.exe
+	rm -rf build/essais-windows
+	mkdir -p $(WINDOWS_TESTS)/sources/build dist
+	git ls-files -z --cached --others --exclude-standard | grep -zvE '^(bootstrap|benchmarks|logo|archive)/|^docs/.*\.(png|jpg)$$' | xargs -0 cp --parents -t $(WINDOWS_TESTS)/sources
+	cp -r build/windows $(WINDOWS_TESTS)/sources/build/windows
+	rm -rf $(WINDOWS_TESTS)/sources/build/windows/gallop
+	cp dist/gallop-$(VERSION)-windows-x86_64-setup.exe $(WINDOWS_TESTS)
+	for f in essais.cmd LISEZMOI.txt; do sed 's/$$/\r/' tests/pc_windows/$$f > $(WINDOWS_TESTS)/$$f; done
+	rm -f dist/gallop-$(VERSION)-windows-essais.zip
+	cd build/essais-windows && zip -Xqr ../../dist/gallop-$(VERSION)-windows-essais.zip gallop-essais
+
+# Le programme qui joue le rôle de l'utilisateur dans tests/fenetre.py, puis la fenêtre des questions.
+build/windows/pousse.exe: build/windows/gallop.exe tests/fenetre/windows/pousse.c
+	x86_64-w64-mingw32-gcc -O1 -static -o $@ tests/fenetre/windows/pousse.c -lws2_32 -lgdi32
+build/windows/a-la-main.exe: build/windows/gallop.exe $(wildcard tests/pc_windows/*.gp)
+	./gallop build --windows tests/pc_windows/main.gp -o $@
 
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer

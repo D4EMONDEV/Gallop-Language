@@ -1,5 +1,8 @@
 // pousse.exe programme.exe arguments... : le lance, puis joue le rôle de l'utilisateur, comme pousse.gp le lui demande.
+// pousse.exe tout seul : 96 pour un écran ordinaire, 144 s'il est agrandi à 150 %.
 // Les gestes sont « envoyés » : ils arrivent dans l'ordre, et TranslateMessage n'y ajoute pas de texte.
+// Les places sont celles d'un écran ordinaire : sur un écran que Windows agrandit, à 150 % par exemple, elles suivent.
+#define _WIN32_WINNT 0x0A00
 #include <winsock2.h>
 #include <windows.h>
 #include <stdio.h>
@@ -59,11 +62,21 @@ static void key(HWND w, unsigned code, int isDown, int isRepeated) {
     else SendNotifyMessageW(w, WM_KEYUP, k, more | 3LL << 30);
 }
 
+// Un point du dessin, en pixels de l'écran : son milieu, puis le premier pixel qui soit bien à lui, pour la souris.
+static int seen(HWND w, int at) { return (2 * at + 1) * (int)GetDpiForWindow(w) / 192; }
+static int aimed(HWND w, int at) { return (at * (int)GetDpiForWindow(w) + 95) / 96; }
+
 static void button(HWND w, int which, int isDown, int x, int y) {
     LPARAM at = MAKELPARAM(x, y);
     if (which == 1) SendNotifyMessageW(w, isDown ? WM_LBUTTONDOWN : WM_LBUTTONUP, 0, at);
     if (which == 2) SendNotifyMessageW(w, isDown ? WM_MBUTTONDOWN : WM_MBUTTONUP, 0, at);
     if (which == 3) SendNotifyMessageW(w, isDown ? WM_RBUTTONDOWN : WM_RBUTTONUP, 0, at);
+}
+
+// Un autre programme peut le tenir un instant.
+static BOOL openClipboard(void) {
+    for (int i = 0; i < 25; i++) { if (OpenClipboard(NULL)) return TRUE; Sleep(10); }
+    return FALSE;
 }
 
 static void answer(char *line, char *to) {
@@ -79,8 +92,8 @@ static void answer(char *line, char *to) {
         int n = MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, 1000);
         for (int i = 0; i < n - 1; i++) SendNotifyMessageW(w, WM_CHAR, wide[i], 1);
     }
-    else if (!strcmp(verb, "souris")) SendNotifyMessageW(w, WM_MOUSEMOVE, 0, MAKELPARAM(a[1], a[2]));
-    else if (!strcmp(verb, "bouton")) button(w, a[1], a[2], a[3], a[4]);
+    else if (!strcmp(verb, "souris")) SendNotifyMessageW(w, WM_MOUSEMOVE, 0, MAKELPARAM(aimed(w, a[1]), aimed(w, a[2])));
+    else if (!strcmp(verb, "bouton")) button(w, a[1], a[2], aimed(w, a[3]), aimed(w, a[4]));
     else if (!strcmp(verb, "molette")) SendNotifyMessageW(w, WM_MOUSEWHEEL, (WPARAM)(DWORD)MAKELONG(0, a[1]), 0);
     else if (!strcmp(verb, "autre")) {
         if (a[1] == 527) SendNotifyMessageW(w, WM_KILLFOCUS, 0, 0);
@@ -91,7 +104,8 @@ static void answer(char *line, char *to) {
         RECT all, inside;
         GetWindowRect(w, &all);
         GetClientRect(w, &inside);
-        SetWindowPos(w, 0, 0, 0, all.right - all.left - inside.right + a[1], all.bottom - all.top - inside.bottom + a[2],
+        SetWindowPos(w, 0, 0, 0, all.right - all.left - inside.right + MulDiv(a[1], GetDpiForWindow(w), 96),
+                     all.bottom - all.top - inside.bottom + MulDiv(a[2], GetDpiForWindow(w), 96),
                      SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
     else if (!strcmp(verb, "poste")) {          // comme le clavier : TranslateMessage en fait aussi du texte
@@ -103,13 +117,13 @@ static void answer(char *line, char *to) {
     else if (!strcmp(verb, "plein")) strcpy(to, GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION ? "0" : "1");
     else if (!strcmp(verb, "ecran")) {
         HDC screen = GetDC(w);
-        COLORREF c = GetPixel(screen, a[1], a[2]);
+        COLORREF c = GetPixel(screen, seen(w, a[1]), seen(w, a[2]));
         ReleaseDC(w, screen);
         sprintf(to, "%d", c == CLR_INVALID ? -1 : GetRValue(c) << 16 | GetGValue(c) << 8 | GetBValue(c));
     }
     else if (!strcmp(verb, "copie")) {
         *to = 0;
-        if (OpenClipboard(NULL)) {
+        if (openClipboard()) {
             HANDLE data = GetClipboardData(CF_UNICODETEXT);
             if (data) { WideCharToMultiByte(CP_UTF8, 0, GlobalLock(data), -1, to, 3000, 0, 0); GlobalUnlock(data); }
             CloseClipboard();
@@ -123,7 +137,7 @@ static void answer(char *line, char *to) {
         for (WCHAR *s = wide; *s; s++) { if (*s == '|') p[n++] = '\r'; p[n++] = *s == '|' ? '\n' : *s; }
         p[n] = 0;
         GlobalUnlock(data);
-        OpenClipboard(NULL);
+        openClipboard();
         EmptyClipboard();
         SetClipboardData(CF_UNICODETEXT, data);
         CloseClipboard();
@@ -133,6 +147,8 @@ static void answer(char *line, char *to) {
 
 int main(int argc, char **argv) {
     WSADATA about;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (argc == 1) { printf("%u\n", GetDpiForSystem()); return 0; }
     WSAStartup(0x202, &about);
     SOCKET door = socket(AF_INET, SOCK_STREAM, 0);
     struct sockaddr_in at = {AF_INET, 0, {{{127, 0, 0, 1}}}};
@@ -165,8 +181,9 @@ int main(int argc, char **argv) {
     for (;;) {
         FD_ZERO(&set);
         FD_SET(link == INVALID_SOCKET ? door : link, &set);
-        struct timeval wait = {0, 20000};
-        if (select(0, &set, NULL, NULL, &wait) == 0) { if (WaitForSingleObject(p.hProcess, 0) == 0) break; continue; }
+        struct timeval wait = {0, 3000};
+        // Rien à faire : l'occasion de voir s'ouvrir les fenêtres, l'une après l'autre. Plus tard, rien ne dirait laquelle est la première.
+        if (select(0, &set, NULL, NULL, &wait) == 0) { window(0); if (WaitForSingleObject(p.hProcess, 0) == 0) break; continue; }
         if (link == INVALID_SOCKET) { link = accept(door, NULL, NULL); int now = 1; setsockopt(link, IPPROTO_TCP, TCP_NODELAY, (char *)&now, 4); continue; }
         int got = recv(link, line + n, sizeof line - n - 1, 0);
         if (got <= 0) break;

@@ -25,6 +25,10 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **Un cinquième vrai programme**, [« Mes échecs »](../applications/echecs), joue aux échecs contre vous. Il existe aussi pour Windows.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
+- Plusieurs tâches qui remplissaient leur pile au même moment arrêtaient le programme sans un mot, et ce qu'il venait d'afficher était perdu. Elles donnent maintenant le même message qu'une seule.
+- Deux `gallop` lancés au même moment sur un projet, dans un terminal et dans l'éditeur par exemple, se gênaient quand un paquet changeait de version : l'un d'eux échouait souvent. Chacun laisse maintenant finir l'autre.
+- Sous Windows, copier ou coller ne faisait parfois rien, quand un autre programme tenait le presse-papiers à cet instant. Gallop attend maintenant son tour.
+- **[Essayer Gallop sur un PC sous Windows](decisions.md#pour-windows)** se fait d'un double-clic : `make windows-tests` prépare une archive avec tous les essais, et une fenêtre qui pose les questions auxquelles seule une personne peut répondre.
 
 ## Gallop 0.3.0
 

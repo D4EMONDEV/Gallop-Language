@@ -343,13 +343,18 @@ class Project {
             deleteWholeFolder(folder);
             return false;
         }
-        if (p.commit == (identityOf(p.address, p.folder) ?? "")) { deleteWholeFolder(folder); return true; }
-        let why = if (folderExists(place)) whyKeep(place) else null;
-        if (why != null) { error(from, n, why); deleteWholeFolder(folder); return false; }
-        if (folderExists(place)) { deleteWholeFolder(place); }
-        // Un autre gallop a pu faire de même en même temps : le sien reste alors, et celui-ci ne sert plus.
-        if (!moveFolder(folder, place)) { deleteWholeFolder(folder); }
-        if (p.commit != (identityOf(p.address, p.folder) ?? "")) {
+        // Un autre gallop fait peut-être de même en même temps : le sien reste alors, et celui-ci ne sert plus. Il a pu passer entre deux de ces
+        // questions : « est-il là ? » vient donc toujours avant « est-ce le bon ? », et rien ne s'efface à sa place, où il le verrait à moitié.
+        let isRight = () => p.commit == (identityOf(p.address, p.folder) ?? "");
+        if (folderExists(place) && !isRight()) {
+            let why = whyKeep(place);
+            if (why != null && folderExists(place) && !isRight()) { error(from, n, why); deleteWholeFolder(folder); return false; }
+            let aside = "${storage()}.${random(100000000..999999999)}";
+            if (moveSoon(place, aside, isRight)) { deleteSoon(aside); }
+        }
+        if (isRight()) { deleteSoon(folder); return true; }
+        if (!moveSoon(folder, place, () => folderExists(place))) { deleteSoon(folder); }
+        if (!isRight()) {
             error(from, n, "Je n'arrive pas à écrire dans « ${place} ».");
             return false;
         }
@@ -484,6 +489,22 @@ private method(bool) isCommit(text: string) {
 // Ce que contient ce dossier de packages/ : le commit de son dépôt, ou l'empreinte de son archive ; null si gallop ne l'a pas téléchargé.
 private method(string?) identityOf(address: string, folder: string) { return if (isRegistered(address)) sumIn(folder) else commitIn(folder); }
 
+// Déplacer ou effacer un dossier. Sous Windows, l'antivirus, ou un autre gallop, en regarde parfois encore les fichiers, et l'empêche pendant un instant.
+private method deleteSoon(folder: string) {
+    for (let _ in 1..20) {
+        if (deleteWholeFolder(folder) || !folderExists(folder)) { return; }
+        sleep(0.1);
+    }
+}
+private method(bool) moveSoon(folder: string, target: string, isUseless: () => bool) {
+    for (let _ in 1..20) {
+        if (isUseless() || !folderExists(folder)) { return false; }
+        if (moveFolder(folder, target)) { return true; }
+        sleep(0.1);
+    }
+    return false;
+}
+
 // Pourquoi ce dossier de packages/ ne peut pas être effacé ; null si gallop l'a téléchargé et que rien n'y a changé.
 private method(string?) whyKeep(place: string) {
     let commit = readFile("${place}/.git/gallop");
@@ -491,7 +512,7 @@ private method(string?) whyKeep(place: string) {
         return if (isUntouched(place)) null else "« ${place} » contient des modifications, qui seraient perdues.\nSolution : déplace ce dossier.";
     }
     if (commit == null) { return "« ${place} » existe déjà, et ce n'est pas gallop qui l'a fait.\nSolution : déplace ce dossier."; }
-    let changes = gitIn(place, ["status", "--porcelain"]);
+    let changes = gitIn(place, ["--no-optional-locks", "status", "--porcelain"]);       // sans rien écrire là, qu'un autre gallop efface peut-être
     if (changes.isOk && changes.text == "" && commit == (commitIn("${place}/") ?? "")) { return null; }
     return "« ${place} » contient des modifications, qui seraient perdues.\nSolution : déplace ce dossier.";
 }
