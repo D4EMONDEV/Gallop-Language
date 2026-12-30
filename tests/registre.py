@@ -288,6 +288,13 @@ def whole_tests(s, gallop, folder, env):
     (folder / "jeu/main.gp").write_text("import couleurs;\nmethod main() { println(rouge()); }\n")
     check("gallop run", (0, "rouge\n", ""), run("jeu", "run"))
     check("un fichier d'octets arrive entier", bytes(range(256)) * 500, (folder / "jeu/packages/couleurs/image.bin").read_bytes())
+    os.rename(folder / "couleurs/couleurs.gp", folder / "couleurs/teintes.gp")
+    (folder / "couleurs/main.gp").unlink()          # celui de « gallop new » : avec lui, c'est un programme, qui n'a rien à envoyer
+    subprocess.run(["git", "add", "-A"], cwd=folder / "couleurs", env=env, check=True)
+    subprocess.run(["git", "commit", "-qm", "un autre nom"], cwd=folder / "couleurs", env=env, check=True)
+    code, out, err = run("couleurs", "publish", "1.1.0")
+    check("gallop publish sans fichier d'entrée le dit", (0, "  il n'est pas envoyé au registre, car il lui manque « couleurs.gp », le fichier que donne « import couleurs; »", ""),
+          (code, out.rstrip("\n").split("\n")[-1], err))
     s.stop()
     check("le registre arrêté ne gêne pas ce qui est déjà là", (0, "rouge\n", ""), run("jeu", "run"))
     check("le registre arrêté", (1, True), (lambda r: (r[0], "ne répond pas" in r[2]))(run("jeu", "add", "couleurs")))

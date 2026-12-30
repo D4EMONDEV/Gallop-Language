@@ -16,7 +16,3 @@ sha256 = "4c1edcefad1c627ad40beeca87dc3587aadedc2bab5728dcbd84cf8e53843d2e"
 [paths]
 version = "1.0.0"
 sha256 = "af426d3997c137b1ccd540b99dd24c98266f0784cb04279bcc7c8fbbaf996996"
-
-[scene]
-version = "1.2.0"
-sha256 = "2292efb1dc7d71d645ca9ae77000aab28457263f3a471aa832f4efd21f16d5d4"

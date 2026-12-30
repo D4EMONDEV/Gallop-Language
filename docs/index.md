@@ -56,7 +56,7 @@ gallop build --arm64 jeu.gp      # jeu, pour Linux sur un processeur ARM64
 
 - **La mémoire s'occupe d'elle-même**, sans pause : un objet disparaît dès que plus rien ne le désigne. En échange, deux objets qui se retiennent l'un l'autre restent, sauf si l'on écrit `weak`.
 - **Il est rapide** : en moyenne au niveau de C et de Rust sur huit petits programmes. Mais vérifier les calculs le ralentit dans de petites boucles, comme celles qui traitent une image.
-- **Il est tout jeune**, avec seize paquets et peu d'habitués.
+- **Il est tout jeune**, avec quinze paquets et peu d'habitués.
 
 Le détail, les mesures et les raisons sont dans [Forces et faiblesses](strengths.md).
 

@@ -1327,11 +1327,10 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [documents](https://gallop-packages.darklash.fr/documents) | enregistrer le travail de quelqu'un sans jamais le perdre |
 | [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français |
-| [game](https://gallop-packages.darklash.fr/game) | des jeux en 2D : décors, collisions, caméra, personnages animés |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, Fourier, équations et statistiques |
+| [native](https://gallop-packages.darklash.fr/native) | Vulkan, OpenGL et SDL3 entiers, tels que le C les donne ; Linux seulement |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
-| [scene](https://gallop-packages.darklash.fr/scene) | de la 3D dessinée par la carte graphique, des personnages animés, des simulations et de gros calculs ; Linux seulement |
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal |
 | [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main |

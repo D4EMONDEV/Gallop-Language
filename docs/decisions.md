@@ -2645,11 +2645,10 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [documents](https://gallop-packages.darklash.fr/documents) | garder le travail de quelqu'un sans jamais le perdre : une écriture coupée n'abîme rien, l'ancienne copie reste, un fichier illisible est mis de côté : `Document<Budget> { path: path }.save(budget)` |
 | [elements](https://gallop-packages.darklash.fr/elements) | boutons, onglets, champs, listes et graphiques pour les fenêtres |
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
-| [game](https://gallop-packages.darklash.fr/game) | des jeux en 2D : un décor écrit en texte, des collisions, une caméra et des personnages animés : `level.move(player, seconds)` |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
+| [native](https://gallop-packages.darklash.fr/native) | tout Vulkan, tout OpenGL et tout SDL3, sous leurs vrais noms : `import native.vulkan;`, puis `vkCreateInstance(...)` ; pour écrire un moteur de jeu ou se servir directement de la carte graphique ; Linux seulement |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
-| [scene](https://gallop-packages.darklash.fr/scene) | de la 3D dans une fenêtre, dessinée par la carte graphique : formes, matières, ciel, modèles `.glb` et `.obj`, personnages animés, lancer de rayons ; et de gros calculs ou des simulations sur cette carte ; Linux seulement |
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
 | [toml](https://gallop-packages.darklash.fr/toml) | des réglages faits pour être écrits à la main : `fromToml<Settings>(text)`, et `changeToml`, qui garde les commentaires |
@@ -2715,7 +2714,8 @@ Le registre suffit : le dépôt git peut rester sur votre ordinateur. Gardez-en 
   L'archive pèse 10 Mo au plus.
 - La première fois qu'un nom part, gallop demande de confirmer : tout le monde pourra lire ces fichiers, et on ne revient pas en arrière.
 - Si l'envoi échoue, la même commande le recommence. Elle envoie aussi une version plus ancienne, qui n'avait que son étiquette.
-- Un programme, qui n'a pas de fichier à son nom, n'a que son étiquette ; de même sans clé, ou pour un paquet qui dépend d'un dépôt git. Il s'ajoute alors par l'adresse de son dépôt.
+- Un paquet a un fichier à son nom, comme `couleurs.gp`, que donne `import couleurs;`. S'il manque, gallop le dit et n'envoie rien au registre.
+- Un programme n'a que son étiquette ; de même sans clé, ou pour un paquet qui dépend d'un dépôt git. Il s'ajoute alors par l'adresse de son dépôt.
 - `gallop publish` s'arrête si un test échoue, si des fichiers ne sont pas dans git, si la version existe déjà ou si le projet a besoin d'un dossier de cet
   ordinateur. Si votre dépôt git est aussi en ligne, il n'y envoie rien : il montre la commande à lancer.
 - Une adresse est `https://...`, `ssh://...`, `git@exemple.fr:zoe/couleurs` ou `file://...` ; `github.com/zoe/couleurs` suffit aussi. `http://` est refusé, car rien
@@ -4233,13 +4233,13 @@ compris : c'est le plus grand de ces programmes.
 - **Tout est en centimètres entiers**, sauf ce qui tourne : deux murs qui se touchent ont exactement le même coin.
 - **Un meuble est décrit une seule fois**, par quelques blocs. Vus d'en haut, ils font son dessin sur le plan ; en 3D, le meuble lui-même.
 - **Le soleil** est calculé pour la ville, le jour et l'heure, à une fraction de degré : le matin, il entre bien par les fenêtres de l'est.
-- **La photo** suit la lumière avec `trace()`, du paquet [scene](https://gallop-packages.darklash.fr/scene). Une petite image d'essai mesure d'abord combien il en faut, comme un appareil
+- **La photo** suit la lumière avec `trace()`, du dossier `scene/` de ce programme, qui parle lui-même à la carte graphique. Une petite image d'essai mesure d'abord combien il en faut, comme un appareil
   photo ; puis la grande avance par morceaux d'un vingtième de seconde, et la fenêtre répond toujours.
 - **Annuler** revient à une copie entière de la maison : `fromJson<Maison>(toJson(maison))`. Un objet de quelques milliers de caractères se copie bien plus vite qu'une image ne se dessine.
 
 ![Le salon de cette maison, le soir](maison-soir.jpg)
 
-L'écrire a ajouté au paquet scene `makeModel` avec une image, `exposure` et `traceFor`, et corrigé la souris des fenêtres : tirer vite un mur partait d'un endroit où l'on n'avait pas appuyé,
+L'écrire a corrigé la souris des fenêtres : tirer vite un mur partait d'un endroit où l'on n'avait pas appuyé,
 parce que seule la dernière place de la souris était retenue. Chaque clic a maintenant [la sienne](#clavier-et-souris).
 
 ### Mes échecs
@@ -4317,7 +4317,7 @@ qu'elle laissait ouvert :
 
 ## Pas encore disponible
 
-Gallop sur un Mac, ou sous Windows avec un processeur ARM64, 3D sous Windows (sous Linux, c'est le paquet [scene](https://gallop-packages.darklash.fr/scene)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop sur un Mac, ou sous Windows avec un processeur ARM64, 3D sous Windows (sous Linux, c'est le paquet [native](https://gallop-packages.darklash.fr/native)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).

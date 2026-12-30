@@ -114,7 +114,9 @@ method(int) main(args: string[]) {
         let scene = "${folder}/seance-${name}";
         createFolder(scene);
         let its = readFile("applications/${name}/gallop.toml")!.split("[packages]\n").last();
-        writeFile("${scene}/gallop.toml", "${SCENE}${name} = { path = \"../${name}\" }\n${its}");
+        // Un paquet rangé dans le dossier du programme se trouve maintenant à côté.
+        let moved = its.replace("{ path = \"", "{ path = \"../${name}/");
+        writeFile("${scene}/gallop.toml", "${SCENE}${name} = { path = \"../${name}\" }\n${moved}");
         // Ses paquets sont déjà là : rien n'est téléchargé.
         copyFolder("${folder}/${name}/packages", "${scene}/packages");
         copyFile("${folder}/${name}/gallop.lock", "${scene}/gallop.lock");

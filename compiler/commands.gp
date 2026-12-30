@@ -440,8 +440,13 @@ method(int) publish(versionText: string, runTests: () => int) {
     if (!tag.isOk) { return fail("Je n'arrive pas à poser l'étiquette ${version.tag()} : ${tag.problem}."); }
     let code = if (bytes != null) sendTo(project, version, bytes) else 0;
     showPush(folder, "${nameOf(project)} ${version}", version.tag(), bytes != null);
+    if (knownKey() == "") { return code; }
+    let entry = project.root().entryFile();
     let other = project.root().needs.find(n => !isRegistered(n.address));
-    if (knownKey() != "" && other != null && fileExists(folder + project.root().entryFile())) {
+    if (!fileExists(folder + entry)) {
+        if (fileExists("${folder}main.gp")) { return code; }          // un programme n'a pas à s'importer
+        println("  il n'est pas envoyé au registre, car il lui manque « ${entry} », le fichier que donne « import ${wordOf(project.root().name)}; »");
+    } else if (other != null) {
         println("  il n'est pas envoyé au registre, car « ${other.word} », dont il a besoin, n'en vient pas");
     }
     return code;

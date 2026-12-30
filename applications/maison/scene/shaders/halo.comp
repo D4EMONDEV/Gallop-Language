@@ -1,0 +1,20 @@
+// Ce qui est plus clair que le blanc, en une image quatre fois plus petite, qui se réduira encore.
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D drawn;
+layout(set = 0, binding = 1, rgba16f) writeonly uniform image2D halo;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    vec2 size = vec2(imageSize(halo));
+    if (p.x >= size.x || p.y >= size.y) { return; }
+    vec3 sum = vec3(0);
+    vec2 step = 1.0 / vec2(textureSize(drawn, 0));
+    for (int y = 0; y < 2; y++) {
+        for (int x = 0; x < 2; x++) {
+            vec3 c = min(pow(max(textureLod(drawn, (vec2(p) + 0.5) / size + (vec2(x, y) * 2 - 1) * step, 0).rgb, 0), vec3(2.2)), vec3(60));
+            sum += max(c - 1, 0) / 4;
+        }
+    }
+    imageStore(halo, p, vec4(sum, 1));
+}

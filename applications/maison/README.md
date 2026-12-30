@@ -53,6 +53,6 @@ Une pièce n'est jamais dessinée à part : c'est tout endroit entouré de murs.
 ## À savoir
 
 - La maison est gardée toute seule dans `~/.local/share/maison/maison.json`, avec la version d'avant à côté. Rien ne quitte l'ordinateur.
-- La 3D demande Linux et une carte graphique qui connaît Vulkan 1.3, comme le paquet [scene](https://gallop-packages.darklash.fr/scene) qui la dessine. Sans elle, le plan
+- La 3D demande Linux et une carte graphique qui connaît Vulkan 1.3 : le dossier `scene/` lui parle directement. Sans elle, le plan
   marche quand même, et le dit. Pour la même raison, `gallop build --windows` ne peut pas encore en faire un programme pour Windows.
 - Une maison n'a qu'un étage, et son toit est plat.

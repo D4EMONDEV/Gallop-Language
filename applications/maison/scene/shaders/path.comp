@@ -1,0 +1,429 @@
+// Suit la lumière à l'envers : pour chaque pixel, un rayon part de l'œil et rebondit au hasard, comme le ferait la lumière. La moyenne de beaucoup de rayons
+// donne l'image exacte : ombres douces, reflets, verre, et la couleur d'un objet qui se pose sur son voisin.
+#version 450
+#include "../frame.glsl"
+#include "../sky.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 2) uniform sampler2D around;
+struct Lamp { vec3 place; float power; vec3 color; float unused; };
+layout(set = 0, binding = 4, std430) readonly buffer Lamps { Lamp lamps[]; };
+layout(set = 1, binding = 0) uniform sampler2D panorama;
+layout(set = 2, binding = 0, std430) readonly buffer Nodes { vec4 nodes[]; };       // deux par boîte : voir rays.gp
+layout(set = 2, binding = 1, std430) readonly buffer Faces { vec4 faces[]; };       // quatre par triangle
+layout(set = 2, binding = 2, std430) readonly buffer Corners { vec4 corners[]; };   // deux par coin
+layout(set = 2, binding = 3, std430) readonly buffer Solids { vec4 solids[]; };     // cinq par solide
+layout(set = 2, binding = 4, std430) readonly buffer Stuffs { vec4 stuffs[]; };     // cinq par matière
+layout(set = 2, binding = 5, std430) readonly buffer Texels { uint texels[]; };
+layout(set = 2, binding = 6, std430) buffer Sums { vec4 sums[]; };                  // la somme des rayons de chaque pixel
+layout(set = 2, binding = 7, std430) buffer Guides { vec4 guides[]; };              // vers où regarde ce qu'il voit, et à quelle distance
+layout(set = 2, binding = 8, std430) buffer Plains { vec4 plains[]; };              // et sa couleur, sans lumière
+layout(push_constant) uniform Values {
+    vec4 back;                      // le fond
+    float number;                   // combien de rayons ont déjà été suivis
+    float sunSize;                  // le rayon du soleil, en radians
+    float lens;                     // la largeur de l'objectif, et à quelle distance il est réglé
+    float focus;
+    float kind;                     // derrière tout : 0 une couleur, 1 le ciel, 2 une image
+    float firstRow;                 // une grande image se fait par bandes
+};
+const float FAR = 1e30;
+const int MOST_BOUNCES = 8;
+
+// --- Le hasard ---
+
+uvec4 seed;
+vec4 randoms() {
+    seed = seed * 1664525u + 1013904223u;
+    seed.x += seed.y * seed.w; seed.y += seed.z * seed.x; seed.z += seed.x * seed.y; seed.w += seed.y * seed.z;
+    seed ^= seed >> 16;
+    seed.x += seed.y * seed.w; seed.y += seed.z * seed.x; seed.z += seed.x * seed.y; seed.w += seed.y * seed.z;
+    return vec4(seed >> 8) / 16777216.0;
+}
+
+// Deux directions qui font un angle droit avec celle-ci.
+void axes(vec3 n, out vec3 a, out vec3 b) {
+    float s = n.z >= 0 ? 1 : -1, k = -1 / (s + n.z), m = n.x * n.y * k;
+    a = vec3(1 + s * n.x * n.x * k, s * m, -s * n.x);
+    b = vec3(m, s + n.y * n.y * k, -n.y);
+}
+
+vec3 inCone(vec3 way, float angle, vec2 r) {
+    vec3 a, b;
+    axes(way, a, b);
+    float c = 1 - r.x * (1 - cos(angle)), s = sqrt(max(1 - c * c, 0)), t = r.y * 2 * PI;
+    return normalize(way * c + (a * cos(t) + b * sin(t)) * s);
+}
+
+// --- Ce que touche un rayon ---
+
+struct Hit { float t; int solid; int face; vec2 at; };
+
+float enters(int node, vec3 o, vec3 inverse, float most) {
+    vec3 a = (nodes[node * 2].xyz - o) * inverse, b = (nodes[node * 2 + 1].xyz - o) * inverse;
+    vec3 low = min(a, b), high = max(a, b);
+    float near = max(max(low.x, low.y), max(low.z, 0)), far = min(min(high.x, high.y), min(high.z, most));
+    return near <= far * 1.000001 ? near : FAR;
+}
+
+vec3 steady(vec3 d) { return mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); }
+
+// Les triangles d'un modèle, dans ses propres mesures.
+void walkModel(inout Hit h, int solid, vec3 o, vec3 d, int root, int firstFace) {
+    vec3 inverse = 1 / steady(d);
+    int waiting[40], count = 0, n = root;
+    if (enters(n, o, inverse, h.t) == FAR) { return; }
+    while (true) {
+        int first = int(nodes[n * 2].w), many = int(nodes[n * 2 + 1].w);
+        if (many > 0) {
+            for (int i = firstFace + first; i < firstFace + first + many; i++) {
+                vec3 a = faces[i * 4].xyz, u = faces[i * 4 + 1].xyz, v = faces[i * 4 + 2].xyz;
+                vec3 p = cross(d, v);
+                float det = dot(u, p);
+                if (det == 0) { continue; }
+                vec3 s = o - a;
+                float x = dot(s, p) / det;
+                vec3 q = cross(s, u);
+                float y = dot(d, q) / det, t = dot(v, q) / det;
+                if (x >= 0 && y >= 0 && x + y <= 1 && t > 0 && t < h.t) { h = Hit(t, solid, i, vec2(x, y)); }
+            }
+        } else {
+            int l = root + first, r = l + 1;
+            float a = enters(l, o, inverse, h.t), b = enters(r, o, inverse, h.t);
+            if (b < a) { int k = l; l = r; r = k; float c = a; a = b; b = c; }
+            if (b < FAR && count < 40) { waiting[count++] = r; }
+            if (a < FAR) { n = l; continue; }
+        }
+        if (count == 0) { return; }
+        n = waiting[--count];
+    }
+}
+
+void meet(inout Hit h, int i, vec3 from, vec3 way) {
+    vec4 x = solids[i * 5], y = solids[i * 5 + 1], z = solids[i * 5 + 2], about = solids[i * 5 + 3];
+    vec4 p = vec4(from, 1);
+    vec3 o = vec3(dot(x, p), dot(y, p), dot(z, p)), d = vec3(dot(x.xyz, way), dot(y.xyz, way), dot(z.xyz, way));
+    if (about.y == 1) {
+        // Une boule parfaite, et non des triangles.
+        float a = dot(d, d), b = dot(o, d);
+        vec3 closest = o - d * (b / a);
+        float left = 1 - dot(closest, closest);
+        if (left < 0) { return; }
+        float half_ = sqrt(left / a), t = -b / a - half_;
+        if (t <= 0) { t += 2 * half_; }
+        if (t > 0 && t < h.t) { h = Hit(t, i, -1, vec2(0)); }
+    } else { walkModel(h, i, o, d, int(about.x), int(about.w)); }
+}
+
+Hit shoot(vec3 o, vec3 d, float most) {
+    Hit h = Hit(most, -1, -1, vec2(0));
+    vec3 inverse = 1 / steady(d);
+    int waiting[40], count = 0, n = 0;
+    if (enters(0, o, inverse, h.t) == FAR) { return h; }
+    while (true) {
+        int first = int(nodes[n * 2].w), many = int(nodes[n * 2 + 1].w);
+        if (many > 0) { for (int i = first; i < first + many; i++) { meet(h, i, o, d); } }
+        else {
+            int l = first, r = l + 1;
+            float a = enters(l, o, inverse, h.t), b = enters(r, o, inverse, h.t);
+            if (b < a) { int k = l; l = r; r = k; float c = a; a = b; b = c; }
+            if (b < FAR && count < 40) { waiting[count++] = r; }
+            if (a < FAR) { n = l; continue; }
+        }
+        if (count == 0) { return h; }
+        n = waiting[--count];
+    }
+}
+
+// --- Ce qu'il y a là ---
+
+struct Spot {
+    vec3 place, side, flat_;            // où, vers où regarde la surface, et vers où regarde vraiment le triangle
+    bool isInside, isLit;
+    vec3 base, light;                   // en lumière, et non en couleur d'écran
+    float alpha, metal, rough, glass;   // glass : -1 si ce n'est pas du verre
+};
+
+vec4 texel(ivec3 picture, ivec2 p) {
+    p = ivec2(mod(p, picture.yz));
+    uint c = texels[picture.x + p.y * picture.y + p.x];
+    return vec4(c >> 16 & 255u, c >> 8 & 255u, c & 255u, c >> 24) / 255;
+}
+
+// L'image numéro `n`, à cet endroit. Les quatre premiers nombres de chaque image disent où elle commence, sa taille, et si elle est adoucie.
+vec4 pictureAt(float n, vec2 at) {
+    int i = int(n) * 4;
+    ivec3 picture = ivec3(texels[i], texels[i + 1], texels[i + 2]);
+    vec2 p = at * vec2(picture.yz);
+    if (texels[i + 3] == 0u) { return texel(picture, ivec2(floor(p))); }
+    p -= 0.5;
+    ivec2 k = ivec2(floor(p));
+    vec2 f = p - vec2(k);
+    return mix(mix(texel(picture, k), texel(picture, k + ivec2(1, 0)), f.x), mix(texel(picture, k + ivec2(0, 1)), texel(picture, k + 1), f.x), f.y);
+}
+
+Spot spotOf(Hit h, vec3 o, vec3 d) {
+    vec4 x = solids[h.solid * 5], y = solids[h.solid * 5 + 1], z = solids[h.solid * 5 + 2], about = solids[h.solid * 5 + 3], more = solids[h.solid * 5 + 4];
+    Spot s;
+    s.place = o + d * h.t;
+    vec3 n, f, along = vec3(0), across = vec3(0);
+    vec2 at;
+    int part = 0;
+    if (h.face < 0) {
+        vec4 p = vec4(s.place, 1);
+        n = f = normalize(vec3(dot(x, p), dot(y, p), dot(z, p)));
+        at = vec2(atan(n.x, n.z) / (2 * PI) + 0.5, acos(clamp(n.y, -1, 1)) / PI);
+    } else {
+        int i = h.face * 4, first = int(more.x);
+        f = cross(faces[i + 1].xyz, faces[i + 2].xyz);
+        int a = (first + int(faces[i].w)) * 2, b = (first + int(faces[i + 1].w)) * 2, c = (first + int(faces[i + 2].w)) * 2;
+        vec3 k = vec3(1 - h.at.x - h.at.y, h.at);
+        n = vec3(corners[a].w, corners[a + 1].xy) * k.x + vec3(corners[b].w, corners[b + 1].xy) * k.y + vec3(corners[c].w, corners[c + 1].xy) * k.z;
+        vec2 u = corners[a + 1].zw, v = corners[b + 1].zw - u, w = corners[c + 1].zw - u;
+        at = u + v * h.at.x + w * h.at.y;
+        float det = v.x * w.y - w.x * v.y;
+        if (det != 0) {
+            along = (faces[i + 1].xyz * w.y - faces[i + 2].xyz * v.y) / det;
+            across = (faces[i + 2].xyz * v.x - faces[i + 1].xyz * w.x) / det;
+        }
+        part = int(faces[i + 3].x);
+    }
+    // x, y et z ramènent dans le modèle : lues dans l'autre sens, elles donnent la direction d'une surface dans la scène.
+    s.side = normalize(x.xyz * n.x + y.xyz * n.y + z.xyz * n.z);
+    s.flat_ = normalize(x.xyz * f.x + y.xyz * f.y + z.xyz * f.z);
+
+    int m = (int(about.z) + part) * 5;
+    vec4 color = stuffs[m], matter = stuffs[m + 1], shine = stuffs[m + 2], images = stuffs[m + 3], spots = stuffs[m + 4];
+    at *= spots.xy;
+    int says = int(shine.w);
+    if (images.x >= 0) { color *= pictureAt(images.x, at); }
+    if ((says & 8) != 0) { color.a = color.a < 0.5 ? 0 : 1; }
+    s.base = pow(color.rgb, vec3(2.2));
+    s.alpha = color.a;
+    s.metal = matter.x;
+    s.rough = matter.y;
+    s.glass = matter.z;
+    s.isLit = spots.z == 1;
+    if ((says & 2) != 0) { vec4 t = pictureAt(images.z, at); s.metal *= t.b; s.rough *= t.g; }
+    s.light = shine.rgb;
+    if ((says & 4) != 0) { s.light *= pow(pictureAt(images.w, at).rgb, vec3(2.2)); }
+    if (!s.isLit) { s.light = s.base * matter.w; }
+
+    s.isInside = dot(s.flat_, d) > 0;
+    if (dot(s.side, s.flat_) < 0) { s.side = -s.side; }
+    if ((says & 1) != 0 && along != vec3(0)) {
+        // Les directions de l'image, dans la scène : il faut pour cela le chemin contraire de x, y et z.
+        vec3 c1 = cross(y.xyz, z.xyz), c2 = cross(z.xyz, x.xyz), c3 = cross(x.xyz, y.xyz);
+        float det = dot(x.xyz, c1);
+        vec3 a = (c1 * along.x + c2 * along.y + c3 * along.z) / det, b = (c1 * across.x + c2 * across.y + c3 * across.z) / det;
+        a = normalize(a - s.side * dot(a, s.side));
+        b = normalize(b - s.side * dot(b, s.side));
+        vec3 t = pictureAt(images.y, at).xyz * 2 - 1;
+        s.side = normalize(a * t.x - b * t.y + s.side * t.z);
+    }
+    if (s.isInside) { s.side = -s.side; s.flat_ = -s.flat_; }
+    if (dot(s.side, d) > -0.001) { s.side = normalize(s.side - d * (dot(s.side, d) + 0.001)); }        // un arrondi fait de triangles, vu par la tranche
+    return s;
+}
+
+float away(vec3 p) { return 0.00002 * max(max(abs(p.x), abs(p.y)), max(abs(p.z), 1)) * 5; }
+
+// Ce qu'il reste de la lumière qui vient de là : rien derrière un mur, une part derrière une vitre ou un verre.
+vec3 passes(vec3 o, vec3 d, float most) {
+    if (shadowStep < 0) { return vec3(1); }
+    vec3 left = vec3(1);
+    for (int i = 0; i < 6; i++) {
+        Hit h = shoot(o, d, most);
+        if (h.solid < 0) { return left; }
+        if (solids[h.solid * 5 + 4].y == 1) { return vec3(0); }         // tout y est opaque
+        Spot s = spotOf(h, o, d);
+        if (s.isLit) { left *= s.glass >= 0 ? sqrt(s.base) * 0.95 * max(-dot(s.side, d), 0.3) : vec3(1 - s.alpha); }       // ce qui brille ne fait pas d'ombre
+        if (max(left.r, max(left.g, left.b)) < 0.01) { return vec3(0); }
+        o = s.place + d * away(s.place) * 2;
+        most -= h.t;
+    }
+    return vec3(0);
+}
+
+// --- Les matières ---
+
+float bright(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+vec3 mirrorOf(vec3 mirror, float c) { return mirror + (1 - mirror) * pow(clamp(1 - c, 0, 1), 5); }
+float shadowed(float a, float c) { float k = a * a; return 2 * c / (c + sqrt(k + (1 - k) * c * c)); }
+
+// La part de la lumière venant de `l` qu'une surface polie renvoie vers `v`.
+vec3 shineOf(vec3 n, vec3 v, vec3 l, float a, vec3 mirror) {
+    vec3 h = normalize(v + l);
+    float nv = max(dot(n, v), 0.001), nl = max(dot(n, l), 0), nh = max(dot(n, h), 0);
+    float d = nh * nh * (a * a - 1) + 1;
+    return mirrorOf(mirror, dot(h, v)) * (a * a / (d * d) * shadowed(a, nv) * shadowed(a, nl) / (4 * nv));
+}
+
+// L'une des petites facettes que l'on voit d'ici sur une surface rugueuse : le tirage de Heitz.
+vec3 facetOf(vec3 n, vec3 v, float a, vec2 r) {
+    if (a < 0.0005) { return n; }
+    vec3 x, y;
+    axes(n, x, y);
+    vec3 e = normalize(vec3(a * dot(v, x), a * dot(v, y), dot(v, n)));
+    float size = e.x * e.x + e.y * e.y;
+    vec3 t = size > 0 ? vec3(-e.y, e.x, 0) / sqrt(size) : vec3(1, 0, 0), b = cross(e, t);
+    float k = sqrt(r.x), p = 2 * PI * r.y, u = k * cos(p), w = k * sin(p), s = 0.5 * (1 + e.z);
+    w = (1 - s) * sqrt(max(1 - u * u, 0)) + s * w;
+    vec3 m = u * t + w * b + sqrt(max(1 - u * u - w * w, 0)) * e;
+    return normalize(x * a * m.x + y * a * m.y + n * max(m.z, 0));
+}
+
+vec3 aroundIn(vec3 way, float level) { return textureLod(around, aroundSpot(way), level).rgb * backLight; }
+
+// Ce que voit un rayon qui ne touche rien. `isStraight` : il n'a fait que traverser. `isSharp` : il vient d'un miroir, où le soleil lui-même se voit.
+vec3 beyond(vec3 d, bool isStraight, bool isSharp, bool isMatte) {
+    vec3 c;
+    if (isStraight) {
+        if (kind == 1) { c = skyColor(d, sun) + sunDisc(d, sun); }
+        else if (kind == 2) { c = pow(textureLod(panorama, aroundSpot(d), 0).rgb, vec3(2.2)); }
+        else { c = pow(back.rgb, vec3(2.2)) * back.a; }
+    } else if (isMatte && kind == 0) { c = vec3(ambient * (0.85 + 0.15 * d.y)); }        // la même lumière que draw(), plutôt que celle du studio
+    else {
+        c = aroundIn(d, isSharp ? 0 : 3);
+        if (isSharp && sunSize > 0 && dot(d, sun) > cos(sunSize)) { c += min((1 - ambient) * sunColor * PI / (2 * PI * (1 - cos(sunSize))), vec3(60)); }
+    }
+    return c;
+}
+
+vec4 follow(vec3 o, vec3 d, out vec4 guide, out vec4 plain) {
+    vec3 sum = vec3(0), left = vec3(1), mist = pow(fogColor, vec3(2.2));
+    bool isStraight = true, isSharp = true, isMatte = false, isFirst = true;
+    float cover = 1;
+    int bounce = 0;
+    guide = vec4(0, 0, 0, FAR);
+    plain = vec4(1);
+    for (int i = 0; i < 40 && bounce <= MOST_BOUNCES; i++) {
+        Hit h = shoot(o, d, FAR);
+        if (fog > 0) {
+            float keep = h.solid >= 0 ? exp(-fog * h.t) : kind == 0 ? (isStraight ? 1 : 0.5) : 1 - exp(-max(d.y, 0) * 12);
+            sum += left * (1 - keep) * mist;
+            left *= keep;
+        }
+        if (h.solid < 0) {
+            vec3 c = beyond(d, isStraight, isSharp, isMatte);
+            sum += bounce > 0 && !isSharp ? min(left * c, vec3(8)) : left * c;
+            if (isFirst && kind == 0) { cover = back.a; }
+            break;
+        }
+        Spot s = spotOf(h, o, d);
+        float gap = away(s.place);
+        vec4 r = randoms();
+        if (r.w >= s.alpha) { o = s.place + d * gap; continue; }
+        if (isFirst) {
+            guide = vec4(s.side, h.t);
+            plain = vec4(s.isLit && s.glass < 0 ? s.base * (1 - s.metal) + s.metal : vec3(1), s.isLit && s.glass < 0 && s.metal < 0.5 && (s.rough < 0 || s.rough > 0.3) ? 1 : 0);
+        }
+        isFirst = false;
+        sum += bounce > 0 && !isSharp ? min(left * s.light, vec3(8)) : left * s.light;
+        if (!s.isLit) { break; }
+        bounce++;
+        vec3 v = -d;
+
+        if (s.glass >= 0) {
+            // Du verre : une part se reflète, l'autre entre en se déviant, ou ressort.
+            vec3 m = facetOf(s.side, v, s.glass * s.glass, r.xy);
+            float c = max(dot(v, m), 0.0001), ratio = s.isInside ? 1.45 : 1 / 1.45, k = 1 - ratio * ratio * (1 - c * c);
+            float reflected = 1;
+            if (k > 0) {
+                float t = sqrt(k), a = (ratio * c - t) / (ratio * c + t), b = (c - ratio * t) / (c + ratio * t);
+                reflected = (a * a + b * b) / 2;
+            }
+            // Un reflet sur vingt-cinq rayons ferait des grains dans une vitre, la nuit : on en suit davantage, et chacun compte moins.
+            float share = k > 0 ? clamp(reflected, 0.3, 0.7) : 1;
+            if (r.z < share) { d = reflect(d, m); left *= reflected / share; isStraight = false; }
+            else { d = normalize(ratio * d + (ratio * c - sqrt(k)) * m); left *= sqrt(s.base) * (1 - reflected) / (1 - share); }
+            isSharp = s.glass < 0.3;
+            o = s.place + d * gap;
+            continue;
+        }
+
+        bool isPlain = s.rough < 0;                                     // une matière ordinaire : mate, avec un léger reflet du soleil
+        float a = isPlain ? 0.25 : max(s.rough * s.rough, 0.0001);
+        bool isMirror = !isPlain && s.rough < 0.12;
+        vec3 mirror = isPlain ? vec3(0.02) : mix(vec3(0.04), s.base, s.metal), matte = s.base * (1 - s.metal);
+        o = s.place + s.flat_ * gap;
+
+        // La lumière qui vient tout droit du soleil, puis d'une des lampes.
+        vec4 q = randoms();
+        vec3 l = sunSize > 0 ? inCone(sun, sunSize, q.xy) : sun;
+        float nl = dot(s.side, l);
+        if (nl > 0 && dot(s.flat_, l) > 0 && ambient < 1) {
+            vec3 seen = matte * nl + (isMirror ? vec3(0) : shineOf(s.side, v, l, a, mirror));
+            sum += left * seen * (1 - ambient) * sunColor * passes(o, l, FAR);
+        }
+        int count = int(lampCount);
+        if (count > 0) {
+            Lamp lamp = lamps[min(int(q.z * count), count - 1)];
+            vec4 p = randoms();
+            float up = p.x * 2 - 1, turn = p.y * 2 * PI, wide = sqrt(1 - up * up);
+            vec3 to = lamp.place + vec3(wide * cos(turn), up, wide * sin(turn)) * 0.06 - o;
+            float far = length(to);
+            l = to / far;
+            nl = dot(s.side, l);
+            if (nl > 0 && dot(s.flat_, l) > 0) {
+                vec3 seen = matte * nl + (isMirror ? vec3(0) : shineOf(s.side, v, l, a, mirror));
+                sum += left * min(seen * lamp.color * lamp.power / (far * far + 0.01), vec3(40)) * count * passes(o, l, far * 0.999);
+            }
+        }
+
+        // Puis le rayon repart : reflété, ou au hasard s'il entre dans la matière.
+        vec3 f = isPlain ? vec3(0) : mirrorOf(mirror, dot(s.side, v));
+        float share = bright(f) / max(bright(f) + bright(matte), 0.0001);
+        share = isPlain ? 0 : s.metal >= 1 ? 1 : clamp(share, 0.1, 0.95);
+        if (r.z < share) {
+            vec3 m = facetOf(s.side, v, a, r.xy);
+            d = reflect(d, m);
+            if (dot(d, s.flat_) <= 0 || dot(d, s.side) <= 0) { break; }
+            left *= mirrorOf(mirror, dot(v, m)) * shadowed(a, dot(s.side, d)) / share;
+            isSharp = isMirror;
+            isMatte = false;
+        } else {
+            vec3 x, y;
+            axes(s.side, x, y);
+            float k = sqrt(r.x), t = 2 * PI * r.y;
+            d = normalize(x * k * cos(t) + y * k * sin(t) + s.side * sqrt(1 - r.x));
+            if (dot(d, s.flat_) <= 0) { break; }
+            left *= matte * (1 - bright(f)) / (1 - share);
+            isSharp = false;
+            isMatte = true;
+        }
+        isStraight = false;
+        if (bounce > 3) {
+            float keep = min(max(left.r, max(left.g, left.b)), 0.95);
+            if (q.w >= keep) { break; }
+            left /= keep;
+        }
+    }
+    return vec4(sum, cover);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, int(firstRow)), size = ivec2(screen);
+    if (p.x >= size.x || p.y >= size.y) { return; }
+    int at = p.y * size.x + p.x;
+    seed = uvec4(p, uint(number), uint(p.x) * 7919u + uint(p.y) * 104729u);
+    vec4 r = randoms();
+    randoms();
+    // Le premier rayon passe par le milieu du pixel ; les autres, tout autour, adoucissent les bords.
+    vec2 off = number == 0 ? vec2(0) : vec2(r.x < 0.5 ? sqrt(2 * r.x) - 1 : 1 - sqrt(2 - 2 * r.x), r.y < 0.5 ? sqrt(2 * r.y) - 1 : 1 - sqrt(2 - 2 * r.y));
+    vec2 q = (vec2(p) + 0.5 + off) / screen * 2 - 1;
+    mat4 m = transpose(toScreen);
+    vec3 way = normalize(m[3].xyz + m[0].xyz * q.x / dot(m[0].xyz, m[0].xyz) + m[1].xyz * q.y / dot(m[1].xyz, m[1].xyz));
+    vec3 o = eye;
+    if (lens > 0) {
+        vec3 clear = eye + way * focus / dot(way, m[3].xyz);
+        float t = r.z * 2 * PI, k = sqrt(r.w) * lens / 2;
+        o += (normalize(m[0].xyz) * cos(t) + normalize(m[1].xyz) * sin(t)) * k;
+        way = normalize(clear - o);
+    }
+    vec4 guide, plain;
+    vec4 c = follow(o, way, guide, plain);
+    if (any(isnan(c)) || any(isinf(c))) { c = vec4(0, 0, 0, 1); }
+    if (number == 0) { sums[at] = c; guides[at] = guide; plains[at] = plain; }
+    else { sums[at] += c; }
+}

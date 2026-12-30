@@ -1,0 +1,25 @@
+// Ce qui entoure la scène, en une petite image que les surfaces brillantes reflètent : le ciel, l'image donnée, ou un studio de photographe.
+#version 450
+#include "../sky.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, rgba16f) writeonly uniform image2D around;
+layout(set = 0, binding = 1) uniform sampler2D panorama;
+layout(push_constant) uniform Values { vec4 sun; vec4 back; };      // sun.w : 0 studio, 1 ciel, 2 image
+
+void main() {
+    ivec2 size = imageSize(around);
+    vec2 spot = (vec2(gl_GlobalInvocationID.xy) + 0.5) / size;
+    vec3 way = aroundWay(spot);
+    vec3 c;
+    if (sun.w == 1) { c = min(skyColor(way, sun.xyz), vec3(4)); }
+    else if (sun.w == 2) { c = pow(textureLod(panorama, spot, log2(max(textureSize(panorama, 0).x / float(size.x), 1))).rgb, vec3(2.2)); }
+    else {
+        // Un sol sombre, un plafond clair de la couleur du fond, et deux grands panneaux lumineux.
+        vec3 wall = pow(back.rgb, vec3(2.2)) + 0.05;
+        c = mix(wall * 0.35, wall * 1.2 + 0.45 * way.y, smoothstep(-0.1, 0.35, way.y));
+        vec3 side = normalize(cross(sun.xyz, vec3(0.01, 1, 0)));
+        vec3 a = normalize(sun.xyz + side * 0.6), b = normalize(-side + vec3(0, 0.5, 0) + sun.xyz * 0.2);
+        c += 2.2 * smoothstep(0.86, 0.92, dot(way, a)) + 1.0 * smoothstep(0.88, 0.93, dot(way, b));
+    }
+    imageStore(around, ivec2(gl_GlobalInvocationID.xy), vec4(c, 1));
+}

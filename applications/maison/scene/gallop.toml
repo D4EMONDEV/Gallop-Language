@@ -1,0 +1,4 @@
+name = "scene"
+version = "1.2.0"
+description = "De la 3D dans une fenêtre : formes, matières, personnages animés, simulations, lancer de rayons"
+license = "MIT"

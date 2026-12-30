@@ -15,7 +15,7 @@ Les mesures datent du 30 décembre 2026. Elles sont prises sur un ordinateur por
 | [Mémoire](#la-mémoire) | rien à rendre soi-même ; pas d'accès à un objet disparu ; deux tâches ne se gênent jamais | deux objets qui se retiennent l'un l'autre restent en mémoire ; du code C peut tout casser |
 | [Vitesse](#la-vitesse) | proche de C et de Rust sur des programmes écrits simplement ; démarre aussitôt | vérifier les calculs coûte cher dans une petite boucle, comme celles qui traitent une image |
 | [Erreurs](#ce-qui-arrête-un-programme) | un message en français, avec la ligne et souvent la solution | un indice faux arrête tout le programme, même un serveur |
-| [Le reste](#le-reste) | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; seize paquets ; ni Mac, ni téléphone |
+| [Le reste](#le-reste) | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; quinze paquets ; ni Mac, ni téléphone |
 
 ## La mémoire
 
@@ -249,7 +249,7 @@ $ gallop run notes.gp
 **Ses faiblesses :**
 
 - **Il est tout jeune.** Il est né le 22 décembre 2026. Il a très peu servi en dehors de ses propres programmes, et le langage peut encore changer avant la version 1.
-- **Il a seize [paquets](https://gallop-packages.darklash.fr).** Python ou Rust en ont des centaines de milliers. Ce qui manque est à écrire, ou à prendre [en C](decisions.md#appeler-du-c).
+- **Il a quinze [paquets](https://gallop-packages.darklash.fr).** Python ou Rust en ont des centaines de milliers. Ce qui manque est à écrire, ou à prendre [en C](decisions.md#appeler-du-c).
 - **Il ne marche pas partout** : ni sur un Mac, ni sur un téléphone, ni dans une page web. Sous Windows, il manque la 3D, SQLite et le débogueur.
 - **Peu de réponses à trouver en ligne** : pas de livre, pas de forum. Il reste ce site, les [exemples](../examples) et les [vrais programmes](../applications).
 

@@ -31,6 +31,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - Une classe qui a sa propre méthode `start()` ou `min()` peut encore se servir de celles de Gallop, si le nombre d'arguments n'est pas le même : `start(() => ...)`, `min(a, b)`.
 - **[Une bibliothèque qui plante](decisions.md#nommer-la-bibliothèque)** est nommée, avec la ligne qui l'appelle, et ce que le programme avait affiché n'est plus perdu.
 - Le débogueur ne s'arrête plus quand un très petit nombre se trouve sur la pile, pendant qu'une fonction du C travaille.
+- **Un paquet de plus, [native](https://gallop-packages.darklash.fr/native)**, donne tout Vulkan, tout OpenGL et tout SDL3 sous leurs vrais noms, pour écrire un moteur de jeu ou se servir directement de la carte graphique. `scene` et `game`, qui en
+  montraient une petite partie, sont retirés.
 - Un programme est **plus petit** quand il se sert d'un grand paquet : il n'emporte plus les méthodes des classes dont il ne crée aucun objet, et ne demande à une bibliothèque que les fonctions qu'il appelle.
 - `let u = t.sort();` explique que `sort` trie le tableau lui-même, `max(1, 2, 3)` et `texte.slice(0, 3)` montrent ce qu'il faut écrire à la place.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
@@ -72,7 +74,7 @@ Voici le temps de chaque langage, si Gallop vaut 1, en moyenne sur les huit prog
 - [documents](https://gallop-packages.darklash.fr/documents) garde le travail de quelqu'un sans jamais le perdre : une écriture coupée n'abîme rien, la copie d'avant reste, et un fichier illisible est mis de côté.
 - [website](https://gallop-packages.darklash.fr/website) fait un site ou un petit service : des adresses comme `/joueurs/NOM`, des pages, des formulaires, et les protections de base.
 - [charts](https://gallop-packages.darklash.fr/charts) dessine des courbes, des barres, des points et des camemberts, dans une fenêtre ou dans une image.
-- [game](https://gallop-packages.darklash.fr/game) fait des jeux en 2D : un décor écrit en texte, des collisions, une caméra qui suit et des personnages animés.
+- `game` faisait des jeux en 2D. Il a été retiré depuis.
 
 `gallop add charts`, par exemple, en ajoute un à votre projet. Mon budget, Ma maison et le registre des paquets s'en servent déjà.
 
@@ -217,7 +219,7 @@ Ce sont de petits programmes, pas le vôtre : [le détail](decisions.md#vitesse)
 ### Des paquets à partager
 
 `gallop new` crée un [projet](decisions.md#projets-et-paquets), et `gallop add` y ajoute du code déjà écrit. [Douze paquets](https://gallop-packages.darklash.fr) sont en ligne : des boutons et des listes
-(`elements`), de la 3D (`scene`), du calcul (`maths`), des bases de données (`sqlite`), des archives (`zip`), le français (`french`) et d'autres.
+(`elements`), de la 3D (`scene`, retiré depuis), du calcul (`maths`), des bases de données (`sqlite`), des archives (`zip`), le français (`french`) et d'autres.
 
 ### Tests, éditeur et débogueur
 

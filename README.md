@@ -37,7 +37,7 @@ sans rien importer.
 | Mémoire | rien à rendre soi-même ; pas d'accès à un objet disparu ; deux tâches ne se gênent jamais | deux objets qui se retiennent l'un l'autre restent en mémoire, sauf avec `weak` ; du code C peut tout casser |
 | Vitesse | en moyenne au niveau de C et de Rust sur [huit petits programmes](benchmarks) ; un programme démarre en 0,1 ms | deux à trois fois plus lent que Rust dans de petites boucles, comme pour flouter une image |
 | Erreurs | un message en français, avec la ligne et souvent la solution | un indice faux arrête tout le programme, même un serveur |
-| Le reste | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; seize paquets ; ni Mac, ni téléphone |
+| Le reste | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; quinze paquets ; ni Mac, ni téléphone |
 
 Les mesures, leurs raisons, et comment écrire un programme rapide : **[Forces et faiblesses](docs/strengths.md)**.
 
@@ -164,7 +164,7 @@ Les trois se compilent aussi pour Windows, sans une ligne à changer : `gallop b
 des sons, qu'il [emporte](docs/decisions.md#emporter-des-fichiers) avec lui.
 
 [« Ma maison »](applications/maison) dessine le plan d'une maison vu de dessus, s'y promène en 3D à l'heure que l'on veut, et en tire une photo où la lumière rebondit d'un mur à
-l'autre. Elle se sert du paquet [scene](https://gallop-packages.darklash.fr/scene), et demande donc Linux et Vulkan.
+l'autre. Elle parle elle-même à la carte graphique, et demande donc Linux et Vulkan.
 
 ![Le plan d'une maison dans Ma maison](docs/maison.png)
 
