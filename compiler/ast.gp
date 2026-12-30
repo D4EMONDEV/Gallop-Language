@@ -290,12 +290,15 @@ class TypeDecl {
 // autres, et le désignent par leur `header`.
 // extern "libz.so.1" { ... } : d'une bibliothèque déjà compilée, sans passer par son fichier .h.
 class Extern {
-    let file: Name;             // zlib.h, ou libz.so.1
+    let file: Name;             // zlib.h, ou libz.so.1 ; ou bien, si isFound, une méthode du programme
+    let isFound: bool = false;  // extern find { ... } : « find » donne l'adresse de chacune de ces fonctions, d'après son nom
     let libraries: Name[] = [];
     var path: string? = null;   // si ce fichier est à côté du programme ; null si le système le fournit. Voir modules.gp
     var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
 
-    method(bool) isShared() { return isSharedName(file.text); }
+    // Des fonctions déjà compilées, dont seul ce bloc dit la forme.
+    method(bool) isShared() { return isFound || isSharedName(file.text); }
+    method(string) label() { return if (isFound) "extern ${file.text}" else file.text; }
     method(bool) isMachine() { return file.text == "machine"; }     // seulement dans le moteur, et là où le compilateur parle au système
 }
 

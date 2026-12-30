@@ -103,7 +103,7 @@
                     "captures": { "1": { "name": "keyword.other.test.gallop" } }
                 },
                 {
-                    "match": "^\\s*(extern)(?=\\s*\")|(?<=\" )(link)(?=\\s*\")",
+                    "match": "^\\s*(extern)(?=\\s*\"|\\s+[\\p{L}_][\\p{L}\\p{N}_.]*\\s*\\{)|(?<=\" )(link)(?=\\s*\")",
                     "captures": { "1": { "name": "keyword.control.import.gallop" }, "2": { "name": "keyword.control.import.gallop" } }
                 },
                 {

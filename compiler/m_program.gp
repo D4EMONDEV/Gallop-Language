@@ -156,7 +156,7 @@ class Generator {
         for (let c in classes) { markReplaced(c); }
         hasRows = RowKeeper { typed: typed, symbols: program.symbols }.run();
         if (!isDebug) { BytePacker { typed: typed, types: program.types }.run(); }      // gdb ne connaît que les tableaux ordinaires
-        let risks = RiskFinder { typed: typed, hasTasks: program.hasTasks() };
+        let risks = RiskFinder { typed: typed, finders: program.finders, hasTasks: program.hasTasks() };
         if (program.hasThrow) { risks.run(); }
         hasThrow = program.hasThrow;
         hasTasks = program.hasTasks();
@@ -792,6 +792,7 @@ class Generator {
         for (let m in program.modules) {
             let w = writer(r, m.rank);
             for (let e in m.tree.externs) {
+                if (e.isFound) { continue; }            // chacune est cherchée au premier appel : voir m_foreign.gp
                 let used = linked.filter(f => f.decl.header! == e);
                 if (used.length == 0) { continue; }
                 let name = w.literal(e.file.text);

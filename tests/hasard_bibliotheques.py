@@ -5,8 +5,8 @@
 
 Chaque programme annonce des fonctions aux arguments les plus divers : nombres de toutes tailles, textes, struct données par valeur ou par
 adresse, tableaux, fonctions rappelées par le C. La bibliothèque est écrite en C ; elle note ce qu'elle a reçu. Ce script sait
-d'avance ce que le programme doit afficher. Une fois sur deux, elle est compilée ici et nommée par le bloc « extern » ; sinon, il nomme le
-fichier .c lui-même, que gallop compile.
+d'avance ce que le programme doit afficher. Une fois sur trois, elle est compilée ici et nommée par le bloc « extern » ; une autre, il nomme le
+fichier .c lui-même, que gallop compile ; la dernière, une méthode du programme trouve l'adresse de chaque fonction.
 """
 import os
 import random
@@ -246,19 +246,28 @@ class Program:
                           "static void note(const char *f, ...) { va_list l; va_start(l, f); used += (size_t)vsnprintf(text + used, sizeof text - used, f, l); va_end(l); }",
                           *shapes, *self.c]) + "\n"
 
-    def source(self, name):
+    def source(self, name, folder):
+        """`folder` : celui de la bibliothèque, si le programme cherche lui-même ses fonctions."""
         shapes = [f"    struct {s.name} {{ " + " ".join(f"{f}: {self.name(k)}{f'[{n}]' if n else ''};" for f, k, n in s.fields) + " }" for s in self.structs]
-        return "\n".join([f'extern "{name}" {{', "    method(string) noted();", *shapes, *self.gallop, "}", "method main() {", *self.main, "}"]) + "\n"
+        start, before = f'extern "{name}" {{', []
+        if folder:
+            start = "extern find {"
+            before = ['extern "libc.so.6" { method(int64) dlopen(name: string, how: int32); method(int64) dlsym(library: int64, name: string); }',
+                      "class Found { static var library: int = 0; static var names: string[] = []; }",
+                      f'method(int) find(name: string) {{\n    if (Found.library == 0) {{ Found.library = dlopen("{folder}/{name}", 2); }}',
+                      "    if (Found.names.contains(name)) { println(\"${name} : deux fois\"); }\n    Found.names.push(name);",
+                      "    return dlsym(Found.library, name);\n}"]
+        return "\n".join([*before, start, "    method(string) noted();", *shapes, *self.gallop, "}", "method main() {", *self.main, "}"]) + "\n"
 
 
 def run(gallop, options, folder, seed):
-    p = Program(seed, seed % 2 == 1)
+    p = Program(seed, seed % 3 == 1)
     name = f"{seed}.c" if p.is_file else f"libhasard{seed}.so.1"
     base = os.path.join(folder, str(seed))
     with open(base + ".c", "w") as f:
         f.write(p.library())
     with open(base + ".gp", "w") as f:
-        f.write(p.source(name))
+        f.write(p.source(name, folder if seed % 3 == 2 else ""))
     level = random.Random(seed).choice(["-O0", "-O2"])
     if not p.is_file:
         subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-w", level, base + ".c", "-o", os.path.join(folder, name)], check=True)

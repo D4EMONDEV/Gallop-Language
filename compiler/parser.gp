@@ -1493,7 +1493,7 @@ class Parser {
     method(bool) atTestName() { return atWord("test"); }
 
     // Il en va de même pour « extern » et « link ».
-    method(bool) atExtern() { return atWord("extern") && peek(1) == Kind.StringStart; }
+    method(bool) atExtern() { return atWord("extern") && (peek(1) == Kind.StringStart || peek(1) == Kind.Name && peek(2) is LeftBrace or Dot); }
     method(bool) atWord(word: string) { return at(Kind.Name) && current().text == word; }
 
     // Un destructeur serait suivi d'un bloc.
@@ -2078,10 +2078,11 @@ class Parser {
 
     // --- Fichiers C ---
 
-    // extern "zlib.h" link "z" { ... }
+    // extern "zlib.h" link "z" { ... }, ou extern find { ... }
     method parseExtern() {
         advance();
-        let found = Extern { file: parseFileName() };
+        let isFound = at(Kind.Name);
+        let found = Extern { file: if (isFound) parseFinder() else parseFileName(), isFound: isFound };
         while (atWord("link") || found.libraries.length > 0 && at(Kind.Comma)) {
             if (found.isShared() && !panic) {
                 error(here(), "« link » est de trop : ce bloc nomme déjà la bibliothèque.");
@@ -2105,6 +2106,18 @@ class Parser {
         }
         header = null;
         expect(Kind.RightBrace, "pour fermer le bloc « extern »");
+    }
+
+    // La méthode qui trouve les fonctions d'un bloc, comme find ou outils.find. Un nom de fichier sans ses guillemets lui ressemble.
+    method(Name) parseFinder() {
+        let start = here().start;
+        let name = parseTypeName("");
+        if (!name.text.contains(".") || !(name.text.split('.').last() is "h" or "c" or "so")) { return name; }
+        while (!at(Kind.LeftBrace) && !at(Kind.End)) { advance(); }
+        let file = source.text.substring(start, here().start).trim();
+        error(name.span, "Le nom d'un fichier s'écrit entre guillemets.\nSolution : écris « extern \"${file}\" ».");
+        panic = false;
+        return Name { text: MISSING_NAME, span: name.span };
     }
 
     // Un texte sans ${...} ; null après un message.

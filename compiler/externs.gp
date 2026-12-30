@@ -77,7 +77,7 @@ method(string?) obstacleBetween(type: Type, block: Extern) {
     let header = structIn(type)?.decl?.header;
     if (header == null || header.isShared() == block.isShared()) { return null; }
     return if (block.isShared()) "seul le compilateur C sait comment elle est rangée, d'après « ${header.file.text} ».\nSolution : décris-la aussi dans ce bloc"
-        else "elle est décrite pour la bibliothèque « ${header.file.text} ».\nSolution : annonce-la aussi dans ce bloc";
+        else "elle est décrite pour la bibliothèque « ${header.label()} ».\nSolution : annonce-la aussi dans ce bloc";
 }
 
 // Pourquoi une valeur de ce type ne peut pas passer par là ; null si rien ne l'empêche.
@@ -160,7 +160,7 @@ method(string[]) linkOptions(modules: Module[]) {
     let options = ["-lm"];
     for (let m in modules) {
         for (let e in m.tree.externs) {
-            if (m.isLibrary || e.isShared()) { continue; }      // chargée quand le programme démarre
+            if (m.isLibrary || e.isShared()) { continue; }      // chargée quand le programme démarre, ou trouvée par lui
             let added = e.libraries.map(l => "-l" + l.text);
             if (e.path != null) { added.push("-iquote."); }
             for (let option in added) { if (!options.contains(option)) { options.push(option); } }

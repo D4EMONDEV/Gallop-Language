@@ -179,6 +179,7 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 3
 | Appeler du C | `extern "zlib.h" { method(string) zlibVersion(); }` : le nom du fichier, puis ce que l'on en utilise |
 | Bibliothèque déjà installée | `extern "libz.so.1" { method(uint32) crc32(...); }` : son nom à elle, et la taille des nombres qu'elle renvoie |
 | Si elle manque sur l'ordinateur | arrêt dès le départ, avec son nom |
+| Fonction dont on n'a que l'adresse | `extern find { method glClear(mask: uint32); }` : la méthode `find` du programme reçoit son nom, et renvoie son adresse |
 | Bibliothèque à ajouter | dans le fichier aussi : `extern "zlib.h" link "z" { ... }` |
 | Objet que le C donne par son adresse | un type par objet : `class SDL_Window;`, que le programme rend lui-même au C |
 | Constante du C | `let Z_BEST_SPEED: int;` ; pour une bibliothèque nommée, `let Z_BEST_SPEED = 1;` à côté du bloc |
@@ -1577,6 +1578,35 @@ mesurer, avec 200 millions d'appels à `abs`.
 - Une bibliothèque ne contient ni les constantes, ni les macros de son `.h`. Une variable se lit (`let optind: int32;`), mais ne se change pas.
 - Les noms déjà pris par Gallop, comme `printf` ou `round`, ne peuvent pas être annoncés.
 - Le programme dépend alors de la bibliothèque C du système, `libc.so.6`. Il ne se lance donc pas sur Alpine Linux, qui en a une autre.
+
+### Une fonction dont on n'a que l'adresse
+
+Certaines fonctions ne sont dans aucune bibliothèque. Les cartes graphiques en ont ainsi des centaines : leur pilote en donne l'adresse à qui la demande par son nom. Dans un tel bloc, une méthode du programme
+prend la place de la bibliothèque :
+
+<!-- extrait -->
+```gallop
+extern "libvulkan.so.1" {
+    method(int64) vkGetInstanceProcAddr(instance: int64, name: string);
+}
+
+class Vulkan { static var instance: int = 0; }
+
+method(int) find(name: string) { return vkGetInstanceProcAddr(Vulkan.instance, name); }
+
+extern find {
+    method vkCmdDrawMeshTasksEXT(commands: int64, x: uint32, y: uint32, z: uint32);
+}
+```
+
+`vkCmdDrawMeshTasksEXT(commands, 8, 1, 1);` s'appelle ensuite comme n'importe quelle méthode.
+
+- `find` est une méthode ordinaire, au nom que l'on veut : elle reçoit le nom d'une fonction et renvoie son adresse, un `int`. Elle peut venir d'un autre fichier, `extern outils.find { ... }`, ou être
+  elle-même une fonction du C : `extern glXGetProcAddress { ... }`.
+- Elle n'est appelée qu'une fois par fonction, au premier appel de celle-ci, pour tout le programme. Ce qui n'est jamais appelé n'est jamais cherché.
+- Ensuite, un tel appel ne coûte pas plus cher que celui d'une bibliothèque : 3 milliardièmes de seconde pour l'un comme pour l'autre, sur 100 millions d'appels à `labs`.
+- Si elle renvoie 0, le programme s'arrête à la ligne de l'appel : `« find » ne trouve pas « vkCmdDrawMeshTasksEXT ».` Elle peut aussi lancer une erreur à elle, qui s'attrape comme les autres.
+- La taille des nombres s'écrit, comme pour [une bibliothèque](#nommer-la-bibliothèque), et ses struct peuvent servir ici aussi. Personne ne vérifie les noms avant que le programme ne tourne.
 
 ### Ce qui passe entre Gallop et le C
 

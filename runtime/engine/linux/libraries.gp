@@ -39,6 +39,11 @@ private method(int) findSymbol(library: int, file: string, name: string, where: 
     return at;
 }
 
+// extern find { ... } : « find » a renvoyé 0. `where` : l'appel de la fonction cherchée.
+private method panicNotFound(finder: string, name: string, where: string) {
+    panic("« ${finder} » ne trouve pas « ${name} ».\nPourquoi : elle a renvoyé 0, au lieu de l'adresse de cette fonction.", where);
+}
+
 // Le pont : la bibliothèque que le compilateur C a faite des fichiers .h et .c de ce programme. Elle est dans l'exécutable, après sa taille ;
 // Linux sait la charger depuis un fichier qui n'existe qu'en mémoire. Celui-ci reste ouvert, pour que gdb puisse la lire.
 private method(int) loadBridge(block: int) {

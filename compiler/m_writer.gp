@@ -1257,7 +1257,8 @@ class Writer {
         }
         return finishCall(target.result, target.risk, given, (to, all) => {
             r.store(gen.called(), block(gen.callNote(gen.placeOf(file, span), target.name())));
-            r.call(to, gen.foreign(target), all);
+            // Celle dont une méthode de Gallop donne l'adresse peut mener à d'autres appels : voir findAddress, dans m_foreign.gp.
+            if (target.decl.header!.isFound) { r.call(to, gen.foreign(target), all, site(span, target.name())); } else { r.call(to, gen.foreign(target), all); }
         });
     }
 

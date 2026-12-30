@@ -100,7 +100,8 @@ method(Description) describeThing(a: Analysis, thing: Thing) {
 }
 
 private method addHeader(notes: string[], what: string, header: Extern?) {
-    if (header != null && header.isShared()) { notes.push("${what} de la bibliothèque `${header.file.text}`."); }
+    if (header != null && header.isFound) { notes.push("${what} du C, dont `${header.file.text}` donne l'adresse."); }
+    else if (header != null && header.isShared()) { notes.push("${what} de la bibliothèque `${header.file.text}`."); }
     else if (header != null) { notes.push("${what} du C, annoncée par `${header.file.text}`.".replace("Type du C, annoncée", "Type du C, annoncé")); }
 }
 
@@ -305,6 +306,9 @@ test "dit ce qui vient d'une bibliothèque" {
     check(shownAt(text, "; method(").startsWith("uint8 | Un nombre de 8 bits, un octet : de 0 à 255."));
     check(shownAt(text, "f(); method(").startsWith("int64 | Un nombre de 64 bits, le `long` du C : tous les `int` de Gallop."));
     check(shownAt("method f(n: int32) { }", "n: ") == "rien");
+    let found = "extern find { method(int32) abs(n: int32); }\nmethod(int) find(name: string) { return 0; }\nmethod main() { println(abs(2)); }\n";
+    check(shownAt(found, "println(").contains("Fonction du C, dont `find` donne l'adresse."));
+    check(shownAt(found, "extern ").startsWith("method(int) find(name: string)"));
 }
 
 test "dit ce que désigne chaque nom" {

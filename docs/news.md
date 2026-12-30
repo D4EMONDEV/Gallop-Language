@@ -31,6 +31,9 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - Une classe qui a sa propre méthode `start()` ou `min()` peut encore se servir de celles de Gallop, si le nombre d'arguments n'est pas le même : `start(() => ...)`, `min(a, b)`.
 - **[Une bibliothèque qui plante](decisions.md#nommer-la-bibliothèque)** est nommée, avec la ligne qui l'appelle, et ce que le programme avait affiché n'est plus perdu.
 - Le débogueur ne s'arrête plus quand un très petit nombre se trouve sur la pile, pendant qu'une fonction du C travaille.
+- **[Une fonction dont on n'a que l'adresse](decisions.md#une-fonction-dont-on-na-que-ladresse)** s'appelle maintenant comme les autres : `extern find { ... }` annonce des fonctions que `find`, une méthode du
+  programme, sait trouver par leur nom. C'est ainsi que se donnent toutes les extensions de Vulkan et d'OpenGL.
+- `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers au lieu de leur valeur de départ : ceux que le premier fichier du projet n'importait pas. C'est corrigé.
 - **Un paquet de plus, [native](https://gallop-packages.darklash.fr/native)**, donne tout Vulkan, tout OpenGL et tout SDL3 sous leurs vrais noms, pour écrire un moteur de jeu ou se servir directement de la carte graphique. `scene` et `game`, qui en
   montraient une petite partie, sont retirés.
 - Un programme est **plus petit** quand il se sert d'un grand paquet : il n'emporte plus les méthodes des classes dont il ne crée aucun objet, et ne demande à une bibliothèque que les fonctions qu'il appelle.

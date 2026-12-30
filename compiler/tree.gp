@@ -4,7 +4,7 @@ import display;
 import source;
 
 // Le fichier C d'où vient ce qui est annoncé dans un bloc « extern ».
-private method(string) originText(header: Extern?) { return if (header != null) " du C (${header.file.text})" else ""; }
+private method(string) originText(header: Extern?) { return if (header != null) " du C (${header.label()})" else ""; }
 
 // Un nœud par ligne, sous celui qui le contient : description ligne:colonne+longueur
 class TreePrinter {

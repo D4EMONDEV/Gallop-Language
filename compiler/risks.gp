@@ -3,6 +3,7 @@
 //
 // Chaque méthode a un Risk, qui note celles qui l'appellent. Le risque part des « throw » et remonte vers elles, sauf si un
 // « catch (e) » attrape tout en chemin.
+import ast;
 import declarations;
 import type;
 import typed;
@@ -10,6 +11,7 @@ import walker;
 
 class RiskFinder extends Walker {
     let typed: TypedProgram;
+    let finders: MethodSymbol[Extern];      // celles qui donnent l'adresse des fonctions d'un bloc « extern »
     let hasTasks: bool;             // l'arrêt d'une tâche en sort comme une erreur, et aucun « catch » ne l'attrape
     let applied: Risk = Risk { };   // de n'importe quelle fonction rangée dans une valeur
     let texts: Risk = Risk { };     // de n'importe quel « toString »
@@ -40,6 +42,11 @@ class RiskFinder extends Walker {
         }
         for (let m in typed.methods) { visit(m); }
         for (let m in typed.tests) { visit(m); }
+        for (let m in typed.foreign) {
+            let finder = finders[m.decl.header!] ?? continue;
+            current = m.risk;
+            use(finder.risk);
+        }
         for (let m in typed.foreign) { if (m.module.isLibrary && m.name().startsWith("gp_try_")) { mark(m.risk); } }
         while (real.length > 0) {
             for (let user in real.pop().users) { mark(user); }

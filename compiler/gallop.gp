@@ -310,7 +310,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             if (m.isLibrary) { continue; }
             for (let e in m.tree.externs) {
                 if (e.isMachine()) { continue; }
-                fail("${m.source.path} se sert de « ${e.file.text} ».\nPourquoi : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C.");
+                fail("${m.source.path} se sert de « ${e.label()} ».\nPourquoi : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C.");
                 return null;
             }
         }

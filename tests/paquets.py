@@ -163,6 +163,10 @@ def new_tests(lab):
                                "c/seul.gp": 'import a.b;\nmethod main() { b(); }\ntest "trois" { check(1 == 1); }\n', ".caché/x.gp": "faux", "autre/gallop.toml": "", "autre/y.gp": "faux"})
     code, out, err = lab.gallop("tout/a", "test")
     check("test : tous les fichiers", (0, ["un", "deux", "trois"], ""), (code, re.findall("✓ (.+)", out), err))
+    # Un fichier que le premier n'importe pas a lui aussi des champs « static ».
+    lab.project("à-part", files={"a.gp": 'test "un" { }\n', "b.gp": 'class Suite { static var all: int[] = [1, 2]; static var ages: int[string] = ["Zoé": 12]; }\n'
+                                 'test "deux" { Suite.all.push(3); check(Suite.all.length == 3 && Suite.ages["Zoé"] == 12); }\n'})
+    check("test : les champs static de chacun", (0, "a.gp\n  ✓ un\nb.gp\n  ✓ deux\n2 tests réussis\n", ""), lab.gallop("à-part", "test"))
     lab.write("tout", {"c/seul.gp": 'import b;\nmethod main() { }\n'})
     check("check : tous les fichiers", has("Je ne trouve pas le fichier « b.gp »."), lab.gallop("tout", "check")[2])
     lab.write("tout", {"a/c.gp": 'import b;\n'})

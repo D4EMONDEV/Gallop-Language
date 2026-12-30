@@ -1,0 +1,14 @@
+42
+24.0
+5
+Division { quotient: 3, reste: 2 }
+-2
+rien
+3
+true
+42
+pas de « labs »
+pas de « labs »
+[1, 2, 3]
+[1, 2, 3]
+["abs", "ldexp", "strlen", "div", "getenv", "free", "qsort", "environ", "atoi", "labs", "labs"]

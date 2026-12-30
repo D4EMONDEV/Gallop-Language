@@ -87,7 +87,9 @@ class Checker {
 
     method(TypedProgram) run() {
         let result = TypedProgram { constants: program.constants, statics: [] };
-        program.addStaticVars(program.modules[0], [], result.statics);
+        // « gallop test » réunit des fichiers qui ne s'importent pas tous.
+        let seen: Module[] = [];
+        for (let m in program.modules) { if (!m.isLibrary) { program.addStaticVars(m, seen, result.statics); } }
         checkTypes(result);
         for (let m in program.methods) {
             if (m.decl.header != null) { result.foreign.push(m); }

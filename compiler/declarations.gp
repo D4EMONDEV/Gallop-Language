@@ -170,6 +170,7 @@ class Declarations {
     // Type dont on analyse un membre : il voit ce qu'il a de « private », et ses membres « static » par leur seul nom.
     var home: TypeSymbol? = null;
     var block: Extern? = null;          // le bloc « extern » dont on analyse un type
+    let finders: MethodSymbol[Extern] = [];     // pour extern find { ... }, la méthode « find »
     var guest: TypeSymbol? = null;      // de même pour une méthode ajoutée à ce type, qui ne voit rien de « private »
     var isSorted: bool = false;         // sortTypes est passé : la taille des struct est connue
     var waiting: WrittenType[] = [];    // types int[3] rencontrés avant cela
@@ -243,6 +244,10 @@ class Declarations {
             for (let d in module.tree.tests) { declareTest(d); }
         }
         listMethods();
+        for (let i, module in modules) {
+            here = scopes[i];
+            for (let e in module.tree.externs) { if (e.isFound) { findFinder(e); } }
+        }
         checkDuplicates(methods);
         checkDuplicates(added);
         for (var i = 0; i < symbols.length; i++) { declareMembers(symbols[i]); }
@@ -1046,6 +1051,37 @@ class Declarations {
         checkPassed(m.decl.header!, m.decl.result, m.result, Way.Result);
         for (let i, type in m.params) { if (let ref = m.decl.params[i].type) { checkPassed(m.decl.header!, ref, type, Way.Param); } }
         checkExported(m.decl.header!, m.decl.name, Exported.Function);
+    }
+
+    // extern find { ... } : la méthode qui reçoit le nom de chaque fonction de ce bloc, et renvoie son adresse.
+    method findFinder(block: Extern) {
+        let name = block.file.text;
+        if (name == MISSING_NAME) { return; }
+        let named = here.methodsCalled(name);
+        let isForeign = named.length > 0 && named.all(m => m.decl.header != null);
+        let usage = if (isForeign) "« method(int64) ${shortName(name)}(name: string); »" else "« method(int) ${shortName(name)}(name: string) »";
+        if (named.length == 0 && isBuiltinName(name)) {
+            error(block.file.span, "« ${name} » fait partie de Gallop, et ne donne pas l'adresse d'une fonction.\nSolution : nomme une méthode à toi, qui la donne.");
+            return;
+        }
+        if (named.length == 0) {
+            let elsewhere = suggestImport(name);
+            error(block.file.span, "Je ne connais pas de méthode « ${name} »." + (if (elsewhere != "") elsewhere
+                else "\nPourquoi : c'est elle qui donne l'adresse de chaque fonction de ce bloc.\nSolution : écris-la, avec ${usage}."));
+            return;
+        }
+        if (named.any(m => hasError(m))) { return; }
+        let fitting = named.filter(m => m.args.length == 0 && m.result == types.intType && m.params == [types.stringType]
+            && !(m.decl.header?.isShared() ?? false && writtenSize(m.decl.result) != 8));
+        if (fitting.length == 0) {
+            error(block.file.span, "« ${name} » ne peut pas trouver les fonctions de ce bloc.\nPourquoi : elle doit recevoir le nom de chacune, et renvoyer son adresse.\nSolution : écris ${usage}.");
+            named[0].module.source.note(named[0].decl.name.span, "Elle est écrite ici");
+        } else if (fitting.length > 1) {
+            let a = fitting[0]; let b = fitting[1];
+            reportAmbiguous(name, block.file.span, a.module, a.decl.name.span, b.module, b.decl.name.span, fitting.map(m => m.module));
+        } else if (fitting[0].decl.header == block) {
+            error(block.file.span, "« ${name} » ne peut pas donner sa propre adresse.\nSolution : annonce-la dans un autre bloc.");
+        } else { finders[block] = fitting[0]; }
     }
 
     // Un type écrit dans un bloc « extern ».

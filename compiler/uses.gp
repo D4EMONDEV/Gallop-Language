@@ -247,6 +247,7 @@ method(string?) whyFixed(a: Analysis, offset: int) {
     if (module.isLibrary) { return "${word} fait partie de Gallop."; }
     if (module.home.address != "") { return "${word} vient du paquet « ${module.home.name} » : tu ne peux pas le renommer d'ici."; }
     let header = headerFor(things[0]);
+    if (header != null && header.isFound) { return "${word} est le nom que reçoit « ${header.file.text} » pour en trouver l'adresse."; }
     return if (header != null) "${word} est le nom que lui donne « ${header.file.text} », ${if (header.isShared()) "une bibliothèque" else "un fichier C"}." else null;
 }
 
@@ -541,6 +542,14 @@ test "renomme dans tous les fichiers" {
     check(renamed("println(dou", "deux") == [DESSIN.replace("double_de", "deux"), POINTS.replace("double_de", "deux")]);
     check(renamed("method(int) ai", "surface") == [DESSIN.replace("aire", "surface"), POINTS.replace("aire", "surface")]);
     check(renamed("let p", "p") == [DESSIN, POINTS]);
+}
+
+test "renomme la méthode qui trouve des fonctions du C" {
+    let text = "extern find { method a(); }\nmethod(int) find(name: string) { return 0; }\nmethod main() { a(); }\n";
+    let w = Workspace { };
+    w.openFiles["/a/x.gp"] = text;
+    let result = rename(w, analyseFile("/a/x.gp", text, w.openFiles, null), text.indexOf("find")!, "look");
+    check(changed(text, result.edits) == text.replace("find", "look"));
 }
 
 test "refuse un nom qui changerait le programme" {

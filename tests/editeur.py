@@ -570,7 +570,7 @@ def every_name(server, jobs):
             offset = starts[int(row) - 1] + int(column) - 1
             line = text[starts[int(row) - 1]:text.find("\n", offset)]
             is_word = name == "_" or name == "by" and " by " in line or name == "as" and ' as "' in line or name == "with" and " with {" in line \
-                or name in ("is", "or") and not re.search(r"(let|var|[,(=&|:{;]) ?$", text[:offset]) or name in ("test", "extern", "link") and re.match(r"(test|extern) \"", line) \
+                or name in ("is", "or") and not re.search(r"(let|var|[,(=&|:{;]) ?$", text[:offset]) or name in ("test", "extern", "link") and re.match(r"(test|extern) \"|extern [\w.]+ \{", line) \
                 or name == "give" and re.search(r"[{;}\s]give ([\w\"'\[(]|-\d)", line) and "let give" not in line
             if line.startswith("import ") or is_word:
                 continue

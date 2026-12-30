@@ -351,7 +351,8 @@ class ForeignCode {
         let what = "« ${name} » ${if (isValue) "vaut" else "a renvoyé"} null, et son type ne le permet pas.\nSolution : "
             + "écris « ${typeName(type)}? » au lieu de « ${typeName(type)} ».";
         let isBridged = !m.decl.header!.isShared();
-        let code = r.load(if (isBridged) w.gen.bridgeOf(w, w.gen.bridge.methods.indexOf(m)!) else w.gen.linkOf(m));
+        var code = r.load(if (isBridged) w.gen.bridgeOf(w, w.gen.bridge.methods.indexOf(m)!) else w.gen.linkOf(m));
+        if (m.decl.header!.isFound) { code = findAddress(m, code, resultAt); }
         if (isValue && !isBridged) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
 
         let seats = Seats { isArm: w.gen.isArm };
@@ -375,6 +376,40 @@ class ForeignCode {
         for (let i, l in lent) { if (l != null) { takeBack(l, elementOf(m.params[i]), elementRef(m.decl.params[i].type), where); } }
         for (let i, l in lent) { if (l != null) { forget(l, elementOf(m.params[i]), elementRef(m.decl.params[i].type)); } }
         finish(type, resultAt, got);
+    }
+
+    // extern find { ... } : au premier appel, « find » donne l'adresse de cette fonction, qui est ensuite rangée avec celles des bibliothèques.
+    // Deux tâches peuvent la chercher en même temps : elles trouvent la même.
+    private method(int) findAddress(m: MethodSymbol, known: int, resultAt: int) {
+        let r = w.r;
+        let block = m.decl.header!;
+        let finder = w.gen.program.finders[block]!;
+        let code = r.copyOf(known);
+        let missing = r.label();
+        let end = r.label();
+        r.branchNumber(Test.Equal, code, 0, missing);
+        r.place(end);
+        w.result = if (isVoid(m.result)) null else m.result;        // si « find » lance une erreur, elle sort d'ici
+        w.resultAt = resultAt;
+        r.away(missing, () => {
+            let name = w.literal(m.name());
+            let call = r.copyOf(r.load(w.gen.called()));            // l'appel que l'on prépare ; « find » en fera peut-être d'autres
+            let isForeign = finder.decl.header != null;
+            if (isForeign) { r.store(w.gen.called(), w.block(w.gen.callNote(w.gen.placeOf(w.file, block.file.span), finder.name()))); }
+            let found = r.register();
+            r.call(found, if (isForeign) w.gen.foreign(finder) else w.gen.callee(finder), [name]);
+            w.checkThrown(finder.risk);
+            r.store(w.gen.called(), call);
+            let isFound = r.label();
+            r.branchNumber(Test.NotEqual, found, 0, isFound);
+            w.run("panicNotFound", [w.literal(finder.name()), name, r.load(Spot { base: call })]);
+            r.stop();
+            r.place(isFound);
+            r.store(w.gen.linkOf(m), found);
+            r.copy(code, found);
+            r.jump(end);
+        });
+        return code;
     }
 
     private method finish(type: Type, resultAt: int, got: Got) {

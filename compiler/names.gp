@@ -118,6 +118,12 @@ class Names {
             if (rank == null) { continue; }
             for (var k = firstFrom(name.span.start); tokens[k].start < name.span.end(); k++) { put(k, Thing.File(program.modules[rank])); }
         }
+        for (let e in module.tree.externs) {
+            let finder = program.finders[e] ?? continue;
+            let k = lastOf(e.file.span.start, e.file.text) ?? continue;
+            put(k, Thing.Method(finder));
+            nameFile(k - 2);
+        }
         visitDeclarations();
         visitBodies();
         visitTree();
