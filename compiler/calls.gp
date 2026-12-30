@@ -243,18 +243,19 @@ class Calls {
             return resolve(span, name, receiver, checker.visible(symbol, symbol.callable(), name), args, null);
         }
         let above = program.seenStatic(name.text);
-        if (above != null && above.hasStaticMethod(name.text)) {
-            return resolve(span, name, null, checker.visible(above, above.methods, name), args, null);
-        }
         let owner = flow.owner;
-        if (checker.needsObject(name.text, name.span, true)) { return checker.invalid(span); }
-        let own = checker.ownMethods(name.text);
         // Dans une classe qui a sa propre méthode open(), open("page.html") reste celle de Gallop.
-        let isOther = isGallops(name.text, args.length) && !own.any(m => m.decl.params.length == args.length);
-        if (own.length > 0 && !isOther) {
-            flow.checkComplete(name.span);
-            if (isGallops(name.text, args.length) && whyHidden(name, own, args)) { return checker.invalid(span); }
-            return resolve(span, name, checker.readThis(name.span), own, args, null);
+        if (!isOutside(name.text, args.length)) {
+            if (above != null && above.hasStaticMethod(name.text)) {
+                let own = checker.visible(above, above.methods, name);
+                return if (whyHidden(name, own, args)) checker.invalid(span) else resolve(span, name, null, own, args, null);
+            }
+            if (checker.needsObject(name.text, name.span, true)) { return checker.invalid(span); }
+            let own = checker.ownMethods(name.text);
+            if (own.length > 0) {
+                flow.checkComplete(name.span);
+                return if (whyHidden(name, own, args)) checker.invalid(span) else resolve(span, name, checker.readThis(name.span), own, args, null);
+            }
         }
         if (program.here.module.isLibrary && RAW.contains(name.text)) { return checkRaw(span, name, args); }
         if (name.text == "start" && isProvided(name.text, args.length)) { return startTask(span, name, args); }
@@ -835,22 +836,41 @@ class Calls {
         return checker.program.methods.filter(m => m.module.isLibrary && m.name() == name);
     }
 
-    // Ce nom, appelé ici, est-il celui que le langage fournit ? Le programme peut avoir une méthode du même nom.
-    // start(() => ...), dans une classe dont la méthode start attend un int : on voulait sans doute celle de Gallop.
+    // start(() => ...), dans une classe dont la méthode start attend un int : on voulait sans doute celle de Gallop. De même pour celle d'un autre fichier.
     private method(bool) whyHidden(name: Name, own: MethodSymbol[], args: Value[]) {
-        if (args.length == 0 || own.any(m => m.isTemplate()) || args.any(a => a.type == checker.types.error)) { return false; }
-        checker.program.signAll(own);
+        let program = checker.program;
+        if (args.length == 0 || own.length == 0 || own.any(m => m.isTemplate()) || args.any(a => a.type == checker.types.error)) { return false; }
+        program.signAll(own);
         if (own.any(m => accepts(m, args))) { return false; }
-        error(name.span, "La méthode « ${signature(own[0])} » de ta classe n'attend pas ${if (args.length == 1) "ce que tu lui donnes" else "ces arguments"}.\n"
-            + "Pourquoi : ta méthode « ${name.text} » cache celle de Gallop, qui a le même nom.\nSolution : pour te servir des deux, renomme la tienne.");
+        var why = "cache celle de Gallop, qui a le même nom.\nSolution : pour te servir des deux, renomme la tienne.";
+        if (!isGallops(name.text, args.length)) {
+            let hidden = program.signAll(outside(name.text, args.length)).find(m => m.isTemplate() || accepts(m, args)) ?? return false;
+            let full = program.here.qualified(hidden.module, name.text);
+            why = "cache celle de ${if (hidden.module == program.here.module) "ce fichier" else hidden.module.file}, qui a le même nom.\nSolution : "
+                + (if (full == "") "pour te servir des deux, renomme l'une d'elles." else "écris « ${full} ».");
+        }
+        let place = if (own[0].owner?.isClass() ?? false) " de ta classe" else "";
+        error(name.span, "La méthode « ${signature(own[0])} »${place} n'attend pas ${if (args.length == 1) "ce que tu lui donnes" else "ces arguments"}.\n"
+            + "Pourquoi : ta méthode « ${name.text} » ${why}");
         return true;
     }
 
-    // `count` : combien d'arguments on lui donne.
+    // Celles de ce nom que l'on voit d'ici sans être dans une classe, et qui attendent autant d'arguments.
+    private method(MethodSymbol[]) outside(name: string, count: int) {
+        return checker.program.here.methods.filter(m => m.name() == name && m.decl.params.length == count);
+    }
+
+    // La classe où l'on est a des méthodes de ce nom, mais aucune n'attend `count` arguments, et une autre, de Gallop ou du projet, si.
+    private method(bool) isOutside(name: string, count: int) {
+        let type = checker.program.home ?? checker.program.guest;
+        let own = checker.program.seenStatic(name);
+        let mine = ((type?.callable() ?? []) + (own?.methods ?? [])).filter(m => m.name() == name) + checker.ownMethods(name);
+        return mine.length > 0 && !mine.any(m => m.decl.params.length == count) && (isGallops(name, count) || outside(name, count).length > 0);
+    }
+
+    // Ce nom, appelé ici avec `count` arguments, est-il celui que le langage fournit ? Le programme peut avoir une méthode du même nom.
     method(bool) isProvided(name: string, count: int) {
-        if (checker.program.seenStatic(name) != null) { return false; }
-        let own = checker.ownMethods(name);
-        if (own.length > 0 && (!isGallops(name, count) || own.any(m => m.decl.params.length == count))) { return false; }
+        if (!isOutside(name, count) && (checker.program.seenStatic(name) != null || checker.ownMethods(name).length > 0)) { return false; }
         return checker.program.here.methods.any(m => m.module.isLibrary && m.name() == name);
     }
 

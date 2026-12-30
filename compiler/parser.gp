@@ -2066,7 +2066,11 @@ class Parser {
             if (!accept(Kind.Comma)) { break; }
         }
         if (!atMember()) {
-            if (at(Kind.Semicolon)) { error(here(), "Il n'y a pas de « ; » après les cas d'un enum.\nSolution : retire-le."); }
+            if (at(Kind.Semicolon)) {
+                // enum Vue { Pres; Loin; } : entre deux cas, il en faut un autre ; après le dernier, rien.
+                error(here(), if (peek(1) == Kind.Name) "Les cas d'un enum ne se séparent pas par « ; ».\nSolution : écris « , » entre deux cas."
+                    else "Il n'y a pas de « ; » après les cas d'un enum.\nSolution : retire-le.");
+            }
             else if (expect(Kind.RightBrace, "ou « , » après un cas d'enum")) { return type; }
             while (!at(Kind.End) && !at(Kind.RightBrace) && !atDeclaration()) { advance(); } // passe le reste des cas
             if (accept(Kind.RightBrace) || !atMember()) { return type; }

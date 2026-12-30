@@ -12,5 +12,7 @@ enum Corps { Un, method f() { let = 1; } method g() {} } //! Il manque le nom de
 enum Deux { Un Deux method f() { let = 1; } } //! Il manque « } » ou « , » après un cas d'enum. | Il manque le nom de la variable.
 enum Ouvert { Un Deux Trois //! Il manque « } » ou « , » après un cas d'enum.
 class Suite { var n: int; }
+enum Separes { Un; Deux; Trois } //! Les cas d'un enum ne se séparent pas par « ; ». Solution : écris « , » entre deux cas.
+enum Suivis { Un; Deux; method f() { let = 1; } } //! Les cas d'un enum ne se séparent pas par « ; ». Solution : écris « , » entre deux cas. | Il manque le nom de la variable.
 enum Dernier { Un; } //! Il n'y a pas de « ; » après les cas d'un enum. Solution : retire-le.
 method main() {}

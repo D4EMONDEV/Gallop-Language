@@ -28,7 +28,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
 - **Une classe avec une méthode générique** pouvait arrêter le compilateur : il oubliait les méthodes génériques dont se servaient les méthodes écrites avant elle, comme `fromJson<Joueur>(...)`. C'est corrigé.
 - **`%` marche aussi entre des nombres à virgule** : `370.5 % 360` vaut `10.5`, et `angle %= 360;` ramène un angle dans un tour. [Le résultat est exact](decisions.md#calcul).
-- Une classe qui a sa propre méthode `start()` ou `min()` peut encore se servir de celles de Gallop, si le nombre d'arguments n'est pas le même : `start(() => ...)`, `min(a, b)`.
+- **[Une méthode d'une classe](decisions.md#surcharge)** ne cache plus celles qui portent le même nom ailleurs, dans Gallop ou dans le projet, si le nombre d'arguments n'est pas le même : avec sa propre méthode `start()`, une classe lance
+  encore une tâche par `start(() => ...)`. S'il est le même, le message dit laquelle est cachée, et comment l'appeler.
 - **[Une bibliothèque qui plante](decisions.md#nommer-la-bibliothèque)** est nommée, avec la ligne qui l'appelle, et ce que le programme avait affiché n'est plus perdu.
 - Le débogueur ne s'arrête plus quand un très petit nombre se trouve sur la pile, pendant qu'une fonction du C travaille.
 - **[Une fonction dont on n'a que l'adresse](decisions.md#une-fonction-dont-on-na-que-ladresse)** s'appelle maintenant comme les autres : `extern find { ... }` annonce des fonctions que `find`, une méthode du
@@ -38,6 +39,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
   montraient une petite partie, sont retirés.
 - Un programme est **plus petit** quand il se sert d'un grand paquet : il n'emporte plus les méthodes des classes dont il ne crée aucun objet, et ne demande à une bibliothèque que les fonctions qu'il appelle.
 - `let u = t.sort();` explique que `sort` trie le tableau lui-même, `max(1, 2, 3)` et `texte.slice(0, 3)` montrent ce qu'il faut écrire à la place.
+- `enum Vue { Pres; Loin; }` dit d'écrire une virgule entre deux cas ; avant, le message disait de retirer le « ; », ce qui donnait une autre erreur.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
 - Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.

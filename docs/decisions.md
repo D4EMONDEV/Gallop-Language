@@ -2330,7 +2330,7 @@ method report(marks: int[], life: int) {
   qu'il appelle, même avec d'autres arguments. Une variable ne cache la fonction que si elle contient elle-même une fonction :
   `let max = max(a, b);` est permis.
 - Dans une classe, sa propre méthode passe devant celle de Gallop si on lui donne le même nombre d'arguments. Avec `method(int) min() { ... }`, `min()` est la sienne, et `min(a, b)` reste celle
-  de Gallop. De même, une classe qui a sa méthode `start()` lance encore une tâche par `start(() => ...)`.
+  de Gallop. De même, une classe qui a sa méthode `start()` lance encore une tâche par `start(() => ...)`. La règle est la même pour [celles du projet](#surcharge).
 - `sin`, `cos`, `tan`, `atan2`, `exp`, `log` et `pow` donnent le `double` le plus proche de la vraie valeur ; une fois sur dix mille environ, celui [juste à côté](#sinus-logarithmes-et-nombres-en-texte).
 - Une constante ne peut pas appeler ces fonctions, car sa valeur est calculée avant le lancement.
 - Une fonction de calcul ne se range pas dans une variable : `t.map(x => sqrt(x))`, et non `t.map(sqrt)`.
@@ -3474,6 +3474,23 @@ method(int) twice(x: int?) {
 Une surcharge l'emporte si elle convient au moins aussi bien pour chaque argument et mieux pour
 au moins un. Sinon l'appel est ambigu, et refusé. Un littéral s'adapte : `addition(1, 2.5)`
 choisit la version `float`.
+
+Dans une classe, une struct ou un enum, ses propres méthodes passent d'abord, avec celles dont elle hérite. Une méthode du même nom, écrite ailleurs, reste à portée tant qu'aucune des siennes n'attend autant d'arguments :
+
+```gallop
+method(string) line(length: int, mark: string) { return (1..length).map(i => mark).join(""); }
+
+class Title {
+    let text: string;
+    method(string) line() { return line(text.length, "-"); }     // celle du dessus : la sienne n'attend rien
+}
+
+method main() { println(Title { text: "Gallop" }.line()); }      // ------
+```
+
+- Le type des arguments ne compte pas dans ce choix : une méthode de la classe qui attend autant d'arguments cache l'autre, même si elle n'en veut pas. Le message le dit, et donne le nom complet de l'autre, `core.line`, si elle
+  vient d'un fichier importé.
+- `this.line(...)` ne cherche que dans la classe.
 
 ## Null
 

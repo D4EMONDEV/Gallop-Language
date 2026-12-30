@@ -193,8 +193,13 @@ private class Caller {
             if (found.length == 0) { addExtra(host, name); }
             if (found.length == 0) { addBuiltin(homeOf(host), name, host); }
         }
-        if (found.length == 0) { addVisible(name, home); }
-        if (found.length == 0) { addBuiltin(Home.Global, name, null); }
+        let own = found.length;
+        addVisible(name, home);
+        if (found.length == own) { addBuiltin(Home.Global, name, null); }
+        // Dans une classe, celles d'ailleurs ne servent que si aucune des siennes n'attend autant d'arguments.
+        for (let i in found.length - 1..own by -1) {
+            if (own > 0 && found.slice(0, own).any(u => u.params.length == found[i].params.length)) { found.removeAt(i); }
+        }
     }
 
     // Celles que des fichiers ajoutent à ce type.
@@ -333,6 +338,10 @@ test "montre les paramètres pendant l'appel" {
     check(main("let f = Forme.Rond(|);") == "Rond([rayon: int])");
     check(main("println(|)").startsWith("method println(["));
     check(main("let g = (a: int, b: int) => a + b; g(1, |);") == "g: (int, [int]) => int");
+    let inside = (text: string) => shown("method(int) max(l: int) { return l; }\nclass Boite { method(int) max() { return 1; } method aire(x: int) { } method f() { ${text} } }\n"
+        + "method(int) aire(l: int) { return l; }\nmethod(int) aire(l: int, h: int) { return l * h; }\nmethod main() { }");
+    check(inside("aire(|);") == "method aire([x: int])" && inside("aire(1, |);") == "method(int) aire(l: int, [h: int])");
+    check(inside("max(|);") == "method(int) max()" && inside("max(1|);") == "method(int) max()");
     check(main("[3, 1].contains(|)").contains("["));
     check(main("(1..4).any(|)") == main("[1].any(|)") && main("(1..4).any(|)") != "");
     check(main("if (|) { }") == "");
