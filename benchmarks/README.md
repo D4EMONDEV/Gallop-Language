@@ -63,5 +63,7 @@ désavantagés par un programme d'un dixième de seconde, et le seraient moins p
 moins vite sur batterie ou quand il chauffe : comparez les colonnes entre elles, pas des secondes prises à deux moments. C'est pourquoi GitHub,
 qui lance les tests à chaque envoi, ne mesure rien : ses machines sont partagées, et leurs temps changent d'une minute à l'autre.
 
+Ce que Gallop fait bien et moins bien, et pourquoi, est dans [Forces et faiblesses](../docs/strengths.md).
+
 Pour ajouter un langage ou un programme : un dossier par programme, un fichier du même nom par langage, et une ligne dans `allLanguages`, dans
 [run.gp](run.gp).

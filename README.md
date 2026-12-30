@@ -8,7 +8,7 @@ Langage compilé, typé statiquement, avec gestion automatique de la mémoire.
 Le compilateur est écrit en Gallop, comme presque tout ce projet, et fabrique lui-même ses exécutables, sans l'aide d'un autre compilateur : pour Linux, sur un processeur
 x86-64 ou [ARM64](docs/decisions.md#pour-un-processeur-arm64), et [pour Windows](docs/decisions.md#pour-windows).
 
-**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, la référence, et [ce qu'apporte la version 0.3](docs/news.md).
+**[Le site de Gallop](https://d4emondev.github.io/Gallop-Language/)** : le guide pour apprendre, la référence, [ses forces et ses faiblesses](docs/strengths.md), et [ce qu'apporte la version 0.3](docs/news.md).
 
 ```gallop
 class Player {
@@ -30,6 +30,17 @@ method main() {
 **Pour apprendre : [le guide](docs/guide.md)**, du premier programme à la première fenêtre. **Pour retrouver une méthode : [la bibliothèque standard](docs/library.md)**, tout ce qui s'écrit
 sans rien importer.
 
+## Forces et faiblesses
+
+| | Ses forces | Ses faiblesses |
+|---|---|---|
+| Mémoire | rien à rendre soi-même ; pas d'accès à un objet disparu ; deux tâches ne se gênent jamais | deux objets qui se retiennent l'un l'autre restent en mémoire, sauf avec `weak` ; du code C peut tout casser |
+| Vitesse | en moyenne au niveau de C et de Rust sur [huit petits programmes](benchmarks) ; un programme démarre en 0,1 ms | jusqu'à 4,5 fois plus lent que Rust dans de petites boucles, comme pour flouter une image |
+| Erreurs | un message en français, avec la ligne et souvent la solution | un indice faux arrête tout le programme, même un serveur |
+| Le reste | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; seize paquets ; ni Mac, ni téléphone |
+
+Les mesures, leurs raisons, et comment écrire un programme rapide : **[Forces et faiblesses](docs/strengths.md)**.
+
 ## Installer
 
 Sur un ordinateur sous Linux, un seul fichier suffit :
@@ -48,6 +59,7 @@ Il faut Linux et `make` (Python 3 et GCC ou Clang pour les tests, et git pour le
 git clone https://github.com/D4EMONDEV/Gallop-Language.git
 cd Gallop-Language
 make
+./gallop run examples/bonjour.gp
 ./gallop run examples/tour.gp
 ./gallop run examples/balle.gp
 ./gallop run examples/feu.gp
@@ -210,10 +222,24 @@ make arm64
 le compilateur à l'épreuve avec des programmes tirés au hasard. Chaque exemple du [guide](docs/guide.md) et de la [bibliothèque standard](docs/library.md) est lancé aussi, et chaque exemple de la [référence](docs/decisions.md) est compilé.
 `make windows` fabrique les mêmes programmes pour Windows et les lance avec [Wine](https://www.winehq.org), qu'il faut installer : ils doivent afficher la même chose que sous Linux. Il essaie aussi la commande `gallop.exe` et son installateur.
 `make arm64` les fabrique pour un processeur ARM64 et les lance avec [QEMU](https://www.qemu.org), à installer aussi.
-Le détail est en tête de [tests/run.gp](tests/run.gp), de [tests/moving.gp](tests/moving.gp), de [tests/guide.gp](tests/guide.gp), de [tests/compiler.py](tests/compiler.py), de [tests/reseau.py](tests/reseau.py), de
-[tests/fenetre.py](tests/fenetre.py), de [tests/windows.py](tests/windows.py), de [tests/commande_windows.py](tests/commande_windows.py), de [tests/installateur_windows.py](tests/installateur_windows.py), de [tests/applications.gp](tests/applications.gp), de [tests/hasard_json.py](tests/hasard_json.py), de [tests/hasard_bibliotheques.py](tests/hasard_bibliotheques.py), de [tests/hasard_taches.py](tests/hasard_taches.py), de [tests/hasard_octets.py](tests/hasard_octets.py), de [tests/hasard_sauts.py](tests/hasard_sauts.py), de [tests/hasard_paires.py](tests/hasard_paires.py), de [tests/hasard_comptes.py](tests/hasard_comptes.py), de [tests/hasard_programmes.py](tests/hasard_programmes.py), de [tests/hasard_sorties.py](tests/hasard_sorties.py), de [tests/debogueur.py](tests/debogueur.py), de [tests/debogage.py](tests/debogage.py), de [tests/noms.py](tests/noms.py), de [tests/libraries.gp](tests/libraries.gp), de [tests/paquets.py](tests/paquets.py) et de [tests/editeur.py](tests/editeur.py), qui parle à `gallop lsp` comme le ferait un éditeur.
+`make windows-tests` prépare une archive qui refait tout cela [sur un PC sous Windows](docs/decisions.md#pour-windows), d'un double-clic.
 
-À chaque envoi, GitHub refait tout cela sous Linux, puis lance ces programmes, `gallop.exe` et son installateur sur un vrai Windows : voir
+Chaque fichier de [tests/](tests) dit en tête ce qu'il vérifie et comment le lancer seul. Les principaux :
+
+| Essai | Ce qu'il vérifie |
+|---|---|
+| [run.gp](tests/run.gp) | les programmes de `tests/` : ce qu'ils affichent, où ils s'arrêtent, ce que le compilateur refuse |
+| [moving.gp](tests/moving.gp) | les mêmes, avec un moteur piégé qui trahit une adresse gardée trop longtemps |
+| [guide.gp](tests/guide.gp) | les exemples et les liens de la documentation |
+| [compiler.py](tests/compiler.py), [conseils.py](tests/conseils.py) | la commande `gallop` et ses messages, puis des milliers de programmes abîmés |
+| [recursions.py](tests/recursions.py) | les méthodes qui s'appellent sans fin, dans une tâche ou plusieurs |
+| `hasard_*.py`, comme [hasard_programmes.py](tests/hasard_programmes.py) | des programmes inventés, comparés à eux-mêmes sans optimisation ou à la réponse connue |
+| [reseau.py](tests/reseau.py), [fenetre.py](tests/fenetre.py), [noms.py](tests/noms.py) | le réseau, les fenêtres, et les noms de fichiers difficiles |
+| [editeur.py](tests/editeur.py), [debogueur.py](tests/debogueur.py), [debogage.py](tests/debogage.py) | `gallop lsp` et `gallop debug`, à qui ils parlent comme un éditeur, puis gdb |
+| [applications.gp](tests/applications.gp), [paquets.py](tests/paquets.py), [registre.py](tests/registre.py), [libraries.gp](tests/libraries.gp) | les vrais programmes, les projets, le registre et ses paquets |
+| [windows.py](tests/windows.py), [commande_windows.py](tests/commande_windows.py), [installateur_windows.py](tests/installateur_windows.py), [arm64.py](tests/arm64.py) | les mêmes programmes sous Windows et sur un processeur ARM64 |
+
+À chaque envoi, GitHub refait tout cela sous Linux, sur un processeur x86-64 et sur un vrai ARM64, puis lance ces programmes, `gallop.exe` et son installateur sur un vrai Windows : voir
 [tests.yml](.github/workflows/tests.yml) et [les derniers résultats](https://github.com/D4EMONDEV/Gallop-Language/actions/workflows/tests.yml). `make check-libraries` essaie en plus les
 [bibliothèques](docs/decisions.md#les-bibliothèques), qu'il prend en ligne.
 
@@ -224,6 +250,7 @@ Après un changement du langage, `make bootstrap` adopte la nouvelle version pou
 - [Apprendre Gallop](docs/guide.md) : un guide qui part de zéro, avec un aide-mémoire
 - [Bibliothèque standard](docs/library.md) : chaque méthode et chaque type que Gallop fournit, par sujet
 - [Référence](docs/decisions.md) : ce que fait chaque partie du langage, dans le détail, et [comment choisir](docs/decisions.md#quand-deux-écritures-conviennent) entre deux écritures
+- [Forces et faiblesses](docs/strengths.md) : ce que vaut Gallop, surtout pour la mémoire et la vitesse, avec des mesures
 - [Nouveautés](docs/news.md) : ce que chaque version a apporté
 - [Spécification 0.1](docs/specification-0.1.md) : le texte de départ, et [ce qu'il est devenu](docs/decisions.md#depuis-la-spécification)
 

@@ -1,7 +1,7 @@
 # Référence de Gallop
 
 Cette page décrit tout ce que fait Gallop aujourd'hui, partie par partie : c'est elle qui fait foi. Pour apprendre le langage, mieux vaut commencer par [le guide](guide.md) ; pour
-retrouver une méthode, par [la bibliothèque standard](library.md).
+retrouver une méthode, par [la bibliothèque standard](library.md) ; pour savoir ce que vaut Gallop, par [ses forces et ses faiblesses](strengths.md).
 
 La [spécification 0.1](specification-0.1.md), le texte de départ, laissait volontairement des points ouverts : voici [comment ils ont été
 tranchés](#depuis-la-spécification).
@@ -10,7 +10,7 @@ Les exemples de cette page sont compilés à chaque vérification de Gallop, et 
 
 ## En un coup d'œil
 
-Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 29 décembre 2026. Le détail est dans les chapitres qui suivent.
+Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 30 décembre 2026. Le détail est dans les chapitres qui suivent.
 
 | Sujet | Décision |
 |---|---|
@@ -3619,6 +3619,8 @@ Le détail est dans [Null](#null).
 
 ## Mémoire
 
+Pour comprendre sans les détails, avec les forces et les faiblesses de ce choix : [La mémoire](strengths.md#la-mémoire).
+
 - Classes, chaînes, tableaux, dictionnaires et enums avec données sont comptés par références ; les struct sont copiées, et copier une struct
   retient les références qu'elle contient.
 - Un objet est libéré dès que sa dernière référence disparaît : à la fin du bloc, à la
@@ -3718,6 +3720,8 @@ method essai() {
   profondeur, ce qu'ils relâchent disparaît après eux, et non aussitôt.
 
 ## Vitesse
+
+Pour l'essentiel, et comment écrire un programme rapide : [La vitesse](strengths.md#la-vitesse). Voici toutes les mesures.
 
 Les mêmes programmes, écrits de la façon habituelle dans chaque langage et donnant la même réponse, sur le même ordinateur (Intel i5-1135G7, Ubuntu 26.04), un seul
 à la fois, le meilleur de cinq essais, démarrage compris. L'avant-dernière ligne est la moyenne géométrique des rapports à Gallop.
@@ -3929,6 +3933,13 @@ En millisecondes, sur le même ordinateur, branché et au repos, avant et depuis
 | `c[i] = a[i] + b[i]`, 300 millions d'éléments | 54 | 109 |
 | `c[i] = a[i] * 2 - 1`, 300 millions d'éléments | 53 | 96 |
 
+Dans une petite boucle qui calcule plusieurs indices par tour, c'est davantage. Voici deux programmes entiers, tels quels, puis avec `wrap(...)` autour de ces calculs, et ce que met Rust sans vérifier, puis en vérifiant :
+
+| | Gallop | avec `wrap` | Rust | en vérifiant |
+|---|---:|---:|---:|---:|
+| flouter une image de 1 500 sur 1 000, six fois | 114 | 48 | 25 | 44 |
+| résoudre un sudoku difficile | 1 650 | 1 112 | 1 219 | 1 210 |
+
 Ce sont les pires cas : des boucles qui ne font rien d'autre. Sur les dix programmes [mesurés plus haut](#vitesse), neuf vont comme avant, à 2 % près, et `appels` met 12 % de temps en plus. Un langage qui
 vérifie ses calculs paie toujours quelque chose : Rust peut le faire aussi, et `fib` lui prend alors 50 % de temps en plus, une somme 95 %. Le compilateur de Gallop, écrit en Gallop, met 2 % de plus.
 
@@ -4009,7 +4020,7 @@ En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de 
 - **Rien ne change dans le programme.** `break`, `continue`, `return`, un indice hors limites ou un nombre trop grand font la même chose au même tour. Avec `--debug`, la boucle reste une boucle, que l'on suit
   tour par tour.
 - **Une recherche regarde trente-deux places à la fois**, dans `contains`, `indexOf`, `replace` et `split`. Avant, c'était huit. Sur de petits mots, où il y a peu de places à regarder, le gain est plus petit, et Rust reste devant.
-- **Le flou reste loin de Rust**, qui y calcule plusieurs pixels à la fois. Gallop ne le fait que dans [des boucles plus simples](#deux-nombres-à-la-fois).
+- **Le flou reste loin de Rust**, surtout parce que Gallop y [vérifie chaque calcul d'indice](#des-calculs-vérifiés) : avec `wrap(...)`, il passe à 48 ms. Rust y calcule aussi plusieurs pixels à la fois, mais n'y gagne que 5 ms.
 - **Un texte prend 16 octets de moins en mémoire** : 25 de plus que ses lettres, arrondis à 16, au lieu de 41. En échange, un seul texte ne peut pas dépasser 4 Go. Voir [Mémoire](#mémoire).
 
 [tests/hasard_tours.py](../tests/hasard_tours.py) invente des programmes pleins de petites boucles et les compare à `--debug`. `tests/ok/cherche_au_hasard.gp` et `tests/ok/accents_au_hasard.gp` font de même pour les textes,
@@ -4251,7 +4262,7 @@ Pour qui a les sources, `make install` et `make install-vscode` suffisent.
 
 ### Installer sous Windows
 
-`make windows-installer`, sous Linux, fabrique `dist/gallop-0.3.0-windows-x86_64-setup.exe`, un seul fichier de 3,3 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
+`make windows-installer`, sous Linux, fabrique `dist/gallop-0.3.0-windows-x86_64-setup.exe`, un seul fichier de 3,7 Mo, à lancer d'un double-clic sous Windows 10 ou 11 :
 
 ```text
 Installation de Gallop 0.3.0 dans C:\Users\Zoé\AppData\Local\Programs\Gallop
@@ -4558,12 +4569,12 @@ Gallop écrit lui-même l'exécutable, en code machine : il ne demande de l'aide
 programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test` marchent donc sur un ordinateur où rien d'autre n'est installé.
 
 - L'exécutable est un seul fichier, pour Linux et le processeur de l'ordinateur où l'on est. Une option en fait un [pour Windows](#pour-windows), une autre [pour un processeur ARM64](#pour-un-processeur-arm64). Il n'y a pas de machine virtuelle à installer : il se lance seul, sur n'importe quel Linux.
-  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 13 Ko.
+  Le même a marché sur Ubuntu 16.04 comme sur 26.04. « Bonjour » fait 16 Ko.
 - Il ne marche ni sous macOS, ni sur un processeur de 32 bits.
 - Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
   fenêtre, n'en demandent aucune.
-- Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 40 000 lignes, quelques secondes.
+- Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 47 000 lignes, deux secondes et demie.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur : voir
   [Sinus, logarithmes, et nombres en texte](#sinus-logarithmes-et-nombres-en-texte).

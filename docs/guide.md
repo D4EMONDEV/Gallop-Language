@@ -755,7 +755,7 @@ method main() {
 
 Deux objets qui se désignent l'un l'autre ne disparaîtraient jamais. Dans ce cas, l'un des deux champs s'écrit `weak var` : il désigne l'autre sans le retenir.
 `gallop run --leak-check jeu.gp` montre ces oublis, champ par champ : [Trouver une fuite](decisions.md#trouver-une-fuite). Le détail est dans
-[Mémoire](decisions.md#mémoire).
+[Mémoire](decisions.md#mémoire), et l'essentiel dans [Forces et faiblesses](strengths.md#la-mémoire).
 
 ## 11. Une valeur parmi quelques-unes : enum
 
@@ -1302,6 +1302,8 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 
 | Pour | À lire | Un exemple |
 |---|---|---|
+| savoir ce que vaut Gallop, et pour quoi le choisir | [Forces et faiblesses](strengths.md) | |
+| écrire un programme rapide | [Écrire un programme rapide](strengths.md#écrire-un-programme-rapide) | |
 | choisir entre deux écritures qui se ressemblent | [Quand deux écritures conviennent](decisions.md#quand-deux-écritures-conviennent) | |
 | un type qui convient à plusieurs autres, comme `Pile<int>` | [Types génériques](decisions.md#types-génériques) | [historique.gp](../examples/historique.gp) |
 | ajouter une méthode à un type qui existe déjà | [Méthodes ajoutées](decisions.md#méthodes-ajoutées-à-un-type) | [agenda.gp](../examples/agenda.gp) |

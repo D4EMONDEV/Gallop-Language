@@ -315,7 +315,7 @@ method(int) main(args: string[]) {
 
     let chapters = together(parts, processors(), p => guide.check(p));
     if (args.contains("--ecrire")) { writeFile(path, chapters.map(c => c.text).join("\n")); }
-    let problems = chapters.map(c => c.problems).flatten() + [path, "README.md", "docs/index.md", "docs/decisions.md"].map(deadLinks).flatten();
+    let problems = chapters.map(c => c.problems).flatten() + [path, "README.md", "docs/index.md", "docs/decisions.md", "docs/strengths.md"].map(deadLinks).flatten();
     for (let p in problems) {
         let shown = indented(p);
         println("ÉCHEC ${if (shown.length > 1500) shown.substring(0, 1500) else shown}");

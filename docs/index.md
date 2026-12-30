@@ -32,6 +32,7 @@ method main() {
 - **[Apprendre](guide.md)** : le guide, du premier programme à la première fenêtre
 - **[Bibliothèque standard](library.md)** : tout ce que l'on peut écrire sans rien importer, un chapitre par sujet
 - **[Référence](decisions.md)** : ce que fait chaque partie du langage, et pourquoi
+- **[Forces et faiblesses](strengths.md)** : ce que Gallop fait bien et moins bien, surtout pour la mémoire et la vitesse
 - **[Des exemples](../examples)** : une cinquantaine de petits programmes, à lire et à changer
 - **[Nouveautés](news.md)** : ce qu'apporte la version 0.3
 - **[Des paquets](https://gallop-packages.darklash.fr)** : du code déjà écrit, à ajouter à un projet avec `gallop add`
@@ -50,6 +51,14 @@ gallop build --arm64 jeu.gp      # jeu, pour Linux sur un processeur ARM64
 ![Mon budget, un programme écrit en Gallop](budget.png)
 
 « Mon budget », « Mes photos », « Ma maison », « Mes échecs » et ce site lui-même sont faits [en Gallop](../applications).
+
+## Ce qu'il vaut
+
+- **La mémoire s'occupe d'elle-même**, sans pause : un objet disparaît dès que plus rien ne le désigne. En échange, deux objets qui se retiennent l'un l'autre restent, sauf si l'on écrit `weak`.
+- **Il est rapide** : en moyenne au niveau de C et de Rust sur huit petits programmes. Mais vérifier chaque calcul le ralentit dans de petites boucles, comme celles qui traitent une image.
+- **Il est tout jeune**, avec seize paquets et peu d'habitués.
+
+Le détail, les mesures et les raisons sont dans [Forces et faiblesses](strengths.md).
 
 ## L'essayer
 

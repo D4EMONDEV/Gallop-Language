@@ -14,7 +14,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **`wrap(...)`** est nouveau : `h = wrap(h * 31 + n);` laisse ce calcul dépasser, pour les programmes qui le veulent, comme ceux qui calculent une empreinte. **Si l'un des vôtres comptait dessus, il
   s'arrêtera maintenant à cette ligne** : il suffit d'y écrire `wrap`.
 - Cela [coûte peu](decisions.md#des-calculs-vérifiés) : rien ou presque dans la plupart des programmes, d'un à quatre dixièmes de temps en plus pour une méthode qui ne fait que s'appeler elle-même, et jusqu'à deux
-  fois plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers.
+  fois et demie plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers. `wrap(...)` y rend toute la vitesse.
 - **[Les petites boucles](decisions.md#de-petites-boucles-et-des-textes-plus-légers)** dans une grande vont jusqu'à deux fois et demie plus vite, comme celles qui comptent les voisins d'une case, et chercher dans un long texte, quatre fois.
 - **Un petit texte prend moins de mémoire** : environ un cinquième de moins pour un tableau de mots. En échange, un seul texte ne peut plus dépasser 4 Go.
 - **[Une méthode qui s'appelle sans fin](decisions.md#une-méthode-qui-sappelle-sans-fin)** est nommée, avec sa ligne. Avant, le message parlait seulement de mémoire interdite.
@@ -25,7 +25,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **Un cinquième vrai programme**, [« Mes échecs »](../applications/echecs), joue aux échecs contre vous. Il existe aussi pour Windows.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
-- Plusieurs tâches qui remplissaient leur pile au même moment arrêtaient le programme sans un mot, et ce qu'il venait d'afficher était perdu. Elles donnent maintenant le même message qu'une seule.
+- **[Forces et faiblesses](strengths.md)** : une nouvelle page dit ce que Gallop fait bien et moins bien, surtout pour la mémoire et la vitesse, avec des mesures.
+- Plusieurs tâches qui remplissaient leur pile au même moment arrêtaient le programme sans un mot, et ce qu'il venait d'afficher était perdu. Elles donnent maintenant le même message qu'une seule, sous Windows aussi.
 - Deux `gallop` lancés au même moment sur un projet, dans un terminal et dans l'éditeur par exemple, se gênaient quand un paquet changeait de version : l'un d'eux échouait souvent. Chacun laisse maintenant finir l'autre.
 - Sous Windows, copier ou coller ne faisait parfois rien, quand un autre programme tenait le presse-papiers à cet instant. Gallop attend maintenant son tour.
 - **[Essayer Gallop sur un PC sous Windows](decisions.md#pour-windows)** se fait d'un double-clic : `make windows-tests` prépare une archive avec tous les essais, et une fenêtre qui pose les questions auxquelles seule une personne peut répondre.

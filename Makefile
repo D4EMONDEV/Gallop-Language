@@ -121,6 +121,7 @@ check-version:
 # Les exemples de la documentation, et les listes de la bibliothèque standard.
 check-pages: gallop check-version
 	$(SEED) run tests/guide.gp ./gallop docs/news.md
+	$(SEED) run tests/guide.gp ./gallop docs/strengths.md
 	$(SEED) run tests/guide.gp ./gallop
 	$(SEED) run tests/guide.gp ./gallop docs/library.md
 	$(SEED) run tests/guide.gp ./gallop docs/decisions.md
