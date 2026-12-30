@@ -1058,10 +1058,12 @@ class Declarations {
         return lacking == null;
     }
 
-    // Ce nom est-il dans la bibliothèque ? Sans elle, on ne peut pas le savoir : modules.gp l'a déjà dit.
+    // Ce nom est-il dans la bibliothèque ? Sans elle, on ne peut pas le savoir : modules.gp l'a déjà dit. Un paquet peut en connaître une version
+    // plus récente que celle de cet ordinateur : ce qui lui manque n'est une faute que si le programme s'en sert, et il le dira en démarrant.
     method checkExported(block: Extern, name: Name, wanted: Exported) {
         let names = block.names;
         if (names == null || name.text == MISSING_NAME || names[name.text] == wanted) { return; }
+        if (names[name.text] == null && here.module.home.rank != 0) { return; }
         let isFunction = wanted == Exported.Function;
         let more = if (names[name.text] == null) "n'existe pas dans « ${block.file.text} »." + (if (isFunction) "" else "\nPourquoi : ${noConstants(name.text)}")
             else if (isFunction) "est une variable de « ${block.file.text} », pas une fonction.\nSolution : écris « let ${name.text}: type; »."

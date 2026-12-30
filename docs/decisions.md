@@ -1548,8 +1548,26 @@ donc, d'après la documentation de la bibliothèque :
 **Les vérifications.** `gallop check` et l'éditeur lisent la liste des noms de la bibliothèque : un nom qui n'y est pas est une erreur. Les types, eux, ne sont vérifiés par personne : une
 bibliothèque ne contient que des noms. Si elle n'est pas installée sur l'ordinateur où l'on construit, un avertissement le dit, et le programme se construit quand même.
 
-**Au départ du programme.** Toutes les bibliothèques annoncées sont chargées avant la première ligne de `main`. S'il en manque une, le programme s'arrête aussitôt :
-`La bibliothèque « libz.so.1 » n'est pas installée sur cet ordinateur.`
+**Au départ du programme.** Les bibliothèques dont il se sert sont chargées avant la première ligne de `main`. S'il en manque une, ou l'une des fonctions qu'il appelle, le programme s'arrête aussitôt :
+`La bibliothèque « libz.so.1 » n'est pas installée sur cet ordinateur.` Ce qui est annoncé mais jamais appelé n'est pas demandé : un bloc peut décrire toute une bibliothèque sans rien coûter au
+programme, qui démarre même si elle est absente et ne lui sert à rien. De même, un paquet peut annoncer des fonctions que la version installée ici n'a pas encore.
+
+**Quand elle plante.** Une adresse qui ne sert plus, un nombre faux, et la fonction d'une bibliothèque touche à une mémoire interdite. Le programme s'arrête alors comme pour ses propres fautes, avec
+la ligne de l'appel, et ce qu'il avait déjà affiché reste :
+
+```
+╭─ Erreur ── essai.gp:14:13
+│
+│  println(strlen(8));
+│          ^^^^^^^^^
+│  « strlen » a touché à une mémoire interdite.
+│
+╰─ Pourquoi : c'est une fonction d'une bibliothèque. Elle a sans doute reçu une
+   mauvaise valeur, ou une adresse qui ne sert plus.
+```
+
+Il en va de même si elle s'arrête d'elle-même, comme `abort`, ou divise par zéro. Pour le savoir, le programme retient avant chaque appel l'endroit où il est : une écriture en mémoire, trop peu pour se
+mesurer, avec 200 millions d'appels à `abs`.
 
 **Les struct** contiennent tous les champs de la bibliothèque, dans son ordre, avec leur taille : personne d'autre ne sait comment elle est rangée. Un `char nom[32]` y est un
 `uint8[32]`. Une struct annoncée pour une bibliothèque ne peut pas être donnée à une fonction annoncée avec un `.h`, ni l'inverse.

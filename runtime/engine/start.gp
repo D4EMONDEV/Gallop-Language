@@ -20,7 +20,8 @@ private method(int) lengthOfC(at: int) {
 private method exitWith(code: int) {
     if (Shared.tidy != 0) { callWith(Shared.tidy, 0); }
     // Avec des tâches, le C attendrait peut-être un fil en train de travailler ou de lire au clavier.
-    if (!hasTasks() && Shared.libc != 0) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }
+    // Et il n'y a plus rien à lui demander s'il vient de s'arrêter en route.
+    if (!hasTasks() && Shared.libc != 0 && !(Engine.isAtFault && Engine.called != 0)) { callLibc(C_EXIT, code & 0xFF, 0, 0, 0); }
     quit(code);
 }
 
@@ -86,9 +87,8 @@ private method panicShift(n: int, where: string) {
 // La pile est pleine : trop d'appels attendent leur réponse. L'appel qui revient le plus souvent de `from` à `end` en est la cause. On n'y prend
 // rien à personne : la faute a pu arriver pendant que le moteur rangeait sa mémoire, et le message se fait donc dans des pages neuves.
 private method panicDeep(from: int, end: int) {
-    Engine.text = askPages(FRESH_TEXT);
-    Engine.textTop = 0;
-    Engine.textRoom = if (Engine.text == 0) 0 else FRESH_TEXT;
+    useFreshText();
+    Engine.called = 0;
     let call = mostCalled(from, end);
     if (call == 0) { panic(TOO_DEEP, null); }
     panic(sharedText(peek(call + 16)), sharedText(peek(call + 8)));
@@ -98,6 +98,25 @@ private let TOO_DEEP = "Le programme n'a plus de place pour ses appels et ses ta
 
 // Il reste aussi dans la pile des adresses d'appels déjà finis. On remonte donc d'un appel à celui qui l'a fait, tant que la table les connaît ;
 // si elle ne les connaît pas tous, on compte simplement tout ce qui ressemble à l'un d'eux.
+private method useFreshText() {
+    Engine.text = askPages(FRESH_TEXT);
+    Engine.textTop = 0;
+    Engine.textRoom = if (Engine.text == 0) 0 else FRESH_TEXT;
+}
+
+// La fonction d'une bibliothèque a fait une faute, dont Linux donne le numéro.
+private method panicForeign(signal: int) {
+    useFreshText();
+    let name = "« ${sharedText(peek(Engine.called + 8))} »";
+    panic(match (signal) {
+        4 => "${name} a trouvé une faute, et s'est arrêtée.\nPourquoi : c'est une fonction d'une bibliothèque, et elle a sans doute reçu une mauvaise valeur.";
+        6 => "${name} a arrêté le programme.\nPourquoi : c'est une fonction d'une bibliothèque, et elle a trouvé une faute. Elle a peut-être dit laquelle juste au-dessus.";
+        7 => "${name} a voulu lire une mémoire qui n'existe pas.\nPourquoi : c'est une fonction d'une bibliothèque, et elle a sans doute reçu une mauvaise valeur.";
+        8 => "${name} a fait un calcul impossible, comme une division par zéro.\nPourquoi : c'est une fonction d'une bibliothèque, et elle a sans doute reçu une mauvaise valeur.";
+        else => "${name} a touché à une mémoire interdite.\nPourquoi : c'est une fonction d'une bibliothèque. Elle a sans doute reçu une mauvaise valeur, ou une adresse qui ne sert plus.";
+    }, sharedText(peek(Engine.called)));
+}
+
 private method(int) mostCalled(from: int, end: int) {
     if (peek(circles()) == 0) { return 0; }
     var start = from;

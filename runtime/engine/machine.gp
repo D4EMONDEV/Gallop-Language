@@ -135,7 +135,7 @@ private class Engine {
     static var firstItem: int = 0;      // le rang du premier élément reçu en dernier, pour parallelMap
     static var printing: int = 0;       // ce fil affiche : combien de fois il a demandé le verrou
     static var isStopping: bool = false;    // c'est lui qui arrête le programme
-    static var isAtFault: bool = false;     // il a débordé de sa pile, ou touché à une mémoire interdite : voir watchFaults
+    static var isAtFault: bool = false;     // il a débordé de sa pile, ou touché à une mémoire interdite : voir watchFault
     static var copies: int = 0;
     static var copyCount: int = 0;
     static var copyRoom: int = 0;
@@ -146,6 +146,7 @@ private class Engine {
     static var weaks: int = 0;
     static var weakCount: int = 0;
     static var weakRoom: int = 0;
+    static var called: int = 0;         // la fonction d'une bibliothèque appelée en dernier : l'endroit de cet appel, puis son nom ; 0 : aucune
     static var isLost: int = 0;         // une adresse du C n'a pas pu être recopiée
 }
 

@@ -73,7 +73,7 @@ private method(bool) skipTo(file: int, place: int) { return system(CALL_SKIP, fi
 private method begin(stack: int) {
     Shared.stack = stack;
     let spare = askPages(SPARE);
-    if (spare != 0) { giveSpareStack(spare); watchFaults(); }
+    if (spare != 0) { giveSpareStack(spare); watchFault(11); }
 }
 
 // --- La pile est pleine ---
@@ -90,7 +90,7 @@ private method giveSpareStack(spare: int) {
     system(CALL_SPARE_STACK, at, 0, 0);
 }
 
-private method watchFaults() {
+private method watchFault(signal: int) {
     let at = room() + STATE;
     // Même pendant qu'il est appelé (0x40000000), puisque plusieurs tâches peuvent déborder en même temps ; sur la pile que l'on vient de donner
     // (0x08000000), avec ce qu'il faut savoir de la faute (4). x86-64 exige le reste, qui ne sert que pour revenir.
@@ -98,20 +98,27 @@ private method watchFaults() {
     poke(at + 8, 0x4C000004);
     poke(at + 16, codeOf("faultFound"));
     poke(at + 24, 0);
-    systemLong(CALL_SIGNAL, 11, at, 0, 8, 0, 0);
+    systemLong(CALL_SIGNAL, signal, at, 0, 8, 0, 0);
 }
+// Celles qu'une bibliothèque peut faire en plus : s'arrêter d'elle-même, diviser par zéro...
+private method watchLibraries() { for (let signal in [4, 6, 7, 8]) { watchFault(signal); } }
+
 
 private method faultFound(signal: int, what: int, state: int) {
     if (Engine.isAtFault) { dieOf(signal); }            // en voulant parler de la première
     Engine.isAtFault = true;
     let place = peek(what + 16);                        // l'adresse interdite, et où en était la pile
     let top = peek(state + STACK_POINTER);
-    if (place > top - 65536 && place < top + STACK) {
+    if (signal == 11 && place > top - 65536 && place < top + STACK) {
         stopOthers();
         // Ce qui est juste au-dessus n'est peut-être pas encore à nous ; plus haut, si.
         let from = (place | 7) + 1 + 65536;
         panicDeep(from, if (Engine.task == 0) min(from + 1_048_576, Shared.stack) else from + 1_048_576);
     }
+    stopOthers();
+    flushOutput();                                      // ce que le programme a affiché attend peut-être encore
+    let at = peek(state + STACK_POINTER + 8);           // l'instruction en cours : dans le programme lui-même, ou dans une bibliothèque ?
+    if (Engine.called != 0 && !(at >= 0x400000 && at < 0x40000000)) { panicForeign(signal); }
     dieOf(signal);
 }
 

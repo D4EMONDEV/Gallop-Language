@@ -110,7 +110,8 @@ class Generator {
     private var starts: int[] = [-1, -1];       // où commence chaque fonction
     private var tasks: Task[] = [];
     private let routines: Routine?[] = [];
-    private let finals: Task[] = [];            // les fonctions qui dépendent des champs « static » dont se sert le programme
+    private let finals: Task[] = [];            // les fonctions qui dépendent de tout ce dont se sert le programme
+    private let madeClasses: TypeSymbol[] = []; // celles dont il crée des objets
     private let functions: int[string] = [];
     private let methodNumbers: int[MethodSymbol] = [];
     private let bodies: TypedMethod[MethodSymbol] = [];
@@ -122,7 +123,7 @@ class Generator {
     private let statics: int[ConstantSymbol] = [];
     private let engineStatics: ConstantSymbol[string] = [];
     private let described: int[] = [];          // les descriptions des types dont on compte les objets
-    private let shared: MethodSymbol[];         // les fonctions et les variables des bibliothèques déjà compilées
+    private let linked: MethodSymbol[] = [];    // les fonctions et les variables des bibliothèques déjà compilées dont il se sert
     var hasLibraries: bool;                     // la bibliothèque du C se charge avec le programme
     let bridge: Bridge;                         // les blocs qui nomment un fichier .h ou .c
     private let makeBridge: (string) => int[];  // fait de ce code C une bibliothèque
@@ -162,7 +163,6 @@ class Generator {
         applied = risks.applied;
         texts = risks.texts;
         for (let i, c in classes) { classNumbers[c] = i + 1; }
-        shared = typed.foreign.filter(m => m.decl.header!.isShared());
         let isBridged = (s: TypeSymbol) => s.decl.header != null && !s.decl.header!.isShared() && !s.module.isLibrary;
         let foreignTypes = typed.types.map(t => t.symbol).filter(isBridged);
         bridge = Bridge {
@@ -175,7 +175,7 @@ class Generator {
             if (m.isLibrary) { continue; }
             for (let e in m.tree.externs) { if (!e.isShared() && !e.isMachine()) { bridge.add(e, m.rank); } }
         }
-        hasLibraries = bridge.externs.length > 0 || program.modules.any(m => m.tree.externs.any(e => e.isShared()));
+        hasLibraries = bridge.externs.length > 0;
         for (let t in typed.types) {
             types[t.symbol] = t;
             for (let m in t.constructors + t.methods) { bodies[m.symbol] = m; }
@@ -203,9 +203,14 @@ class Generator {
         machine.hasOwner = (isWindows || isArm) && hasTasks;
         if (hasTasks) { add(DataBlock { bytes: [0; OWN_SIZE], isLocal: true, align: 16 }); }
         var count = -1;
+        var made = 0;
+        var links = 0;
         var hadLibraries = hasLibraries;
-        while (count != statics.length || hadLibraries != hasLibraries) {       // finir le programme peut demander d'autres champs « static »
+        // Finir le programme peut demander d'autres champs « static », créer des objets d'une autre classe, ou appeler une autre bibliothèque.
+        while (count != statics.length || made != madeClasses.length || links != linked.length || hadLibraries != hasLibraries) {
             count = statics.length;
+            made = madeClasses.length;
+            links = linked.length;
             hadLibraries = hasLibraries;
             translate(Task { id: START, name: "début", write: r => { if (isTest) { writeTests(r); } else { writeStart(r); } } });
             var next = 0;
@@ -406,12 +411,12 @@ class Generator {
     }
 
     // De même, mais elle est écrite en dernier, et de nouveau à chaque tour : voir build.
-    private method(int) finalFunction(name: string, write: (Routine) => void) {
-        let known = functions[name];
+    private method(int) finalFunction(key: string, name: string, write: (Routine) => void) {
+        let known = functions[key];
         if (known != null) { return known; }
         let id = starts.length;
         starts.push(-1);
-        functions[name] = id;
+        functions[key] = id;
         finals.push(Task { id: id, name: name, write: write });
         return id;
     }
@@ -551,14 +556,15 @@ class Generator {
             let isReplaced = from.hasHeirs && classes.any(c => c.isKindOf(from) && implementationOf(c, target) != target);
             if (!isReplaced) { return body(target); }
         }
-        return function("choix ${numberOf(target)}", "choix de ${target.name()}", r => writeChoice(r, target));
+        return finalFunction("choix ${numberOf(target)}", "choix de ${target.name()}", r => writeChoice(r, target));
     }
 
     // Les classes dont un objet peut être une valeur de ce type : voir c_writer.gp.
     method(TypeSymbol[]) classesOf(s: TypeSymbol) {
         if (s.isClass() && !s.isInFamily()) { return [s]; }
-        return classes.filter(c => c.isKindOf(s) && (!c.decl.isAbstract || c.constructors.length > 0));
+        return classes.filter(c => c.isKindOf(s) && canBeMade(c));
     }
+    private method(bool) canBeMade(c: TypeSymbol) { return !c.decl.isAbstract || c.constructors.length > 0; }
     method(int) numberOf(c: TypeSymbol) { return classNumbers[c]!; }
 
     // Déclare un paramètre de ce type.
@@ -649,7 +655,8 @@ class Generator {
         let object = receive(w, s.type, false).r;
         let given = r.params.copy();
         for (let p in m.params) { given.push(w.given(receive(w, p, false), p)); }
-        let all = classesOf(s);
+        // Une classe dont le programme ne crée aucun objet n'a pas besoin de ses méthodes : on ne sait lesquelles qu'à la fin.
+        let all = madeClasses.filter(c => c.isKindOf(s) && canBeMade(c));
         all.sortBy(c => numberOf(c));
         if (all.length == 0) { r.stop(); return; }
         let number = r.load(Spot { base: r.load(Spot { base: object, offset: 8 }), offset: TYPE_NUMBER });
@@ -720,7 +727,12 @@ class Generator {
 
     // Où est rangée l'adresse que lui donne la bibliothèque.
     method(Spot) linkOf(m: MethodSymbol) {
-        return Spot { base: blockBase(blockOf("liens", () => add(DataBlock { empty: shared.length * 8 }))), offset: shared.indexOf(m)! * 8 };
+        let known = linked.indexOf(m);
+        if (known == null) { linked.push(m); hasLibraries = true; }
+        let place = known ?? linked.length - 1;
+        let block = blockOf("liens", () => add(DataBlock { }));
+        blocks[block].empty = linked.length * 8;
+        return Spot { base: blockBase(block), offset: place * 8 };
     }
 
     // Où le pont donne l'adresse de cette fonction-ci.
@@ -767,9 +779,12 @@ class Generator {
 
     private method(string[]) neededNames() { return NEEDED.copy() + (if (hasTasks) NEEDED_BY_TASKS.copy() else []) + [STARTER]; }
 
-    // Charge les bibliothèques, avant quoi que ce soit d'autre.
+    // Charge les bibliothèques, avant quoi que ce soit d'autre : celles dont le programme se sert, avec les seules fonctions qu'il appelle.
     private method writeLibraries(r: Routine) {
         if (!hasLibraries) { return; }
+        r.call(NONE, finalFunction("bibliothèques", "chargement des bibliothèques", l => { writeLoading(l); l.leave(NONE); }), []);
+    }
+    private method writeLoading(r: Routine) {
         writer(r, 0).run("openLibraries", [writer(r, 0).block(neededBlock())]);
         if (bridge.externs.length > 0) {
             r.store(Spot { base: blockBase(bridgeLink()) }, writer(r, 0).engine("loadBridge", [writer(r, 0).block(bridgeBlock())]));
@@ -777,11 +792,11 @@ class Generator {
         for (let m in program.modules) {
             let w = writer(r, m.rank);
             for (let e in m.tree.externs) {
-                if (!e.isShared()) { continue; }
+                let used = linked.filter(f => f.decl.header! == e);
+                if (used.length == 0) { continue; }
                 let name = w.literal(e.file.text);
                 let library = w.engine("loadLibrary", [name, w.where(e.file.span)]);
-                for (let f in shared) {
-                    if (f.decl.header! != e) { continue; }
+                for (let f in used) {
                     r.store(linkOf(f), w.engine("findSymbol", [library, name, w.literal(f.name()), w.where(f.decl.name.span)]));
                 }
             }
@@ -810,6 +825,18 @@ class Generator {
 
     method(Spot) thrown() { return engineSpot("thrown"); }      // l'erreur en cours
     method(Spot) site() { return engineSpot("site"); }          // la ligne qui appelle ce que le langage fournit
+
+    method(Spot) called() { return engineSpot("called"); }      // la fonction du C appelée en dernier
+    // Ce qu'il faut dire de cet appel s'il s'arrête en route : son endroit, et le nom de la fonction.
+    method(int) callNote(place: string, name: string) {
+        return blockOf("appel ${place} ${name}", () => {
+            let block = DataBlock { };
+            fill(block, 16, 0);
+            block.links.push(Link { at: 0, base: literal(place) });
+            block.links.push(Link { at: 8, base: literal(name) });
+            return add(block);
+        });
+    }
 
     method(Spot) isLost() { return engineSpot("isLost"); }      // une adresse du C n'a pas pu être recopiée
     // Ce qui sort d'une tâche que l'on arrête. Aucun « catch » ne l'attrape : voir tryStop dans runtime/engine/tasks.gp.
@@ -1044,6 +1071,7 @@ class Generator {
     private method(int) classBlock(s: TypeSymbol) {
         let at = describe(typeName(s.type), NONE, numberOf(s));
         known["type ${s.type.id}"] = at;        // elle peut se contenir
+        madeClasses.push(s);
         fillClass(at, s, true);
         return at;
     }
@@ -1307,7 +1335,7 @@ class Generator {
 
     // Renvoie l'adresse de la copie, ou 0 s'il n'y a rien à copier.
     method(int) staticsCopy() {
-        return finalFunction("copie des champs static", r => {
+        return finalFunction("copie des champs static", "copie des champs static", r => {
             let layout = staticsLayout();
             if (layout.size == 0) { r.leave(r.number(0)); return; }
             let copies = CopyCode { w: writer(r, 0) };
@@ -1318,7 +1346,7 @@ class Generator {
     }
     // Range cette copie à la place des champs de la tâche qui commence.
     method(int) staticsPlace() {
-        return finalFunction("départ des champs static", r => {
+        return finalFunction("départ des champs static", "départ des champs static", r => {
             let w = writer(r, 0);
             let from = receive(w, program.types.intType, false).r;
             let layout = staticsLayout();
@@ -1328,7 +1356,7 @@ class Generator {
         });
     }
     method(int) staticsEnd() {
-        return finalFunction("fin des champs static", r => { writeEnd(writer(r, 0), copiedStatics()); r.leave(NONE); });
+        return finalFunction("fin des champs static", "fin des champs static", r => { writeEnd(writer(r, 0), copiedStatics()); r.leave(NONE); });
     }
 
     // Donne leur valeur de départ aux champs « static » dont le programme se sert.
@@ -1353,7 +1381,7 @@ class Generator {
             if (!isSingle) { block.links.push(Link { at: i * 24 + 8, base: literal(files[t.symbol.module.rank].path) }); }
             block.links.push(Link { at: i * 24 + 16, function: body(t.symbol) });
         }
-        let run = finalFunction("lance un test", r => writeTest(r));
+        let run = finalFunction("lance un test", "lance un test", r => writeTest(r));
         w.run("endProgram", [w.engine("runTests", [w.block(table), r.number(typed.tests.length), r.function(run)])]);
         r.stop();
     }

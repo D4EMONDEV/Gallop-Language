@@ -678,7 +678,7 @@ class Writer {
             This => return if (isChanging) load(v, isTransient) else writeThis();
             Super => return writeThis();
             Insert(parts) => return Builtins { w: this }.writeInsert(parts, v.type);
-            Constant(symbol) => return writeConstant(symbol);
+            Constant(symbol) => return writeConstant(symbol, v.span);
             Local(variable) => {
                 if (!variable.isTaken) { return load(v, isTransient); }
                 let home = homes[variable]!;
@@ -1044,8 +1044,8 @@ class Writer {
 
     // --- Constantes ---
 
-    method(Got) writeConstant(c: ConstantSymbol) {
-        if (let reader = c.reader) { return callForeign(reader, []); }
+    method(Got) writeConstant(c: ConstantSymbol, span: Span) {
+        if (let reader = c.reader) { return callForeign(reader, [], span); }
         if (sizeOfRow(c.type) != null) { return Got { at: Spot { base: blockBase(gen.constant(c)) } }; }
         return write(c.value!, true);
     }
@@ -1220,7 +1220,7 @@ class Writer {
         if (let header = target.decl.header) {
             if (header.isShared() || !target.module.isLibrary) {
                 if (gen.hasTasks && target.params.any(p => holdsAddress(p))) { r.store(gen.site(), where(v.span)); }
-                return callForeign(target, args);
+                return callForeign(target, args, v.span);
             }
             return callTwin(v, target, args);
         }
@@ -1242,7 +1242,7 @@ class Writer {
     }
 
     // Une fonction ou une variable du C : voir m_foreign.gp.
-    private method(Got) callForeign(target: MethodSymbol, args: Value[]) {
+    private method(Got) callForeign(target: MethodSymbol, args: Value[], span: Span) {
         let given: int[] = [];
         for (let i, a in args) {
             if (!isFunction(target.params[i])) { given.push(this.given(write(a, false), a.type)); continue; }
@@ -1255,7 +1255,10 @@ class Writer {
             r.callC(real, r.load(gen.bridgeOf(this, gen.bridge.placeOf(code, underlying(target.params[i])))), [r.function(code)], [], NONE, NONE);
             given.push(real);
         }
-        return finishCall(target.result, target.risk, given, (to, all) => r.call(to, gen.foreign(target), all));
+        return finishCall(target.result, target.risk, given, (to, all) => {
+            r.store(gen.called(), block(gen.callNote(gen.placeOf(file, span), target.name())));
+            r.call(to, gen.foreign(target), all);
+        });
     }
 
     // Écrit l'appel, et range son résultat s'il en a un. Une grande valeur est rangée là où l'appelant le demande.

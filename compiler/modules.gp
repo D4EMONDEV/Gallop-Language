@@ -125,7 +125,7 @@ class Loader {
             if (header.file.text.contains("/")) { return; }      // déjà signalé
             let place = findShared(header.file.text);
             header.names = if (place != null) exportedBy(place) else null;
-            if (place == null) {
+            if (place == null && m.home.rank == 0) {
                 m.source.warning(header.file.span, "« ${header.file.text} » n'est pas installée sur cet ordinateur : je ne peux pas vérifier ses noms.");
             }
             return;

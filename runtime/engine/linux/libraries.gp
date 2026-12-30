@@ -17,7 +17,7 @@ private let C_THREAD_ALONE = 88;
 
 private method(int) callLibc(which: int, a: int, b: int, c: int, d: int) { return callC(peek(Shared.libc + which), a, b, c, d); }
 
-private method openLibraries(libc: int) { Shared.libc = libc; }
+private method openLibraries(libc: int) { Shared.libc = libc; watchLibraries(); }
 
 // Ce qu'affichent Gallop et les bibliothèques passe par le même endroit, pour rester dans l'ordre.
 private method printWithC(from: int, count: int) { callLibc(C_FWRITE, from, 1, count, peek(peek(Shared.libc + C_STDOUT))); }

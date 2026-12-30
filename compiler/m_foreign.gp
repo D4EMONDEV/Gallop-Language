@@ -529,7 +529,9 @@ class ForeignCode {
             given.push(w.given(got, p));
         }
         let to = if (isVoid(result) || isBig(result)) NONE else r.register(isReal(result));
+        let caller = r.copyOf(r.load(w.gen.called()));          // celle qui nous appelle travaille encore après
         r.call(to, code, given);
+        r.store(w.gen.called(), caller);
         for (let i, p in params) { w.release(p, gots[i]); }
         if (w.gen.hasThrow) {
             let label = r.label();

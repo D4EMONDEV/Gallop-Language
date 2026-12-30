@@ -42,7 +42,7 @@ class Debugger {
 
     // La fonction qui contient cette adresse ; null si elle est dans une bibliothèque du C.
     private method(FunctionNote?) noteAt(address: int) {
-        let at = address - map.base;
+        let at = wrap(address - map.base);          // afterC essaie tout ce qu'il y a sur la pile, et pas seulement des adresses
         var low = 0; var high = map.notes.length;
         while (low < high) {
             let middle = (low + high) / 2;
@@ -107,7 +107,7 @@ class Debugger {
             var top = stack + i + 8;
             if (registerBack() >= 0) {       // juste avant est rangé le registre qui dit où celle qui appelle a gardé les siens, en haut de sa place
                 if (i < 8 || words.littleIntAt(i - 8, 8) < top) { continue; }
-                top = words.littleIntAt(i - 8, 8) + 16 - heightAt(note, word - map.base);
+                top = wrap(words.littleIntAt(i - 8, 8) + 16 - heightAt(note, word - map.base));
             }
             tries++;
             if (tries > 100) { return null; }
