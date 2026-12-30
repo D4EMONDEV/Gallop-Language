@@ -129,6 +129,22 @@ class ConstantSymbol {
 
 // --- Variables ----------------------------------------------------------------------
 
+// La variable d'un parcours, comme « p » dans for (let p in ps), et ce qu'il faut écrire pour changer ce qu'elle montre.
+struct Drawn {
+    copy: string?;              // « une copie de l'élément » ; null : un nombre que compte la boucle
+    header: string? = null;     // « for (let i, p in ps) », s'il manque l'indice
+    place: string? = null;      // « ps[i] », ce qu'il faut changer à sa place ; null : rien
+    isInMap: bool = false;
+
+    // `name` : son nom. `call` : la méthode qui la modifie, comme « avance() ».
+    method(string) advice(name: string, call: string?) {
+        let there = place ?? return "copie « ${name} » dans une « var »";
+        if (isInMap) { return "donne sa nouvelle valeur à « ${there} »"; }
+        let action = if (call != null) "« ${there}.${call} »" else "change « ${there} »";
+        return if (let line = header) "écris « ${line} », puis ${action}" else if (call != null) "écris ${action}" else action;
+    }
+}
+
 class Variable {
     let name: string;
     let span: Span;
@@ -141,6 +157,7 @@ class Variable {
     var isObject: bool = false;         // l'objet d'une méthode désignée par son nom : voir Lambda.bound
     var isKnown: bool = false;          // la valeur de gauche de « ?. » ou « ?? », une fois testée
     var isCaught: bool = false;         // l'erreur que nomme un « catch »
+    var drawn: Drawn? = null;           // si elle est celle d'un parcours
     var isTaken: bool = false;          // lue une seule fois : elle cède la référence qu'elle détient
     var isShared: bool = false;         // « var » utilisée par une fonction x => ... : les deux la voient changer
     var writtenByLambda: bool = false;  // une fonction x => ... peut la modifier à n'importe quel appel

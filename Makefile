@@ -168,6 +168,7 @@ check-random: gallop
 	./gallop run compiler/m_random_counts.gp 40000
 	./gallop run compiler/m_random_ranges.gp 60000
 	./gallop run tests/moving.gp ./gallop
+	python3 tests/ordre.py ./gallop 6
 	python3 tests/hasard_json.py ./gallop 200
 	python3 tests/hasard_bibliotheques.py ./gallop 100
 	python3 tests/hasard_taches.py ./gallop 100

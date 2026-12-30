@@ -1,0 +1,11 @@
+dit A { n: 1 } 2
+2
+dit C { n: 3 } 5
+dit D { n: 4 } 50
+dit F { n: 6 } 1
+dit 1.5 12
+dit n en bas
+dit true dit [1, 2] dit ["a"] 3 true
+dit [1, 1] dit ["<3>"]
+dit E { n: 5 } non
+dit B { n: 2 }

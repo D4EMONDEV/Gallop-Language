@@ -5,7 +5,7 @@ method main() {
     let p = [1];
     for (let x in 5) {} //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « int ». Solution : pour compter, écris « 0..<n ».
     for (let x in p) {
-        x = 2; //! Tu ne peux plus changer « x » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
+        x = 2; //! Tu ne peux pas changer « x » : c'est une copie de l'élément. Solution : écris « for (let i, x in p) », puis change « p[i] ».
     }
     println(x); //! Je ne connais pas le nom « x ».
     p = [2]; //! Tu ne peux plus changer « p » : il est déclaré avec « let ». Solution : déclare-le avec « var ».

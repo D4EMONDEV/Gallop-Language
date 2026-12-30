@@ -1268,8 +1268,10 @@ class Parser {
         let isForEach = peek(offset + 1) == Kind.In || (isDeclared && peek(offset + 1) == Kind.Comma);
         if (peek(offset) == Kind.Name && isForEach) {
             if (!at(Kind.Let)) {
-                let name = tokens[pos + offset].text;
-                error(here(), "Il manque « let » devant la variable du parcours.\nSolution : écris « for (let ${name} in ...) ».");
+                let isPair = peek(offset + 1) == Kind.Comma && peek(offset + 2) == Kind.Name;
+                let names = tokens[pos + offset].text + (if (isPair) ", " + tokens[pos + offset + 2].text else "");
+                error(here(), "${if (isDeclared) "La variable d'un parcours se déclare avec « let », pas avec « var »" else "Il manque « let » devant la variable du parcours"}.\n"
+                    + "Solution : écris « for (let ${names} in ...) ».");
                 panic = false; // l'intention est claire : la suite s'analyse normalement
             }
             if (isDeclared) { advance(); }

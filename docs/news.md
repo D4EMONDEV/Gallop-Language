@@ -26,6 +26,9 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - Une accolade oubliée montre celle qui reste ouverte, et une accolade en trop le dit.
 - **Un cinquième vrai programme**, [« Mes échecs »](../applications/echecs), joue aux échecs contre vous. Il existe aussi pour Windows.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
+- **Une classe avec une méthode générique** pouvait arrêter le compilateur : il oubliait les méthodes génériques dont se servaient les méthodes écrites avant elle, comme `fromJson<Joueur>(...)`. C'est corrigé.
+- `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
+- Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
 - **[Forces et faiblesses](strengths.md)** : une nouvelle page dit ce que Gallop fait bien et moins bien, surtout pour la mémoire et la vitesse, avec des mesures.
 - Plusieurs tâches qui remplissaient leur pile au même moment arrêtaient le programme sans un mot, et ce qu'il venait d'afficher était perdu. Elles donnent maintenant le même message qu'une seule, sous Windows aussi.

@@ -1293,12 +1293,12 @@ gallop check suites.gp
     ! │
     ! │  for (let i, x in t) { x = i; }
     ! │                        ^
-    ! │  Tu ne peux plus changer « x » : il est déclaré avec « let ».
+    ! │  Tu ne peux pas changer « x » : c'est une copie de l'élément.
     ! │
     ! ├─ suites.gp:9:17 ── Déclaré ici
     ! │  for (let i, x in t) { x = i; }
     ! │              ^
-    ! ╰─ Solution : déclare-le avec « var ».
+    ! ╰─ Solution : change « t[i] ».
     !
     ! ╭─ Erreur ── suites.gp:10:28
     ! │

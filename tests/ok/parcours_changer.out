@@ -1,0 +1,6 @@
+[Part { life: 0 }, Part { life: 0 }, Part { life: 1 }]
+[Part { life: 10 }, Part { life: 90 }]
+["Zoé": Part { life: 2 }, "Max": Part { life: 5 }]
+10
+11
+12

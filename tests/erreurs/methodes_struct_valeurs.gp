@@ -22,7 +22,7 @@ method main() {
     appelle(x => p.pousse(x));
 
     let points = [p];
-    for (let q in points) { q.avance(); } //! « avance » modifie la struct, mais « q » est déclaré avec « let ». Solution : déclare-le avec « var ».
+    for (let q in points) { q.avance(); } //! « avance » modifie la struct, mais « q » est une copie de l'élément. Solution : écris « for (let i, q in points) », puis « points[i].avance() ».
     points[0].avance();
     let dico = ["a": p];
     dico["a"]!.avance(); //! « avance » modifie la struct, mais « ! » donne ici une copie. Solution : range-la dans une « var », change-la, puis remets-la à sa place.

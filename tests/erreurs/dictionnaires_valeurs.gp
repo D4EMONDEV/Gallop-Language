@@ -14,9 +14,9 @@ method main() {
     let j: int[] = ["a": 1]; //! Pour la variable « j », j'attendais un « int[] », et tu donnes un « int[string] ».
     let k: int[string] = ["a": 2.5]; //! Pour une valeur de dictionnaire, j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
     let l: int[string] = [1: 2]; //! Pour une clé de dictionnaire, j'attendais un « string », et tu donnes un « int ». Solution : utilise « string(...) » ou « "${...}" ».
-    for (let u, v in ["b"]) { u = 1; let w: int = v; } //! Tu ne peux plus changer « u » : il est déclaré avec « let ». Solution : déclare-le avec « var ». | Pour la variable « w », j'attendais un « int », et tu donnes un « string ».
+    for (let u, v in ["b"]) { u = 1; let w: int = v; } //! Tu ne peux pas changer « u » : la boucle lui donne sa valeur à chaque tour. Solution : copie « u » dans une « var ». | Pour la variable « w », j'attendais un « int », et tu donnes un « string ».
     for (let u, u in ["k": 1]) {} //! « u » est déjà déclaré dans ce bloc. Solution : choisis un autre nom.
-    for (let u, v in ["k": 1]) { u = "a"; } //! Tu ne peux plus changer « u » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
+    for (let u, v in ["k": 1]) { u = "a"; } //! Tu ne peux pas changer « u » : c'est une copie de la clé. Solution : copie « u » dans une « var ».
     let m = ["k": K {}];
     let n: K?[string] = m; //! Pour la variable « n », j'attendais un « K?[string] », et tu donnes un « K[string] ».
     let s = ["a": S { x: 1 }];

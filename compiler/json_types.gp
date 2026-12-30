@@ -55,14 +55,19 @@ method(string?) whyNotJson(type: Type, isRead: bool, symbols: TypeSymbol[], seen
                 if (why != null) { return "certains objets sont de la classe « ${c.name()} »${if (why == "") "" else ", dont " + why}"; }
             }
         }
-        if (s.isInterface()) { return null; }
+        if (s.isInterface() || !isRead && s.decl.isAbstract) { return null; }      // tout objet est d'une autre classe, déjà vue
     }
     for (let f in s.fields) {
         if (!isInJson(f)) { continue; }     // sa valeur de départ suffit : voir declarations.gp
         let why = part(f.type);
         if (why != null) { return "le champ « ${f.decl.name.text} » est de type ${partText(f.type, why)}"; }
     }
-    if (s.fields.length > 0 && !s.fields.any(isInJson)) { return "aucun champ n'est visible : ils sont tous « private »"; }
+    // Un champ « weak » ne fait que désigner un autre objet : un objet qui n'a que lui s'écrit {}, comme s'il n'en avait aucun.
+    let owned = s.fields.filter(f => !f.isWeak());
+    if (owned.length > 0 && !owned.any(isInJson)) {
+        let words = (if (owned.any(f => f.decl.isPrivate)) ["« private »"] else []) + (if (owned.any(f => f.decl.isProtected)) ["« protected »"] else []);
+        return "aucun champ n'est visible : ils sont tous ${words.join(" ou ")}";
+    }
     for (let c in s.cases) {
         for (let f in c.fields) {
             let why = part(f.type);

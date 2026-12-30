@@ -4,6 +4,7 @@ struct Bouton { nom: string; action: () => void; }
 struct Panneau { titre: string; boutons: Bouton[]; }
 class Compte { let nom: string; constructor(nom: string) { this.nom = nom; } }
 struct Equipe { chef: Compte?; }
+class Cache { private var a: int = 1; protected var b: int = 1; weak var c: Cache? = null; }
 class Muet { private var a: int = 1; }
 class Fragile { private var cle: string; constructor() { cle = ""; } }
 interface Animal { method(string) cri(); }
@@ -25,6 +26,7 @@ method main() {
     fromJson<Base>(t);          //! « fromJson » ne sait pas lire « Base », dont les objets sont de plusieurs classes possibles : le texte ne dit pas laquelle.
     fromJson<Truc>(t);          //! « fromJson » ne sait pas lire « Truc », dont la donnée « f » de « A » est de type « () => int ».
     fromJson<int[Point]>(t);    //! « fromJson » ne sait pas lire « int[Point] », dont les clés sont de type « Point ».
+    println(toJson(Cache { })); //! « toJson » ne sait pas écrire « Cache », dont aucun champ n'est visible : ils sont tous « private » ou « protected ».
     println(toJson(Muet { }));  //! « toJson » ne sait pas écrire « Muet », dont aucun champ n'est visible : ils sont tous « private ».
     let a: Animal = Chien { };
     println(toJson(a));         //! « toJson » ne sait pas écrire « Animal », dont certains objets sont de la classe « Robot », dont le champ « f » est de type « () => void ».

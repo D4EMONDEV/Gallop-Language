@@ -580,6 +580,9 @@ class Statements {
             error(span, "Tu ne peux pas changer « ${name} » : ce nom vient d'un cas.");
         } else if (variable.isParam) {
             error(span, "Tu ne peux pas changer le paramètre « ${name} ».\nSolution : copie-le dans une « var ».");
+        } else if (let drawn = variable.drawn) {
+            error(span, "Tu ne peux pas changer « ${name} » : ${if (let copy = drawn.copy) "c'est ${copy}" else "la boucle lui donne sa valeur à chaque tour"}.\n"
+                + "Solution : ${drawn.advice(name, null)}.");
         } else if (variable.isCaught) {
             error(span, "Tu ne peux pas changer l'erreur attrapée « ${name} ».\nSolution : copie-la dans une « var ».");
         } else {
@@ -1130,7 +1133,20 @@ class Statements {
         let firstRead = flow.narrowed.length;
         let variable = flow.add(name, if (second != null || isMap(type)) key else element, start);
         let other = if (second != null) flow.add(second, element, start) else null;
+        (other ?? variable).drawn = drawnFrom(type, name, second, source);
+        if (other != null) { variable.drawn = Drawn { copy: if (isMap(type)) "une copie de la clé" else null }; }
         return done(span, TypedStmtKind.ForEach(variable, other, values, checkEach(body, start, entry, firstRead)));
+    }
+
+    // Celle qui montre l'élément, dans ce parcours d'un tableau, d'un dictionnaire ou d'un texte.
+    private method(Drawn) drawnFrom(type: Type, name: Name, second: Name?, source: Expr) {
+        if (type == types.stringType) { return Drawn { copy: "une copie de la lettre" }; }
+        if (second == null && isMap(type)) { return Drawn { copy: "une copie de la clé" }; }
+        let copy = "une copie de l'élément";
+        let path = wordsOf(source) ?? return Drawn { copy: copy };
+        if (second != null) { return Drawn { copy: copy, place: "${path}[${name.text}]", isInMap: isMap(type) }; }
+        let rank = ["i", "j", "k"].find(n => !flow.scope.any(v => v.name == n)) ?? "rang";
+        return Drawn { copy: copy, header: "for (let ${rank}, ${name.text} in ${path})", place: "${path}[${rank}]" };
     }
 
     // for (let x in r) { ... } devient :
@@ -1154,6 +1170,7 @@ class Statements {
         let firstRead = flow.narrowed.length;
         let start = flow.scope.length;
         let variable = flow.add(name, element, start);
+        variable.drawn = Drawn { copy: null };
         let block = checkEach(body, start, entry, firstRead);
         let around = TypedBlock { close: block.close };
         around.statements.push(done(at, TypedStmtKind.Let(whole, values)));
@@ -1178,6 +1195,7 @@ class Statements {
         let firstRead = flow.narrowed.length;
         let start = flow.scope.length;
         let message = flow.add(name, element, start);
+        message.drawn = Drawn { copy: "une copie du message" };
         let block = checkEach(body, start, entry, firstRead);
         let whole = TypedBlock { close: block.close, ends: block.ends };
         whole.statements.push(done(name.span, TypedStmtKind.Let(message, newValue(at, element, ValueKind.Index(read(batch), newValue(at, types.intType, ValueKind.Integer(0)))))));
@@ -1217,6 +1235,7 @@ class Statements {
         let entry = flow.save();
         let firstRead = flow.narrowed.length;
         let variable = flow.add(name, typed.type, start);
+        variable.drawn = Drawn { copy: null };
         return done(span, TypedStmtKind.ForRange(variable, typed, checkEach(body, start, entry, firstRead)));
     }
 

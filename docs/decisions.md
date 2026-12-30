@@ -817,6 +817,8 @@ method(int) arrayDemo() {
   peut lui-même être `null`.
 - `for (let x in t)` relit la longueur à chaque tour : le corps peut modifier le tableau. `for (let i, x in t)` donne
   aussi l'indice, qui commence à 0.
+- La variable d'un parcours ne se change pas : `x` est une copie de l'élément, et la changer ne changerait pas le tableau. Pour modifier les struct d'un tableau, on passe par leur place :
+  `for (let i, p in points) { points[i].x += 1; }`. Un objet, lui, est partagé : `for (let j in joueurs) { j.score += 1; }` convient.
 - `a == b` [compare le contenu](#comparer) des deux tableaux, même si `a` et `b` désignent deux tableaux différents.
 - Un élément struct se modifie sur place : `points[0].x = 1.0;`.
 
@@ -1825,7 +1827,8 @@ qui déclare une méthode ou un type de ce nom garde le sien.
 - **Un champ de trop** est ignoré : une struct ne déclare que ce qui l'intéresse. S'il est écrit deux fois, le dernier compte.
 - **`prenom: string as "first-name";`** donne un autre nom au champ dans le JSON (`let prenom: ...` dans une classe). `as` se place juste après le type, avant la valeur de départ. La donnée
   d'un cas d'enum peut en avoir un aussi.
-- Un champ `private`, `protected` ou `weak` n'est ni écrit ni lu ; un champ `static` non plus.
+- Un champ `private`, `protected` ou `weak` n'est ni écrit ni lu ; un champ `static` non plus. Si tous les champs d'un type sont `private` ou `protected`, `toJson` le refuse, car il ne resterait rien ; un objet
+  qui n'a que des champs `weak` s'écrit `{}`, comme un objet sans champ.
 - Une classe se lit comme une struct, sauf si elle a un `constructor` ou si elle est `abstract`. Une interface ne se lit pas non plus : le texte ne dit pas
   quelle classe créer. Toutes s'écrivent, avec les champs de la vraie classe de l'objet : un `Chien` rangé dans un `Animal[]` garde les siens.
 - Un `int` accepte `12.0` et `1e3`, mais ni `12.5` ni un nombre trop grand. Un `double` entier s'écrit sans décimale : `2`.
@@ -4870,6 +4873,7 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
 - [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
   dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même
   chose, ou s'arrêter au même endroit.
+- [tests/ordre.py](../tests/ordre.py) mélange les méthodes et les types de ces mêmes programmes : leur ordre ne compte pas, et la réponse ne doit pas changer.
 - [tests/moving.gp](../tests/moving.gp) relance ces programmes avec un moteur où les textes et les tableaux changent de place à chaque ajout, et où toute place
   rendue est remplie de déchets : une méthode du moteur qui garde une adresse trop longtemps se trompe alors dès le premier programme.
 - [tests/debogueur.py](../tests/debogueur.py) parle à `gallop debug` comme le ferait un éditeur : où le programme s'arrête, ce que contiennent ses variables, les erreurs, les

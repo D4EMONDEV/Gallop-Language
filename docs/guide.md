@@ -667,6 +667,8 @@ Point { x: 13, y: 0 }
 Une struct est **copiée** chaque fois qu'on la donne : changer `a` ne change pas `b`. Elle convient à ce qui est une simple valeur, comme un point, une date
 ou un montant.
 
+Dans `for (let p in points)`, `p` est donc une copie lui aussi. Pour modifier les struct d'un tableau, écrivez `for (let i, p in points) { points[i].avance(1); }`.
+
 ## 10. Des objets : class
 
 Un joueur ou un compte n'est pas une simple valeur : c'est *quelqu'un*, que plusieurs parties du programme connaissent. C'est le rôle d'une `class` :

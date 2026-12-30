@@ -12,7 +12,7 @@ method f(n: int?, m: int, d: double) {
     for (let i in 0..5 by 1.5) {} //! Pour le pas de la suite, j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
     for (let i in 5) {} //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « int ». Solution : pour compter, écris « 0..<n ».
     for (let i in d) {} //! « for ... in » parcourt un tableau, un dictionnaire, un texte ou une suite, pas un « double ».
-    for (let i in 0..5) { i = 3; } //! Tu ne peux plus changer « i » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
+    for (let i in 0..5) { i = 3; } //! Tu ne peux pas changer « i » : la boucle lui donne sa valeur à chaque tour. Solution : copie « i » dans une « var ».
     for (let i in 0..i) {} //! Je ne connais pas le nom « i ».
     for (let i in 0..rien()) {} //! Cet appel ne renvoie aucune valeur.
     for (let i in absent..5) { m.rien(); } //! Je ne connais pas le nom « absent ». | « int » n'a pas de méthode « rien ».

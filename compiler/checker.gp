@@ -190,12 +190,14 @@ class Checker {
     method withUnknowns(name: Name, names: Name[], module: Module, action: () => void) {
         let calls = changes.calls.length;
         let kept = changes.kept.length;
+        let before = asked;                 // par les méthodes déjà analysées du même type : on en a encore besoin
+        asked = [];
         isUnknown = true;
         let found = messagesOf(action);
         isUnknown = false;
         while (changes.calls.length > calls) { changes.calls.pop(); }
         while (changes.kept.length > kept) { changes.kept.pop(); }
-        asked = [];
+        asked = before;
         findingsOf(name, names, module).open = found;
     }
 

@@ -230,6 +230,7 @@ Chaque fichier de [tests/](tests) dit en tête ce qu'il vérifie et comment le l
 |---|---|
 | [run.gp](tests/run.gp) | les programmes de `tests/` : ce qu'ils affichent, où ils s'arrêtent, ce que le compilateur refuse |
 | [moving.gp](tests/moving.gp) | les mêmes, avec un moteur piégé qui trahit une adresse gardée trop longtemps |
+| [ordre.py](tests/ordre.py) | les mêmes, dont les méthodes et les types sont mélangés |
 | [guide.gp](tests/guide.gp) | les exemples et les liens de la documentation |
 | [compiler.py](tests/compiler.py), [conseils.py](tests/conseils.py) | la commande `gallop` et ses messages, puis des milliers de programmes abîmés |
 | [recursions.py](tests/recursions.py) | les méthodes qui s'appellent sans fin, dans une tâche ou plusieurs |

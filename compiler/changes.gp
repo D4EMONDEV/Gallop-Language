@@ -120,6 +120,10 @@ class Changes {
             return " : désignée ainsi, elle n'en modifierait qu'une copie.\nSolution : écris "
                 + "« ${if (count == 1) params else "(${params})"} => valeur.${target.decl.name.text}(${params}) ».";
         }
+        if (let drawn = variable.drawn) {
+            let call = if (target == null) null else "${target.decl.name.text}(${if (target.params.length > 0) "..." else ""})";
+            return ", mais « ${name} » est ${drawn.copy ?? "une copie"}.\nSolution : ${drawn.advice(name, call)}.";
+        }
         return if (variable.isBinding) ", mais « ${name} » vient d'un cas : tu ne peux pas la changer."
             else if (variable.isParam) ", mais « ${name} » est un paramètre : tu ne peux pas le changer.\nSolution : copie-le dans une « var »."
             else if (variable.isCaught) ", mais « ${name} » est l'erreur attrapée : tu ne peux pas la changer.\nSolution : copie-la dans une « var »."
