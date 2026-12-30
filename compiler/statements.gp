@@ -101,7 +101,7 @@ class Statements {
                     "toBytes", "toText", "intAt", "littleIntAt", "doubleAt", "littleDoubleAt", "last", "flatten", "slice", "copy", "join", "split", "keys", "values", "get",
                     "sum", "contains", "indexOf", "lastIndexOf", "startsWith", "endsWith", "toInt", "toDouble", "toDate" =>
                         error(v.span, "« ${name} » donne une valeur, et ne change rien.\nSolution : garde le résultat, « let x = ... ».");
-                    "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "round", "floor", "ceil", "pow", "min", "max" =>
+                    "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "abs", "round", "floor", "ceil", "pow", "min", "max", "wrap" =>
                         error(v.span, if (receiver != null) "« ${name} » donne une valeur, et ne change rien.\nSolution : garde le résultat, « let x = ... »."
                             else "« ${name} » ne change pas le nombre qu'on lui donne, elle en calcule un autre.\nSolution : garde le résultat, « x = ${name}(...) ».");
                     // Ce qu'on leur donne agit peut-être.

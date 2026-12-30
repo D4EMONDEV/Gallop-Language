@@ -241,9 +241,29 @@ method(int?) codeOf(v: Value) {
     return if (literalOf(v).kind is Character(code)) code else constantOf(v);
 }
 
-// Le résultat d'un calcul entre entiers ; null s'il n'en donne pas : comparaison, division par zéro, décalage négatif.
+// Le résultat de ce calcul entre entiers dépasse-t-il ce que contient un int ?
+method(bool) goesTooFar(op: Op, a: int, b: int) {
+    let most = 0x7FFFFFFFFFFFFFFF; let least = -most - 1;
+    return match (op) {
+        Add => if (b > 0) a > most - b else a < least - b;
+        Subtract => if (b > 0) a < least + b else a > most + b;
+        Multiply => if (a == 0 || b == 0) false else if (a == -1) b == least else if (b == -1) a == least
+            else if (b > 0) a > most / b || a < least / b else a < most / b || a > least / b;
+        Divide => a == least && b == -1;
+        else => false;
+    };
+}
+
+// Le message de ce calcul, le même que pendant l'exécution : voir panicFar, dans runtime/engine/start.gp.
+method(string) whyTooFar(op: Op, a: int, b: int) {
+    let isMore = match (op) { Add => a > 0; Subtract => a >= 0; Negate => true; else => (a < 0) == (b < 0); };
+    return "${if (op == Op.Negate) "-(${b})" else "${a} ${opText(op)} ${b}"} est ${if (isMore) "trop grand" else "trop petit"} pour un « int ».\nPourquoi : un « int » "
+        + "${if (isMore) "s'arrête à 9223372036854775807" else "commence à -9223372036854775808"}.\nSolution : prends un « double » : il va bien plus loin, mais arrondit les grands nombres.";
+}
+
+// Le résultat d'un calcul entre entiers ; null s'il n'en donne pas : comparaison, division par zéro, décalage négatif, ou s'il irait trop loin.
 method(int?) calculate(op: Op, a: int?, b: int?) {
-    if (a == null || b == null) { return null; }
+    if (a == null || b == null || goesTooFar(op, a, b)) { return null; }
     return match (op) {
         Add => a + b;
         Subtract => a - b;

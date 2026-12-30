@@ -174,6 +174,9 @@ println(double(7) / 2);
 3.5
 ```
 
+Un `int` peut contenir de très grands nombres, jusqu'à 9 223 372 036 854 775 807. Si un calcul va plus loin, le programme [s'arrête et le dit](decisions.md#un-nombre-trop-grand), au lieu de donner
+un résultat faux.
+
 ## 3. Choisir et répéter
 
 ```gallop
@@ -975,7 +978,7 @@ Il manque 20 €.
 ```
 
 Une exception que personne n'attrape arrête le programme et dit d'où elle vient. Les fautes de programmation, comme un indice trop grand, une division par
-zéro ou un `!` sur `null`, ne s'attrapent pas : elles se corrigent.
+zéro, un nombre qui ne tient plus dans un `int` ou un `!` sur `null`, ne s'attrapent pas : elles se corrigent.
 
 ## 15. Garder des données dans un fichier
 

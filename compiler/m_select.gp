@@ -1,6 +1,7 @@
 // Traduit les instructions simples d'une fonction en vraies instructions, une fois leurs registres choisis : ce qui est pareil pour tous les
 // processeurs. La suite est dans m_select_x64.gp et m_select_arm64.gp.
 import m_ir;
+import m_loops;
 import m_machine;
 import m_registers;
 
@@ -245,6 +246,26 @@ abstract class Selector {
         }
         return false;
     }
+
+    // Là où mène ce saut, le programme s'arrête-t-il sans lire ce registre ? Un résultat peut alors y aller avant le saut.
+    protected method(bool) isFreeAt(x: Ins, to: int) {
+        if (places.length == 0) {
+            places = [NONE; r.depths.length];
+            for (let i, y in r.code) { if (y.step is Label) { places[y.n] = i; } }
+        }
+        let made: int[] = [];
+        var isFine = true;
+        for (let i in places[x.c] + 1..<r.code.length) {
+            let y = r.code[i];
+            if (y.step is Label or Jump or Return || isBranch(y.step)) { return false; }
+            eachRead(r, y, v => { if (v >= 0 && !made.contains(v) && homeOf(v) == to) { isFine = false; } });
+            if (!isFine) { return false; }
+            if (y.step is Stop) { return true; }
+            if (y.to >= 0) { made.push(y.to); }
+        }
+        return false;
+    }
+    private var places: int[] = [];
 
     // Un saut par-dessus un autre saut : le premier devient inutile si l'on inverse le test.
     protected method(int?) detour(i: int, label: int) {

@@ -123,6 +123,7 @@ class Writer {
     var self: Got = Got { };
     var selfType: Type? = null;
     var isChanging: bool = false;           // « self » est l'adresse de la struct que la méthode modifie
+    var isWrapped: bool = false;            // dans wrap(...) : un calcul a le droit de dépasser ce que contient un int
     private var lastKey: int = 0;
     private let free: int[][int] = [];      // les emplacements qui peuvent resservir, par taille
     private var used: int[] = [];           // ceux de l'instruction en cours
@@ -707,6 +708,7 @@ class Writer {
                 if (op == Op.Not) { return writeTestValue(v, isTransient); }
                 let a = write(operand, isTransient).r;
                 if (isReal(v.type)) { return Got { r: r.aloneReal(Step.RealNegate, a, sizeOf(v.type)) }; }
+                if (op != Op.BitNot) { checkOpposite(a, NONE, v.span); }
                 return Got { r: r.alone(if (op == Op.BitNot) Step.Invert else Step.Negate, a) };
             }
             Binary(op, left, right) => {
@@ -949,15 +951,41 @@ class Writer {
             return r.applyReal(step, a, b, sizeOf(type));
         }
         return match (op) {
-            Add => r.apply(Step.Add, a, b);
-            Subtract => r.apply(Step.Subtract, a, b);
-            Multiply => r.apply(Step.Multiply, a, b);
+            Add, Subtract, Multiply => { let to = r.register(); writeSure(to, op, a, b, span); give to; }
             BitAnd => r.apply(Step.And, a, b);
             BitOr => r.apply(Step.Or, a, b);
             BitXor => r.apply(Step.Xor, a, b);
             Divide, Modulo => writeDivision(op == Op.Divide, a, b, span);
             else => writeShift(op, a, b, span);
         };
+    }
+
+    // Un calcul du programme s'arrête s'il va trop loin ; ceux de la bibliothèque savent ce qu'ils font.
+    method(bool) isSure() { return !file.isLibrary && !isWrapped; }
+
+    // to = a + b, a - b ou a * b.
+    method writeSure(to: int, op: Op, a: int, b: int, span: Span) {
+        var step = match (op) { Add => Step.Add; Subtract => Step.Subtract; else => Step.Multiply; };
+        var second = b;
+        if (step is Subtract && let n = r.small(b)) { step = Step.Add; second = r.number(-n); }
+        if (isSure()) {
+            let label = r.label();
+            r.branch(overTest(step), a, second, label);
+            r.away(label, () => writeTooFar(a, b, match (op) { Add => '+'; Subtract => '-'; else => '*'; }, span));
+        }
+        r.applyTo(to, step, a, second);
+    }
+    // Arrête le programme : « a signe b » ne tient pas dans un int.
+    method writeTooFar(a: int, b: int, sign: char, span: Span) {
+        run("panicFar", [a, b, r.number(int(sign)), where(span)]);
+        r.stop();
+    }
+    // Le plus petit int n'a pas d'opposé : enlever 1 le dépasse aussi, et lui seul. `by` : la division par -1 qui le demande ; ou NONE.
+    method checkOpposite(a: int, by: int, span: Span) {
+        if (!isSure()) { return; }
+        let label = r.label();
+        r.branchNumber(Test.SubOver, a, 1, label);
+        r.away(label, () => writeTooFar(a, if (by == NONE) a else by, if (by == NONE) '(' else '/', span));
     }
 
     method(int) writeDivision(isQuotient: bool, a: int, b: int, span: Span) {
@@ -974,6 +1002,7 @@ class Writer {
         r.branchNumber(Test.AboveEqual, b, -1, other);
         r.applyTo(to, step, a, b);
         r.away(other, () => {
+            if (isQuotient) { checkOpposite(a, b, span); }
             r.copy(to, if (isQuotient) r.alone(Step.Negate, a) else r.number(0));
             r.jump(end);
         });

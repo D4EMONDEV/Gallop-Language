@@ -6,8 +6,8 @@ method main() {
     println("${2 + 3 * 4 - 10 / 5} ${(2 + 3) * 4} ${10 - 3 - 2} ${-(3 + 4)} ${- -5}");
     println("${9223372036854775807} ${-9223372036854775808} ${0xFF} ${0b1010} ${1_000_000}");
     var max = 9223372036854775807;
-    max++;
-    println("${max} ${max / -1} ${max % -1}");
+    max = wrap(max + 1);
+    println("${max} ${wrap(max / -1)} ${max % -1}");
     let grand = 3000000000;
     println("${2000000000 * 2} ${grand * grand / grand}");
 

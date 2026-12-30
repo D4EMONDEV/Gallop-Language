@@ -9,7 +9,16 @@ private method(int) conditionOf(t: Test) {
     return match (t) {
         Equal => 4; NotEqual => 5; Less => 12; GreaterEqual => 13; LessEqual => 14; Greater => 15;
         Below => 2; AboveEqual => 3; BelowEqual => 6; Above => 7;
+        AddOver, SubOver, MulOver => 0; AddFits, SubFits, MulFits => 1;
     };
+}
+
+// Un calcul est allé trop loin, et son résultat a pris la place d'une de ses valeurs : ce qu'il faut refaire à l'envers avant de le dire.
+private struct Repair {
+    label: int;
+    isAdded: bool;
+    to: int;
+    by: Ins;
 }
 
 class X64Selector extends Selector {
@@ -18,6 +27,7 @@ class X64Selector extends Selector {
     method run() {
         m.openFunction(r.depths.length);
         translate();
+        repair();
         m.finish(note == null);
     }
 
@@ -287,7 +297,7 @@ class X64Selector extends Selector {
         let to = target(x.to, R11);
         if (x.b < 0) {
             let a = whole(x.a, to);
-            let n = if (x.step is Subtract) -x.n else x.n;
+            let n = if (x.step is Subtract) wrap(-x.n) else x.n;
             if (a != to && x.step is Add or Subtract && n <= 0x7FFFFFFF) { m.address(to, Memory { base: a, offset: n }); }
             else { m.move(to, a); m.applyNumber(op, to, x.n); tested = x.to; }
             keep(x.to, to);
@@ -387,8 +397,56 @@ class X64Selector extends Selector {
         return 1;
     }
 
+    // Un calcul qui saute s'il va trop loin. L'instruction qui suit fait presque toujours ce calcul : il ne se fait alors qu'une fois.
+    private method(int) writeSure(i: int, x: Ins) {
+        let y = if (i + 1 < r.code.length) r.code[i + 1] else x;
+        let isPart = isSameWork(x, y) && !al.dead[i + 1];
+        let step = stepOf(x.test);
+        let condition = conditionOf(x.test);
+        if (!isPart && step is Subtract) { compare(x); m.jumpIf(condition, x.c); return 0; }
+        let a = homeOf(x.a); let b = homeOf(x.b);
+        let to = if (isPart) target(y.to, R11) else R11;
+        let skipped = if (isPart) 1 else 0;
+        if (to == R11 || to != a && to != b && isFreeAt(x, to)) { compute(step, to, x); m.jumpIf(condition, x.c); }
+        else if (to != a && to != b || step is Multiply || a == b || step is Subtract && to == b) { compute(step, R11, x); m.jumpIf(condition, x.c); m.move(to, R11); return 1; }
+        else {
+            // Le résultat prend la place d'une des deux valeurs, que le message montrera : l'opération inverse la fait revenir.
+            let by = if (to == a) x else x with { b: x.a };
+            let label = m.label();
+            applyBy(step is Subtract, to, by);
+            m.jumpIf(condition, label);
+            repairs.push(Repair { label: label, isAdded: step is Subtract, to: to, by: by });
+        }
+        if (isPart) { keep(y.to, to); if (!(step is Multiply)) { tested = y.to; } }
+        return skipped;
+    }
+    private let repairs: Repair[] = [];
+    private method repair() {
+        for (let k in repairs) {
+            m.place(k.label);
+            applyBy(!k.isAdded, k.to, k.by);
+            m.jump(k.by.c);
+        }
+    }
+
+    // to = a + b, a - b ou a × b ; `to` ne contient aucun des deux.
+    private method compute(step: Step, to: int, x: Ins) {
+        if (x.b < 0 && step is Multiply) { m.multiplyNumber(to, whole(x.a, to), x.n); return; }
+        m.move(to, whole(x.a, to));
+        if (!(step is Multiply)) { applyBy(step is Subtract, to, x); return; }
+        let b = homeOf(x.b);
+        if (b >= 0) { m.multiply(to, b); } else { m.multiplyFrom(to, spillOf(b)); }
+    }
+    // Ajoute à `to` ce que x ajoute à a, ou l'enlève.
+    private method applyBy(isLess: bool, to: int, x: Ins) {
+        let op = if (isLess) 0x29 else 0x01;
+        let b = homeOf(x.b);
+        if (x.b < 0) { m.applyNumber(op, to, x.n); } else if (b >= 0) { m.apply(op, to, b); } else { m.applyFrom(op, to, spillOf(b)); }
+    }
+
     private method(int) writeBranch(i: int, x: Ins) {
         if (leadsTo(i + 1, x.c)) { return 0; }
+        if (isOver(x.test)) { return writeSure(i, x); }
         compare(x);
         if (let label = detour(i, x.c)) { m.jumpIf(conditionOf(opposite(x.test)), label); return 1; }
         m.jumpIf(conditionOf(x.test), x.c);

@@ -730,7 +730,7 @@ class Parser {
             let value = current().integer;
             if (value >= 0 || value == -9223372036854775808) {
                 advance();
-                return Expr { span: since(span), kind: ExprKind.Integer(-value) };
+                return Expr { span: since(span), kind: ExprKind.Integer(if (value < 0) value else -value) };
             }
         }
         let operand = if (enter()) parseUnary() else Expr { span: span, kind: ExprKind.Null };

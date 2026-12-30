@@ -86,6 +86,8 @@ def panique(gallop, chemin):
     texte = lis(chemin)
     # Une marque sans endroit veut dire que plusieurs lignes conviennent.
     endroit = f"{os.path.basename(fichier)}:{ligne}:{colonne} " if fichier and re.search(r"//! \S+\.gp:\d", texte) else ""
+    if endroit and re.search(r"//! " + re.escape(endroit.strip()) + r"\s*$", texte, re.M):
+        return None, {}             # l'endroit seul : la phrase n'est pas la même avec --debug
     return None, {chemin: re.sub(r"//! [^\r\n]*", lambda _: "//! " + endroit + phrase, texte, count=1)}
 
 

@@ -25,8 +25,8 @@ method(int) suite(g: int[8], n: int) { return if (n <= 0) g[0] else g[n % 8] * n
 method boucle(n: int) {
     var p = P { x: 1, y: 2, z: 3, t: [4, 5, 6] };
     var s = 0;
-    for (let i in 1..n) { s = s * 31 + lit(p, 5); if (i % 3 == 0) { p.y += i; } s ^= lit(p, 5); }
-    for (let i in 1..n) { p.t[i % 3]--; s = s * 31 + lit(p, 5); }
+    for (let i in 1..n) { s = wrap(s * 31 + lit(p, 5)); if (i % 3 == 0) { p.y += i; } s ^= lit(p, 5); }
+    for (let i in 1..n) { p.t[i % 3]--; s = wrap(s * 31 + lit(p, 5)); }
     println(s);
 }
 method main() {

@@ -11,8 +11,8 @@ private let CACHE = "à moi";                // reglages.gp a la sienne
 // Tous les calculs, avec les mêmes résultats que pendant l'exécution.
 let ENTIERS: int[8] = [7 / 2, -7 / 2, -7 % 3, 2 - 5 * 3, -(4 + 1), int(2.9), int(-2.9), int('A')];
 let PLUS_PETIT = -9223372036854775807 - 1;
-let DEBORDE = PLUS_PETIT - 1;
-let RETOURNE = PLUS_PETIT / -1;
+let DEBORDE = ~PLUS_PETIT;
+let RETOURNE = PLUS_PETIT / 1;
 let TIERS = 1.0 / 3;
 let TIERS_FLOAT: float = 1.0 / 3;
 let MELANGE = HAUTEUR / 2.0 + TIERS_FLOAT;

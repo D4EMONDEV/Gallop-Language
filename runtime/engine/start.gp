@@ -69,6 +69,16 @@ private method panic(message: string, where: string?) {
 
 private method panicIndex(i: int, length: int, where: string) { panic(noPlace(i, length, "le tableau", "élément"), where); }
 private method panicSize(size: int, where: string) { panic("Un tableau ne peut pas contenir ${size} éléments.", where); }
+// Le calcul « a signe b » donne un nombre qui ne tient pas dans un int ; avec « ( », c'est l'opposé de a. Sans signe, ses deux nombres ne sont pas connus, et a dit de quel côté.
+private method panicFar(a: int, b: int, sign: int, where: string) {
+    let isMore = if (sign == int('+') || sign == 0) a > 0 else if (sign == int('-')) a >= 0 else (a < 0) == (b < 0);
+    let what = if (sign == 0) "Ce calcul donne un nombre" else if (sign == int('(')) "-(${a}) est" else "${a} ${char(sign)} ${b} est";
+    panic(whyFar(what, isMore), where);
+}
+private method(string) whyFar(what: string, isMore: bool) {
+    return "${what} ${if (isMore) "trop grand" else "trop petit"} pour un « int ».\nPourquoi : un « int » ${if (isMore) "s'arrête à 9223372036854775807" else "commence à -9223372036854775808"}."
+        + "\nSolution : prends un « double » : il va bien plus loin, mais arrondit les grands nombres.";
+}
 private method panicShift(n: int, where: string) {
     panic("Un décalage attend un nombre de bits positif, et tu donnes ${n}.\nSolution : pour aller dans l'autre sens, échange « << » et « >> ».", where);
 }

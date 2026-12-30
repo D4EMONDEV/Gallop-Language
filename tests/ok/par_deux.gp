@@ -60,8 +60,8 @@ method main() {
     for (let y in 0..<3) { for (let x in 0..<9) { grille[y][x] = grille[(y + 1) % 3][x] * 2 + y; } }
     println(grille);
 
-    // De grands nombres, qui débordent comme d'habitude.
+    // De grands nombres, qui dépassent exprès ce que contient un int.
     let g = (0..<9).map(i => 9223372036854775807 - i);
-    for (let i in 0..<9) { g[i] = ~g[i] * 10 + (g[i] >>> 60) - (g[i] << 2); }
+    for (let i in 0..<9) { g[i] = wrap(~g[i] * 10 + (g[i] >>> 60) - (g[i] << 2)); }
     println(g);
 }

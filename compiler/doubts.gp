@@ -13,6 +13,22 @@ import walker;
 
 method doubt(program: Declarations, typed: TypedProgram) { DoubtFinder { home: program.modules[0].home, module: program.modules[0] }.run(typed); }
 
+// Y a-t-il dans cette valeur un calcul qui peut dépasser ce que contient un int ?
+private method(bool) hasWork(v: Value) { let finder = WorkFinder { }; finder.visit(v); return finder.isFound; }
+private class WorkFinder extends Walker {
+    var isFound: bool = false;
+    override method visit(v: Value) {
+        let isWork = match (v.kind) {
+            Binary(op, _, _) => op is Add or Subtract or Multiply or Divide;
+            Unary(op, _) => op == Op.Negate;
+            Builtin(_, name, _) => name is "abs" or "pow" or "sum";
+            else => false;
+        };
+        if (isWork && isInt(v.type)) { isFound = true; }
+        super.visit(v);
+    }
+}
+
 class DoubtFinder extends Walker {
     let home: Package;
     var module: Module;
@@ -88,7 +104,13 @@ class DoubtFinder extends Walker {
             }
             Binary(op, left, right) => checkBinary(v, op, left, right);
             If(condition, _) => checkSame(condition);
-            Builtin(receiver, name, args) => { if (name == "removeAt" && receiver != null) { checkRemoved(v, receiver, args[0]); } }
+            Builtin(receiver, name, args) => {
+                if (name == "removeAt" && receiver != null) { checkRemoved(v, receiver, args[0]); }
+                if (name == WRAP && receiver == null && !hasWork(args[0])) {
+                    warn(v.span, "« wrap » ne sert à rien ici : il n'y a aucun calcul entre ses parenthèses.\nPourquoi : il ne change que les calculs écrits à cet endroit, "
+                        + "pas ceux des méthodes appelées.");
+                }
+            }
             else => {}
         }
         super.visit(v);

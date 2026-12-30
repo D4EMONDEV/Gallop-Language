@@ -40,6 +40,7 @@ method(FieldPlace) someField() {
 }
 
 exception TooLong { }
+exception Overflow { }        // un calcul dépasse ce que contient un int : le programme s'arrête
 exception Broken { }        // le programme inventé ferait ce qui ne doit pas arriver : une vérification qui échoue
 
 let WHOLES = [Step.Add, Step.Subtract, Step.Multiply, Step.And, Step.Or, Step.Xor];
@@ -48,6 +49,7 @@ let DIVISIONS = [Step.Divide, Step.Modulo, Step.DivideWhole, Step.ModuloWhole];
 let REAL_STEPS = [Step.RealAdd, Step.RealSubtract, Step.RealMultiply, Step.RealDivide];
 let TESTS = [Test.Equal, Test.NotEqual, Test.Less, Test.GreaterEqual, Test.LessEqual, Test.Greater, Test.Below, Test.AboveEqual,
     Test.BelowEqual, Test.Above];
+let OVERS = [Test.AddOver, Test.AddFits, Test.SubOver, Test.SubFits, Test.MulOver, Test.MulFits];
 let REAL_TESTS = [Test.Equal, Test.NotEqual, Test.Less, Test.GreaterEqual, Test.LessEqual, Test.Greater];
 let SIZES = [1, 2, 4, 8, -1, -2, -4];
 let ODD = [0, 1, -1, 2, 3, 5, 7, 8, 9, 63, 64, 127, 128, 255, 256, -128, -129, 65535, 0xFFFFFFFF, 0x7FFFFFFF, 0x80000000, -0x80000000, -0x80000001,
@@ -93,8 +95,13 @@ class Writer {
     method(Spot) spot(size: int) {
         let base = if (random(1..3) == 1) blockBase(random(1..2)) else someSlot();
         let bytes = max(size, -size);
-        match (random(1..4)) {
+        match (random(1..5)) {
             1 => return Spot { base: base, offset: random(0..64 - bytes) };
+            5 => {      // une adresse d'avant le début, que l'indice ramène dedans
+                let more = pick([1, 40, 700]);
+                let index = r.applyNumber(Step.Add, r.applyNumber(Step.And, pick(wholes), 7), more);
+                return Spot { base: base, index: index, scale: 8, offset: random(0..8 - bytes) - more * 8 };
+            }
             2 => {
                 let index = r.applyNumber(Step.And, pick(wholes), 7);
                 return Spot { base: base, index: index, scale: pick([1, 2, 4, 8]), offset: random(0..64 - 56 - bytes) };
@@ -121,7 +128,8 @@ class Writer {
         if (isPlainLoop && kind > 7) { if (kind == 8) { call(); } else { typedStep(); } return; }
         if (kind > 25) { typedStep(); return; }
         match (kind) {
-            1, 2, 3, 4, 5 => r.applyTo(pick(wholes), pick(WHOLES.copy()), whole(), whole());
+            1, 2, 3 => r.applyTo(pick(wholes), pick(WHOLES.copy()), whole(), whole());
+            4, 5 => sure(pick(wholes), pick([Step.Add, Step.Add, Step.Subtract, Step.Multiply]), whole(), pick(wholes));
             6 => {
                 let count = if (random(1..2) == 1) r.number(random(0..63)) else r.applyNumber(Step.And, pick(wholes), 63);
                 r.applyTo(pick(wholes), pick(SHIFTS.copy()), whole(), count);
@@ -175,6 +183,34 @@ class Writer {
             else => call();
         }
     }
+
+    // Un calcul qui part ailleurs s'il dépasse ce que contient un int. Là-bas, rien n'a encore changé, pas même le registre du résultat.
+    method sure(to: int, step: Step, a: int, b: int) {
+        let far = r.label(); let back = r.label();
+        let first = if (random(1..6) == 1) b else a; let second = if (random(1..6) == 1) a else b;       // parfois un autre calcul que celui qui suit
+        r.branch(if (random(1..8) == 1) opposite(overTest(step)) else overTest(step), first, second, far);
+        r.applyTo(to, step, a, b);
+        if (random(1..3) == 1) { step_(); }
+        r.place(back);
+        r.away(far, () => {
+            r.applyTo(pick(wholes), Step.Xor, a, b);
+            if (random(1..2) == 1) { r.applyTo(pick(wholes), Step.Subtract, to, pick(wholes)); }
+            r.jump(back);
+        });
+    }
+    private method step_() { if (left > 0) { step(); } }
+
+    // De même, mais il arrête le programme, comme le font tous ceux d'un vrai programme : voir writeSure, dans m_writer.gp.
+    method(int) added(to: int, a: int, b: int) {
+        if (isSure) {
+            let far = r.label();
+            r.branch(Test.AddOver, a, b, far);
+            r.away(far, () => { r.call(NONE, FUNCTIONS - 1, [a, b, r.number(43), r.address(Spot { base: blockBase(1) })]); r.stop(); });
+        }
+        r.applyTo(to, Step.Add, a, b);
+        return to;
+    }
+    var isSure: bool = false;
 
     // Une réponse rangée selon un chemin, puis demandée aussitôt après, comme « d[k] ?? 0 ». Parfois un seul des chemins la connaît, ou la demande
     // porte sur autre chose.
@@ -466,47 +502,48 @@ class Writer {
                 else => {}
             }
         };
+        isSure = !isReader && r.id < FUNCTIONS - 1 && random(1..2) == 1;
         let calls = random(1..3);
         for (let k in 1..calls) {
             if (random(1..3) == 1) { between(); }
             let result = again();
             let sum = pick(wholes.filter(v => v != n));
             match (random(1..(if (k == calls) 8 else 6))) {
-                1, 2 => { r.applyTo(sum, Step.Add, sum, result); }
-                3 => { between(); r.applyTo(sum, Step.Add, sum, result); }
+                1, 2 => { added(sum, sum, result); }
+                3 => { between(); added(sum, sum, result); }
                 4 => {
                     let skip = r.label();
                     branch(skip);
                     let known = wholes.length;
                     if (random(1..2) == 1) { between(); }
-                    r.applyTo(sum, Step.Add, sum, result);
+                    added(sum, sum, result);
                     while (wholes.length > known) { wholes.pop(); }       // calculé d'un seul côté
                     r.place(skip);
                 }
                 5 => {
                     let skip = r.label();
                     branch(skip);
-                    r.leave(if (random(1..2) == 1) result else r.apply(Step.Add, result, pick(wholes)));
+                    r.leave(if (random(1..2) == 1) result else added(r.register(), result, pick(wholes)));
                     r.place(skip);
                     wholes.push(result);
                 }
                 6 => { wholes.push(result); }
                 else => {
                     var all = result;
-                    for (let _ in 1..random(0..3)) { all = r.apply(Step.Add, if (random(1..2) == 1) all else pick(wholes), if (random(1..4) == 1) r.number(someNumber()) else all); }
+                    for (let _ in 1..random(0..3)) { all = added(r.register(), if (random(1..2) == 1) all else pick(wholes), if (random(1..4) == 1) r.number(someNumber()) else all); }
                     r.leave(all);
                     r.finish();
                     return;
                 }
             }
         }
-        r.leave(r.apply(Step.Add, pick(wholes), wholes.last()));
+        r.leave(added(r.register(), pick(wholes), wholes.last()));
         r.finish();
     }
 
     method branch(label: int) {
         if (random(1..3) == 1) { r.branchReal(pick(REAL_TESTS.copy()), real(), real(), label, 8, random(1..2) == 1); return; }
-        r.branch(pick(TESTS.copy()), whole(), pick(wholes), label);
+        r.branch(if (random(1..8) == 1) pick(OVERS.copy()) else pick(TESTS.copy()), whole(), pick(wholes), label);
     }
 
     method block(depth: int) {
@@ -658,7 +695,17 @@ class Interpreter {
             Equal => a == b; NotEqual => a != b; Less => a < b; GreaterEqual => a >= b; LessEqual => a <= b; Greater => a > b;
             Below => (a ^ low) < (b ^ low); AboveEqual => (a ^ low) >= (b ^ low);
             BelowEqual => (a ^ low) <= (b ^ low); Above => (a ^ low) > (b ^ low);
+            else => isFar(stepOf(t), a, b) == (t is AddOver or SubOver or MulOver);
         };
+    }
+    // Le calcul exact, en deux moitiés de 32 bits, dépasse-t-il ce que contient un int ? Une autre façon de faire que isOverflow, qu'elle éprouve.
+    method(bool) isFar(step: Step, a: int, b: int) {
+        if (!(step is Multiply)) {
+            let least = 1 << 63;
+            let all = if (step is Add) wrap(a + b) else wrap(a - b);
+            return ((a ^ all) & (if (step is Add) b ^ all else a ^ b) & least) != 0;
+        }
+        return wrap(high(a, b) - (if (a < 0) b else 0) - (if (b < 0) a else 0)) != wrap(a * b) >> 63;       // high ne regarde pas le signe
     }
     method(bool) compareReal(t: Test, a: double, b: double) {
         return match (t) {
@@ -670,16 +717,16 @@ class Interpreter {
         var rest = 0; var result = 0;
         for (let i in 63..0 by -1) {
             rest = rest << 1 | (a >> i & 1);
-            if (compare(Test.AboveEqual, rest, b)) { rest -= b; result |= 1 << i; }
+            if (compare(Test.AboveEqual, rest, b)) { rest = wrap(rest - b); result |= 1 << i; }
         }
         return result;
     }
     method(int) high(a: int, b: int) {
         let low = 0xFFFFFFFF;
         let a0 = a & low; let a1 = a >>> 32; let b0 = b & low; let b1 = b >>> 32;
-        let middle = a1 * b0 + (a0 * b0 >>> 32);
-        let other = a0 * b1 + (middle & low);
-        return a1 * b1 + (middle >>> 32) + (other >>> 32);
+        let middle = wrap(a1 * b0 + (a0 * b0 >>> 32));
+        let other = wrap(a0 * b1 + (middle & low));
+        return wrap(a1 * b1 + (middle >>> 32) + (other >>> 32));
     }
 
     // Le résultat de cette fonction va dans l'un de ces deux champs.
@@ -706,16 +753,16 @@ class Interpreter {
             let b = if (x.b >= 0) ints[x.b] else x.n;
             let a = if (x.a >= 0) ints[x.a] else 0;
             let at = if (x.step is Load or Store or StoreNumber or AddNumber or Address or CountDown)
-                base(x.a) + (if (x.b >= 0) ints[x.b] * x.scale else 0) + x.n else 0;
+                wrap(base(x.a) + (if (x.b >= 0) ints[x.b] * x.scale else 0) + x.n) else 0;
             let p = if (x.a >= 0) reals[x.a] else 0.0; let q = if (x.b >= 0) reals[x.b] else 0.0;
             match (x.step) {
                 Nothing, Label => {}
                 Number => ints[x.to] = x.n;
                 Real => { let bytes: int[] = []; bytes.pushLittleInt(x.n, 8); reals[x.to] = bytes.littleDoubleAt(0, 8); }
                 Copy => { if (r.reals[x.to]) { reals[x.to] = p; } else { ints[x.to] = a; } }
-                Add => ints[x.to] = a + b;
-                Subtract => ints[x.to] = a - b;
-                Multiply => ints[x.to] = a * b;
+                Add => ints[x.to] = wrap(a + b);
+                Subtract => ints[x.to] = wrap(a - b);
+                Multiply => ints[x.to] = wrap(a * b);
                 And => ints[x.to] = a & b;
                 Or => ints[x.to] = a | b;
                 Xor => ints[x.to] = a ^ b;
@@ -725,9 +772,9 @@ class Interpreter {
                 Divide => ints[x.to] = a / b;
                 Modulo => ints[x.to] = a % b;
                 DivideWhole => ints[x.to] = divideWhole(a, b);
-                ModuloWhole => ints[x.to] = a - divideWhole(a, b) * b;
+                ModuloWhole => ints[x.to] = wrap(a - divideWhole(a, b) * b);
                 MultiplyHigh => ints[x.to] = high(a, b);
-                Negate => ints[x.to] = -a;
+                Negate => ints[x.to] = wrap(-a);
                 Invert => ints[x.to] = ~a;
                 LowestBit => ints[x.to] = a.lowestBit()!;
                 HighestBit => { var n = 63; while ((a >>> n & 1) == 0) { n--; } ints[x.to] = n; }
@@ -756,9 +803,9 @@ class Interpreter {
                     } else { write(at, ints[x.c], x.size); }
                 }
                 StoreNumber => write(at, x.c, x.size);
-                AddNumber => write(at, memory.littleIntAt(at, x.size) + x.c, x.size);
+                AddNumber => write(at, wrap(memory.littleIntAt(at, x.size) + x.c), x.size);
                 CountDown => {
-                    write(at, memory.littleIntAt(at, x.size) - 1, x.size);
+                    write(at, wrap(memory.littleIntAt(at, x.size) - 1), x.size);
                     if (memory.littleIntAt(at, x.size) == 0) { i = labels[x.c]; }
                 }
                 Address => ints[x.to] = at;
@@ -775,9 +822,10 @@ class Interpreter {
                     write(a + x.n, ints[x.c], 4);
                 }
                 Order => {}
-                AddTogether => write(a + x.n, memory.littleIntAt(a + x.n, 8) + ints[x.c], 8);
+                AddTogether => write(a + x.n, wrap(memory.littleIntAt(a + x.n, 8) + ints[x.c]), 8);
                 MoveBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = memory[b + k]; } }
                 FillBytes => { for (let k in 0..<ints[x.c]) { memory[a + k] = b & 255; } }
+                Stop => { if (r.code[i - 2].step is Call) { throw Overflow { }; } else { throw Broken { }; } }
                 Jump => i = labels[x.n];
                 Branch => { if (compare(x.test, a, b)) { i = labels[x.c]; } }
                 BranchReal => { if (compareReal(x.test, p, q) != (x.n == 1)) { i = labels[x.c]; } }
@@ -807,7 +855,8 @@ method(Trial) invent(size: int, isArm: bool) {
     let all: Routine[] = [];
     for (let id in 0..<FUNCTIONS) {
         let r = Routine { name: "f${id}", id: id, hasOwner: isArm };
-        for (let k in 1..random(1..11)) { r.params.push(r.register(random(1..3) == 1 && !(k == 1 && isLent(id)))); }
+        if (id == FUNCTIONS - 1) { for (let _ in 1..4) { r.params.push(r.register()); } }       // celle qui arrête le programme : voir added
+        else { for (let k in 1..random(1..11)) { r.params.push(r.register(random(1..3) == 1 && !(k == 1 && isLent(id)))); } }
         all.push(r);
     }
     for (let r in all) { Writer { all: all, r: r, size: size, isReader: onlyReads(r.id), isPlainLoop: random(1..2) == 1 }.run(); }
@@ -910,12 +959,12 @@ method(int) main(args: string[]) {
     let imitator = if (isArm && !(host() is LinuxArm)) getEnv("GALLOP_QEMU") ?? "" else "";
     let folder = createTempFolder()!;
     let exe = "${folder}/essai"; let out = "${folder}/sortie";
-    var failures = 0; var skipped = 0; var steps = 0; var bytes = 0;
+    var failures = 0; var skipped = 0; var far = 0; var steps = 0; var bytes = 0;
     for (let i in 0..<count) {
         seedRandom(seed * 1_000_003 + i);
         let t = invent(size, isArm);
         var wanted: int[] = [];
-        try { wanted = expected(t); } catch (e: TooLong) { skipped++; continue; }
+        try { wanted = expected(t); } catch (e: TooLong) { skipped++; continue; } catch (e: Overflow) { far++; continue; }
         for (let isFast in [false, true]) {
         let file = translate(t, isFast, isArm);
         bytes += file.length;
@@ -939,7 +988,7 @@ method(int) main(args: string[]) {
         }
         }
     }
-    println("${count - skipped} programmes, ${steps} instructions simples, ${bytes} octets ; ${skipped} trop longs ; ${failures} faux");
+    println("${count - skipped - far} programmes, ${steps} instructions simples, ${bytes} octets ; ${skipped} trop longs, ${far} arrêtés ; ${failures} faux");
     return if (failures > 0) 1 else 0;
 }
 

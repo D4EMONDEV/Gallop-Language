@@ -59,15 +59,39 @@ enum Step {
     Mark,                   // ne fait rien : un repère pour gdb, de la sorte c ; a : le registre ou l'emplacement d'une variable
 }
 
-// Les comparaisons. Les quatre dernières ne regardent pas le signe.
-enum Test { Equal, NotEqual, Less, GreaterEqual, LessEqual, Greater, Below, AboveEqual, BelowEqual, Above }
+// Les comparaisons. De Below à Above, elles ne regardent pas le signe. Les six dernières demandent si a + b, a - b ou a × b dépasse ce que contient
+// un int, ou s'il y tient ; le calcul, à part, vient juste après, et le processeur fait alors les deux à la fois.
+enum Test { Equal, NotEqual, Less, GreaterEqual, LessEqual, Greater, Below, AboveEqual, BelowEqual, Above, AddOver, AddFits, SubOver, SubFits, MulOver, MulFits }
 
 method(Test) opposite(t: Test) {
     return match (t) {
         Equal => Test.NotEqual; NotEqual => Test.Equal; Less => Test.GreaterEqual; GreaterEqual => Test.Less;
         LessEqual => Test.Greater; Greater => Test.LessEqual; Below => Test.AboveEqual; AboveEqual => Test.Below;
         BelowEqual => Test.Above; Above => Test.BelowEqual;
+        AddOver => Test.AddFits; AddFits => Test.AddOver; SubOver => Test.SubFits; SubFits => Test.SubOver; MulOver => Test.MulFits; MulFits => Test.MulOver;
     };
+}
+
+// Cette comparaison demande-t-elle si un calcul dépasse ce que contient un int ? Et lequel ?
+method(bool) isOver(t: Test) { return t is AddOver or AddFits or SubOver or SubFits or MulOver or MulFits; }
+method(Step) stepOf(t: Test) { return match (t) { AddOver, AddFits => Step.Add; SubOver, SubFits => Step.Subtract; else => Step.Multiply; }; }
+method(Test) overTest(s: Step) { return match (s) { Add => Test.AddOver; Subtract => Test.SubOver; else => Test.MulOver; }; }
+
+// Ce calcul dépasse-t-il ce que contient un int ? Sans le faire.
+method(bool) isTooFar(step: Step, a: int, b: int) {
+    let most = 0x7FFFFFFFFFFFFFFF; let least = -most - 1;
+    return match (step) {
+        Add => if (b > 0) a > most - b else a < least - b;
+        Subtract => if (b > 0) a < least + b else a > most + b;
+        else => if (a == 0 || b == 0) false else if (a == -1) b == least else if (b == -1) a == least
+            else if (b > 0) a > most / b || a < least / b else a < most / b || a > least / b;
+    };
+}
+
+// L'instruction y fait-elle le calcul dont x demande s'il va trop loin ?
+method(bool) isSameWork(x: Ins, y: Ins) {
+    if (y.step != stepOf(x.test) || y.scale != 1) { return false; }
+    return y.a == x.a && y.b == x.b && (x.b >= 0 || y.n == x.n) || x.b >= 0 && !(y.step is Subtract) && y.a == x.b && y.b == x.a;
 }
 
 // La même comparaison, une fois ses deux côtés échangés.
@@ -75,7 +99,7 @@ method(Test) swapped(t: Test) {
     return match (t) {
         Less => Test.Greater; Greater => Test.Less; LessEqual => Test.GreaterEqual; GreaterEqual => Test.LessEqual;
         Below => Test.Above; Above => Test.Below; BelowEqual => Test.AboveEqual; AboveEqual => Test.BelowEqual;
-        Equal, NotEqual => t;
+        else => t;          // les autres se moquent de l'ordre, sauf SubOver et SubFits : voir branch
     };
 }
 
@@ -327,7 +351,7 @@ class Routine {
     method branch(test: Test, a: int, b: int, label: int) {
         let n = small(b);
         if (n != null) { branchNumber(test, a, n, label); return; }
-        let first = small(a);
+        let first = if (test is SubOver or SubFits) null else small(a);
         if (first != null) { branchNumber(swapped(test), b, first, label); return; }
         emit(Ins { step: Step.Branch, test: test, a: a, b: b, c: label });
     }

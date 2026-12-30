@@ -1507,6 +1507,9 @@ method(string) argumentText(name: string) {
     };
 }
 
+// wrap(calcul) : ce calcul a le droit de dépasser ce que contient un int ; après le plus grand vient alors le plus petit.
+let WRAP = "wrap";
+
 // De même pour les fonctions de calcul. Un programme peut donner ces noms à ses propres méthodes, qui passent devant.
 method(string[]?) mathParams(name: string) {
     return match (name) {
@@ -1515,6 +1518,7 @@ method(string[]?) mathParams(name: string) {
         "atan2" => ["y", "x"];
         "min", "max" => ["a", "b"];
         "pow" => ["nombre", "exposant"];
+        WRAP => ["calcul"];
         else => null;
     };
 }

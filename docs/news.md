@@ -7,14 +7,21 @@ résumé : Ce que chaque version de Gallop a apporté.
 
 ## Depuis la 0.3.0
 
-Gallop aide mieux celui qui se trompe. Le langage est le même.
+Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plus un nombre faux sans le dire.
 
+- **[Un `int` trop grand](decisions.md#un-nombre-trop-grand)** arrête le programme, avec sa ligne et les deux nombres : « 21 * 2432902008176640000 est trop grand pour un « int ». » Avant, le calcul
+  repartait du plus petit nombre, et le programme continuait avec un résultat faux.
+- **`wrap(...)`** est nouveau : `h = wrap(h * 31 + n);` laisse ce calcul dépasser, pour les programmes qui le veulent, comme ceux qui calculent une empreinte. **Si l'un des vôtres comptait dessus, il
+  s'arrêtera maintenant à cette ligne** : il suffit d'y écrire `wrap`.
+- Cela [coûte peu](decisions.md#des-calculs-vérifiés) : rien ou presque dans la plupart des programmes, d'un à quatre dixièmes de temps en plus pour une méthode qui ne fait que s'appeler elle-même, et jusqu'à deux
+  fois plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers.
 - **[Une méthode qui s'appelle sans fin](decisions.md#une-méthode-qui-sappelle-sans-fin)** est nommée, avec sa ligne. Avant, le message parlait seulement de mémoire interdite.
 - **[Ce qui est permis mais étrange](decisions.md#ce-que-gallop-trouve-étrange)** est signalé : une division entre deux `int` rangée dans un `double`, une condition toujours vraie, un élément
   retiré pendant qu'on parcourt son tableau.
 - **[Les habitudes d'un autre langage](decisions.md#les-habitudes-dun-autre-langage)** donnent ce qu'il faut écrire à la place, comme `let n = 3;` pour `int n = 3;`.
 - Une accolade oubliée montre celle qui reste ouverte, et une accolade en trop le dit.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
+- Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
 
 ## Gallop 0.3.0
 

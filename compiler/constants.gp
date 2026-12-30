@@ -455,7 +455,10 @@ class Constants {
     method(Value?) unary(v: Value, op: Op, operand: Value?) {
         if (operand == null) { return null; }
         return match (operand.kind) {
-            Integer(value) => literal(v, ValueKind.Integer(if (op == Op.BitNot) -1 - value else -value));
+            Integer(value) => {
+                if (op != Op.BitNot && goesTooFar(Op.Subtract, 0, value)) { error(v.span, whyTooFar(op, 0, value)); give null; }
+                give literal(v, ValueKind.Integer(if (op == Op.BitNot) ~value else -value));
+            }
             Decimal(value) => decimal(v, -value);
             Boolean(value) => literal(v, ValueKind.Boolean(!value));
             else => null;
@@ -481,6 +484,11 @@ class Constants {
         if (number != null) {
             let isBool = left.kind is Boolean;     // true ^ false
             return literal(v, if (isBool) ValueKind.Boolean(number == 1) else ValueKind.Integer(number));
+        }
+        if (goesTooFar(op, a, b)) {
+            if (checker.program.here.module.isLibrary) { return literal(v, ValueKind.Integer(match (op) { Add => wrap(a + b); Subtract => wrap(a - b); else => wrap(a * b); })); }
+            error(v.span, whyTooFar(op, a, b));
+            return null;
         }
         if (op is Divide or Modulo) {
             error(v.span, "On ne peut pas diviser par zéro.\nPourquoi : ${if (op == Op.Divide) "une division par 0 n'a pas de résultat" else "le reste d'une division par 0 n'existe pas"}.");

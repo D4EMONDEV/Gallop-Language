@@ -86,6 +86,11 @@ class Optimizer {
         expand();
         simplify();
         if (Splitter { r: f }.run()) { simplify(); }
+        // Une fonction qui va être recopiée en elle-même : autant de vérifications en moins dans chaque copie.
+        if (f.code.any(x => x.step is Call && x.n == id) && f.code.any(x => x.step is Branch && isOver(x.test))) {
+            Reuser { r: f, isReader: isReader, onlySure: true }.run();
+            simplify();
+        }
         let first = copyOf(f);
         let cost = costOf(f);
         let repeater = Repeater { r: f, id: id, isSmall: cost > 0 && cost <= SMALL + 4 };
@@ -239,12 +244,12 @@ class Optimizer {
                 if (isDone[i]) { continue; }
                 if (!(x.step is Call) || x.n != id || i >= f.coldAt) { (if (i < f.coldAt) main else cold).push(x); continue; }
                 let added = if (into.sum == NONE) -1 else whereAdded(i);
-                if (added >= 0) { isDone[added] = true; }
+                if (added >= 0) { isDone[added] = true; if (into.laps != NONE) { isDone[added - 1] = true; } }
                 let copy = if (added < 0) own else into;
                 let firsts = [main.length, cold.length, f.reals.length, f.lists.length];
                 include(if (added < 0) x else x with { to: NONE }, copy.r, 0, main, cold);
                 share(copy.turns + firsts[2], turnsOf, main, cold, firsts);
-                if (added >= 0) { share(copy.sum + firsts[2], f.code[added].to, main, cold, firsts); }
+                if (added >= 0) { share(copy.sum + firsts[2], f.code[added].to, main, cold, firsts); if (copy.laps != NONE) { share(copy.laps + firsts[2], lapsAt(added), main, cold, firsts); } }
             }
             f.setCode(main, cold);
             simplify();
@@ -270,7 +275,7 @@ class Optimizer {
     // L'addition qui suit cet appel, `s = s + résultat`, si son résultat ne sert qu'à elle et que rien n'y regarde s entre-temps ; sinon -1.
     private method(int) whereAdded(call: int) {
         let v = r.code[call].to;
-        if (v < 0 || count[v] != 1 || reads[v] != 1) { return -1; }
+        if (v < 0 || count[v] != 1 || !(reads[v] is 1 or 4)) { return -1; }     // 4 : elle compte aussi les tours de la somme, voir m_recursion.gp
         var i = call + 1;
         while (i < r.coldAt && i < r.code.length) {
             let x = r.code[i];
@@ -279,13 +284,24 @@ class Optimizer {
             i++;
         }
         if (i >= r.coldAt || i >= r.code.length) { return -1; }
-        let y = r.code[i];
+        let isCounted = reads[v] == 4;
+        if (isCounted && !(r.code[i].step is Branch && r.code[i].test is AddOver && isSameWork(r.code[i], r.code[i + 1]))) { return -1; }
+        let y = r.code[if (isCounted) i + 1 else i];
         if (!(y.step is Add) || y.scale != 1 || y.a != y.to || y.b != v) { return -1; }
         for (let k in call + 1..<i) {
             let x = r.code[k];
             if (x.to == y.to || x.a == y.to || x.b == y.to || readsThird(x.step) && x.c == y.to || hasList(x.step) && r.lists[x.c].contains(y.to)) { return -1; }
         }
-        return i;
+        return if (isCounted) i + 1 else i;
+    }
+
+    // Ce qui compte les tours de la somme où se fait cette addition : l'écart de son test y ajoute 1.
+    private method(int) lapsAt(added: int) {
+        let far = r.code[added - 1].c;
+        let sum = r.code[added].to;
+        let from = r.code.indexOf(Ins { step: Step.Label, n: far })!;
+        for (let i in from..<r.code.length) { if (r.code[i].step is Add && r.code[i].to == r.code[i].a && r.code[i].to != sum) { return r.code[i].to; } }
+        return NONE;
     }
 
     private method(bool) isCalled(f: Routine, id: int) {
@@ -414,7 +430,7 @@ class Optimizer {
                 }
             }
             Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero, Divide, Modulo => { return calculated(x); }
-            Negate => { if (let n = numberIn(x.a)) { return known(x, -n); } }
+            Negate => { if (let n = numberIn(x.a)) { return known(x, wrap(-n)); } }
             Invert => { if (let n = numberIn(x.a)) { return known(x, ~n); } }
             Load, Store, StoreNumber, AddNumber => { x = placed(x, true); }
             Address => {
@@ -486,7 +502,7 @@ class Optimizer {
 
     private method(int?) resultOf(step: Step, a: int, b: int) {
         return match (step) {
-            Add => a + b; Subtract => a - b; Multiply => a * b; And => a & b; Or => a | b; Xor => a ^ b;
+            Add => wrap(a + b); Subtract => wrap(a - b); Multiply => wrap(a * b); And => a & b; Or => a | b; Xor => a ^ b;
             ShiftLeft => a << (b & 63); ShiftRight => a >> (b & 63); ShiftZero => a >>> (b & 63);
             Divide => if (b is 0 or -1) null else a / b;
             Modulo => if (b is 0 or -1) null else a % b;
@@ -504,7 +520,7 @@ class Optimizer {
                 let from = origin[x.b];
                 if (from >= 0) {
                     let y = code[from];
-                    if (y.step is Add && y.b == NONE && isFixed(y.a) && fits(x.n + y.n * x.scale)) { x.n += y.n * x.scale; x.b = y.a; isChanged = true; continue; }
+                    if (y.step is Add && y.b == NONE && isFixed(y.a) && fits(wrap(x.n + y.n * x.scale))) { x.n = wrap(x.n + y.n * x.scale); x.b = y.a; isChanged = true; continue; }
                     if (y.step is ShiftLeft && y.b == NONE && isFixed(y.a) && y.n > 0 && y.n <= 3 && x.scale << y.n <= 8) {
                         x.b = y.a; x.scale <<= y.n; isChanged = true; continue;
                     }
@@ -514,7 +530,7 @@ class Optimizer {
             let from = origin[x.a];
             if (from < 0) { return x; }
             let y = code[from];
-            if (y.step is Add && y.b == NONE && isFixed(y.a) && fits(x.n + y.n)) { x.a = y.a; x.n += y.n; isChanged = true; continue; }
+            if (y.step is Add && y.b == NONE && isFixed(y.a) && fits(wrap(x.n + y.n))) { x.a = y.a; x.n = wrap(x.n + y.n); isChanged = true; continue; }
             if (y.step is Add && y.b >= 0 && x.b == NONE && canIndex && isFixed(y.a) && isFixed(y.b)) {
                 x.a = y.a; x.b = y.b; x.scale = 1; isChanged = true; continue;
             }
@@ -530,7 +546,7 @@ class Optimizer {
 
     private method(Ins) compared(old: Ins) {
         var x = old;
-        if (x.b >= 0 && numberIn(x.a) != null && numberIn(x.b) == null) {
+        if (x.b >= 0 && numberIn(x.a) != null && numberIn(x.b) == null && !(x.test is SubOver or SubFits)) {
             let a = x.a;
             x.a = x.b; x.b = a; x.test = swapped(x.test);
         }
@@ -559,6 +575,8 @@ class Optimizer {
         return match (t) {
             Equal => a == b; NotEqual => a != b; Less => a < b; GreaterEqual => a >= b; LessEqual => a <= b; Greater => a > b;
             Below => c < d; AboveEqual => c >= d; BelowEqual => c <= d; Above => c > d;
+            AddOver, SubOver, MulOver => isTooFar(stepOf(t), a, b);
+            AddFits, SubFits, MulFits => !isTooFar(stepOf(t), a, b);
         };
     }
 
@@ -846,7 +864,7 @@ class Optimizer {
         var rest = 1; var got = 0;
         for (let _ in 1..power) {
             rest *= 2;
-            got *= 2;
+            got = got << 1;
             if (rest >= n) { rest -= n; got++; }
         }
         return got + 1;
@@ -880,6 +898,7 @@ class Optimizer {
     // Où continuer après ce test et l'addition qui en dépend ; null s'il s'agit d'autre chose.
     private method(int?) addAt(from: int, end: int, out: Ins[]) {
         let first = code[from];
+        if (isOver(first.test)) { return null; }
         let numbers: Ins[] = [];            // jamais changés : ils peuvent passer devant
         let skip = (at: int) => {
             var k = at;
@@ -887,7 +906,7 @@ class Optimizer {
             return k;
         };
         var i = skip(from + 1);
-        let second = if (i < end && code[i].step is Branch) code[i] else null;
+        let second = if (i < end && code[i].step is Branch && !isOver(code[i].test)) code[i] else null;
         if (second != null) { i = skip(i + 1); }
         // Une égalité est presque toujours fausse, et le pari presque toujours gagné ; mais n % 2 == 0 est vrai une fois sur deux.
         let isEqual = first.test is Equal or NotEqual;
@@ -900,10 +919,12 @@ class Optimizer {
             i = skip(i + 1);
         }
         if (i + 1 >= end) { return null; }
+        let sure = if (code[i].step is Branch && isOver(code[i].test) && isSameWork(code[i], code[i + 1])) code[i] else null;      // l'addition s'arrête si elle va trop loin
+        if (sure != null) { i++; }
         let sum = code[i];
         let isPart = sum.b >= 0;
         let isLess = sum.step is Subtract;
-        if (!(sum.step is Add) && !isLess || sum.a != sum.to || sum.to < 0 || sum.b == sum.to || isPart && sum.scale != 1 || !isPart && ![1, 2, 4, 8].contains(abs(sum.n)) || isPart && sum.n != 0) { return null; }
+        if (!(sum.step is Add) && !isLess || sum.a != sum.to || sum.to < 0 || sum.b == sum.to || isPart && sum.scale != 1 || !isPart && ![1, 2, 4, 8].contains(wrap(abs(sum.n))) || isPart && sum.n != 0) { return null; }
         let after = skip(i + 1);
         let isAfter = (label: int) => {
             var k = after;
@@ -918,6 +939,11 @@ class Optimizer {
             out.push(test with { step: Step.SetIf, test: if (isSo) test.test else opposite(test.test), to: to, c: NONE });
             return to;
         };
+        // Quand l'addition n'a pas lieu, elle ajoute 0, et ne va donc jamais trop loin.
+        let add = (step: Step, part: int) => {
+            if (sure != null) { out.push(sure with { test: overTest(step), a: sum.a, b: part, n: 0 }); }
+            out.push(sum with { step: step, b: part, n: 0 });
+        };
         out.pushAll(numbers);
         var found = ask(first, isEither);
         if (second != null) {
@@ -930,7 +956,7 @@ class Optimizer {
             let mask = fresh(); let part = fresh();
             out.push(Ins { step: Step.Negate, to: mask, a: found });
             out.push(Ins { step: Step.And, to: part, a: mask, b: sum.b });
-            out.push(sum with { b: part });
+            add(sum.step, part);
         }
         else {
             if (abs(sum.n) > 1) {
@@ -938,7 +964,7 @@ class Optimizer {
                 out.push(Ins { step: Step.ShiftLeft, to: more, a: found, n: sum.n.lowestBit()! });
                 found = more;
             }
-            out.push(sum with { step: if (isLess == (sum.n > 0)) Step.Subtract else Step.Add, b: found, n: 0 });
+            add(if (isLess == (sum.n > 0)) Step.Subtract else Step.Add, found);
         }
         return after;
     }

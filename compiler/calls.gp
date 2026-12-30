@@ -25,7 +25,10 @@ class Calls {
     method error(span: Span, message: string) { checker.error(span, message); }
 
     method(Value) check(span: Span, receiver: Expr?, name: Name, list: Expr[]) {
+        let isWrap = receiver == null && name.text == WRAP && !checker.program.here.defines(WRAP);
+        if (isWrap) { checker.wraps++; }
         let v = checkAny(span, receiver, name, list);
+        if (isWrap) { checker.wraps--; }
         if (name.types != null && !usesTypes && v.type != checker.types.error) { refuseTypes(name); }
         return v;
     }
@@ -617,6 +620,12 @@ class Calls {
         let isInt = args.all(a => a.type == types.intType);
         match (name.text) {
             "abs" => result.type = args[0].type;
+            WRAP => {
+                result.type = types.intType;
+                if (!isInt) {
+                    error(args[0].span, "« wrap » laisse un calcul sur des « int » aller trop loin, et celui-ci donne un « ${typeName(args[0].type)} ».\nSolution : retire « wrap ».");
+                }
+            }
             "min", "max" => {
                 checker.unifyNumeric(args[0], args[1]);
                 result.type = args[0].type;

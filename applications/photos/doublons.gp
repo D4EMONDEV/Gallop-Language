@@ -47,7 +47,7 @@ private method(int?) empreinte(chemin: string) {
     let taille = fileSize(chemin) ?? return null;
     for (let place in 0..<taille by MORCEAU) {
         let octets = readBytes(chemin, place, MORCEAU) ?? return null;
-        for (let o in octets) { h = (h ^ o) * 0x100000001B3; }
+        for (let o in octets) { h = wrap((h ^ o) * 0x100000001B3); }
         h ^= h >>> 29;
     }
     return h;

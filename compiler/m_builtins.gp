@@ -11,6 +11,7 @@ import m_program;
 import m_tests;
 import m_writer;
 import ownership;
+import source;
 import type;
 import typed;
 
@@ -246,7 +247,11 @@ class Builtins {
         let r = w.r;
         let type = v.type;
         let size = w.sizeOf(type);
+        let isWrapped = w.isWrapped;
+        if (name == WRAP) { w.isWrapped = true; }
         let a = value(args[0], args.length == 1 || isSimple(args[1]));
+        w.isWrapped = isWrapped;
+        if (name == WRAP) { return Got { r: a }; }
         let b = if (args.length > 1) value(args[1], true) else NONE;
         let isMax = name == "max";
         match (name) {
@@ -264,13 +269,14 @@ class Builtins {
                 let to = r.copyOf(a);
                 let end = r.label();
                 r.branchNumber(Test.GreaterEqual, to, 0, end);
+                w.checkOpposite(a, NONE, v.span);
                 r.copy(to, r.alone(Step.Negate, a));
                 r.place(end);
                 return Got { r: to };
             }
             "sqrt" => return Got { r: r.aloneReal(Step.SquareRoot, a, 8) };
             "round", "floor", "ceil" => return call(type, name + "Real", [a]);
-            "pow" => return if (isInt(type)) call(type, "powerInt", [a, b, w.where(v.span)]) else call(type, "powerReal", [a, b]);
+            "pow" => return if (isInt(type)) call(type, "powerInt", [a, b, flag(w.isSure()), w.where(v.span)]) else call(type, "powerReal", [a, b]);
             else => return call(type, name + "Real", if (b == NONE) [a] else [a, b]);
         }
     }
@@ -613,7 +619,7 @@ class Builtins {
                 w.retain(v.type, got);
                 return w.own(v.type, got);
             }
-            "sum" => return writeSum(listOf(receiver, true), element);
+            "sum" => return writeSum(listOf(receiver, true), element, v.span);
             "min", "max" => return writeExtreme(v, listOf(receiver, true), element, name == "max");
             "copy" => {
                 let copy = call(v.type, "copyList", [w.typeBlock(v.type), listOf(receiver, true), size]);
@@ -662,13 +668,13 @@ class Builtins {
         r.place(end);
     }
 
-    private method(Got) writeSum(list: int, element: Type) {
+    private method(Got) writeSum(list: int, element: Type, span: Span) {
         let r = w.r;
         let size = w.sizeOf(element);
         let sum = r.copyOf(if (isReal(element)) r.real(0.0, size) else r.number(0));
         eachItem(list, 0, (i, end) => {
             let x = r.load(itemAt(list, i, element), size, isReal(element));
-            if (isReal(element)) { r.copy(sum, r.applyReal(Step.RealAdd, sum, x, size)); } else { r.applyTo(sum, Step.Add, sum, x); }
+            if (isReal(element)) { r.copy(sum, r.applyReal(Step.RealAdd, sum, x, size)); } else { w.writeSure(sum, Op.Add, sum, x, span); }
         });
         return Got { r: sum };
     }

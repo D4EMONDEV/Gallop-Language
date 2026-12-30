@@ -361,6 +361,14 @@ def invent(rnd):
     return TYPES + "\n".join(texts + lines) + "\n"
 
 
+# Une récursion additionne parfois dans un autre ordre : le programme s'arrête à la même ligne, sans pouvoir dire quels nombres dépassent.
+def isSameStop(a, b):
+    lines = [f[2].splitlines() for f in (a, b)]
+    if a[:2] != b[:2] or len(lines[0]) != len(lines[1]):
+        return False
+    return all(x == y or "Ce calcul donne un nombre trop grand" in x and ("trop grand pour" in y or "trop petit pour" in y) for x, y in zip(*lines))
+
+
 def run(number):
     source = invent(random.Random(seed * 100003 + number))
     folder = Path(work) / str(number)
@@ -370,6 +378,11 @@ def run(number):
     found = []
     for name, tool, options in WAYS:
         built = subprocess.run([tool, "build", *options, str(path), "-o", str(folder / name)], capture_output=True, text=True, env=env)
+        if built.returncode != 0 and any(word in built.stderr for word in ("trop grand pour un « int »", "trop petit pour un « int »")):
+            for f in folder.iterdir():
+                f.unlink()
+            folder.rmdir()
+            return number, "loin", None, path       # un calcul entre deux nombres connus : Gallop le voit avant de lancer
         if built.returncode != 0:
             return number, "compile", f"{name} : {built.stderr[:900]}", path
         try:
@@ -384,7 +397,7 @@ def run(number):
         detail = "l'une des versions ne finit pas"
     else:
         for (name, *_), other in zip(WAYS[1:], found[1:]):
-            if other != found[0]:
+            if other != found[0] and not isSameStop(found[0], other):
                 a, b = [f[1].splitlines() + f[2].splitlines() + [f"code {f[0]}"] for f in (found[0], other)]
                 first = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
                 return number, "faux", f"ligne {first + 1}\n  normal : {(a + ['(rien)'])[first][:300]}\n  {name} : {(b + ['(rien)'])[first][:300]}", path
@@ -408,7 +421,7 @@ WAYS = [("normal", compiler, []), ("debug", compiler, ["--debug"]), ("avant", st
 count = int(args[1]) if len(args) > 1 else 200
 seed = int(args[2]) if len(args) > 2 else 1
 work = tempfile.mkdtemp(prefix="gallop_programmes_")
-results = {"bon": 0, "faux": 0, "arrêt": 0, "long": 0, "compile": 0}
+results = {"bon": 0, "faux": 0, "arrêt": 0, "long": 0, "loin": 0, "compile": 0}
 shown = 0
 with ThreadPoolExecutor(int(os.environ.get("N", 6))) as pool:
     for number, result, detail, path in pool.map(run, range(count)):
@@ -417,7 +430,7 @@ with ThreadPoolExecutor(int(os.environ.get("N", 6))) as pool:
             shown += 1
             print(f"programme {number} ({result}) : {path}\n{detail}")
 print(f"graine {seed} : {results['bon']} programmes identiques, {results['arrêt']} arrêtés au même endroit, {results['faux']} différents, "
-      f"{results['long']} trop longs, {results['compile']} refusés")
+      f"{results['long']} trop longs, {results['loin']} aux nombres trop grands, {results['compile']} refusés")
 if not os.listdir(work):
     os.rmdir(work)
 sys.exit(1 if results["faux"] or results["compile"] else 0)

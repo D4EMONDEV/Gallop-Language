@@ -484,6 +484,7 @@ class Splitter {
 class Reuser {
     let r: Routine;
     let isReader: bool[];
+    let onlySure: bool = false;             // n'enlève que les vérifications inutiles des calculs : le reste viendra plus tard
     private var plan: Plan? = null;
     // Des calculs, des lectures, et des comparaisons dont on sait qu'elles sont fausses ; `to` contient encore le résultat.
     private var known: Ins[] = [];
@@ -572,6 +573,12 @@ class Reuser {
         for (let i, old in b.code) {
             let x = renamed(old);
             b.code[i] = x;
+            if (onlySure) {
+                if (x.step is Branch) {
+                    if (isOver(x.test) && answerOf(x) == false) { b.code[i] = Ins { step: Step.Nothing }; } else if (plan.isEnding[x.c]) { remember(x with { to: NONE, c: NONE }); }
+                } else if (x.to >= 0) { forget(x.to); }
+                continue;
+            }
             if (hasList(x.step) && !(x.step is Call)) { forgetMemory(); }
             else if (plan.isWild(x)) { forgetMemory(); }
             else if (isWrite(x.step)) {
@@ -658,6 +665,7 @@ class Reuser {
     private method(int) sidesOf(t: Test) {
         return match (t) {
             Less, Below => 1; Equal => 2; Greater, Above => 4; LessEqual, BelowEqual => 3; NotEqual => 5; GreaterEqual, AboveEqual => 6;
+            else => 0;          // voir staysInside
         };
     }
     private method(bool) isSigned(t: Test) { return t is Less or Greater or LessEqual or GreaterEqual; }
@@ -665,11 +673,12 @@ class Reuser {
 
     // null si l'on ne sait pas.
     private method(bool?) answerOf(x: Ins) {
+        if (isOver(x.test)) { return if (staysInside(x)) x.test is AddFits or SubFits or MulFits else null; }
         var sides = 7;
         // Un indice qui n'est jamais négatif, et plus petit qu'une longueur : les deux sortes de comparaison donnent alors la même réponse.
         let isPlain = isUnsigned(x.test) && x.a >= 0 && isSmall[x.a];
         for (let k in known) {
-            if (!(k.step is Branch) || k.a != x.a) { continue; }
+            if (!(k.step is Branch) || k.a != x.a || isOver(k.test)) { continue; }
             if (k.b == x.b && k.n == x.n) {
                 if (isSigned(k.test) && isUnsigned(x.test)) {
                     // Plus petit que la longueur, donc que ce nombre sans signe ; l'inverse ne dit rien.
@@ -685,6 +694,27 @@ class Reuser {
         return if ((sides & ~wanted) == 0) true else null;
     }
 
+    // Est-on sûr que ce calcul ne dépasse pas ce que contient un int ? Après « if (n < 2) { return n; } », n - 1 existe toujours ; et tant que i est
+    // plus petit que la fin d'une boucle, i + 1 aussi.
+    private method(bool) staysInside(x: Ins) {
+        if (known.any(k => k.step is Branch && k.a == x.a && k.b == x.b && k.n == x.n && k.test == (if (x.test is AddOver or SubOver or MulOver) x.test else opposite(x.test)))) { return true; }
+        let isLess = x.test is SubOver or SubFits;
+        if (x.a < 0 || x.test is MulOver or MulFits || x.n == 1 << 63) { return false; }
+        if (x.b != NONE) { return isSmall[x.a] && isSmall[x.b]; }
+        let n = if (isLess) -x.n else x.n;
+        if (isSmall[x.a] && n > -(1 << 62) && n < 1 << 62) { return true; }
+        for (let k in known) {
+            if (!(k.step is Branch) || k.a != x.a) { continue; }
+            let isFine = match (k.test) {           // k est toujours faux ici
+                Less, LessEqual => n < 0 && k.b == NONE && !isTooFar(Step.Add, k.n, n) || n == -1 && k.test is LessEqual;
+                Greater, GreaterEqual => n > 0 && k.b == NONE && !isTooFar(Step.Add, k.n, n) || n == 1 && k.test is GreaterEqual;
+                else => false;
+            };
+            if (isFine) { return true; }
+        }
+        return false;
+    }
+
     // Les nombres qui partent de 0 ou plus, et n'avancent que de peu à la fois : il leur faudrait des années pour devenir négatifs.
     private method findSmall() {
         isSmall = [true; r.reals.length];
@@ -698,7 +728,7 @@ class Reuser {
                     Number => x.n >= 0 && x.n < 1 << 60;
                     Copy => isSmall[x.a];
                     Add => isSmall[x.a] && x.b == NONE && x.n >= 0 && x.n <= 16;
-                    And => x.b == NONE && x.n >= 0;
+                    And => x.b == NONE && x.n >= 0 && x.n < 1 << 60;
                     ShiftRight, ShiftZero => isSmall[x.a];
                     Load => x.size is 1 or 2 or 4;
                     SetIf, SetIfReal => true;

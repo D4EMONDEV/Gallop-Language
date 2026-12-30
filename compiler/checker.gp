@@ -962,6 +962,7 @@ class Checker {
             error(span, "« ${opText(op)} » ne s'applique pas à un « ${typeName(type)} ».${hint}");
             result.type = types.error;
         }
+        else if (op == Op.Negate && isInt(type)) { checkFar(span, op, operand, operand); }
         return result;
     }
 
@@ -1146,7 +1147,7 @@ class Checker {
                 return result;
             }
             if ((op is Divide or Modulo) && left.type == types.intType) { checkDivision(right); }
-            if (!compares) { result.type = left.type; }
+            if (!compares) { result.type = left.type; if (isInt(left.type)) { checkFar(span, op, left, right); } }
             return result;
         }
         if (compares && a == types.charType && b == types.charType) { return result; } // ordre des codes Unicode
@@ -1362,6 +1363,15 @@ class Checker {
         return if (inner == null || inner != Op.BitAnd && inner != Op.BitOr) "" else "\nPourquoi : « ${opText(inner)} » se calcule avant "
             + "« ${opText(op)} ».\nSolution : entre deux conditions, écris « ${opText(inner)}${opText(inner)} ».";
     }
+
+    // Un calcul entre deux nombres connus d'avance, qui arrêterait le programme à coup sûr. Dans wrap(...), il en a le droit.
+    method checkFar(span: Span, op: Op, left: Value, right: Value) {
+        if (wraps > 0 || program.here.module.isLibrary) { return; }
+        let a = constantOf(left) ?? return;
+        let b = constantOf(right) ?? return;
+        if (if (op == Op.Negate) goesTooFar(Op.Subtract, 0, b) else goesTooFar(op, a, b)) { error(span, whyTooFar(op, a, b)); }
+    }
+    var wraps: int = 0;             // dans combien de wrap(...) on se trouve
 
     method checkDivision(divisor: Value) {
         let isZero = divisor.kind is Integer(value) && value == 0;

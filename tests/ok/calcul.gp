@@ -12,10 +12,10 @@ struct Point {
 }
 
 method entiers() {
-    println("${abs(-3)} ${abs(3)} ${abs(0)} ${abs(-9223372036854775807)} ${abs(-9223372036854775807 - 1)}");
+    println("${abs(-3)} ${abs(3)} ${abs(0)} ${abs(-9223372036854775807)} ${wrap(abs(-9223372036854775807 - 1))}");
     println("${min(2, 5)} ${min(5, 2)} ${max(2, 5)} ${max(5, 2)} ${max(-1, -1)}");
     println("${pow(2, 10)} ${pow(-3, 3)} ${pow(7, 0)} ${pow(0, 0)} ${pow(0, 5)} ${pow(1, 9223372036854775807)} ${pow(-2, 63)}");
-    println("${pow(3, 41)} ${3 * pow(3, 40)}");         // déborde comme une multiplication
+    println("${wrap(pow(3, 41))} ${wrap(3 * pow(3, 40))}");         // déborde comme une multiplication
     var vie = 10;
     for (let i in 1..4) { vie = max(0, vie - 3); printf("${vie} "); }
     println();

@@ -1124,12 +1124,14 @@ class Generator {
         let file = w.file;
         let owner = w.owner;
         let rank = w.r.file;
+        let isWrapped = w.isWrapped;
         let result = elementOf(v.type);
         let number = lambdas.length;
         let code = function("fonction ${number}", label, r => {
             let inner = writer(r, file);
             inner.owner = owner;
             inner.selfType = selfType;
+            inner.isWrapped = isWrapped;
             locate(inner, rank, v.span, result);
             writeLambdaCode(inner, l, layout, result);
         });

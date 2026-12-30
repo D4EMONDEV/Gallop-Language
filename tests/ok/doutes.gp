@@ -44,4 +44,7 @@ method main() {
     println(t);
     t.map(x => x * 2); //! « map » ne change pas le tableau, elle en donne un nouveau, et personne ne le garde.
     t.any(x => x > 2); //! « any » donne une réponse, et personne ne la lit.
+
+    println(wrap(t.length * 31 + 1));
+    println(wrap(t.length)); //! « wrap » ne sert à rien ici : il n'y a aucun calcul entre ses parenthèses.
 }

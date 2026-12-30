@@ -11,6 +11,7 @@ private method(int) conditionOf(t: Test) {
     return match (t) {
         Equal => EQ; NotEqual => NE; Less => LT; GreaterEqual => GE; LessEqual => LE; Greater => GT;
         Below => LO; AboveEqual => HS; BelowEqual => LS; Above => HI;
+        AddOver, SubOver => VS; AddFits, SubFits => VC; MulOver => NE; MulFits => EQ;
     };
 }
 // De même entre nombres à virgule : aucune n'est vraie avec nan, sauf « différent ».
@@ -339,8 +340,35 @@ class Arm64Selector extends Selector {
         m.compareReal(a, real(x.b, cpu.realSpare - 1), x.size);
     }
 
+    // Un calcul qui saute s'il va trop loin. L'instruction qui suit fait presque toujours ce calcul : il ne se fait alors qu'une fois.
+    private method(int) writeSure(i: int, x: Ins) {
+        let y = if (i + 1 < r.code.length) r.code[i + 1] else x;
+        let isPart = isSameWork(x, y) && !al.dead[i + 1];
+        let step = stepOf(x.test);
+        if (!isPart && step is Subtract) { compare(x); m.jumpIf(conditionOf(x.test), x.c); return 0; }
+        let home = if (isPart) target(y.to, cpu.spare) else cpu.spare;
+        let a = whole(x.a, cpu.spare);
+        var b = if (x.b >= 0) whole(x.b, cpu.other) else NONE;
+        // Le message montrera les deux valeurs : le résultat ne prend la place d'aucune avant le saut.
+        let to = if (home == cpu.spare || home != a && home != b && isFreeAt(x, home)) home else if (home != b) cpu.spare else cpu.other;
+        if (step is Multiply) {
+            if (b == NONE) { b = TEMP; m.set(b, x.n); }
+            m.highPart(VALUE, a, b, true);
+            m.multiply(to, a, b);
+            m.compareHigh(VALUE, to);
+        }
+        else if (b == NONE) { m.addSureNumber(step is Subtract, to, a, x.n); }
+        else { m.addSure(step is Subtract, to, a, b); }
+        m.jumpIf(conditionOf(x.test), x.c);
+        if (!isPart) { return 0; }
+        m.move(home, to);
+        keep(y.to, home);
+        return 1;
+    }
+
     private method(int) writeBranch(i: int, x: Ins) {
         if (leadsTo(i + 1, x.c)) { return 0; }
+        if (isOver(x.test)) { return writeSure(i, x); }
         let other = detour(i, x.c);
         let test = if (other != null) opposite(x.test) else x.test;
         let label = other ?? x.c;

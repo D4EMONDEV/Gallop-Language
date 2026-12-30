@@ -73,7 +73,8 @@ def main():
             path.write_text(text)
             fast, plain = (subprocess.run([compiler, "run", *more, str(path)], capture_output=True, text=True, env=env, timeout=60)
                            for more in ([], ["--debug"]))
-            same = fast.stdout == plain.stdout and fast.returncode == plain.returncode == 0
+            # Un nombre peut devenir trop grand, mais alors au même endroit ; 1 : le programme ne se compile pas.
+            same = (fast.stdout, fast.returncode, fast.stderr) == (plain.stdout, plain.returncode, plain.stderr) and plain.returncode != 1
             return None if same else f"graine {seed} :\n{text}\n--- améliorée\n{fast.stdout}{fast.stderr}\n--- telle quelle\n{plain.stdout}{plain.stderr}"
         with ThreadPoolExecutor(4) as pool:
             wrong = [w for w in pool.map(run, range(first, first + count)) if w]

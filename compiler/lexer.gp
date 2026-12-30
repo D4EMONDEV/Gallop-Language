@@ -123,9 +123,10 @@ class Lexer {
         }
         if (base != 10) { pos += 2; }
 
-        // La valeur occupe 64 bits sans signe : au-delà de la moitié, un int la voit négative.
-        let limit = match (base) { 2 => 9223372036854775807; 16 => 1152921504606846975; else => 1844674407370955161; };
-        let lastDigit = match (base) { 2 => 1; 16 => 15; else => 5; };
+        // En base 2 ou 16, la valeur occupe 64 bits sans signe : au-delà de la moitié, un int la voit négative. En base 10, elle va jusqu'à
+        // 9223372036854775808, qu'un int voit négatif aussi : parser.gp ne l'accepte qu'après un « - ».
+        let limit = match (base) { 2 => 9223372036854775807; 16 => 1152921504606846975; else => 922337203685477580; };
+        let lastDigit = match (base) { 2 => 1; 16 => 15; else => 8; };
         var value = 0;
         var overflow = false;
         var isDecimal = false;
@@ -136,7 +137,9 @@ class Lexer {
                 let digit = hexValue(c);
                 if (digit < 0 || digit >= base) { break; }
                 if (value < 0 || value > limit || (value == limit && digit > lastDigit)) { overflow = true; }
-                value = value * base + digit;
+                if (base != 10) { value = value << (if (base == 16) 4 else 1) | digit; }
+                else if (overflow) { value = 0; }
+                else { value = if (value == limit && digit == 8) 1 << 63 else value * 10 + digit; }
                 digits += c;
             }
             pos++;

@@ -25,8 +25,8 @@ method(int) assemble(t: int[], place: int, taille: int, petit: bool) {
     var total = 0;
     var poids = 1;
     for (let i in 0..<taille) {
-        total += t[if (petit) place + i else place + taille - 1 - i] * poids;
-        poids *= 256;
+        total = wrap(total + t[if (petit) place + i else place + taille - 1 - i] * poids);
+        poids = wrap(poids * 256);
     }
     return total;
 }

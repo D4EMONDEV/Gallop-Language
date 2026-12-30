@@ -51,7 +51,7 @@ class Frame {
         for (let part in message.split('\n')) {
             if (part.startsWith(WHY)) { reasons.push(Branch { text: part, code: [] }); }
             else if (part.startsWith(FIX)) { fixes.push(Branch { text: part, code: [] }); }
-            else { phrase.pushAll(wrap(part, ROOM)); }
+            else { phrase.pushAll(cutLines(part, ROOM)); }
         }
         for (let line in phrase) { edge("│", if (line == "") "" else paint(line, ["1"])); }
         branches.pushAll(reasons + fixes);
@@ -67,7 +67,7 @@ class Frame {
         if (branches.length > 0) { edge("│", ""); }
         for (let i, b in branches) {
             let isLast = i == branches.length - 1 && b.code.length == 0;
-            for (let j, line in wrap(b.text, ROOM)) {
+            for (let j, line in cutLines(b.text, ROOM)) {
                 let shown = if (j > 0) line else titled(line);
                 if (j == 0) { lines.push("${paint(if (isLast) "╰─" else "├─", [color])} ${shown}"); }
                 else if (isLast) { lines.push("   ${shown}"); }
@@ -88,7 +88,7 @@ class Frame {
 
 // Coupe un texte en lignes de cette largeur, sans jamais couper entre « et », ni laisser un signe seul au début d'une ligne. Une ligne qui
 // commence par une espace, comme une commande à recopier, reste entière.
-method(string[]) wrap(text: string, room: int) {
+method(string[]) cutLines(text: string, room: int) {
     if (text.length <= room || text.startsWith(" ")) { return [text]; }
     let found: string[] = [];
     var start = 0;                  // de la ligne en cours
@@ -172,12 +172,12 @@ test "ferme le cadre d'une simple phrase" {
 }
 
 test "coupe les longues lignes" {
-    check(wrap("un deux trois", 20) == ["un deux trois"]);
-    check(wrap("un deux trois", 8) == ["un deux", "trois"]);
-    check(wrap("un « deux trois quatre » cinq", 8) == ["un", "« deux trois quatre »", "cinq"]);
-    check(wrap("un deux : trois", 7) == ["un", "deux :", "trois"]);
-    check(wrap("  un deux trois", 7) == ["  un deux trois"]);
-    check(wrap("anticonstitutionnellement", 7) == ["anticonstitutionnellement"]);
+    check(cutLines("un deux trois", 20) == ["un deux trois"]);
+    check(cutLines("un deux trois", 8) == ["un deux", "trois"]);
+    check(cutLines("un « deux trois quatre » cinq", 8) == ["un", "« deux trois quatre »", "cinq"]);
+    check(cutLines("un deux : trois", 7) == ["un", "deux :", "trois"]);
+    check(cutLines("  un deux trois", 7) == ["  un deux trois"]);
+    check(cutLines("anticonstitutionnellement", 7) == ["anticonstitutionnellement"]);
 }
 
 test "met une majuscule" {

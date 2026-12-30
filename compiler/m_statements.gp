@@ -143,7 +143,7 @@ class StatementWriter {
         if (place.r != NONE) { writeInto(place.r, op, type, got.r, s.span); return; }
         let at = place.spot();
         let n = w.r.small(got.r);
-        if (isInt(type) && n != null && op is Add or Subtract) { w.r.addNumber(at, if (op == Op.Add) n else -n, 8); return; }
+        if (isInt(type) && n != null && op is Add or Subtract && !w.isSure()) { w.r.addNumber(at, if (op == Op.Add) n else -n, 8); return; }
         let kept = keptSpot(at);
         let old = w.loadFrom(kept, type);
         w.storeTo(kept, Got { r: w.writeArithmetic(op, type, old.r, got.r, s.span) }, type);
@@ -228,7 +228,7 @@ class StatementWriter {
             let got = w.write(by, true);
             let at = w.valueAt(base.type, map, i);
             let n = r.small(got.r);
-            if (isInt(type) && n != null && op is Add or Subtract) { r.addNumber(at, if (op == Op.Add) n else -n, 8); }
+            if (isInt(type) && n != null && op is Add or Subtract && !w.isSure()) { r.addNumber(at, if (op == Op.Add) n else -n, 8); }
             else {
                 let kept = keptSpot(at);
                 w.storeTo(kept, Got { r: w.writeArithmetic(op, type, w.loadFrom(kept, type).r, got.r, value.span) }, type);
@@ -245,6 +245,7 @@ class StatementWriter {
             Add => Step.Add; Subtract => Step.Subtract; Multiply => Step.Multiply; BitAnd => Step.And; BitOr => Step.Or; BitXor => Step.Xor;
             else => Step.Nothing;
         };
+        if (isInt(type) && op is Add or Subtract or Multiply) { w.writeSure(to, op, to, by, span); return; }
         if (isInt(type) && !(step is Nothing)) { w.r.applyTo(to, step, to, by); return; }
         w.r.copy(to, w.writeArithmetic(op, type, to, by, span));
     }
@@ -394,7 +395,7 @@ class StatementWriter {
             r.copy(left, w.engine("countSteps", [i, last, by, r.number(if (range.isExclusive) 1 else 0), w.where(range.step!.span)]));
             r.branchNumber(Test.Equal, left, 0, end);
         }
-        let limit = if (!isShort || range.isExclusive) last else if (r.numbers[last] != null) r.number(r.numbers[last]! + 1) else r.applyNumber(Step.Add, last, 1);
+        let limit = if (!isShort || range.isExclusive) last else if (r.numbers[last] != null) r.number(wrap(r.numbers[last]! + 1)) else r.applyNumber(Step.Add, last, 1);
         r.depth++;
         let top = r.label();
         let next = r.label();

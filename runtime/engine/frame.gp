@@ -91,7 +91,7 @@ private method addFrame(where: string?, message: string, margin: string) {
     if (!hasBranch) { addBorder(margin, "╰─"); addChar(10); }
 }
 
-// Ajoute ces octets, coupés en lignes comme le fait « wrap », dans compiler/frame.gp. `used` : ce que contient déjà la première ; `edge` : le
+// Ajoute ces octets, coupés en lignes comme le fait « cutLines », dans compiler/frame.gp. `used` : ce que contient déjà la première ; `edge` : le
 // bord des suivantes, et `ink` leur couleur.
 private method addWrapped(from: int, end: int, used: int, margin: string, edge: string, ink: string) {
     var start = from;           // de la ligne en cours

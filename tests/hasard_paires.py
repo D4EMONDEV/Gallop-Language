@@ -2,7 +2,7 @@
 """De petites boucles sur des tableaux, tirées au hasard.
 
 Le compilateur fait avancer deux éléments à la fois celles qu'il peut : voir compiler/m_pairs.gp. Chaque programme doit donner la même chose avec et sans
---debug, où rien n'est amélioré : les mêmes nombres, au dernier chiffre près, et le même arrêt quand un indice sort du tableau.
+--debug, où rien n'est amélioré : les mêmes nombres, au dernier chiffre près, et le même arrêt quand un indice sort du tableau ou qu'un nombre devient trop grand.
 
 Usage : hasard_paires.py COMPILATEUR [nombre de programmes] [graine]
 """
@@ -149,7 +149,7 @@ def main():
             path.write_text(text)
             fast, plain = (subprocess.run([compiler, "run", *more, str(path)], capture_output=True, text=True, env=env, timeout=60)
                            for more in ([], ["--debug"]))
-            if "── " in plain.stderr and f"p{seed}.gp" in plain.stderr and not plain.stdout:
+            if plain.returncode == 1:
                 return f"graine {seed} : ne se compile pas\n{text}\n{plain.stderr}", 0
             same = (fast.stdout, fast.returncode, fast.stderr) == (plain.stdout, plain.returncode, plain.stderr)
             return None if same else (f"graine {seed} :\n{text}\n--- améliorée\n{fast.stdout[-3000:]}{fast.stderr}\n--- telle quelle\n"

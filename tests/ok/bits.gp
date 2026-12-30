@@ -37,7 +37,7 @@ method(int) bit(n: int, i: int) {
 method(int) compose(f: (int) => int) {
     var total = 0;
     var poids = 1;
-    for (let i in 0..63) { if (f(i) == 1) { total += poids; } poids *= 2; }
+    for (let i in 0..63) { if (f(i) == 1) { total += poids; } poids = wrap(poids * 2); }
     return total;
 }
 

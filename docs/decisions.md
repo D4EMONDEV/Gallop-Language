@@ -68,6 +68,8 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 2
 | Fonctions de calcul | directement par leur nom : `sqrt(2)`, `max(0, vie - 3)`, `cos(PI / 4)` ; une méthode du programme qui porte le même nom passe devant |
 | Arrondir | `round(3.7)`, `floor(3.7)` et `ceil(3.2)` donnent un `int` |
 | Puissance | `pow(2, 10)` ; deux `int` donnent un `int` |
+| Un nombre trop grand | un calcul qui sort des `int` [arrête le programme](#un-nombre-trop-grand), avec les deux nombres dans le message |
+| Le dépasser exprès | `h = wrap(h * 31 + n);` : après le plus grand `int` vient le plus petit |
 | Calculer sur un tableau | `t.sum()`, `t.min()`, `t.max()` ; les deux derniers donnent `null` si le tableau est vide |
 | Nombre entier au hasard | `random(1..6)`, avec une suite écrite comme dans un `for` |
 | Nombre à virgule au hasard | `random()`, de 0 compris à 1 non compris |
@@ -2267,7 +2269,7 @@ method report(marks: int[], life: int) {
   grand pour un `int` devient le plus grand `int`, et `nan` devient 0, comme avec `int(x)`.
 - Arrondir un `int` est une erreur : c'est presque toujours une division dont la virgule est déjà perdue, comme `round(7 / 2)`.
   Il faut écrire `round(7 / 2.0)`.
-- `pow` de deux `int` déborde comme une multiplication. Un exposant négatif n'y a pas de sens : c'est une erreur de compilation
+- `pow` de deux `int` s'arrête comme une multiplication si le résultat est [trop grand](#un-nombre-trop-grand). Un exposant négatif n'y a pas de sens : c'est une erreur de compilation
   s'il est connu, sinon il arrête le programme. `pow(2.0, -1)` donne 0.5.
 - Un calcul impossible donne `nan`, comme `sqrt(-1.0)`, ou un infini, comme `log(0)`. `min` et `max` donnent `nan` dès qu'il y en a
   un, dans n'importe quel ordre.
@@ -3139,7 +3141,7 @@ class Button {
 
 ## Types et conversions
 
-- `int` : 64 bits signés, le débordement reboucle. `float` : 32 bits. `double` : 64 bits.
+- `int` : 64 bits signés ; un calcul [trop grand](#un-nombre-trop-grand) arrête le programme. `float` : 32 bits. `double` : 64 bits.
 - Seules les conversions qui élargissent sont implicites : `int` → `float` → `double`.
   Les autres s'écrivent `int(x)`, `float(x)`, `double(x)`, `char(x)`, `string(x)`.
 - `int(x)` retire ce qui suit la virgule : `int(-3.9)` vaut `-3`. Un nombre trop grand donne le plus grand `int`, et `nan` donne 0. `int(c)` est le numéro d'un caractère, `char(n)` le contraire.
@@ -3148,6 +3150,70 @@ class Button {
 - `+` met bout à bout deux `string`, ou une `string` et un `char`, jamais un nombre : `"${n} €"` est là pour ça. Entre deux `char`, il est refusé. Entre deux tableaux, il en fait
   [un nouveau](#réunir-des-tableaux).
 - `%` est le reste d'une division entre deux `int`, avec le signe du premier : `-7 % 3` vaut `-1`, et `-7 / 2` vaut `-3`.
+
+### Un nombre trop grand
+
+Un `int` va de -9223372036854775808 à 9223372036854775807. Un calcul qui en sort n'a pas de réponse juste : le programme s'arrête, et montre les deux nombres.
+
+<!-- fichier: factorielle.gp -->
+```gallop
+method(int) factorielle(n: int) {
+    return if (n <= 1) 1 else n * factorielle(n - 1);
+}
+
+method main() {
+    println(factorielle(20));
+    println(factorielle(21));
+}
+```
+
+```console
+$ gallop run factorielle.gp
+2432902008176640000
+╭─ Erreur ── factorielle.gp:2:31
+│
+│  return if (n <= 1) 1 else n * factorielle(n - 1);
+│                            ^^^^^^^^^^^^^^^^^^^^^^
+│  21 * 2432902008176640000 est trop grand pour un « int ».
+│
+├─ Pourquoi : un « int » s'arrête à 9223372036854775807.
+╰─ Solution : prends un « double » : il va bien plus loin, mais arrondit les
+   grands nombres.
+```
+
+- Cela vaut pour `+`, `-`, `*`, `-x`, `++`, `--`, `+=`, `-=`, `*=`, et pour `pow`, `abs` et `t.sum()`. Une seule division est concernée : le plus petit `int` divisé par -1.
+- **Entre deux nombres connus d'avance**, dans une constante par exemple, c'est une erreur de compilation.
+- [Les calculs sur les bits](#calcul-sur-les-bits) ne s'arrêtent pas : `<<` perd les bits qui sortent. Un `double` non plus : au-delà de 1,8 × 10³⁰⁸, il devient infini.
+- Une somme doit tenir dans un `int` à chaque étape. Quand l'ordre ne peut pas se voir, comme dans `return fib(n - 1) + fib(n - 2);`, Gallop peut additionner autrement : il ne s'arrête que si
+  la réponse ne tient pas, avec la phrase « Ce calcul donne un nombre trop grand pour un « int ». »
+- Comme les autres fautes de programmation, celle-ci ne [s'attrape](#exceptions) pas.
+
+**Dépasser exprès.** Une empreinte ou un tirage au hasard multiplient sans fin, et se moquent de ce qui dépasse. `wrap(...)` le permet, pour tous les calculs écrits entre ses parenthèses :
+
+```gallop
+method(int) empreinte(texte: string) {
+    var h = 7;
+    for (let c in texte) { h = wrap(h * 31 + int(c)); }
+    return h;
+}
+
+method main() {
+    println(wrap(9223372036854775807 + 1));
+    println(empreinte("Gallop, un langage"));
+}
+```
+
+```text
+-9223372036854775808
+9116005934667493728
+```
+
+- Après le plus grand `int` vient le plus petit, comme sur un compteur qui revient à zéro. C'est ce que Gallop faisait partout jusqu'à la 0.3.0, sans prévenir.
+- Seuls les calculs écrits là sont concernés, pas ceux des méthodes appelées : dans `wrap(carre(n) + 1)`, `carre` s'arrête comme d'habitude. Un `wrap` sans aucun calcul est
+  [signalé](#ce-que-gallop-trouve-étrange).
+- `wrap` n'accepte que des `int`, et une [constante](#constantes) ne peut pas l'appeler. Son nom reste libre : si un programme a sa propre méthode `wrap`, c'est elle qui sert.
+
+[Ce que cela coûte](#des-calculs-vérifiés) est petit dans presque tous les programmes.
 
 ### Comparer
 
@@ -3653,25 +3719,25 @@ Les mêmes programmes, écrits de la façon habituelle dans chaque langage et do
 
 | Secondes | Gallop | C | Rust | Java | C# | JavaScript | PHP | Python |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,16 | 0,17 | 0,27 | 0,43 | 0,45 | 1,07 | 5,86 | 10,41 |
-| [arbres](../benchmarks/arbres) d'objets | 0,16 | 0,30 | 0,47 | 0,14 | 0,35 | 0,26 | 1,89 | 2,15 |
-| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,24 | 0,21 | 0,32 | 0,69 | 0,43 | 0,83 | 0,59 | 1,85 |
-| lire et découper un [fichier](../benchmarks/fichier) | 0,16 | 0,12 | 0,11 | 0,56 | 0,27 | 0,69 | 1,09 | 0,43 |
-| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,08 | – | 0,04 | 0,12 | 0,17 | 0,77 | 1,75 | 2,10 |
-| produit de [matrices](../benchmarks/matrices) | 0,22 | 0,14 | 0,15 | 0,21 | 0,27 | 0,34 | 3,84 | 7,53 |
-| [planètes](../benchmarks/planetes), calcul en réels | 0,13 | 0,11 | 0,08 | 0,17 | 0,15 | 0,23 | 4,73 | 8,65 |
-| nombres [premiers](../benchmarks/premiers) | 0,15 | 0,15 | 0,16 | 0,20 | 0,18 | 0,23 | 1,27 | 1,59 |
-| composer et découper un [texte](../benchmarks/texte) | 0,24 | – | 0,23 | 0,59 | 0,49 | 0,79 | – | 1,07 |
-| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,10 | 0,50 | 0,19 | 0,38 | 0,53 | 1,93 | 1,57 | 2,05 |
-| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,17 | 1,20 | 1,90 | 1,92 | 3,30 | 12,7 | 17,8 |
-| mémoire, en Mo, en moyenne sur ces huit | 21 | 18 | 23 | 122 | 50 | 134 | 91 | 49 |
+| [appels](../benchmarks/appels) de méthodes (`fib(40)`) | 0,16 | 0,14 | 0,24 | 0,39 | 0,42 | 0,95 | 5,24 | 8,95 |
+| [arbres](../benchmarks/arbres) d'objets | 0,14 | 0,26 | 0,43 | 0,12 | 0,32 | 0,24 | 1,72 | 1,94 |
+| [dictionnaire](../benchmarks/dictionnaire), 5 millions d'accès | 0,24 | 0,20 | 0,32 | 0,62 | 0,43 | 0,81 | 0,59 | 1,81 |
+| lire et découper un [fichier](../benchmarks/fichier) | 0,14 | 0,10 | 0,10 | 0,50 | 0,21 | 0,62 | 1,01 | 0,40 |
+| petites [fonctions](../benchmarks/fonctions) : `map`, `filter`, `sum` | 0,07 | – | 0,04 | 0,11 | 0,15 | 0,65 | 1,59 | 1,99 |
+| produit de [matrices](../benchmarks/matrices) | 0,19 | 0,13 | 0,14 | 0,19 | 0,24 | 0,30 | 3,47 | 7,06 |
+| [planètes](../benchmarks/planetes), calcul en réels | 0,11 | 0,10 | 0,07 | 0,15 | 0,14 | 0,21 | 4,46 | 7,86 |
+| nombres [premiers](../benchmarks/premiers) | 0,15 | 0,15 | 0,16 | 0,20 | 0,18 | 0,22 | 1,25 | 1,57 |
+| composer et découper un [texte](../benchmarks/texte) | 0,24 | – | 0,22 | 0,57 | 0,48 | 0,77 | – | 1,05 |
+| [tri](../benchmarks/tri) de 3 millions d'entiers et de 500 000 objets | 0,10 | 0,49 | 0,19 | 0,38 | 0,51 | 1,90 | 1,54 | 2,02 |
+| **en moyenne, sur les huit programmes écrits partout** | **1** | 1,15 | 1,19 | 1,84 | 1,87 | 3,26 | 12,7 | 17,7 |
+| mémoire, en Mo, en moyenne sur ces huit | 21 | 18 | 23 | 130 | 50 | 134 | 91 | 49 |
 
 Ces programmes sont dans [benchmarks/](../benchmarks), avec les options de chaque compilateur et les règles suivies : `make benchmarks` refait ce tableau en cinq minutes environ.
-Celui-ci date du 29 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
+Celui-ci date du 30 décembre 2026, ordinateur branché, avec gcc 15.2, rustc 1.100, Java 26, .NET 10, Node 24, PHP 8.5 et Python 3.14.
 
 Il faut lire ces chiffres avec prudence : ce sont dix petits programmes, écrits exprès. Gallop gagne sur C au tri parce que `t.sort()` y est meilleur que
 `qsort`, et aux arbres parce que ses petits objets ont leur propre réserve : un programme C ou Rust écrit pour aller vite ferait mieux. C et Rust restent nettement devant
-sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est un peu sur les dictionnaires et les planètes, Rust sur les planètes et les petites fonctions. Java va
+sur les matrices, où Gallop vérifie chaque indice, et pour lire un fichier ; C l'est un peu sur les dictionnaires, les planètes et les appels, où Gallop [vérifie chaque calcul](#des-calculs-vérifiés) et pas lui, Rust sur les planètes et les petites fonctions. Java va
 un peu plus vite sur les arbres, grâce à son ramasse-miettes. Garder les [grandes places](#mémoire) déjà prises, au lieu de les rendre à Linux, demande en échange un peu de mémoire :
 89 Mo pour le tri, contre 48 en C. L'ancien Gallop, qui [passait par GCC](#gallop-et-le-c), allait 4 % plus vite en moyenne sur ces dix programmes, le 27 décembre.
 
@@ -3797,7 +3863,8 @@ En millisecondes, sur le même ordinateur, branché et au repos, pour 20 million
 | une ligne de matrice, `k[i][j] += x * h[m][j]` | 12,4 | 1,9 | 2,9 | 1,4 | 1,9 |
 | additionner des nombres à virgule, `s += x` | 19,2 | 19,2 | 19,2 | 19,2 | 19,3 |
 
-C ne vérifie aucun indice. Gallop les vérifie tous, en une fois, avant de commencer.
+C ne vérifie aucun indice. Gallop les vérifie tous, en une fois, avant de commencer. Ces mesures datent du 29 décembre ; depuis, les additions et les multiplications d'entiers sont
+[vérifiées aussi](#des-calculs-vérifiés), et leurs boucles prennent un cinquième à deux fois plus de temps. Celles des nombres à virgule n'ont pas changé.
 
 - **Les réponses sont exactement les mêmes**, au dernier chiffre près. Une somme de nombres à virgule dépend de l'ordre où on les ajoute : elle reste donc faite un par un, comme en C et en Rust.
   Une somme d'entiers n'en dépend pas.
@@ -3831,6 +3898,36 @@ Une autre cause de lenteur a disparu en chemin : écrire dans un tableau de nomb
 nombre ne peut pas prendre la place de l'adresse d'une ligne : le compilateur le sait maintenant.
 
 `tests/ok/par_deux.gp` et [tests/hasard_paires.py](../tests/hasard_paires.py) comparent ces boucles à celles de `--debug`, où rien n'est amélioré.
+
+### Des calculs vérifiés
+
+Un `int` [trop grand](#un-nombre-trop-grand) arrête le programme. Regarder chaque addition a un prix, et le compilateur en paie le moins possible :
+
+- **Ce qui ne peut pas dépasser n'est pas regardé** : ajouter 5 à l'indice d'une boucle, à un octet ou à un nombre qu'un `if` vient de limiter.
+- **Une seule instruction** suit les autres calculs. Elle ne saute que si le nombre est trop grand, ce que le processeur devine sans se tromper ; le message est mis à l'écart, loin du code utile.
+- **Les petites boucles** restent faites [deux éléments à la fois](#deux-nombres-à-la-fois). Un passage très court regarde d'abord si tous les nombres du tableau sont assez petits, moins de
+  68 milliards en général : rien ne peut alors dépasser. S'il y en a un plus grand, la boucle de départ fait tout, un nombre à la fois, et s'arrête au bon endroit.
+- **Une récursion** dont le compilateur [change l'ordre des additions](#les-appels-récursifs) compte combien de fois elle dépasse, dans un sens et dans l'autre : si cela s'annule, la réponse est juste.
+
+En millisecondes, sur le même ordinateur, branché et au repos, avant et depuis :
+
+| | Sans vérifier | En vérifiant |
+|---|---:|---:|
+| `fib(40)`, 331 millions d'appels | 137 | 153 |
+| Ackermann, `ack(3, 10)`, quatre fois | 157 | 182 |
+| additionner vingt fois un arbre d'un million d'objets | 80 | 81 |
+| `return n + somme(n - 1);`, 400 millions d'appels | 217 | 310 |
+| la suite de Collatz, pour un million et demi de nombres | 379 | 437 |
+| `s += x`, 300 millions d'éléments | 76 | 93 |
+| `t.sum()`, 300 millions d'éléments | 34 | 50 |
+| `s += a[i] * b[i]`, 240 millions d'éléments | 131 | 175 |
+| `c[i] = a[i] + b[i]`, 300 millions d'éléments | 54 | 109 |
+| `c[i] = a[i] * 2 - 1`, 300 millions d'éléments | 53 | 96 |
+
+Ce sont les pires cas : des boucles qui ne font rien d'autre. Sur les dix programmes [mesurés plus haut](#vitesse), neuf vont comme avant, à 2 % près, et `appels` met 12 % de temps en plus. Un langage qui
+vérifie ses calculs paie toujours quelque chose : Rust peut le faire aussi, et `fib` lui prend alors 50 % de temps en plus, une somme 95 %. Le compilateur de Gallop, écrit en Gallop, met 2 % de plus.
+
+Les nombres à virgule n'ont rien à vérifier, et vont exactement comme avant. `wrap(...)` retire toute vérification, et redonne donc à une boucle d'entiers toute sa vitesse.
 
 ### Des références que l'on ne compte plus
 
@@ -3933,6 +4030,7 @@ le même ordinateur, sur batterie :
 
 - **Le dernier appel devient une boucle**, même s'il y en a d'autres avant lui : dans `return fib(n - 1) + fib(n - 2);`, seul le premier reste un appel. Il est fait sur place,
   plusieurs fois : chaque copie est une boucle dans l'autre. Entre nombres à virgule, l'ordre des additions change le résultat : ces additions-là ne bougent pas.
+  Ces mesures datent d'avant la [vérification des calculs](#des-calculs-vérifiés), qui ajoute un dixième à `fib` et à Ackermann.
 - **Ce n'est pas toujours mieux.** Chaque boucle garde pour elle ce qui sert encore après l'appel. S'il y a plus de deux valeurs, comme les piquets de Hanoï, ou si la méthode parcourt des
   objets en mémoire, elle est seulement recopiée en elle-même, comme avant. Cette règle vient de mesures sur 34 récursions ; aucune n'est devenue nettement plus lente. À Hanoï, C fait mieux parce que
   GCC remarque que les piquets ne servent à rien dans ce calcul, et les retire.
@@ -4618,6 +4716,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   doivent compter pareil.
 - [tests/hasard_paires.py](../tests/hasard_paires.py) invente des boucles sur des tableaux, parfois deux fois le même, avec des indices décalés et des arrêts en route : faites
   [deux éléments à la fois](#deux-nombres-à-la-fois) ou non, elles doivent donner les mêmes nombres.
+- [tests/hasard_limites.py](../tests/hasard_limites.py) invente des calculs tout près du plus grand et du plus petit `int`, dans des boucles, des tableaux et des récursions. Python, dont les entiers
+  n'ont pas de fin, dit pour chaque appel la réponse exacte, ou [l'arrêt et ses deux nombres](#un-nombre-trop-grand).
 - [tests/hasard_comptes.py](../tests/hasard_comptes.py) fait disparaître des objets au milieu de boucles qui les parcourent, les gardent ou les échangent. Leurs destructeurs doivent
   se lancer au même moment, que les [références](#des-références-que-lon-ne-compte-plus) soient toutes comptées ou non.
 - [tests/hasard_constantes.py](../tests/hasard_constantes.py) lit, garde, modifie et partage des lignes de [constantes](#constantes) tirées au hasard. Le programme doit afficher

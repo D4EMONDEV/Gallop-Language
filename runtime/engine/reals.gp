@@ -411,15 +411,27 @@ private method(int) roundReal(x: double) {
     return if (rest >= 0.5) n + 1 else if (rest <= -0.5) n - 1 else n;
 }
 
-private method(int) powerInt(x: int, n: int, where: string) {
+// a × b dépasse-t-il ce que contient un int ?
+private method(bool) isFar(a: int, b: int) {
+    if (a == 0 || b == 0) { return false; }
+    let all = a * b;
+    return all / b != a || a == -1 && b == 1 << 63 || b == -1 && a == 1 << 63;
+}
+
+private method(int) powerInt(x: int, n: int, isSure: bool, where: string) {
     if (n < 0) { panic("Avec deux int, « pow » donne un int : l'exposant ne peut pas être ${n}.\nSolution : pour un résultat à virgule, écris « pow(2.0, n) ».", where); }
     var result = 1;
     var base = x;
     var left = n;
     while (left > 0) {
-        if ((left & 1) == 1) { result *= base; }
-        base *= base;
+        if ((left & 1) == 1) {
+            if (isSure && isFar(result, base)) { panic(whyFar("pow(${x}, ${n}) est", x > 0 || (n & 1) == 0), where); }
+            result *= base;
+        }
         left = left >> 1;
+        if (left == 0) { break; }
+        if (isSure && isFar(base, base)) { panic(whyFar("pow(${x}, ${n}) est", x > 0 || (n & 1) == 0), where); }      // ce qui reste ne ferait que l'agrandir
+        base *= base;
     }
     return result;
 }

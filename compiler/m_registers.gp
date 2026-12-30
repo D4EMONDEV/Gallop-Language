@@ -63,6 +63,7 @@ class Allocator {
     private let friends: int[] = [];
     private let others: int[] = [];
     private let wishes: int[] = [];
+    private let foes: int[][int] = [];      // ceux qu'il vaut mieux ne pas partager, au contraire : voir les calculs vérifiés, dans cut
     private let isPinned: bool[] = [];
 
     method run() {
@@ -243,13 +244,17 @@ class Allocator {
                 if (readsThird(x.step)) { read(x.c, at, z.weight); }
                 // Un nombre donné à une fonction s'écrit directement à sa place : il ne lui faut pas de registre.
                 if (hasList(x.step)) { for (let v in r.lists[x.c]) { if (r.numbers[v] == null) { read(v, at, z.weight); } } }
-                if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
+                // Un calcul vérifié garde ses deux valeurs jusqu'au bout, pour le message. Sur x86-64, une addition sait se défaire.
+                let isApart = at > 0 && (x.step is Multiply || cpu.byDivision.length == 0) && isSameWork(r.code[at - 1], x);
+                if (isApart) { part(x.to, x.a); if (x.b >= 0) { part(x.to, x.b); } }
+                else if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
                 if (x.step is CallC && r.isWindows) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
                     for (let k, v in r.lists[x.c]) { if (k < windows.length) { wishes[v] = windows[k]; } }
                 }
                 else if (x.step is Call or CallAt or CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
+                    if (at >= r.coldAt && at + 1 < r.code.length && r.code[at + 1].step is Stop) { continue; }      // l'arrêt du programme : tout le reste passe avant
                     var wholes = 0; var reals = 0;
                     let all = r.lists[x.c];
                     for (let v in if (x.step is CallC) all.slice(0, all.length - x.scale) else all) {
@@ -276,6 +281,10 @@ class Allocator {
         }
     }
 
+    private method part(a: int, b: int) {
+        foes[a] ??= []; foes[a]!.push(b);
+        foes[b] ??= []; foes[b]!.push(a);
+    }
     private method befriend(a: int, b: int) {
         if (friends[a] < 0) { friends[a] = b; } else if (friends[a] != b) { others[a] = b; }
         if (friends[b] < 0) { friends[b] = a; } else if (friends[b] != a) { others[b] = a; }
@@ -286,7 +295,7 @@ class Allocator {
             var rest = all;
             while (rest != 0) {
                 action(shared[w * 64 + rest.lowestBit()!]);
-                rest &= rest - 1;
+                rest ^= 1 << rest.lowestBit()!;
             }
         }
     }
@@ -426,11 +435,14 @@ class Allocator {
         // Ce qui répond avant que la fonction n'ait fait de la place se passe de ceux qu'il faudrait d'abord ranger.
         let isEarly = heads[v] >= 0 && starts[heads[v]] < r.entry * 3;
         for (let friend in [friends[v], others[v]]) {
-            if (friend >= 0 && homes[friend] >= 0 && !(isEarly && !isReal && cpu.kept.contains(homes[friend])) && take(v, homes[friend], isReal)) { return true; }
+            if (friend >= 0 && homes[friend] >= 0 && !(foes[v] ?? []).any(f => homes[f] == homes[friend]) && !(isEarly && !isReal && cpu.kept.contains(homes[friend])) && take(v, homes[friend], isReal)) { return true; }
         }
         // Un ami qui n'a pas encore choisi aimerait peut-être un registre précis.
         if (friends[v] >= 0 && homes[friends[v]] == NOWHERE && wishes[friends[v]] >= 0 && take(v, wishes[friends[v]], isReal)) { return true; }
         let all = if (isReal) cpu.reals else cpu.wholes;
+        if (let apart = foes[v]) {
+            for (let i in 0..<all.length - (if (r.hasOwner) 1 else 0)) { if (!apart.any(f => homes[f] == all[i]) && take(v, all[i], false)) { return true; } }
+        }
         for (let i in 0..<all.length - (if (r.hasOwner && !isReal) 1 else 0)) { if (take(v, all[i], isReal)) { return true; } }
         return false;
     }

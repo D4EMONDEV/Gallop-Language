@@ -340,7 +340,7 @@ aire : 20 cm²
 ff
 ```
 
-<!-- méthodes: abs min max round floor ceil sqrt pow exp log log10 sin cos tan asin acos atan atan2 PI -->
+<!-- méthodes: abs min max round floor ceil sqrt pow wrap exp log log10 sin cos tan asin acos atan atan2 PI -->
 - `abs(nombre)` → `nombre`  
   La valeur absolue, du même type que le nombre.
 - `min(a, b)` → `nombre`  
@@ -357,6 +357,8 @@ ff
   La racine carrée.
 - `pow(nombre, exposant)` → `nombre`  
   La puissance : un int pour deux int, sinon un double.
+- `wrap(calcul: int)` → `int`  
+  Laisse ce calcul dépasser un int : après le plus grand vient le plus petit.
 - `exp(nombre: double)` → `double`  
   L'exponentielle.
 - `log(nombre: double)` → `double`  

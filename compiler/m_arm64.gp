@@ -66,8 +66,8 @@ method(int) patternOf(n: int) {
     let run = if (isSplit) ~part & all else part;
     let first = run.lowestBit()!;
     let rest = run >>> first;
-    if ((rest & (rest + 1)) != 0) { return -1; }
-    let length = if (rest == -1) 64 else (rest + 1).lowestBit()!;
+    if ((rest & wrap(rest + 1)) != 0) { return -1; }
+    let length = if (rest == -1) 64 else wrap(rest + 1).lowestBit()!;
     let ones = if (isSplit) size - length else length;
     let turn = if (isSplit) size - first - length else (size - first) % size;
     return (if (size == 64) 1 else 0) << 12 | turn << 6 | (~(size * 2 - 1) | ones - 1) & 0x3F;
@@ -146,16 +146,22 @@ class Arm64 extends Machine {
 
     // Le début d'une adresse dans un bloc : à la place des 12 bits du bas, que l'instruction suivante ajoutera.
     private method openBlock(to: int, m: Memory) {
-        hole(m, if (m.isLocal) HIGH else PAGE);
+        hole(if (isBefore(m)) m with { offset: 0 } else m, if (m.isLocal) HIGH else PAGE);
         word(if (m.isLocal) 0x91400000 | ARM_OWNER << 5 | to else 0x90000000 | to);
     }
-    private method addLow(to: int, m: Memory) { hole(m, LOW); word(0x91000000 | to << 5 | to); }
+    private method addLow(to: int, m: Memory) {
+        hole(if (isBefore(m)) m with { offset: 0 } else m, LOW);
+        word(0x91000000 | to << 5 | to);
+        if (isBefore(m)) { addNumber(to, to, m.offset); }
+    }
+    // Avant ce qui appartient à la tâche, peut-être, avec un indice qui y ramène : ces instructions ne savent qu'avancer.
+    private method(bool) isBefore(m: Memory) { return m.isLocal && m.offset < 0; }
 
     // Lit ou écrit ce registre. `op` : l'instruction, avec une distance comptée en `unit`.
     private method reach(op: int, unit: int, r: int, m: Memory) {
         if (m.block >= 0) {
             openBlock(TEMP, m);
-            if (m.index < 0 && unit <= 3 && (m.offset & (1 << unit) - 1) == 0) {
+            if (m.index < 0 && unit <= 3 && !isBefore(m) && (m.offset & (1 << unit) - 1) == 0) {
                 hole(m, LOW_UNIT + unit);
                 word(op | TEMP << 5 | r);
                 return;
@@ -253,7 +259,7 @@ class Arm64 extends Machine {
     method addNumber(to: int, a: int, n: int) {
         if (n == 0) { move(to, a); return; }
         let op = if (n > 0) 0x91000000 else 0xD1000000;
-        let size = abs(n);
+        let size = wrap(abs(n));
         if (size > 0 && size < 0x1000000) {
             var from = a;
             if (size >> 12 > 0) { word(op | 0x400000 | size >> 12 << 10 | from << 5 | to); from = to; }
@@ -289,9 +295,19 @@ class Arm64 extends Machine {
     method countZeros(to: int, a: int) { word(0xDAC01000 | a << 5 | to); }
     method reverseBits(to: int, a: int) { word(0xDAC00000 | a << 5 | to); }
 
+    // De même, en notant si le résultat dépasse ce que contient un registre : voir VS et VC.
+    method addSure(isLess: bool, to: int, a: int, b: int) { word((if (isLess) 0xEB000000 else 0xAB000000) | b << 16 | a << 5 | to); }
+    method addSureNumber(isLess: bool, to: int, a: int, n: int) {
+        let size = wrap(abs(n));
+        if (size >= 0 && size < 4096) { word((if ((n >= 0) != isLess) 0xB1000000 else 0xF1000000) | size << 10 | a << 5 | to); return; }
+        set(TEMP, n);
+        addSure(isLess, to, a, TEMP);
+    }
+    // Une multiplication tient dans un registre si sa moitié du haut ne fait que répéter le signe de celle du bas.
+    method compareHigh(high: int, low: int) { word(0xEB80FC1F | low << 16 | high << 5); }
     method compare(a: int, b: int) { word(0xEB00001F | b << 16 | a << 5); }
     method compareNumber(a: int, n: int) {
-        let size = abs(n);
+        let size = wrap(abs(n));
         let op = if (n >= 0) 0xF100001F else 0xB100001F;
         if (size >= 0 && size < 4096) { word(op | size << 10 | a << 5); return; }
         if (size > 0 && size < 0x1000000 && (size & 0xFFF) == 0) { word(op | 0x400000 | size >> 12 << 10 | a << 5); return; }

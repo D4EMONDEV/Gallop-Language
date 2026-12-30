@@ -218,7 +218,7 @@ class Runner {
     private let isOwned: bool[] = [];       // le reste du programme tient aussi l'objet
 
     private method(int) draw(limit: int) {
-        luck = luck * 6364136223846793005 + 1442695040888963407;
+        luck = wrap(luck * 6364136223846793005 + 1442695040888963407);
         return (luck >>> 33) % limit;
     }
 
