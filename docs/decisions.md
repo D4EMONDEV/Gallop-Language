@@ -4615,8 +4615,8 @@ faire un programme qui ne marcherait pas.
 
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
 [tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
-Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé quatre erreurs que Wine ne montrait pas, corrigées
-depuis : un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
+Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé cinq erreurs que Wine ne montrait pas, corrigées
+depuis : deux tâches dont la pile débordait au même moment se prenaient l'une pour l'autre, un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
 connecter à `localhost` prenait deux secondes.
 
 **Sur son propre PC.** `make windows-tests` prépare `dist/gallop-0.3.0-windows-essais.zip`, à déplier sur un PC sous Windows : un double-clic sur `essais.cmd` y relance ces essais, sans rien y fabriquer. Puis

@@ -5,8 +5,8 @@ prend chaque appel, dans le programme comme dans une tâche.
   python3 tests/recursions.py ./gallop [--windows] [--debug]
 
 Avec --windows, les programmes sont faits pour Windows, et lancés par Wine ou par un vrai Windows. Wine 10 oublie la place qu'un programme demande de
-garder pour cela, au bout de sa pile : il l'arrête alors sans le prévenir, ou reste bloqué. Un programme en C y a le même sort. Seuls les plus petits
-appels, hors d'une tâche, y sont donc essayés.
+garder pour cela, au bout de sa pile, et l'arrête sans le prévenir si un appel en demande trop d'un coup. Un programme en C y a le même sort. Seuls les
+plus petits appels y sont donc essayés.
 """
 import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -71,9 +71,8 @@ def main():
         return skipped("récursions : sautées, Wine n'est pas installé")
     gallop = str(Path(sys.argv[1]).resolve())
     is_wine = IS_WINDOWS and not ON_WINDOWS
-    places = ["directe"] if is_wine else PLACES
     sizes = SIZES[:3] if is_wine else SIZES
-    jobs = [(f"{kind}, {size} cases, {place}", program(kind, size, place)) for kind in KINDS for size in sizes for place in places]
+    jobs = [(f"{kind}, {size} cases, {place}", program(kind, size, place)) for kind in KINDS for size in sizes for place in PLACES]
     with tempfile.TemporaryDirectory(prefix="gallop-recursions-") as folder, ThreadPoolExecutor(min(os.cpu_count() or 2, 6)) as pool:
         found = list(pool.map(lambda job: attempt(gallop, Path(folder), *job), jobs))
     for (name, source), problem in zip(jobs, found):

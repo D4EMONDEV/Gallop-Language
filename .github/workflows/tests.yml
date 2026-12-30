@@ -169,3 +169,4 @@ jobs:
           exit $code
         env:
           SANS_PAUSE: 1
+          TOUT_VERIFIER: ""             # comme sur un PC, où l'on n'apprend pas à Windows une autorité inventée

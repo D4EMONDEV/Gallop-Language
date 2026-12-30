@@ -52,6 +52,9 @@ private let ROUNDS = 1000;
 private let ENGINE_ROOM = 8192;
 private let COMMON_ROOM = 2048;
 private let OWN_SIZE = 64;              // au début de ce qui appartient à un fil : voir runtime/engine/tasks.gp
+// Windows laisse à chaque fil, en gs:0x28, une place où le programme garde ce qu'il veut : l'adresse que contient OWNER.
+private let OWNER_TO_THREAD = [0x65, 0x4C, 0x89, 0x3C, 0x25, 0x28, 0, 0, 0];
+private let THREAD_TO_OWNER = [0x65, 0x4C, 0x8B, 0x3C, 0x25, 0x28, 0, 0, 0];
 private let SPARE_STACK = 524288;      // sous Windows, de quoi dire que la pile est pleine
 
 // Une fonction qui attend d'être écrite.
@@ -230,7 +233,7 @@ class Generator {
         if (isWindows) {
             let m = x64!;
             m.raw([0x48, 0x83, 0xEC, 0x28]);                            // rsp devient un multiple de 16
-            if (hasTasks) { m.address(OWNER, Memory { block: 0 }); }
+            if (hasTasks) { m.address(OWNER, Memory { block: 0 }); m.code.pushAll(OWNER_TO_THREAD); }
             m.raw([0x31, 0xFF]);                                        // rien à donner : Windows a d'autres façons de donner les arguments
             m.call(START);
             return windowsExecutable(machine, starts, blocks, ENTRY, imports.values(), functions["windows windowEvent"] != null);
@@ -436,25 +439,43 @@ class Generator {
         for (let q in kept) { m.push(q); }
         m.applyNumber(0x29, RSP, 168);
         for (let i in 0..9) { m.at(0, false, 0x0F11, 6 + i, Memory { base: RSP, offset: i * 16 }, false); }
-        if (hasTasks) {         // un fil reçoit sa propre place ; le reste ne concerne que le programme principal
-            if (name == "workInThread") { m.move(OWNER, RCX); } else { m.address(OWNER, Memory { block: 0 }); }
+        if (hasTasks) {         // un fil reçoit sa propre place, et la garde là où il la retrouvera
+            if (name == "workInThread") { m.move(OWNER, RCX); m.code.pushAll(OWNER_TO_THREAD); }
+            else {
+                m.code.pushAll(THREAD_TO_OWNER);
+                m.pair(0, true, 0x85, OWNER, OWNER, false);
+                skipIf(0x75, () => m.address(OWNER, Memory { block: 0 }));       // un fil que Windows a lancé lui-même
+            }
         }
         for (let i, q in WINDOWS) { m.move(cpu.given[i], q); }
         m.move(RBX, RSP);
+        let isTaken = Memory { block: if (name == "faultFound") add(DataBlock { empty: 8, align: 8 }) else NONE };
         if (name == "faultFound") {
             // La pile est peut-être pleine : s'il en reste moins de 32 Kio (le début de la pile est en gs:0x1478), en prendre une autre, et le
-            // dire à Windows, qui en retient les deux bouts en gs:8 et gs:16.
-            m.code.pushAll([0x48, 0x8D, 0x84, 0x24, 0x00, 0x80, 0xFF, 0xFF, 0x65, 0x48, 0x3B, 0x04, 0x25, 0x78, 0x14, 0x00, 0x00, 0x77, 52]);
-            m.address(RSP, Memory { block: add(DataBlock { empty: SPARE_STACK, align: 16 }), offset: SPARE_STACK });
-            m.code.pushAll([0x65, 0xFF, 0x34, 0x25, 8, 0, 0, 0, 0x65, 0xFF, 0x34, 0x25, 16, 0, 0, 0]);
-            m.code.pushAll([0x48, 0x8D, 0x44, 0x24, 16, 0x65, 0x48, 0x89, 0x04, 0x25, 8, 0, 0, 0]);
-            m.code.pushAll([0x48, 0x8D, 0x84, 0x24]);
-            m.code.pushLittleInt(16 - SPARE_STACK, 4);
-            m.code.pushAll([0x65, 0x48, 0x89, 0x04, 0x25, 16, 0, 0, 0]);
+            // dire à Windows, qui en retient les deux bouts en gs:8 et gs:16. Il n'y en a qu'une : un autre fil dans le même cas attend qu'elle soit rendue.
+            m.code.pushAll([0x48, 0x8D, 0x84, 0x24, 0x00, 0x80, 0xFF, 0xFF, 0x65, 0x48, 0x3B, 0x04, 0x25, 0x78, 0x14, 0x00, 0x00]);
+            skipIf(0x77, () => {
+                let again = m.code.length;
+                m.set(RAX, 1);
+                m.exchange(isTaken, RAX);
+                m.pair(0, false, 0x85, RAX, RAX, false);
+                skipIf(0x74, () => { m.code.pushAll([0xF3, 0x90, 0xEB]); m.code.push(again - m.code.length - 1 & 0xFF); });
+                m.address(RSP, Memory { block: add(DataBlock { empty: SPARE_STACK, align: 16 }), offset: SPARE_STACK });
+                m.code.pushAll([0x65, 0xFF, 0x34, 0x25, 8, 0, 0, 0, 0x65, 0xFF, 0x34, 0x25, 16, 0, 0, 0]);
+                m.code.pushAll([0x48, 0x8D, 0x44, 0x24, 16, 0x65, 0x48, 0x89, 0x04, 0x25, 8, 0, 0, 0]);
+                m.code.pushAll([0x48, 0x8D, 0x84, 0x24]);
+                m.code.pushLittleInt(16 - SPARE_STACK, 4);
+                m.code.pushAll([0x65, 0x48, 0x89, 0x04, 0x25, 16, 0, 0, 0]);
+            });
         }
         m.call(called);
         if (name == "faultFound") {
-            m.code.pushAll([0x48, 0x39, 0xDC, 0x74, 16, 0x65, 0x8F, 0x04, 0x25, 16, 0, 0, 0, 0x65, 0x8F, 0x04, 0x25, 8, 0, 0, 0]);
+            m.pair(0, true, 0x39, RBX, RSP, false);
+            skipIf(0x74, () => {
+                m.code.pushAll([0x65, 0x8F, 0x04, 0x25, 16, 0, 0, 0, 0x65, 0x8F, 0x04, 0x25, 8, 0, 0, 0]);
+                m.move(RSP, RBX);
+                m.storeNumber(isTaken, 0, 4);
+            });
         }
         m.move(RSP, RBX);
         for (let i in 0..9) { m.at(0, false, 0x0F10, 6 + i, Memory { base: RSP, offset: i * 16 }, false); }
@@ -462,6 +483,15 @@ class Generator {
         for (let i in 3..0 by -1) { m.pop(kept[i]); }
         m.byte(0xC3);
         return functions["windows ${name}"]!;
+    }
+
+    // Quelques instructions d'un x86-64, et le petit saut qui passe par-dessus à cette condition.
+    private method skipIf(jump: int, body: () => void) {
+        let code = machine.code;
+        code.pushAll([jump, 0]);
+        let start = code.length;
+        body();
+        code[start - 1] = code.length - start;
     }
 
     private method(int) numberOf(m: MethodSymbol) {
