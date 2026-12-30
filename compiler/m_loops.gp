@@ -66,7 +66,7 @@ private method(int[]) countFillings(r: Routine) {
     return count;
 }
 // De même, mais 1 veut dire que sa valeur ne change jamais là où on le lit.
-private method(int[]) countChanges(r: Routine) {
+method(int[]) countChanges(r: Routine) {
     let count = countFillings(r);
     countEarly(r, count);
     return count;
@@ -208,6 +208,8 @@ method(int[]) countReads(r: Routine) {
 // Des instructions qui se suivent, où l'on n'entre que par le début. Un saut vers l'arrêt du programme n'en termine pas un.
 class CodeBlock {
     var code: Ins[] = [];
+    let first: int = 0;             // sa place dans la fonction, tant qu'elle n'a pas changé
+    var end: int = 0;
     let isCold: bool;
     let isGate: bool = false;       // vide au départ : on y passe pour entrer dans une boucle, et jamais pour y revenir
     let next: int[] = [];
@@ -238,12 +240,18 @@ class Plan {
     }
 
     method prepare() {
+        shape();
+        for (let b in blocks) {
+            b.code = r.code.slice(b.first, b.end);
+            for (let x in b.code) { if (isWild(x)) { b.isWild = true; } else if (isWrite(x.step)) { b.writes.push(x); } }
+        }
+    }
+
+    // Les blocs seulement : ni leurs instructions, qui restent dans la fonction, ni ce qu'elles changent en mémoire.
+    method shape() {
         findEndings();
         cut();
         arrange();
-        for (let b in blocks) {
-            for (let x in b.code) { if (isWild(x)) { b.isWild = true; } else if (isWrite(x.step)) { b.writes.push(x); } }
-        }
     }
 
     private method findEndings() {
@@ -278,15 +286,15 @@ class Plan {
         var isNew = true;
         for (let i, x in r.code) {
             let isCold = i >= r.coldAt;
-            if (x.step is Label && !isCold && isStart[x.n]) { blocks.push(CodeBlock { isCold: false, isGate: true }); isNew = true; }
-            if (isNew || x.step is Label && isUsed[x.n] || i == r.coldAt) { blocks.push(CodeBlock { isCold: isCold }); }
-            blocks.last().code.push(x);
+            if (x.step is Label && !isCold && isStart[x.n]) { blocks.push(CodeBlock { isCold: false, isGate: true, first: i, end: i }); isNew = true; }
+            if (isNew || x.step is Label && isUsed[x.n] || i == r.coldAt) { blocks.push(CodeBlock { isCold: isCold, first: i, end: i }); }
+            blocks.last().end = i + 1;
             if (x.step is Label) { places[x.n] = blocks.length - 1; }
             isNew = isEnd(x.step) || isBranch(x.step) && !isEnding[x.c];
         }
         for (let i, b in blocks) {
-            if (b.code.length > 0) {
-                let x = b.code.last();
+            if (b.end > b.first) {
+                let x = r.code[b.end - 1];
                 if (x.step is Jump) { join(i, places[x.n]); }
                 else if (isBranch(x.step) && !isEnding[x.c]) { join(i, places[x.c]); }
                 if (isEnd(x.step)) { continue; }

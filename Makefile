@@ -166,6 +166,7 @@ machine: check-random check-debuggers
 check-random: gallop
 	./gallop run compiler/m_random.gp 300
 	./gallop run compiler/m_random_counts.gp 40000
+	./gallop run compiler/m_random_ranges.gp 60000
 	./gallop run tests/moving.gp ./gallop
 	python3 tests/hasard_json.py ./gallop 200
 	python3 tests/hasard_bibliotheques.py ./gallop 100

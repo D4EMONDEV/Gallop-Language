@@ -10,6 +10,7 @@
 // 8. Un morceau qui mène ailleurs se place juste avant là où il mène : un saut de moins.
 // 9. Un chemin sur lequel la réponse d'un test est déjà connue passe devant lui sans s'arrêter.
 // 10. Une petite boucle dont le nombre de tours est connu disparaît : ses tours s'écrivent l'un après l'autre (m_turns.gp).
+// 11. La vérification d'un calcul qui ne peut pas dépasser disparaît (m_ranges.gp).
 //
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
 import m_counts;
@@ -42,6 +43,7 @@ private struct Asked { at: int; value: int; mask: int; }
 
 class Optimizer {
     let routines: Routine?[];           // chaque fonction, par son numéro
+    let blocks: DataBlock[] = [];       // les données du programme
     private let isRare: bool[] = [];
     let isOnce: bool[] = [];            // appelée à un seul endroit, et connue de personne d'autre
     private let states: int[] = [];     // 0 : à faire, 1 : en cours, 2 : faite
@@ -117,10 +119,14 @@ class Optimizer {
         };
     }
 
-    // Les dernières retouches : elles ne valent rien dans une fonction que l'on recopie encore.
-    method finish(f: Routine) {
+    // Les dernières retouches : elles ne valent rien dans une fonction que l'on recopie encore. Entre les deux, on retire les vérifications inutiles,
+    // en regardant toutes les fonctions à la fois : voir m_ranges.gp.
+    method openLoops(f: Routine) {
         r = f;
         unrollLoops(f.name == "main");
+    }
+    method finish(f: Routine) {
+        r = f;
         lower();
         simplify();
         addPlainly();
@@ -170,7 +176,7 @@ class Optimizer {
             if (i < f.coldAt) { cost += one; }
             total += one;
         }
-        return if (total > TOTAL + cost) 0 else cost;
+        return if (total > TOTAL + cost && !isOnce[f.id]) 0 else cost;      // appelée à un seul endroit, elle n'y prend pas plus de place qu'ailleurs
     }
 
     private method(bool) isWorth(call: Ins, depth: int, length: int) {
@@ -443,7 +449,13 @@ class Optimizer {
             Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero, Divide, Modulo => { return calculated(x); }
             Negate => { if (let n = numberIn(x.a)) { return known(x, wrap(-n)); } }
             Invert => { if (let n = numberIn(x.a)) { return known(x, ~n); } }
-            Load, Store, StoreNumber, AddNumber => { x = placed(x, true); }
+            Load => {
+                x = placed(x, true);
+                if (isBlock(x.a) && x.b == NONE && blockOf(x.a) < blocks.length && !r.reals[x.to]) {
+                    if (let n = blocks[blockOf(x.a)].numberAt(x.n, x.size)) { return known(x, n); }
+                }
+            }
+            Store, StoreNumber, AddNumber => { x = placed(x, true); }
             Address => {
                 x = placed(x, true);
                 if (x.b == NONE && x.n == 0 && x.a >= 0 && x.a == x.to) { return Ins { step: Step.Nothing }; }

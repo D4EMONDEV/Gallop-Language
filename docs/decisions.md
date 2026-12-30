@@ -3912,7 +3912,7 @@ nombre ne peut pas prendre la place de l'adresse d'une ligne : le compilateur le
 
 Un `int` [trop grand](#un-nombre-trop-grand) arrête le programme. Regarder chaque addition a un prix, et le compilateur en paie le moins possible :
 
-- **Ce qui ne peut pas dépasser n'est pas regardé** : ajouter 5 à l'indice d'une boucle, à un octet ou à un nombre qu'un `if` vient de limiter.
+- **Ce qui ne peut pas dépasser n'est pas regardé** : le compilateur cherche entre quels nombres reste chaque côté du calcul, dans tout le programme. Voir [Ce qui ne peut pas dépasser](#ce-qui-ne-peut-pas-dépasser).
 - **Une seule instruction** suit les autres calculs. Elle ne saute que si le nombre est trop grand, ce que le processeur devine sans se tromper ; le message est mis à l'écart, loin du code utile.
 - **Les petites boucles** restent faites [deux éléments à la fois](#deux-nombres-à-la-fois). Un passage très court regarde d'abord si tous les nombres du tableau sont assez petits, moins de
   68 milliards en général : rien ne peut alors dépasser. S'il y en a un plus grand, la boucle de départ fait tout, un nombre à la fois, et s'arrête au bon endroit.
@@ -3937,14 +3937,78 @@ Dans une petite boucle qui calcule plusieurs indices par tour, c'est davantage. 
 
 | | Gallop | avec `wrap` | Rust | en vérifiant |
 |---|---:|---:|---:|---:|
-| flouter une image de 1 500 sur 1 000, six fois | 114 | 48 | 25 | 44 |
-| résoudre un sudoku difficile | 1 650 | 1 112 | 1 219 | 1 210 |
+| flouter une image de 1 500 sur 1 000, six fois | 50 | 40 | 25 | 44 |
+| la même, dont la taille est dans les champs d'un objet | 74 | 45 | | |
+| résoudre un sudoku difficile | 1 084 | 1 103 | 1 279 | 1 264 |
 
 Ce sont les pires cas : des boucles qui ne font rien d'autre. Sur les dix programmes [mesurés plus haut](#vitesse), neuf vont comme avant, à 2 % près, et `appels` met 12 % de temps en plus. Un langage qui
 vérifie ses calculs paie toujours quelque chose : Rust peut le faire aussi, et `fib` lui prend alors 50 % de temps en plus, une somme 95 %. Le compilateur de Gallop, écrit en Gallop, met 2 % de plus.
 
 Les nombres à virgule n'ont rien à vérifier, et vont exactement comme avant. `wrap(...)` retire toute vérification, et redonne donc à une boucle d'entiers toute sa vitesse.
 
+### Ce qui ne peut pas dépasser
+
+Dans une grille rangée ligne après ligne, chaque case demande une multiplication et une addition, donc deux vérifications. Le plus souvent, elles ne servent à rien :
+
+```gallop
+method(int) somme(grille: int[], largeur: int, hauteur: int) {
+    var total = 0;
+    for (let y in 0..<hauteur) {
+        for (let x in 0..<largeur) { total += grille[y * largeur + x]; }    // y * largeur + x n'est plus vérifié
+    }
+    return total;
+}
+
+method main() { println(somme([0; 1500 * 1000], 1500, 1000)); }
+```
+
+`somme` ne reçoit que 1 500 et 1 000. `y` va donc de 0 à 999, `x` de 0 à 1 499, et l'indice n'atteint jamais un million et demi : le compilateur retire ses deux vérifications. `total`, lui, reste vérifié,
+car les nombres de la grille peuvent être n'importe quoi. Voici ce qui lui dit entre quels nombres reste une valeur :
+
+- **Une boucle.** Dans `for (let i in 1..n)`, i va de 1 à n.
+- **Un test.** Après `if (n < 81)`, n vaut 80 au plus. Après `t[i]`, i est plus petit que la longueur de t, sinon le programme se serait arrêté.
+- **Le calcul lui-même.** `n % 9` va de -8 à 8, `n & 255` de 0 à 255.
+- **Tous les appels d'une méthode**, où qu'ils soient dans le programme, et tout ce qu'elle renvoie. Si elle sert aussi de valeur, comme dans `t.map(somme)`, ou si elle passe par une interface, elle peut recevoir
+  n'importe quoi.
+- **Un tableau constant.** Avec `let POIDS = [1, 2, 1];` en dehors des méthodes, `POIDS[k]` va de 1 à 2.
+- **Le temps.** Un compteur qui n'avance que de 4 au plus à la fois mettrait près de deux ans à atteindre 2^61 : `compteur++` n'est jamais vérifié.
+
+**Ce qui vient d'ailleurs reste inconnu** : un champ, un élément d'un tableau, un fichier, le clavier. Le calcul est alors vérifié comme avant. Quand la taille d'une image est dans un champ, on peut la
+limiter soi-même, dans une variable :
+
+```gallop
+class Image {
+    let largeur: int; let hauteur: int;
+    let points: int[];
+
+    method(int) somme() {
+        let l = largeur; let h = hauteur;
+        if (l > 100_000 || h > 100_000) { return 0; }
+        var total = 0;
+        for (let y in 0..<h) { for (let x in 0..<l) { total += points[y * l + x]; } }    // l'indice n'est plus vérifié
+        return total;
+    }
+}
+```
+
+**Rien ne change dans le programme.** Un calcul qui dépasse s'arrête au même endroit, avec le même message. Au moindre doute, la vérification reste, et `--debug` les garde toutes. Avant et depuis, en
+millisecondes :
+
+| | Avant | Maintenant |
+|---|---:|---:|
+| flouter une image de 1 500 sur 1 000, six fois | 116 | 50 |
+| la même, dont la taille est dans les champs d'un objet | 122 | 74 |
+| la même encore, avec un test comme ci-dessus | 122 | 57 |
+| résoudre un sudoku difficile | 1 733 | 1 084 |
+| lire un million et demi de cases par `y * largeur + x` | 2,5 | 1,5 |
+
+Les dix programmes [mesurés plus haut](#vitesse) n'y gagnent rien : ils calculent peu d'indices. Deux autres retouches comptent aussi. Un nombre lu dans un tableau constant à une place connue est calculé
+d'avance : dans le flou, multiplier par `POIDS[0]`, qui vaut 1, ne demande plus rien. Et une méthode appelée à un seul endroit y est recopiée même si elle est assez longue, puisqu'elle n'existe alors plus
+ailleurs ; le sudoku en profite. Compiler demande 4 % de temps en plus.
+
+Une limite fausse retirerait une vérification utile, et le programme donnerait un nombre faux sans rien dire. [m_random_ranges.gp](../compiler/m_random_ranges.gp) invente donc des programmes, les suit pas
+à pas en notant toutes les valeurs qui passent, et regarde si le compilateur les avait bien prévues. Il a trouvé une faute dans la première écriture de cette étape, corrigée aussitôt, puis plus aucune en
+plus d'un million de programmes. Pour savoir s'il voit bien les fautes, on en a aussi mis 30 exprès, une par une : il en a trouvé 29, et la dernière ne changeait rien. 
 ### Des références que l'on ne compte plus
 
 Chaque objet, texte ou tableau sait combien de variables et de champs le désignent : à zéro, il disparaît. Voir [la mémoire](#mémoire). Dans une boucle, ce compte coûtait parfois plus cher que le
@@ -4007,8 +4071,8 @@ En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de 
 | | Avant | Maintenant | Rust |
 |---|---:|---:|---:|
 | le jeu de la vie, où deux petites boucles comptent les voisins de chaque case | 629 | 243 | 327 |
-| flouter une image de 1 500 sur 1 000, six fois | 217 | 119 | 26 |
-| résoudre un sudoku difficile | 2 462 | 1 770 | 1 285 |
+| flouter une image de 1 500 sur 1 000, six fois | 217 | 50 | 25 |
+| résoudre un sudoku difficile | 2 462 | 1 084 | 1 279 |
 | chercher 200 mots absents dans un texte de 2,8 Mo | 79 | 20 | 19 |
 | `m.contains("99")`, quatre millions de fois sur de petits mots | 37 | 29 | 19 |
 | `m.startsWith("mot1")`, de même | 25 | 15 | 8 |
@@ -4020,7 +4084,7 @@ En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de 
 - **Rien ne change dans le programme.** `break`, `continue`, `return`, un indice hors limites ou un nombre trop grand font la même chose au même tour. Avec `--debug`, la boucle reste une boucle, que l'on suit
   tour par tour.
 - **Une recherche regarde trente-deux places à la fois**, dans `contains`, `indexOf`, `replace` et `split`. Avant, c'était huit. Sur de petits mots, où il y a peu de places à regarder, le gain est plus petit, et Rust reste devant.
-- **Le flou reste loin de Rust**, surtout parce que Gallop y [vérifie chaque calcul d'indice](#des-calculs-vérifiés) : avec `wrap(...)`, il passe à 48 ms. Rust y calcule aussi plusieurs pixels à la fois, mais n'y gagne que 5 ms.
+- **Le flou et le sudoku** gagnent une partie de leur temps ici, et le reste à ne plus vérifier [ce qui ne peut pas dépasser](#ce-qui-ne-peut-pas-dépasser). Rust floute encore deux fois plus vite, surtout parce qu'il ne vérifie aucune addition : quand on le lui demande, il met 44 ms.
 - **Un texte prend 16 octets de moins en mémoire** : 25 de plus que ses lettres, arrondis à 16, au lieu de 41. En échange, un seul texte ne peut pas dépasser 4 Go. Voir [Mémoire](#mémoire).
 
 [tests/hasard_tours.py](../tests/hasard_tours.py) invente des programmes pleins de petites boucles et les compare à `--debug`. `tests/ok/cherche_au_hasard.gp` et `tests/ok/accents_au_hasard.gp` font de même pour les textes,
@@ -4574,7 +4638,7 @@ programmes de ce projet n'ont pas une ligne de C. `gallop build`, `run` et `test
 - Sous Linux, s'il se sert d'une bibliothèque, il en a besoin là où il se lance, et la cherche au moment où il s'en sert : OpenSSL pour une adresse `https`, libpng pour un
   `.png`, gdk-pixbuf pour une photo, SDL3 pour une fenêtre ou un son. S'il en manque une, il dit comment l'installer. Le réseau sans `https`, et dessiner sans
   fenêtre, n'en demandent aucune.
-- Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 47 000 lignes, deux secondes et demie.
+- Construire un petit programme prend moins d'un dixième de seconde ; le compilateur entier, 48 000 lignes, un peu plus de deux secondes et demie.
 - Sinus, logarithme et puissance sont calculés par Gallop lui-même. Ils peuvent différer de ceux d'un autre langage sur le dernier de leurs 16 ou 17 chiffres, dans moins
   d'un cas sur quatre cents ; `log10`, dans un cas sur dix. Vérification faite avec 70 chiffres, c'est presque toujours Gallop le plus proche de la vraie valeur : voir
   [Sinus, logarithmes, et nombres en texte](#sinus-logarithmes-et-nombres-en-texte).
@@ -4746,6 +4810,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | les récursions | [m_recursion.gp](../compiler/m_recursion.gp) | change le dernier appel d'une fonction à elle-même en boucle, et choisit combien de fois faire les autres sur place |
 | ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
 | les petites boucles | [m_turns.gp](../compiler/m_turns.gp) | écrit leurs tours [l'un après l'autre](#de-petites-boucles-et-des-textes-plus-légers), quand leur nombre est connu |
+| ce qui n'est pas à vérifier | [m_ranges.gp](../compiler/m_ranges.gp) | cherche entre quels nombres reste chaque valeur, et retire la vérification des calculs [qui ne peuvent pas dépasser](#ce-qui-ne-peut-pas-dépasser) |
 | ce qui n'est pas à compter | [m_counts.gp](../compiler/m_counts.gp) | enlève les [références que rien ne peut voir](#des-références-que-lon-ne-compte-plus) |
 | deux à la fois | [m_pairs.gp](../compiler/m_pairs.gp) | calcule [deux éléments en une instruction](#deux-nombres-à-la-fois) dans les petites boucles sur des tableaux |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
@@ -4800,6 +4865,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   adresses peut-être nulles, des indices vérifiés, des struct, des récursions, des `int?`. Ces derniers ont montré qu'un nombre rempli à un seul endroit, mais lu avant, comme celui d'un `int?` d'abord
   `null`, change d'un tour de boucle à l'autre : l'optimisation et le choix des registres cherchent donc ceux qui sont dans ce cas, et ne les croient plus fixes.
 - [m_random_counts.gp](../compiler/m_random_counts.gp) éprouve de même l'étape qui enlève ces références, sur des fonctions justes ou abîmées exprès.
+- [m_random_ranges.gp](../compiler/m_random_ranges.gp) suit pas à pas des programmes dont les nombres sont souvent au bord de ce que contient un `int`, et vérifie que chaque valeur reste
+  dans les [limites](#ce-qui-ne-peut-pas-dépasser) que le compilateur lui a trouvées.
 - [tests/hasard_programmes.py](../tests/hasard_programmes.py) invente de vrais programmes : des méthodes se donnent des struct, des objets, des tableaux et des
   dictionnaires, les changent dans des boucles et s'appellent elles-mêmes. Avec et sans `--debug`, et avec la version précédente de Gallop, ils doivent afficher la même
   chose, ou s'arrêter au même endroit.

@@ -14,7 +14,9 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **`wrap(...)`** est nouveau : `h = wrap(h * 31 + n);` laisse ce calcul dépasser, pour les programmes qui le veulent, comme ceux qui calculent une empreinte. **Si l'un des vôtres comptait dessus, il
   s'arrêtera maintenant à cette ligne** : il suffit d'y écrire `wrap`.
 - Cela [coûte peu](decisions.md#des-calculs-vérifiés) : rien ou presque dans la plupart des programmes, d'un à quatre dixièmes de temps en plus pour une méthode qui ne fait que s'appeler elle-même, et jusqu'à deux
-  fois et demie plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers. `wrap(...)` y rend toute la vitesse.
+  fois plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers. `wrap(...)` y rend toute la vitesse.
+- **[Un calcul qui ne peut pas dépasser](decisions.md#ce-qui-ne-peut-pas-dépasser)** n'est plus vérifié. Le compilateur le prouve lui-même en regardant tout le programme : il n'y a rien à écrire. Flouter une
+  image va deux fois plus vite, et résoudre un sudoku difficile, une fois et demie.
 - **[Les petites boucles](decisions.md#de-petites-boucles-et-des-textes-plus-légers)** dans une grande vont jusqu'à deux fois et demie plus vite, comme celles qui comptent les voisins d'une case, et chercher dans un long texte, quatre fois.
 - **Un petit texte prend moins de mémoire** : environ un cinquième de moins pour un tableau de mots. En échange, un seul texte ne peut plus dépasser 4 Go.
 - **[Une méthode qui s'appelle sans fin](decisions.md#une-méthode-qui-sappelle-sans-fin)** est nommée, avec sa ligne. Avant, le message parlait seulement de mémoire interdite.

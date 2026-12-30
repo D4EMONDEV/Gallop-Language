@@ -17,6 +17,7 @@ import m_elf;
 import m_ir;
 import m_machine;
 import m_optimize;
+import m_ranges;
 import m_registers;
 import m_select_arm64;
 import m_select_x64;
@@ -975,6 +976,8 @@ method(int[]) translate(t: Trial, isFast: bool, isArm: bool) {
     if (isFast) {
         let better = Optimizer { routines: all };
         better.run();
+        for (let r in all) { better.openLoops(r!); }
+        Ranger { routines: all, isOpen: [false; all.length] }.run();
         for (let r in all) { better.finish(r!); }
     }
     for (let r in t.routines + [start]) {

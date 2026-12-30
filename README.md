@@ -35,7 +35,7 @@ sans rien importer.
 | | Ses forces | Ses faiblesses |
 |---|---|---|
 | Mémoire | rien à rendre soi-même ; pas d'accès à un objet disparu ; deux tâches ne se gênent jamais | deux objets qui se retiennent l'un l'autre restent en mémoire, sauf avec `weak` ; du code C peut tout casser |
-| Vitesse | en moyenne au niveau de C et de Rust sur [huit petits programmes](benchmarks) ; un programme démarre en 0,1 ms | jusqu'à 4,5 fois plus lent que Rust dans de petites boucles, comme pour flouter une image |
+| Vitesse | en moyenne au niveau de C et de Rust sur [huit petits programmes](benchmarks) ; un programme démarre en 0,1 ms | deux à trois fois plus lent que Rust dans de petites boucles, comme pour flouter une image |
 | Erreurs | un message en français, avec la ligne et souvent la solution | un indice faux arrête tout le programme, même un serveur |
 | Le reste | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; seize paquets ; ni Mac, ni téléphone |
 

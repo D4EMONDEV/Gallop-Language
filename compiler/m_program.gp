@@ -21,6 +21,7 @@ import m_leaks;
 import m_machine;
 import m_optimize;
 import m_pe;
+import m_ranges;
 import m_registers;
 import m_select_arm64;
 import m_select_x64;
@@ -277,38 +278,52 @@ class Generator {
     // Écrit le code de toutes ces fonctions, du moins de celles dont le programme se sert encore une fois qu'elles sont améliorées.
     private method finish() {
         while (routines.length < starts.length) { routines.push(null); }
-        let better = Optimizer { routines: routines };
-        if (!isDebug) { better.run(); }
-        let isUsed = [false; starts.length];
-        let isRead = [false; blocks.length];
-        let waiting = [START];
-        let note = (id: int) => { if (id >= 0 && !isUsed[id]) { isUsed[id] = true; waiting.push(id); } };
-        isUsed[START] = true;
-        let order: Routine[] = [];
-        let read: int[] = [];
-        while (waiting.length > 0) {
-            let id = waiting.pop();
-            note(entries[id] ?? NONE);
-            let r = routines[id] ?? continue;       // écrite octet par octet : voir spawner et windowsEntry
-            if (!isDebug) { better.finish(r); }
-            order.push(r);
-            for (let x in r.code) {
-                if (x.step is Call or Function) { note(x.n); }
-                let data = blockIn(x);
-                if (data != NONE && !isRead[data]) { isRead[data] = true; read.push(data); }
-            }
-            while (read.length > 0) {
-                for (let l in blocks[read.pop()].links) {
-                    note(l.function);
-                    if (l.base >= 0 && !isRead[l.base]) { isRead[l.base] = true; read.push(l.base); }
-                }
-            }
+        let better = Optimizer { routines: routines, blocks: blocks };
+        let isOpen = [false; starts.length];
+        if (!isDebug) {
+            better.run();
+            let used: Routine?[] = [];
+            for (let _ in starts) { used.push(null); }
+            for (let r in reached(r => better.openLoops(r), isOpen)) { used[r.id] = r; }
+            Ranger { routines: used, blocks: blocks, isOpen: isOpen }.run();
         }
+        let order = reached(r => { if (!isDebug) { better.finish(r); } }, isOpen);
         keepCircles(order, starts.length, blocks);
         let block = DataBlock { isFixed: true, align: 16 };
         reals = RealNumbers { block: block, number: add(block) };
         for (let r in order) { write(r); }
         fillCircles();
+    }
+
+    // Les fonctions dont se sert le programme, une fois passées par `action`. `isOpen` retient celles que l'on n'appelle pas seulement par leur nom.
+    private method(Routine[]) reached(action: (Routine) => void, isOpen: bool[]) {
+        let isUsed = [false; starts.length];
+        let isRead = [false; blocks.length];
+        let waiting = [START];
+        let note = (id: int) => { if (id >= 0 && !isUsed[id]) { isUsed[id] = true; waiting.push(id); } };
+        let open = (id: int) => { note(id); if (id >= 0) { isOpen[id] = true; } };
+        isUsed[START] = true;
+        let order: Routine[] = [];
+        let read: int[] = [];
+        while (waiting.length > 0) {
+            let id = waiting.pop();
+            open(entries[id] ?? NONE);
+            let r = routines[id] ?? continue;       // écrite octet par octet : voir spawner et windowsEntry
+            action(r);
+            order.push(r);
+            for (let x in r.code) {
+                if (x.step is Call) { note(x.n); } else if (x.step is Function) { open(x.n); }
+                let data = blockIn(x);
+                if (data != NONE && !isRead[data]) { isRead[data] = true; read.push(data); }
+            }
+            while (read.length > 0) {
+                for (let l in blocks[read.pop()].links) {
+                    open(l.function);
+                    if (l.base >= 0 && !isRead[l.base]) { isRead[l.base] = true; read.push(l.base); }
+                }
+            }
+        }
+        return order;
     }
 
     // --- Les méthodes qui s'appellent elles-mêmes : voir m_circles.gp ---
@@ -941,7 +956,7 @@ class Generator {
 
     method(int) constant(c: ConstantSymbol) {
         return blockOf("constante ${c.module.rank} ${c.label()}", () => {
-            let block = DataBlock { };
+            let block = DataBlock { isConstant: true };
             fill(block, layouts.size(c.type), 0);
             let at = add(block);
             putValue(block, 0, c.type, c.value!);

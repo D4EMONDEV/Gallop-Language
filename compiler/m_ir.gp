@@ -468,11 +468,22 @@ class DataBlock {
     let bytes: int[] = [];
     let links: Link[] = [];             // les adresses qu'il contient
     let carried: Carried? = null;       // sinon, le contenu de ce fichier, que l'on n'ajoute qu'à la fin de l'exécutable : voir carried.gp
-    let isFixed: bool = false;          // ne change jamais
+    let isFixed: bool = false;          // ne change jamais : à part, dans une mémoire où l'on ne peut pas écrire
+    let isConstant: bool = false;       // ne change jamais non plus : un « let » du programme, dont toutes les valeurs sont ici
     let isLocal: bool = false;          // chaque tâche a le sien : voir m_elf.gp
     let align: int = 8;
     var empty: int = 0;                 // sinon, sa taille, tout étant à zéro
     var place: int = 0;                 // son adresse, une fois le programme rangé
+
+    // Le nombre que l'on y lit, sur `size` octets ; négatif : avec son signe. null si l'on ne peut pas le savoir d'avance.
+    method(int?) numberAt(at: int, size: int) {
+        let count = abs(size);
+        if (!isConstant || count > 8 || at < 0 || at + count > max(bytes.length, empty)) { return null; }
+        if (bytes.length == 0) { return 0; }
+        if (links.any(l => l.at < at + count && at < l.at + 8)) { return null; }
+        let n = bytes.littleIntAt(at, count);
+        return if (size < 0) n << 64 - 8 * count >> 64 - 8 * count else n;
+    }
 }
 
 // Les nombres à virgule écrits dans le programme : une instruction les lit dans ce bloc, sans passer par un registre.

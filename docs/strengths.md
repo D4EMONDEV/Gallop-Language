@@ -13,7 +13,7 @@ Les mesures datent du 30 décembre 2026. Elles sont prises sur un ordinateur por
 | | Ses forces | Ses faiblesses |
 |---|---|---|
 | [Mémoire](#la-mémoire) | rien à rendre soi-même ; pas d'accès à un objet disparu ; deux tâches ne se gênent jamais | deux objets qui se retiennent l'un l'autre restent en mémoire ; du code C peut tout casser |
-| [Vitesse](#la-vitesse) | proche de C et de Rust sur des programmes écrits simplement ; démarre aussitôt | vérifier chaque calcul coûte cher dans une petite boucle, comme celles qui traitent une image |
+| [Vitesse](#la-vitesse) | proche de C et de Rust sur des programmes écrits simplement ; démarre aussitôt | vérifier les calculs coûte cher dans une petite boucle, comme celles qui traitent une image |
 | [Erreurs](#ce-qui-arrête-un-programme) | un message en français, avec la ligne et souvent la solution | un indice faux arrête tout le programme, même un serveur |
 | [Le reste](#le-reste) | un seul fichier à donner ; fenêtres, réseau, JSON et sons font partie du langage | né en décembre 2026 ; seize paquets ; ni Mac, ni téléphone |
 
@@ -150,14 +150,14 @@ Il est aussi rapide avant même de travailler :
 | le compiler | 43 ms |
 | sa taille, sans rien d'autre à installer | 16 Ko |
 | compiler [Mon budget](../applications/budget) et ses paquets | 0,3 s |
-| compiler Gallop lui-même, 47 000 lignes | 2,5 s |
+| compiler Gallop lui-même, 48 000 lignes | 2,6 s |
 
 ### Où il est derrière
 
 | | Gallop | Le meilleur | Pourquoi |
 |---|---:|---:|---|
-| flouter une image, six fois | 114 ms | Rust, 25 ms | neuf calculs d'indice par point, tous vérifiés |
-| résoudre un sudoku difficile | 1,65 s | Rust, 1,22 s | de même |
+| flouter une image, six fois | 50 ms | Rust, 25 ms | treize additions et multiplications vérifiées pour chaque point |
+| la même, dont la taille est dans un objet | 74 ms | de même | les indices aussi, car un champ peut contenir n'importe quel nombre |
 | `map`, `filter` et `sum`, à la suite | 0,07 s | Rust, 0,04 s | Gallop fait un vrai tableau à chaque étape |
 | les planètes, calcul à virgule | 0,11 s | Rust, 0,07 s | Rust calcule deux nombres à la fois dans [plus de cas](decisions.md#deux-nombres-à-la-fois) |
 | produit de matrices | 0,19 s | C, 0,13 s | chaque ligne d'un `double[][]` est un objet à part, qu'il faut lire avant ses nombres |
@@ -165,8 +165,12 @@ Il est aussi rapide avant même de travailler :
 | la mémoire de deux millions de mots | 180 Mo | Rust, 51 Mo | de même |
 
 **Vérifier chaque calcul est ce qui coûte le plus.** Pour neuf des dix programmes du tableau complet, cela ne se voit pas. Mais une petite boucle qui ne fait presque que calculer des indices
-prend de une fois et demie à deux fois et demie plus de temps. Rust, d'habitude, ne vérifie pas ces calculs ; quand on le lui demande, son flou passe de 25 à 44 ms. Gallop préfère s'arrêter
+peut prendre jusqu'à deux fois plus de temps. Rust, d'habitude, ne vérifie pas ces calculs ; quand on le lui demande, son flou passe de 25 à 44 ms. Gallop préfère s'arrêter
 que se tromper, et `wrap(...)` permet de choisir autrement, là où il le faut : voir juste après.
+
+**Mais il ne vérifie pas pour rien.** Dans `grille[y * largeur + x]`, le compilateur cherche, dans tout le programme, entre quels nombres restent `y`, `largeur` et `x`. Si le calcul ne peut pas dépasser, il
+[n'est plus vérifié](decisions.md#ce-qui-ne-peut-pas-dépasser). C'est ainsi qu'un sudoku difficile est résolu en 1,08 s, contre 1,28 en Rust. Ce qui vient d'un champ, d'un tableau ou d'un fichier reste
+inconnu, et donc vérifié.
 
 ### Écrire un programme rapide
 
@@ -185,8 +189,8 @@ La façon la plus simple d'écrire est presque toujours la bonne. Quand un calcu
   }
   ```
 
-- **Écrire `wrap(...)` autour du calcul d'une très petite boucle**, une fois le programme juste. Rien n'y est plus vérifié, sauf les indices. Pour le flou, c'est deux fois et demie plus rapide,
-  de 114 à 48 ms, et le sudoku passe devant celui de Rust, à 1,11 s :
+- **Écrire `wrap(...)` autour du calcul d'une très petite boucle**, une fois le programme juste. Rien n'y est plus vérifié, sauf que l'indice est bien dans le tableau. Le flou
+  d'une image dont la taille est dans un objet passe alors de 74 à 45 ms :
 
   <!-- avec: let image = [0; 25]; let largeur = 5; let i = 1; let j = 1; let a = 0; let b = 0; var v = 0; -->
   ```gallop
