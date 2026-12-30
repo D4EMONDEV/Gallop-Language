@@ -7,7 +7,7 @@ method f(n: int?, i: int, t: int[], q: float) {
     println(max(1, "a")); //! « max » attend un nombre, et tu donnes un « string ».
     println(min('a', 1)); //! « min » attend un nombre, et tu donnes un « char ».
     println(max(t)); //! « max » compare deux nombres. Solution : pour un tableau, écris « tableau.max() ».
-    println(min(1, 2, 3)); //! « min » attend 2 arguments, et tu en donnes 3. Solution : écris « min(a, b) ».
+    println(min(1, 2, 3)); //! « min » compare deux nombres, et tu en donnes 3. Solution : écris « [1, 2, 3].min()! », qui cherche dans un tableau.
     println(round(i)); //! « round » arrondit un nombre à virgule, et ce nombre est déjà un « int ».
     println(floor(i / 2)); //! « floor » arrondit un nombre à virgule, et ce nombre est déjà un « int ». Pourquoi : « / » entre deux int coupe la virgule. Solution : écris « double(a) / b ».
     println(pow(2, -1)); //! Avec deux int, « pow » donne un int : l'exposant ne peut pas être négatif. Solution : pour un résultat à virgule, écris « pow(2.0, -1) ».

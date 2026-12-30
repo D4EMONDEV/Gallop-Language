@@ -6,7 +6,7 @@ method main() {
     let t = [3, 1];
     let js = [J { nom: "a", score: 1 }];
     let ps = [P { x: 1 }];
-    let x = t.sort(); //! Cet appel ne renvoie aucune valeur.
+    let x = t.sort(); //! Cet appel ne renvoie aucune valeur. Pourquoi : « sort » trie le tableau lui-même, au lieu d'en donner un autre. Solution : écris d'abord « t.sort(); », puis sers-toi de « t ».
     js.sort(); //! « sort » ne sait pas classer des « J ». Solution : donne un critère, « sortBy(x => ...) ».
     js.sortBy(j => j); //! Un critère de tri est un nombre, un caractère, un texte ou une date, et tu donnes un « J ».
     js.sortBy(j => j.score > 1); //! Un critère de tri est un nombre, un caractère, un texte ou une date, et tu donnes un « bool ».

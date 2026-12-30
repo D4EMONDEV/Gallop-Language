@@ -5,7 +5,7 @@ method f(t: int[], fixe: int[3], d: int[string]) {
     println(fixe.pick());
     t.shuffle(3); //! « shuffle » attend 0 argument, et tu en donnes 1.
     println(t.pick(2)); //! « pick » attend 0 argument, et tu en donnes 1.
-    let x = t.shuffle(); //! Cet appel ne renvoie aucune valeur.
+    let x = t.shuffle(); //! Cet appel ne renvoie aucune valeur. Pourquoi : « shuffle » mélange le tableau lui-même, au lieu d'en donner un autre. Solution : écris d'abord « t.shuffle(); », puis sers-toi de « t ».
     println(d.pick()); //! « int[string] » n'a pas de méthode « pick ».
     println("abc".pick()); //! « string » n'a pas de méthode « pick ».
     seedRandom(); //! « seedRandom » attend 1 argument, et tu n'en donnes pas. Solution : écris « seedRandom(nombre) ».

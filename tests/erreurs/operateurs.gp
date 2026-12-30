@@ -7,7 +7,7 @@ method rien() {}
 method main() {
     let l = !5; //! « ! » ne s'applique pas à un « int ». Solution : pour inverser ses bits, écris « ~ ».
     let m = -"s"; //! « - » ne s'applique pas à un « string ».
-    let n = 5.0 % 2; //! « % » ne s'applique qu'à des « int ».
+    let n = 5.0 % "2"; //! « % » ne s'applique pas à un « double » et un « string ».
     let o = 1 / 0; //! On ne peut pas diviser par zéro. Pourquoi : une division par 0 n'a pas de résultat.
     let p = "a" < "b"; //! « < » ne s'applique pas à un « string » et un « string ». Solution : pour ranger des textes dans l'ordre, mets-les dans un tableau, et utilise « sort() ».
     let q = S { x: 1 } < S { x: 1 }; //! « < » ne s'applique pas à un « S » et un « S ».

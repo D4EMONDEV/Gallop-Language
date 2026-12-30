@@ -450,7 +450,7 @@ class Statements {
         if (op != null && !isOtherwise) {
             let isValid = if (isError(type)) true
                 else if (isBitwise(op)) type == types.intType || type == types.boolType && !isShift(op)
-                else if (isNumeric(type)) op != Op.Modulo || type == types.intType
+                else if (isNumeric(type)) true
                 else type == types.stringType && op == Op.Add;
             if (!isValid) {
                 error(span, "« ${opText(op)}= » ne s'applique pas à un « ${typeName(type)} ».${if (isBitwise(op)) checker.bitsHint(op, target, value) else ""}");

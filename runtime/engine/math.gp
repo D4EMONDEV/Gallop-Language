@@ -40,6 +40,31 @@ private method(double) divideExact(a: double, al: double, b: double, bl: double)
 // 2 puissance n, tant que ce n'est pas trop petit.
 private method(double) powerOfTwo(n: int) { return realOf(n + 1023 << 52); }
 
+private let NO_SIGN = 0x7FFFFFFFFFFFFFFF;       // tous les bits, sauf le signe
+private let ENDLESS = 0x7FF0000000000000;       // ceux de l'infini ; au-delà, nan
+private let DIGITS = 0xFFFFFFFFFFFFF;           // les chiffres, sans le premier, toujours 1, que l'on n'écrit pas
+private let FIRST_DIGIT = 0x10000000000000;
+
+// Ce qui reste de x quand on lui retire y autant de fois que possible : x % y, du signe de x, comme entre deux int. Le résultat est exact, sans arrondi :
+// un nombre à virgule est un int fois une puissance de deux, et c'est entre ces int que l'on divise.
+private method(double) remainderReal(x: double, y: double) {
+    let a = bitsOf(x) & NO_SIGN;
+    let b = bitsOf(y) & NO_SIGN;
+    if (b == 0 || a >= ENDLESS || b > ENDLESS) { return 0.0 / 0.0; }
+    if (a < b) { return x; }
+    let power = max(b >>> 52, 1);
+    var more = max(a >>> 52, 1) - power;        // combien de fois le reste est encore à doubler
+    let down = b & DIGITS | (if (b >>> 52 == 0) 0 else FIRST_DIGIT);
+    var rest = (a & DIGITS | (if (a >>> 52 == 0) 0 else FIRST_DIGIT)) % down;
+    while (more > 0) {
+        let some = min(more, 10);               // le reste tient sur 53 bits : dix de plus tiennent encore dans un int
+        rest = (rest << some) % down;
+        more -= some;
+    }
+    let result = if (power > 60) double(rest) * powerOfTwo(power - 1075) else double(rest) * powerOfTwo(power - 875) * powerOfTwo(-200);
+    return if (bitsOf(x) < 0) -result else result;
+}
+
 // --- Sinus et cosinus ---
 
 private let SINES = [       // de 0 à un quart de tour, par 64e de demi-tour

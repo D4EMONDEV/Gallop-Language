@@ -2281,6 +2281,8 @@ method report(marks: int[], life: int) {
 - Tous ces noms restent libres. Si un fichier a sa propre méthode `max` ou `log`, écrite chez lui ou importée, c'est toujours elle
   qu'il appelle, même avec d'autres arguments. Une variable ne cache la fonction que si elle contient elle-même une fonction :
   `let max = max(a, b);` est permis.
+- Dans une classe, sa propre méthode passe devant celle de Gallop si on lui donne le même nombre d'arguments. Avec `method(int) min() { ... }`, `min()` est la sienne, et `min(a, b)` reste celle
+  de Gallop. De même, une classe qui a sa méthode `start()` lance encore une tâche par `start(() => ...)`.
 - `sin`, `cos`, `tan`, `atan2`, `exp`, `log` et `pow` donnent le `double` le plus proche de la vraie valeur ; une fois sur dix mille environ, celui [juste à côté](#sinus-logarithmes-et-nombres-en-texte).
 - Une constante ne peut pas appeler ces fonctions, car sa valeur est calculée avant le lancement.
 - Une fonction de calcul ne se range pas dans une variable : `t.map(x => sqrt(x))`, et non `t.map(sqrt)`.
@@ -3155,7 +3157,8 @@ class Button {
 - `7 / 2` vaut `3`. Une division entière par zéro arrête le programme avec sa position ; entre deux réels, elle donne un infini ou `nan`.
 - `+` met bout à bout deux `string`, ou une `string` et un `char`, jamais un nombre : `"${n} €"` est là pour ça. Entre deux `char`, il est refusé. Entre deux tableaux, il en fait
   [un nouveau](#réunir-des-tableaux).
-- `%` est le reste d'une division entre deux `int`, avec le signe du premier : `-7 % 3` vaut `-1`, et `-7 / 2` vaut `-3`.
+- `%` est le reste d'une division, avec le signe du premier nombre : `-7 % 3` vaut `-1`, et `-7 / 2` vaut `-3`. Entre des nombres à virgule, c'est ce qui reste quand on a retiré le second autant de
+  fois que possible : `370.5 % 360` vaut `10.5`, et `angle %= 360;` ramène un angle dans un tour. Il est exact, sans arrondi. `x % 0.0` donne `nan`.
 
 ### Un nombre trop grand
 

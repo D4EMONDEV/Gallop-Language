@@ -325,7 +325,7 @@ def valeurs():
             "nombres[12]": "144", "nombres[250]": "! indice 250 hors limites (longueur 250)", 'ages["Zoé"]': "9", 'ages["Max"] ?? 0': "0",
             "texte.length": "14", "texte[2]": "'é'", "nombres.length": "250", "grille[1][2]": "6", "grille[1].length": "3", "ages.length": "2",
             "rex.ami == mina": "true", "rex.ami == rex": "false", "rex.ami!.nom": '"Mina"', "animaux[0].os": "2", "sens == Direction.Sud": "true",
-            "peutEtre != Direction.Nord": "false", "aucune == null": "true", "sept! * 2 - 1": "13", "7 / 2": "3", "7.0 / 2": "3.5", "1 / 0": "! division par zéro",
+            "peutEtre != Direction.Nord": "false", "aucune == null": "true", "sept! * 2 - 1": "13", "7 / 2": "3", "7.0 / 2": "3.5", "7.5 % 2": "1.5", "1 / 0": "! division par zéro",
             "!vrai || entier < 0": "true", "if (vrai) 1 else 2": "1", "Total.jeux": "4", '"a" + mot': '"amot"', "lettre == 'é'": "true",
             "entier & 0xFF": "249", "point == boite": "false", "formes[1].nom": '"c"', "rex.cri()": "! « cri » n'est pas appelée : le programme est arrêté",
             "point.z": "! « Point » n'a pas de champ « z »", "nombres.z": "! « int[] » n'a pas de champ « z »", "1 +": "! expression mal écrite", "": "! expression mal écrite",

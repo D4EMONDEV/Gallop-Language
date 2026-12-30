@@ -154,7 +154,7 @@ Chaque valeur a un **type**, que Gallop devine :
 
 On peut l'écrire, `let prix: double = 3;`, et c'est parfois nécessaire. Un type ne change jamais : une variable qui contient un `int` ne contiendra jamais un texte.
 
-Les calculs s'écrivent `+`, `-`, `*`, `/` et `%`, le reste d'une division. **Entre deux `int`, la division donne un `int`** :
+Les calculs s'écrivent `+`, `-`, `*`, `/` et `%`, le reste d'une division, qui marche aussi avec une virgule : `370.5 % 360` vaut 10.5. **Entre deux `int`, la division donne un `int`** :
 
 ```gallop
 println(7 / 2);

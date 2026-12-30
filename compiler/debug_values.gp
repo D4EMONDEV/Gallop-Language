@@ -412,6 +412,7 @@ class ValueReader {
             Subtract => Found.Real(x - y);
             Multiply => Found.Real(x * y);
             Divide => Found.Real(x / y);
+            Modulo => Found.Real(x % y);
             else => ordered(op, if (x < y) -1 else if (x == y) 0 else 1);
         };
     }

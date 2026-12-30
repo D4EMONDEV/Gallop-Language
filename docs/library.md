@@ -383,7 +383,7 @@ ff
   3.141592653589793.
 <!-- fin -->
 
-`7 / 2` vaut 3, `7 % 2` le reste, 1, et `7 / 2.0` vaut 3.5. `int(2.7)` retire ce qui suit la virgule et donne 2 ; `double(3)` donne 3.0. Pour en savoir plus :
+`7 / 2` vaut 3, `7 % 2` le reste, 1, et `7 / 2.0` vaut 3.5. `370.5 % 360` vaut 10.5. `int(2.7)` retire ce qui suit la virgule et donne 2 ; `double(3)` donne 3.0. Pour en savoir plus :
 [Calcul](decisions.md#calcul).
 
 Aligner un nombre, ou regarder ses [bits](decisions.md#calcul-sur-les-bits) :

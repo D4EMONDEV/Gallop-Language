@@ -560,10 +560,24 @@ class Checker {
 
     method(Value) expectValue(v: Value) {
         if (v.type == types.voidType) {
-            error(v.span, "Cet appel ne renvoie aucune valeur.");
+            error(v.span, "Cet appel ne renvoie aucune valeur.${whyNoValue(v)}");
             v.type = types.error;
         }
         return v;
+    }
+
+    // t.sort() change t, au lieu d'en donner un autre.
+    private method(string) whyNoValue(v: Value) {
+        if (v.kind is Builtin(receiver, name, _) && receiver != null) {
+            let action = match (name) { "sort", "sortDown", "sortBy", "sortDownBy" => "trie"; "reverse" => "retourne"; "shuffle" => "mélange"; else => ""; };
+            if (action == "") { return ""; }
+            let list = sourceOf(receiver.span, "tableau");
+            let hasName = list.all(c => c == '.' || isInName(c));
+            let call = "${if (hasName) list else "t"}.${name}(${if (name.endsWith("By")) "..." else ""});";
+            return "\nPourquoi : « ${name} » ${action} le tableau lui-même, au lieu d'en donner un autre.\nSolution : "
+                + (if (hasName) "écris d'abord « ${call} », puis sers-toi de « ${list} »." else "range-le d'abord dans une variable, « let t = ...; », puis écris « ${call} ».");
+        }
+        return "";
     }
 
     // Comme checkValue, là où aucun contexte ne donnera le type de la valeur : devant un point, par exemple.
@@ -1144,10 +1158,6 @@ class Checker {
         }
         if (isNumeric(a) && isNumeric(b) && !isBitwise(op)) {
             unifyNumeric(left, right);
-            if (op == Op.Modulo && left.type != types.intType) {
-                error(span, "« % » ne s'applique qu'à des « int ».");
-                return result;
-            }
             if ((op is Divide or Modulo) && left.type == types.intType) { checkDivision(right); }
             if (!compares) { result.type = left.type; if (isInt(left.type)) { checkFar(span, op, left, right); } }
             return result;

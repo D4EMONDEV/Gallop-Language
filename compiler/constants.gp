@@ -514,6 +514,7 @@ class Constants {
             Subtract => decimal(v, a - b);
             Multiply => decimal(v, a * b);
             Divide => decimal(v, a / b);
+            Modulo => decimal(v, a % b);
             Equal => literal(v, ValueKind.Boolean(a == b));
             NotEqual => literal(v, ValueKind.Boolean(a != b));
             Less => literal(v, ValueKind.Boolean(a < b));

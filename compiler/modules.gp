@@ -273,7 +273,8 @@ private method(bool) isSecrets(name: string) { return SECRETS.contains(name); }
 private method(bool) isProvided(name: string) { return isNetwork(name) || isGraphics(name) || isTasks(name) || isJson(name) || isSecrets(name); }
 
 // Ceux qu'il écrit, sauf après un point ou pour nommer une variable, un champ ou le cas d'un enum : « connect », « Image » ou « Key »
-// sont des mots courants. Dans une classe qui a une méthode « start », start(...) est aussi la sienne.
+// sont des mots courants. Dans une classe qui a une méthode « start », start() est aussi la sienne ; avec quelque chose à lancer, c'est peut-être celle
+// de Gallop : voir isProvided, dans calls.gp.
 private method(string[]) provided(tokens: Token[]) {
     let found: string[] = [];
     var inCases = false;        // dans la liste des cas d'un enum
@@ -297,7 +298,12 @@ private method(string[]) provided(tokens: Token[]) {
             Method => { inCases = false; }
             else => {}
         }
-        if (t.kind != Kind.Name || own.contains(t.text) || !isProvided(t.text) || found.contains(t.text)) { continue; }
+        if (t.kind != Kind.Name || !isProvided(t.text) || found.contains(t.text)) { continue; }
+        if (own.contains(t.text)) {
+            if (t.text != "start" || tokens[i + 1].kind != Kind.LeftParen || tokens[i - 1].kind == Kind.RightParen) { continue; }     // method(int) start(...)
+            let isTask = tokens[i + 2].kind == Kind.LeftParen && tokens[i + 3].kind == Kind.RightParen;                             // start(() => ...)
+            if (!isTask && (!own.contains("start()") || tokens[i + 2].kind == Kind.RightParen)) { continue; }                       // start(travaille)
+        }
         if (t.text == "parallelMap") { found.push(t.text); continue; }  // toujours après un point
         if (t.text == "start" && tokens[i + 1].kind != Kind.LeftParen) { continue; }    // souvent le nom d'une variable
         let isOther = i > 0 && match (tokens[i - 1].kind) {
@@ -311,7 +317,7 @@ private method(string[]) provided(tokens: Token[]) {
     return found;
 }
 
-// Les noms des méthodes du type dont voici l'accolade ouvrante.
+// Les noms des méthodes du type dont voici l'accolade ouvrante, et en plus « nom() » pour celles qui n'attendent rien.
 private method(string[]) methodsIn(tokens: Token[], open: int) {
     let names: string[] = [];
     var depth = 0;
@@ -331,7 +337,9 @@ private method(string[]) methodsIn(tokens: Token[], open: int) {
                         if (inside == 0) { break; }
                     }
                 }
-                if (tokens[i].kind == Kind.Name) { names.push(tokens[i].text); }
+                if (tokens[i].kind != Kind.Name) { continue; }
+                names.push(tokens[i].text);
+                if (tokens[i + 1].kind == Kind.LeftParen && tokens[i + 2].kind == Kind.RightParen) { names.push(tokens[i].text + "()"); }
             }
             else => {}
         }

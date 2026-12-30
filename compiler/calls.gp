@@ -100,7 +100,7 @@ class Calls {
         if (object == null && name.text == "random") { return checkRandom(span, name, list); }
         // La fonction donnée à liste.map(x => ...) ne s'analyse qu'avec le type des éléments : voir checkEach.
         let isEach = object != null && takesFunction(object.type, name.text);
-        let isTask = object == null && name.text == "start" && isProvided(name.text);
+        let isTask = object == null && name.text == "start" && isProvided(name.text, list.length);
         let args: Value[] = [];
         for (let e in list) {
             let l = if (isEach || isTask) newLambda(e) else null;
@@ -250,13 +250,14 @@ class Calls {
         if (checker.needsObject(name.text, name.span, true)) { return checker.invalid(span); }
         let own = checker.ownMethods(name.text);
         // Dans une classe qui a sa propre méthode open(), open("page.html") reste celle de Gallop.
-        let isOther = isBuiltinName(name.text) && !own.any(m => m.decl.params.length == args.length);
+        let isOther = isGallops(name.text, args.length) && !own.any(m => m.decl.params.length == args.length);
         if (own.length > 0 && !isOther) {
             flow.checkComplete(name.span);
+            if (isGallops(name.text, args.length) && whyHidden(name, own, args)) { return checker.invalid(span); }
             return resolve(span, name, checker.readThis(name.span), own, args, null);
         }
         if (program.here.module.isLibrary && RAW.contains(name.text)) { return checkRaw(span, name, args); }
-        if (name.text == "start" && isProvided(name.text)) { return startTask(span, name, args); }
+        if (name.text == "start" && isProvided(name.text, args.length)) { return startTask(span, name, args); }
         if (isBuiltinName(name.text)) { return callBuiltin(span, name, args); }
         if (program.isAmbiguous(name.text, name.span, true)) { return checker.invalid(span); }
         if (program.here.hasMethod(name.text)) {
@@ -612,6 +613,11 @@ class Calls {
             error(name.span, "« ${name.text} » compare deux nombres.\nSolution : pour un tableau, écris « tableau.${name.text}() ».");
             return result;
         }
+        if (isChoice && args.length > 2) {
+            let list = args.map(a => checker.sourceOf(a.span, "...")).join(", ");
+            error(name.span, "« ${name.text} » compare deux nombres, et ${youGive(args.length)}.\nSolution : écris « [${list}].${name.text}()! », qui cherche dans un tableau.");
+            return result;
+        }
         if (!checkCount(name, params, args)) { return result; }
         var isValid = true;
         for (let a in args) { if (!checkNumber(name.text, a)) { isValid = false; } }
@@ -830,9 +836,30 @@ class Calls {
     }
 
     // Ce nom, appelé ici, est-il celui que le langage fournit ? Le programme peut avoir une méthode du même nom.
-    method(bool) isProvided(name: string) {
-        if (checker.ownMethods(name).length > 0 || checker.program.seenStatic(name) != null) { return false; }
+    // start(() => ...), dans une classe dont la méthode start attend un int : on voulait sans doute celle de Gallop.
+    private method(bool) whyHidden(name: Name, own: MethodSymbol[], args: Value[]) {
+        if (args.length == 0 || own.any(m => m.isTemplate()) || args.any(a => a.type == checker.types.error)) { return false; }
+        checker.program.signAll(own);
+        if (own.any(m => accepts(m, args))) { return false; }
+        error(name.span, "La méthode « ${signature(own[0])} » de ta classe n'attend pas ${if (args.length == 1) "ce que tu lui donnes" else "ces arguments"}.\n"
+            + "Pourquoi : ta méthode « ${name.text} » cache celle de Gallop, qui a le même nom.\nSolution : pour te servir des deux, renomme la tienne.");
+        return true;
+    }
+
+    // `count` : combien d'arguments on lui donne.
+    method(bool) isProvided(name: string, count: int) {
+        if (checker.program.seenStatic(name) != null) { return false; }
+        let own = checker.ownMethods(name);
+        if (own.length > 0 && (!isGallops(name, count) || own.any(m => m.decl.params.length == count))) { return false; }
         return checker.program.here.methods.any(m => m.module.isLibrary && m.name() == name);
+    }
+
+    // Gallop a-t-il une fonction de ce nom, que l'on peut appeler avec ce nombre d'arguments ? Une classe qui a sa propre méthode start() lance encore une
+    // tâche par start(() => ...), et une autre, qui a min(), calcule encore min(a, b).
+    private method(bool) isGallops(name: string, count: int) {
+        if (isBuiltinName(name)) { return true; }
+        if (name == "start") { return count == 1 && checker.program.here.methods.any(m => m.module.isLibrary && m.name() == name); }
+        return !checker.program.here.defines(name) && mathParams(name)?.length == count;
     }
 
     // start(() => ...) donne un Task<T> si cette fonction renvoie un T, et un Task si elle ne renvoie rien.
@@ -1292,6 +1319,7 @@ class Calls {
                 "getBytes", "bytes", "encode" => "\nSolution : utilise « toBytes() ».";
                 "fromHex", "parseHex", "hexToInt" => "\nSolution : utilise « toInt(16) ».";
                 "chars", "toCharArray", "map", "forEach" => "\nSolution : un texte se parcourt directement, « for (let c in texte) » ou « texte.all(c => ...) ».";
+                "slice" => "\nSolution : écris « substring(${if (args.length == 0) "début, fin" else args.map(a => checker.sourceOf(a.span, "...")).join(", ")}) ».";
                 else => casingHint(name.text);
             };
             error(name.span, "« string » n'a pas de méthode « ${name.text} ».${if (hint == "") memberHabit(name.text) else hint}");

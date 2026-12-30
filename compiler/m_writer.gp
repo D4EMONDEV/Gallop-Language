@@ -947,6 +947,7 @@ class Writer {
 
     method(int) writeArithmetic(op: Op, type: Type, a: int, b: int, span: Span) {
         if (isReal(type)) {
+            if (op is Modulo) { return writeRemainder(sizeOf(type), a, b); }
             let step = match (op) { Add => Step.RealAdd; Subtract => Step.RealSubtract; Multiply => Step.RealMultiply; else => Step.RealDivide; };
             return r.applyReal(step, a, b, sizeOf(type));
         }
@@ -958,6 +959,14 @@ class Writer {
             Divide, Modulo => writeDivision(op == Op.Divide, a, b, span);
             else => writeShift(op, a, b, span);
         };
+    }
+
+    // a % b, entre deux nombres à virgule : le moteur le calcule entre des double, et le reste de deux float tient toujours dans un float.
+    private method(int) writeRemainder(size: int, a: int, b: int) {
+        let wide = (x: int) => if (size == 4) r.aloneReal(Step.Resize, x, 4) else x;
+        let to = r.register(true);
+        r.call(to, gen.engine("remainderReal"), [wide(a), wide(b)]);
+        return if (size == 4) r.aloneReal(Step.Resize, to, 8) else to;
     }
 
     // Un calcul du programme s'arrête s'il va trop loin ; ceux de la bibliothèque savent ce qu'ils font.
