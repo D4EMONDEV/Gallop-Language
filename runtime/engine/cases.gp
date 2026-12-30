@@ -112,12 +112,12 @@ private method(int) changeAccents(block: int, isUpper: bool) {
 }
 
 private method(int) changeTextCase(s: int, isUpper: bool) {
-    let length = peek(s + 16);
+    let length = textSize(s);
     let start = Engine.textTop;
     var hasChanged = false;
     var i = 0;
     while (i < length) {
-        let block = if (i + 8 <= length) peek(s + 40 + i) else -1;
+        let block = if (i + 8 <= length) peek(s + TEXT + i) else -1;
         if (block & HIGHS == 0) {           // huit lettres sans accent, toutes à la fois
             let other = changeBlock(block, if (isUpper) 97 else 65);
             if (other != block) { hasChanged = true; }
@@ -135,8 +135,8 @@ private method(int) changeTextCase(s: int, isUpper: bool) {
             i += count;
             continue;
         }
-        let c = readChar(s + 40 + i);
-        i += charSize(peek1(s + 40 + i));
+        let c = readChar(s + TEXT + i);
+        i += charSize(peek1(s + TEXT + i));
         let other = changeCase(c, isUpper);
         if (other != c) { hasChanged = true; }
         addChar(other);

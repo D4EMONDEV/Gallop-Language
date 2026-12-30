@@ -42,12 +42,12 @@ private method(string?) loadTls() {
 private method(string?) findTls() {
     var library = 0;
     for (let name in ["libssl.so.3", "libssl.so.1.1", "libssl.so"]) {
-        if (library == 0) { library = callLibc(C_DLOPEN, addressOf(name) + 40, 2, 0, 0); }
+        if (library == 0) { library = callLibc(C_DLOPEN, addressOf(name) + TEXT, 2, 0, 0); }
     }
     if (library == 0) { return "https demande OpenSSL, qui n'est pas installé sur cet ordinateur"; }
     let table = newBlock((TLS_CONTEXT + 1) * 8);
     for (let i, name in TLS_FUNCTIONS) {
-        let code = callLibc(C_DLSYM, library, addressOf(name) + 40, 0, 0);
+        let code = callLibc(C_DLSYM, library, addressOf(name) + TEXT, 0, 0);
         if (code == 0) { return "cette version d'OpenSSL ne convient pas : ${name} y manque"; }
         poke(table + i * 8, code);
     }
@@ -120,10 +120,10 @@ private method netSecure(s: int, host: int) {
         return;
     }
     poke(w + TLS, tls);
-    if (parsePlace(name) != null) { openSsl(PARAM_IP, openSsl(SSL_PARAM, tls, 0, 0, 0), host + 40, 0, 0); }
+    if (parsePlace(name) != null) { openSsl(PARAM_IP, openSsl(SSL_PARAM, tls, 0, 0, 0), host + TEXT, 0, 0); }
     else {
-        openSsl(SSL_CONTROL, tls, 55, 0, host + 40);        // le nom du site voulu, si plusieurs partagent cette adresse
-        openSsl(SSL_HOST, tls, host + 40, 0, 0);
+        openSsl(SSL_CONTROL, tls, 55, 0, host + TEXT);        // le nom du site voulu, si plusieurs partagent cette adresse
+        openSsl(SSL_HOST, tls, host + TEXT, 0, 0);
     }
     openSsl(SSL_FILE, tls, peek(w + FILE), 0, 0);
     while (true) {

@@ -49,8 +49,8 @@ private method(bool) allowRunning(path: int) { return isFile(path); }
 // Peut-on le lancer ?
 private method(bool) canRun(path: int) {
     if (!isFile(path)) { return false; }
-    let end = path + 40 + peek(path + 16);
-    return peek(path + 16) > 4 && [".exe", ".com", ".bat", ".cmd"].any(kind => sameLetters(end - 4, addressOf(kind) + 40, 4));
+    let end = path + TEXT + textSize(path);
+    return textSize(path) > 4 && [".exe", ".com", ".bat", ".cmd"].any(kind => sameLetters(end - 4, addressOf(kind) + TEXT, 4));
 }
 // Sans tenir compte des majuscules.
 private method(bool) sameLetters(a: int, b: int, size: int) {
@@ -156,7 +156,7 @@ private method(bool) addPathOf(file: int) {
 private method(int?) launch(program: int, args: int) {
     flushOutput();                          // ce qui a déjà été affiché passe avant ce qu'affichera l'autre programme
     let start = Engine.textTop;
-    let isReady = pathOf(program) != 0 && peek(program + 16) > 0 && addCommand(program, args);
+    let isReady = pathOf(program) != 0 && textSize(program) > 0 && addCommand(program, args);
     addChar(0);
     let line = if (isReady) wideOf(Engine.text + start) else 0;
     Engine.textTop = start;
@@ -240,20 +240,20 @@ private method(bool) endsWithWords(s: int, end: string) { return sharedText(s).t
 
 private method(bool) addArgument(s: int, isScript: bool) {
     // Entre guillemets seulement s'il le faut : certains programmes, comme « cmd », ne les attendent pas partout.
-    var isQuoted = peek(s + 16) == 0;
-    for (let i in 0..<peek(s + 16)) {
-        let c = peek1(s + 40 + i);
+    var isQuoted = textSize(s) == 0;
+    for (let i in 0..<textSize(s)) {
+        let c = peek1(s + TEXT + i);
         if (c <= 34 && c != 33 || isScript && c is 44 or 59 or 61) { isQuoted = true; }
     }
     if (isQuoted) { addChar(34); }
     var slashes = 0;
-    for (let i in 0..<peek(s + 16)) {
-        let c = peek1(s + 40 + i);
+    for (let i in 0..<textSize(s)) {
+        let c = peek1(s + TEXT + i);
         // Dans un « .bat », Windows relirait ces signes : l'argument pourrait lancer autre chose.
         if (isScript && (c is 34 or 37 or 38 or 60 or 62 or 94 or 124 or 33 || c < 32)) { return false; }
         if (c == 34) { for (let j in 0..slashes) { addChar(92); } }
         slashes = if (c == 92) slashes + 1 else 0;
-        addBytes(s + 40 + i, 1);
+        addBytes(s + TEXT + i, 1);
     }
     if (isQuoted) {
         for (let j in 0..<slashes) { addChar(92); }

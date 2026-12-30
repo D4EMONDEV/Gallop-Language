@@ -66,7 +66,7 @@ private method(int) openFrame(title: int, width: int, height: int) {
     let tall = user4(at, 3) - user4(at, 1);
     let left = max((screen[0] + screen[2] - wide) / 2, screen[0]);
     let top = max((screen[1] + screen[3] - tall) / 2, screen[1]);
-    let name = wideOf(title + 40);
+    let name = wideOf(title + TEXT);
     let handle = ask("user32.CreateWindowExW", [0, Frames.name, name, FRAMED, left, top, wide, tall, 0, 0, ask("GetModuleHandleW", [0]), 0]);
     let error = lastError();
     dropWide(name);
@@ -77,7 +77,7 @@ private method(int) openFrame(title: int, width: int, height: int) {
 private method(int) idOf(handle: int) { return handle; }
 private method closeFrame(handle: int) { askShort("user32.DestroyWindow", [handle]); }
 private method renameFrame(handle: int, title: int) {
-    let name = wideOf(title + 40);
+    let name = wideOf(title + TEXT);
     askShort("user32.SetWindowTextW", [handle, name]);
     dropWide(name);
 }
@@ -291,7 +291,7 @@ private method windowCopy(w: int, text: int) {
     if (peek(w + HANDLE) == 0 || askShort("user32.OpenClipboard", [peek(w + HANDLE)]) == 0) { return; }
     askShort("user32.EmptyClipboard", []);
     let lines = sharedText(text).replace("\r\n", "\n").replace("\n", "\r\n");
-    let wide = wideOf(addressOf(lines) + 40);
+    let wide = wideOf(addressOf(lines) + TEXT);
     let size = wideLength(wide) * 2 + 2;
     let data = ask("GlobalAlloc", [2, size]);
     if (data != 0) {
@@ -338,10 +338,10 @@ private method(int) askForFile(w: int, kind: int, name: int, endings: int, label
         startThere(box, at, sharedText(name), kind);
         var title = 0;
         var wanted = 0;
-        if (kind == 0 && peek(endings + 16) > 0) {
-            title = wideOf(label + 40);
+        if (kind == 0 && textSize(endings) > 0) {
+            title = wideOf(label + TEXT);
             let kinds = sharedText(endings).split(';').map(e => "*.${e}").join(";");
-            wanted = wideOf(addressOf(kinds) + 40);
+            wanted = wideOf(addressOf(kinds) + TEXT);
             poke(at + 48, title);
             poke(at + 56, wanted);
             tell(box, SET_KINDS, [1, at + 48]);
@@ -379,7 +379,7 @@ private method startThere(box: int, at: int, name: string, kind: int) {
         poke(at + 48, 0x42EEE71843826D1E);
         poke(at + 56, -0x1843C9E1D5EAA44);
         let plain = folder.replace("/", "\\");        // un chemin tel que l'écrit l'Explorateur
-        let wide = wideOf(addressOf(plain) + 40);
+        let wide = wideOf(addressOf(plain) + TEXT);
         if (askShort("shell32.SHCreateItemFromParsingName", [wide, 0, at + 48, at + 64]) == 0) {
             tell(box, SET_FOLDER, [peek(at + 64)]);
             tell(peek(at + 64), RELEASE, []);
@@ -388,7 +388,7 @@ private method startThere(box: int, at: int, name: string, kind: int) {
     }
     if (kind != 2 && (whole == null || !folderExists(whole))) {
         let last = name.substring(slash + 1);
-        let wide = wideOf(addressOf(last) + 40);
+        let wide = wideOf(addressOf(last) + TEXT);
         tell(box, SET_NAME, [wide]);
         dropWide(wide);
     }

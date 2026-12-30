@@ -22,7 +22,7 @@ extern "machine" {
 }
 
 private let ROOM = 65536;           // de quoi échanger avec Linux
-private let TEXT = 40;              // où commencent les octets d'un texte, et leur nombre
+private let TEXT = 24;              // où commencent les octets d'un texte, et leur nombre : voir runtime/engine/texts.gp
 private let LENGTH = 16;
 private let INTERRUPTED = -4;
 private let EVERY_THREAD = 0x40000000;
@@ -34,7 +34,7 @@ private let HERE = -100;            // un chemin qui part du dossier du programm
 private let ALL_REGISTERS = 1;      // ceux que l'on demande
 
 private method(int) pages(size: int) { return systemLong(callPages(), 0, size, 3, 0x22, -1, 0); }
-private method(int) lengthOf(text: string) { return peek(addressOf(text) + LENGTH); }
+private method(int) lengthOf(text: string) { return peek4(addressOf(text) + LENGTH); }
 
 // Un des fils du programme.
 class Thread {

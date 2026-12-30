@@ -71,7 +71,7 @@ class ValueReader {
         if (isNull(place)) { return 0; }
         let type = underlying(place.type);
         return match (type.shape) {
-            String => tracer.number(objectOf(place) + TEXT_LENGTH);
+            String => small(objectOf(place) + TEXT_LENGTH, 4);
             List => tracer.number(objectOf(place) + LIST_LENGTH);
             Map => tracer.number(objectOf(place) + MAP_LENGTH);
             Fixed(_, count) => count;
@@ -81,8 +81,7 @@ class ValueReader {
 
     // Ce texte, au plus ses `most` premiers octets.
     private method(string) textOf(object: int, most: int) {
-        let length = tracer.number(object + TEXT_LENGTH);
-        let bytes = tracer.read(object + TEXT_DATA, min(max(length, 0), most));
+        let bytes = tracer.read(object + TEXT_DATA, min(small(object + TEXT_LENGTH, 4), most));
         for (let k in 0..3) {           // la coupure est peut-être au milieu d'un caractère
             if (let text = bytes.toText()) { return text; }
             if (bytes.length > 0) { bytes.pop(); }
@@ -111,7 +110,7 @@ class ValueReader {
             String => {
                 let object = objectOf(p);
                 let text = quoted(textOf(object, room));
-                return if (tracer.number(object + TEXT_LENGTH) > room) text.substring(0, text.length - 1) + "…\"" else text;
+                return if (small(object + TEXT_LENGTH, 4) > room) text.substring(0, text.length - 1) + "…\"" else text;
             }
             Enum => {
                 let which = caseOf(p) ?? return "?";
@@ -327,7 +326,10 @@ class ValueReader {
         if (isNull(place)) { throw Unknown { reason: "cette valeur est null : elle n'a pas de champ « ${name} »" }; }
         let type = underlying(place.type);
         if (name == "length") {
-            if (isText(type)) { return Found.Whole(tracer.number(objectOf(place) + TEXT_CHARS)); }
+            if (isText(type)) {
+                let chars = small(objectOf(place) + TEXT_CHARS, 4);
+                return Found.Whole(if (chars != 0) chars else words(objectOf(place)).length);       // le programme ne les a peut-être pas comptés
+            }
             if (isGrowing(type) || isRow(type)) { return Found.Whole(lengthOf(place)); }
         }
         let part = (if (isGrowing(type) || isRow(type)) null else parts(place, 0, LONGEST).find(p => p.name == name))

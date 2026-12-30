@@ -122,12 +122,12 @@ private method(int) findEnvironment(name: string) {
 private method(int) findVariable(name: string) {
     if (Shared.environment == 0) { readEnvironment(); }
     let s = addressOf(name);
-    let size = peek(s + 16);
+    let size = textSize(s);
     if (size == 0) { return 0; }
     var at = Shared.environment;
     while (peek1(at) != 0) {
         var i = 0;
-        while (i < size && upperByte(peek1(at + i)) == upperByte(peek1(s + 40 + i)) && peek1(at + i) != 0) { i++; }
+        while (i < size && upperByte(peek1(at + i)) == upperByte(peek1(s + TEXT + i)) && peek1(at + i) != 0) { i++; }
         if (i == size && peek1(at + size) == 61) { return at + size + 1; }
         at += lengthOfC(at) + 1;
     }

@@ -22,16 +22,16 @@ private method dropRanks(ranks: int, count: int, done: int, hasTexts: bool) {
 
 // L'ordre des octets en UTF-8 est aussi celui des codes Unicode.
 private method(bool) isTextBefore(a: int, b: int) {
-    let length = min(peek(a + 16), peek(b + 16));
+    let length = min(textSize(a), textSize(b));
     var i = 0;
-    while (i + 8 <= length && peek(a + 40 + i) == peek(b + 40 + i)) { i += 8; }
+    while (i + 8 <= length && peek(a + TEXT + i) == peek(b + TEXT + i)) { i += 8; }
     while (i < length) {
-        let x = peek1(a + 40 + i);
-        let y = peek1(b + 40 + i);
+        let x = peek1(a + TEXT + i);
+        let y = peek1(b + TEXT + i);
         if (x != y) { return x < y; }
         i++;
     }
-    return peek(a + 16) < peek(b + 16);
+    return textSize(a) < textSize(b);
 }
 
 private method copyRank(to: int, from: int, size: int) {
@@ -218,7 +218,7 @@ private method sortByTexts(ranks: int, count: int, isDown: bool) {
     for (let i in 0..<count) {
         let s = peek(first + i * step);
         var start = 0;
-        for (let k in 0..7) { start = start << 8 | (if (k < peek(s + 16)) peek1(s + 40 + k) else 0); }
+        for (let k in 0..7) { start = start << 8 | (if (k < textSize(s)) peek1(s + TEXT + k) else 0); }
         poke(triples + i * 24, start ^ 1 << 63);
         poke(triples + i * 24 + 8, s);
         poke(triples + i * 24 + 16, peek(first + i * step + 8));

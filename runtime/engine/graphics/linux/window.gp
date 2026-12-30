@@ -57,7 +57,7 @@ private method(bool) loadSdl() {
             "les fenêtres et les sons demandent SDL3, qui n'est pas installée (sudo apt install libsdl3-0)", "SDL3");
         Shared.sdl = table;
         // Ctrl+C dans le terminal arrête le programme, comme d'habitude.
-        if (table != 0) { sdl(SDL_HINT, addressOf("SDL_NO_SIGNAL_HANDLERS") + 40, addressOf("1") + 40, 0, 0); }
+        if (table != 0) { sdl(SDL_HINT, addressOf("SDL_NO_SIGNAL_HANDLERS") + TEXT, addressOf("1") + TEXT, 0, 0); }
     }
     unlock(SECRETS);
     return Shared.sdl != 0;
@@ -68,7 +68,7 @@ private method(bool) loadSdl() {
 private method(bool) prepareScreen(title: int) {
     if (!loadSdl()) { return false; }
     if (Drawing.windows != 0) { return true; }
-    sdl(SDL_ABOUT, title + 40, 0, 0, 0);
+    sdl(SDL_ABOUT, title + TEXT, 0, 0, 0);
     if (sdlTrue(SDL_START, 0x20, 0, 0, 0)) { return true; }
     drawFail("impossible d'ouvrir une fenêtre : ${sdlError(300)} ; ce programme a-t-il un écran ?");
     return false;
@@ -81,14 +81,14 @@ private method(bool) screenRoom(at: int) {
 }
 
 private method(int) openFrame(title: int, width: int, height: int) {
-    let handle = sdl(SDL_WINDOW, title + 40, width, height, 0x20 | 0x2000);
+    let handle = sdl(SDL_WINDOW, title + TEXT, width, height, 0x20 | 0x2000);
     if (handle == 0) { return drawFail("impossible d'ouvrir une fenêtre : ${sdlError(300)}"); }
     sdl(SDL_TYPING, handle, 0, 0, 0);
     return handle;
 }
 private method(int) idOf(handle: int) { return sdl(SDL_WINDOW_ID, handle, 0, 0, 0) & 0xFFFFFFFF; }
 private method closeFrame(handle: int) { sdl(SDL_END_WINDOW, handle, 0, 0, 0); }
-private method renameFrame(handle: int, title: int) { sdl(SDL_TITLE, handle, title + 40, 0, 0); }
+private method renameFrame(handle: int, title: int) { sdl(SDL_TITLE, handle, title + TEXT, 0, 0); }
 private method fillScreen(w: int, isFull: bool) { sdl(SDL_FULL_SCREEN, peek(w + HANDLE), if (isFull) 1 else 0, 0, 0); }
 
 // Une taille de cette fenêtre, d'abord en largeur puis en hauteur, rangée dans room() ; faux si SDL ne la connaît pas.
@@ -190,7 +190,7 @@ private method(int) windowClipboard(w: int) {
     sdl(SDL_FREE, at, 0, 0, 0);
     return text;
 }
-private method windowCopy(w: int, text: int) { if (peek(w + HANDLE) != 0) { sdl(SDL_COPY_TEXT, text + 40, 0, 0, 0); } }
+private method windowCopy(w: int, text: int) { if (peek(w + HANDLE) != 0) { sdl(SDL_COPY_TEXT, text + TEXT, 0, 0, 0); } }
 
 // Le choix d'un fichier. Le système répond quand il veut, souvent depuis un fil à lui, qui n'a rien de ce qu'il faut à Gallop : answerRequest ne se sert
 // donc que de la bibliothèque du C. Une demande que le programme a cessé d'attendre reste là jusqu'à sa réponse.
@@ -212,14 +212,14 @@ private method answerRequest(request: int, files: int, filter: int) {
 }
 
 private method(int) copyForC(text: int) {
-    let size = lengthOfC(text + 40) + 1;
+    let size = lengthOfC(text + TEXT) + 1;
     let at = take(size);
-    copyBytes(at, text + 40, size);
+    copyBytes(at, text + TEXT, size);
     return at;
 }
 
 private method dropRequest(q: int) {
-    let free = callLibc(C_DLSYM, 0, addressOf("free") + 40, 0, 0);
+    let free = callLibc(C_DLSYM, 0, addressOf("free") + TEXT, 0, 0);
     callC(free, peek(q + CHOSEN), 0, 0, 0);
     callC(free, peek(q + CHOICE_ERROR), 0, 0, 0);
     for (let part in [CHOICE_NAME, CHOICE_FILTER, CHOICE_FILTER + 8]) { let at = peek(q + part); give(at, lengthOfC(at) + 1); }
@@ -242,13 +242,13 @@ private method dropAnswered() {
 private method(int) askForFile(w: int, kind: int, name: int, endings: int, label: int) {
     dropAnswered();
     let q = newBlock(REQUEST_SIZE);
-    poke(q + COPY_TEXT, callLibc(C_DLSYM, 0, addressOf("strdup") + 40, 0, 0));
+    poke(q + COPY_TEXT, callLibc(C_DLSYM, 0, addressOf("strdup") + TEXT, 0, 0));
     poke(q + CHOICE_NAME, copyForC(name));
     poke(q + CHOICE_FILTER, copyForC(label));
     poke(q + CHOICE_FILTER + 8, copyForC(endings));
     let handle = peek(w + HANDLE);
-    let place = if (peek(name + 16) == 0) 0 else peek(q + CHOICE_NAME);
-    let hasFilter = kind == 0 && peek(endings + 16) > 0;
+    let place = if (textSize(name) == 0) 0 else peek(q + CHOICE_NAME);
+    let hasFilter = kind == 0 && textSize(endings) > 0;
     let code = peek(Shared.sdl + (SDL_ASK_FILE + kind) * 8);
     let answer = codeOf("answerRequest");
     if (kind == 2) { callFar(code, answer, q, handle, place, 0, 0, 0); }

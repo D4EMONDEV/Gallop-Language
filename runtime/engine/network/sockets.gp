@@ -258,7 +258,7 @@ private method(int) holdSocket(s: int) {
     copyWords(other, s, SOCKET_SIZE);
     fillBytes(other + BODY, 0, 24);
     let peer = peek(s + PEER);
-    if (peer != 0) { poke(other + PEER, textOf(peer + 40, peek(peer + 16))); }
+    if (peer != 0) { poke(other + PEER, textOf(peer + TEXT, textSize(peer))); }
     poke(other + PROBLEM, 0);
     lockWires();
     poke(peek(s), peek(peek(s)) + 1);
@@ -688,7 +688,7 @@ private method(bool) netSend(s: int, from: int, count: int) {
 
 private method(bool) netWrite(s: int, text: int) {
     if (!netEnter(s, IS_WRITING)) { return false; }
-    let isGood = netSend(s, text + 40, peek(text + 16));
+    let isGood = netSend(s, text + TEXT, textSize(text));
     netLeave(s, IS_WRITING);
     return isGood;
 }
@@ -713,7 +713,7 @@ private method(bool) netWriteBytes(s: int, list: int) {
     return isGood;
 }
 
-private method(int) netSize(text: int) { return peek(text + 16); }
+private method(int) netSize(text: int) { return textSize(text); }
 
 // La taille d'un fichier que l'on peut envoyer ; -1 s'il est introuvable, ou si c'est un dossier.
 private method(int) netFileSize(path: int) { return readableSize(path); }
@@ -767,11 +767,11 @@ private method(bool) netSendTo(s: int, host: int, port: int, text: int) {
         let at = take(32);
         let size = writePlace(at, if (isV6) to.inV6() else to, port);
         while (isGood) {
-            let sent = sendPart(peek(w + FILE), text + 40, peek(text + 16), at, size);
+            let sent = sendPart(peek(w + FILE), text + TEXT, textSize(text), at, size);
             if (sent >= 0) { break; }
             if (sent == INTERRUPTED) { continue; }
             isGood = if (sent == NOT_NOW) netWait(s, CAN_WRITE)
-                else netFail(s, if (sent == -90) "message trop long pour l'UDP : ${peek(text + 16)} octets, sur 65507 au plus"
+                else netFail(s, if (sent == -90) "message trop long pour l'UDP : ${textSize(text)} octets, sur 65507 au plus"
                     else "envoi impossible à ${name}:${port} : ${reasonOf(-sent)}");
         }
         give(at, 32);
@@ -813,9 +813,9 @@ private method(int) hexDigit(c: int) {      // -1 si ce n'en est pas un
 // é -> %C3%A9. `keep` : les signes à laisser tels quels, en plus des lettres et des chiffres.
 private method(int) netEncode(text: int, keep: int) {
     let start = Engine.textTop;
-    for (let i in 0..<peek(text + 16)) {
-        let c = peek1(text + 40 + i);
-        if (isLetterOrDigit(c) || c < 128 && placeOfOctet(keep + 40, peek(keep + 16), c) >= 0) { addChar(c); continue; }
+    for (let i in 0..<textSize(text)) {
+        let c = peek1(text + TEXT + i);
+        if (isLetterOrDigit(c) || c < 128 && placeOfOctet(keep + TEXT, textSize(keep), c) >= 0) { addChar(c); continue; }
         addChar(37);
         for (let digit in [c >> 4, c & 15]) { addChar(if (digit < 10) 48 + digit else 55 + digit); }
     }
@@ -825,14 +825,14 @@ private method(int) netEncode(text: int, keep: int) {
 // %C3%A9 -> é. `isForm` : un « + » est une espace, comme dans ce qui suit le « ? » d'une adresse.
 private method(int) netDecode(text: int, isForm: bool) {
     let start = Engine.textTop;
-    let size = peek(text + 16);
+    let size = textSize(text);
     var i = 0;
     while (i < size) {
-        var c = peek1(text + 40 + i);
+        var c = peek1(text + TEXT + i);
         i++;
         if (c == 43 && isForm) { c = 32; }
-        else if (c == 37 && i + 1 < size && hexDigit(peek1(text + 40 + i)) >= 0 && hexDigit(peek1(text + 41 + i)) >= 0) {
-            c = hexDigit(peek1(text + 40 + i)) << 4 | hexDigit(peek1(text + 41 + i));
+        else if (c == 37 && i + 1 < size && hexDigit(peek1(text + TEXT + i)) >= 0 && hexDigit(peek1(text + TEXT + 1 + i)) >= 0) {
+            c = hexDigit(peek1(text + TEXT + i)) << 4 | hexDigit(peek1(text + TEXT + 1 + i));
             i += 2;
         }
         poke1(openText(1), c);

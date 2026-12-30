@@ -25,7 +25,7 @@ method(bool) isCalculation(s: Step) {
     return match (s) {
         Real, Add, Subtract, Multiply, And, Or, Xor, ShiftLeft, ShiftRight, ShiftZero, MultiplyHigh, MultiplySigned, Negate, Invert,
         LowestBit, HighestBit, RealAdd, RealSubtract, RealMultiply, RealDivide, RealNegate, RealAbsolute, SquareRoot, ToReal, ToWhole, Resize, BitsToReal,
-        RealToBits, Address, SetIf, SetIfReal => true;
+        RealToBits, Address, SetIf, SetIfReal, PairSame, FoundBits => true;
         else => false;
     };
 }
@@ -492,6 +492,7 @@ class Reuser {
     private var reads: int[] = [];
     private let names: int[] = [];          // le registre qui remplace celui-ci
     private var isSmall: bool[] = [];       // un nombre qui n'est jamais négatif
+    private var fills: Ins[] = [];          // ce qui remplit un registre fixe
     var hasJump: bool = false;              // un test est devenu inutile
 
     method run() {
@@ -502,6 +503,8 @@ class Reuser {
         reads = countReads(r);
         for (let v in 0..<r.reals.length) { names.push(v); }
         findSmall();
+        fills = [Ins { step: Step.Nothing }; r.reals.length];
+        for (let x in r.code) { if (x.to >= 0) { fills[x.to] = x; } }
         let ends: Ins[][] = [];             // ce que l'on savait à la fin de chaque bloc
         for (let _ in plan.blocks) { ends.push([]); }
         for (let i in plan.order) {
@@ -700,9 +703,9 @@ class Reuser {
         if (known.any(k => k.step is Branch && k.a == x.a && k.b == x.b && k.n == x.n && k.test == (if (x.test is AddOver or SubOver or MulOver) x.test else opposite(x.test)))) { return true; }
         let isLess = x.test is SubOver or SubFits;
         if (x.a < 0 || x.test is MulOver or MulFits || x.n == 1 << 63) { return false; }
-        if (x.b != NONE) { return isSmall[x.a] && isSmall[x.b]; }
+        if (x.b != NONE) { return isNear(x.a, 4) && isNear(x.b, 4); }
         let n = if (isLess) -x.n else x.n;
-        if (isSmall[x.a] && n > -(1 << 62) && n < 1 << 62) { return true; }
+        if (n > -(1 << 62) && n < 1 << 62 && isNear(x.a, 4)) { return true; }
         for (let k in known) {
             if (!(k.step is Branch) || k.a != x.a) { continue; }
             let isFine = match (k.test) {           // k est toujours faux ici
@@ -713,6 +716,14 @@ class Reuser {
             if (isFine) { return true; }
         }
         return false;
+    }
+
+    // Un nombre loin des limites d'un int, dans un sens comme dans l'autre : l'un des précédents, un peu plus grand ou plus petit.
+    private method(bool) isNear(v: int, steps: int) {
+        if (isSmall[v]) { return true; }
+        let x = fills[v];
+        if (steps == 0 || count[v] != 1 || x.to != v) { return false; }
+        return (x.step is Add or Subtract) && x.b == NONE && isModest(x.n) && isNear(name(x.a), steps - 1);
     }
 
     // Les nombres qui partent de 0 ou plus, et n'avancent que de peu à la fois : il leur faudrait des années pour devenir négatifs.

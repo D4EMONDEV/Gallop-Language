@@ -159,6 +159,8 @@ class X64Selector extends Selector {
             PairAnd => writePair(0xDB, x, true);
             PairOr => writePair(0xEB, x, true);
             PairXor => writePair(0xEF, x, true);
+            PairSame => writePair(0x74, x, true);
+            FoundBits => { let to = target(x.to, R11); m.topBits(to, real(x.a, 15)); keep(x.to, to); }
             PairLeft, PairRight => {
                 let to = target(x.to, 15);
                 m.moveReal(to, real(x.a, to));

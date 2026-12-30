@@ -587,6 +587,7 @@ class Writer {
                 step();
                 r.place(end);
             } else if (kind == 6 && depth < 2) { twoLoops(depth);
+            } else if (kind == 7 && depth < 3) { knownLoop(depth);
             } else if (kind == 4 && !isReader && !isPlainLoop) {
                 let size = pick([4, 8]); let end = r.label();
                 let place = Spot { base: if (random(1..2) == 1) blockBase(random(1..2)) else someSlot(), offset: random(0..56) };
@@ -596,6 +597,44 @@ class Writer {
                 r.place(end);
             } else { for (let _ in 1..random(1..4)) { step(); } }
         }
+    }
+
+    // Une boucle dont on connaît d'avance tous les tours, et dont le compteur sert partout : avant et après avoir avancé, à l'écart, et une fois la boucle
+    // finie. Voir m_turns.gp.
+    method knownLoop(depth: int) {
+        let first = random(-3..4); let by = pick([1, 1, 1, 2, 3, -1, -2]); let turns = random(1..9);
+        let last = first + by * turns;
+        let i = r.copyOf(r.number(first));
+        let useIt = () => { if (random(1..2) == 1) { use(if (random(1..3) == 1) r.apply(pick(WHOLES.copy()), i, pick(wholes)) else i); } };
+        let stops = (label: int, isStop: bool) => {
+            let test = if (random(1..4) == 1) Test.Equal else if (by > 0) Test.GreaterEqual else Test.LessEqual;
+            r.branch(if (isStop) test else opposite(test), i, r.number(last), label);
+        };
+        let top = r.label(); let next = r.label(); let end = r.label();
+        let isFirst = random(1..2) == 1;            // le test se fait au début de chaque tour, ou à la fin
+        r.depth++;
+        r.place(top);
+        if (isFirst) { stops(end, true); }
+        useIt();
+        if (random(1..4) == 1) { branch(end); }
+        if (random(1..4) == 1) { leaveIfNull(if (random(1..2) == 1) next else end); }
+        if (random(1..3) == 1) {
+            let far = r.label(); let back = r.label();
+            branch(far);
+            r.place(back);
+            let to = pick([back, next, end]);
+            r.away(far, () => { use(i); step(); r.jump(to); });
+        }
+        block(depth + 1);
+        if (random(1..4) == 1) { branch(next); }
+        useIt();
+        r.place(next);
+        r.applyTo(i, Step.Add, i, r.number(by));
+        useIt();
+        if (isFirst) { r.jump(top); } else { stops(top, false); }
+        r.depth--;
+        r.place(end);
+        useIt();
     }
 
     // Deux boucles l'une dans l'autre. Quand l'adresse est nulle, la petite recommence ; et quand elle a fini, la grande aussi, ou les deux.

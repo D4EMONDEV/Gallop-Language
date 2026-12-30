@@ -913,7 +913,7 @@ class Builtins {
         r.depth++;
         let top = r.label();
         r.place(top);
-        r.branch(Test.GreaterEqual, i, r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head }), end);
+        r.branch(Test.GreaterEqual, i, r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head }, 4), end);
         let c = w.engine("readChar", [r.address(Spot { base: text, index: i, offset: TEXT_DATA })]);
         r.applyTo(i, Step.Add, i, w.engine("charSize", [r.load(Spot { base: text, index: i, offset: TEXT_DATA }, 1)]));
         r.inside(() => {
@@ -941,6 +941,7 @@ class Builtins {
         let r = w.r;
         let name = target.name();
         if (name == "peekFresh") { return Got { r: r.load(spotOf(args[0]) with { about: About.Fresh }, 4) }; }
+        if (name == "pairAt") { return Got { r: r.load(spotOf(args[0]), 16, true) }; }
         if (name.startsWith("peek")) {
             let size = if (name == "peek") 8 else name.substring(4).toInt()!;
             return Got { r: r.load(spotOf(args[0]), size) };
@@ -996,6 +997,13 @@ class Builtins {
             "isBelow" => return Got { r: r.setIf(Test.Below, a[0], a[1]) };
             "highestOne" => return Got { r: r.alone(Step.HighestBit, a[0]) };
             "lowestOne" => return Got { r: r.alone(Step.LowestBit, a[0]) };
+            "pairOf" => { let to = r.register(true); r.emit(Ins { step: Step.Pair, to: to, a: a[0], b: a[0] }); return Got { r: to }; }
+            "pairAnd", "pairOr", "pairSame" => {
+                let to = r.register(true);
+                r.emit(Ins { step: match (name) { "pairAnd" => Step.PairAnd; "pairOr" => Step.PairOr; else => Step.PairSame; }, to: to, a: a[0], b: a[1] });
+                return Got { r: to };
+            }
+            "foundBits" => return Got { r: r.alone(Step.FoundBits, a[0]) };
             "bitsOf" => return Got { r: r.alone(Step.RealToBits, a[0]) };
             "realOf" => return real(Step.BitsToReal);
             "shortBitsOf" => return Got { r: r.applyNumber(Step.And, r.alone(Step.RealToBits, r.aloneReal(Step.Resize, a[0], 8)), 0xFFFFFFFF) };

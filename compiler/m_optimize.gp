@@ -9,6 +9,7 @@
 // 7. Une fonction qui répond souvent dès ses premières lignes ne range rien avant de savoir s'il faut aller plus loin.
 // 8. Un morceau qui mène ailleurs se place juste avant là où il mène : un saut de moins.
 // 9. Un chemin sur lequel la réponse d'un test est déjà connue passe devant lui sans s'arrêter.
+// 10. Une petite boucle dont le nombre de tours est connu disparaît : ses tours s'écrivent l'un après l'autre (m_turns.gp).
 //
 // Un registre « fixe » est rempli à un seul endroit de la fonction. Sa valeur est alors la même partout où on le lit.
 import m_counts;
@@ -17,6 +18,7 @@ import m_loops;
 import m_pairs;
 import m_recursion;
 import m_registers;
+import m_turns;
 
 private let SMALL = 14;             // au plus, pour une fonction recopiée à chaque appel
 private let SMALL_IN_LOOP = 30;     // de même, quand l'appel est dans une boucle
@@ -28,7 +30,7 @@ private let NESTED = 26;            // au plus, pour une fonction dont chaque co
 private let NESTED_LONG = 400;      // et sa longueur, une fois recopiée
 // Les méthodes du moteur qui servent rarement : les appels qui y mènent sont mis à l'écart, et ne gênent plus le reste.
 private let RARE = ["takeSlowly", "giveSlowly", "passHandful", "growText", "appendSlowly", "growList", "destroy", "destroyText", "panic", "farCase", "openRoom",
-    "runDestructor", "wait"];
+    "runDestructor", "wait", "giveMarked"];
 // Ces fonctions du moteur ne retirent 1 à aucun compteur de références, et n'en regardent aucun : la première note seulement, dans un texte, combien
 // il a de lettres. Voir m_counts.gp.
 private let QUIET = ["countChars"];
@@ -118,6 +120,7 @@ class Optimizer {
     // Les dernières retouches : elles ne valent rien dans une fonction que l'on recopie encore.
     method finish(f: Routine) {
         r = f;
+        unrollLoops(f.name == "main");
         lower();
         simplify();
         addPlainly();
@@ -133,6 +136,14 @@ class Optimizer {
         for (let s, isUsed in usedSlots(f)) { if (!isUsed) { f.slots[s] = 0; } }       // ce qui est maintenant dans des registres
         dropLabels();
         splitStart();
+    }
+    // Voir m_turns.gp. Un petit tableau de taille fixe dont tous les indices sont maintenant connus tient dans des registres.
+    private method unrollLoops(isOnce: bool) {
+        for (let _ in 1..4) {
+            if (!Unroller { r: r, isReader: isReader, isOnce: isOnce }.run()) { return; }
+            simplify();
+            if (Splitter { r: r }.run()) { simplify(); }
+        }
     }
     private method(bool[]) usedSlots(f: Routine) {
         let used = [false; f.slots.length];
@@ -443,8 +454,8 @@ class Optimizer {
                 }
             }
             CountDown => { x = placed(x, false); }
-            SetIf => { x = compared(x); }
-            Branch => { x = tested(compared(x), i); }
+            SetIf => { x = compared(x, i); }
+            Branch => { x = tested(compared(x, i), i); }
             else => {}
         }
         if (x.step is Store) {
@@ -544,7 +555,7 @@ class Optimizer {
         return x;
     }
 
-    private method(Ins) compared(old: Ins) {
+    private method(Ins) compared(old: Ins, at: int) {
         var x = old;
         if (x.b >= 0 && numberIn(x.a) != null && numberIn(x.b) == null && !(x.test is SubOver or SubFits)) {
             let a = x.a;
@@ -552,7 +563,8 @@ class Optimizer {
         }
         let b = if (x.b >= 0) smallIn(x.b) else x.n;
         if (b != null && x.b >= 0) { isChanged = true; x.b = NONE; x.n = b; }
-        let a = numberIn(x.a);
+        // Un compteur qui vient de partir : le premier test d'une boucle est souvent joué d'avance.
+        let a = numberIn(x.a) ?? (if (b != null && x.step is Branch && x.a >= 0 && count[x.a] != 1) numberBefore(x.a, at) else null);
         if (a != null && b != null) {
             let isTrue = isSo(x.test, a, b);
             isChanged = true;
@@ -569,15 +581,6 @@ class Optimizer {
             }
         }
         return x;
-    }
-    private method(bool) isSo(t: Test, a: int, b: int) {
-        let c = a ^ 1 << 63; let d = b ^ 1 << 63;       // sans signe
-        return match (t) {
-            Equal => a == b; NotEqual => a != b; Less => a < b; GreaterEqual => a >= b; LessEqual => a <= b; Greater => a > b;
-            Below => c < d; AboveEqual => c >= d; BelowEqual => c <= d; Above => c > d;
-            AddOver, SubOver, MulOver => isTooFar(stepOf(t), a, b);
-            AddFits, SubFits, MulFits => !isTooFar(stepOf(t), a, b);
-        };
     }
 
     // Un saut selon le résultat d'une comparaison : le saut compare lui-même.

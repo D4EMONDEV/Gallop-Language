@@ -510,7 +510,7 @@ class StatementWriter {
         r.place(top);
         w.enter(true, end, top);
         // Le corps peut modifier le tableau : sa longueur est relue à chaque tour.
-        let length = if (count != null) r.number(count) else r.load(Spot { base: list.r, offset: if (isMap(type)) MAP_USED else if (isText(type)) TEXT_LENGTH else LIST_LENGTH, about: About.Head });
+        let length = if (count != null) r.number(count) else r.load(Spot { base: list.r, offset: if (isMap(type)) MAP_USED else if (isText(type)) TEXT_LENGTH else LIST_LENGTH, about: About.Head }, if (isText(type)) 4 else 8);
         r.branch(Test.GreaterEqual, i, length, end);
         if (isMap(type)) { writeEntry(x, second, type, list.r, i, top); }
         else {

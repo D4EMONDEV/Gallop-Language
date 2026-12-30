@@ -33,6 +33,9 @@ enum Step {
     Half,                   // to = le premier nombre de a, ou le second si n vaut 1 ; un entier
     PairAdd, PairSubtract, PairAnd, PairOr, PairXor,
     PairLeft, PairRight,    // de n bits, sans signe
+    // De même, mais seize octets à la fois : pour chercher dans un texte.
+    PairSame,               // to = 255 là où les deux octets sont les mêmes, 0 ailleurs
+    FoundBits,              // to = un bit par octet de a qui vaut 255 : le bit k pour l'octet k ; sur ARM64, le bit 4 × k
     Load,                   // to = la mémoire à a + b × scale + n, sur `size` octets ; négatif : avec son signe
     Store,                  // la mémoire à a + b × scale + n = c, sur `size` octets
     StoreNumber,            // de même, avec le nombre c
@@ -85,6 +88,20 @@ method(bool) isTooFar(step: Step, a: int, b: int) {
         Subtract => if (b > 0) a < least + b else a > most + b;
         else => if (a == 0 || b == 0) false else if (a == -1) b == least else if (b == -1) a == least
             else if (b > 0) a > most / b || a < least / b else a < most / b || a > least / b;
+    };
+}
+
+// Peut-on faire quelques additions avec ce nombre sans jamais dépasser ce que peut tenir un « int » ?
+method(bool) isModest(n: int) { return n < 1 << 40 && n > -(1 << 40); }
+
+// La réponse de cette comparaison entre deux nombres connus.
+method(bool) isSo(t: Test, a: int, b: int) {
+    let c = a ^ 1 << 63; let d = b ^ 1 << 63;       // sans signe
+    return match (t) {
+        Equal => a == b; NotEqual => a != b; Less => a < b; GreaterEqual => a >= b; LessEqual => a <= b; Greater => a > b;
+        Below => c < d; AboveEqual => c >= d; BelowEqual => c <= d; Above => c > d;
+        AddOver, SubOver, MulOver => isTooFar(stepOf(t), a, b);
+        AddFits, SubFits, MulFits => !isTooFar(stepOf(t), a, b);
     };
 }
 

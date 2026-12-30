@@ -35,8 +35,8 @@ private method addPackedReal(list: int, x: double, size: int, isLittle: bool, wh
 private method(int) packedToText(list: int) { return wholeText(peek(list + 32), peek(list + 16)); }
 
 private method(int) packedOf(s: int, type: int) {
-    let list = newList(type, peek(s + 16), 1);
-    copyWords(peek(list + 32), s + 40, peek(s + 16));
+    let list = newList(type, textSize(s), 1);
+    copyWords(peek(list + 32), s + TEXT, textSize(s));
     return list;
 }
 

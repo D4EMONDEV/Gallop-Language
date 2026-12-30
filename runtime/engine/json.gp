@@ -29,10 +29,10 @@ private let MAX_LEVELS = 1000;      // protège la pile, et arrête une valeur q
 
 private method jsonOpen(r: int, s: int) {
     fillBytes(r, 0, STATE_SIZE);
-    poke(r + START, s + 40);
-    poke(r + END, s + 40 + peek(s + 16));
-    let hasMark = peek(s + 16) >= 3 && peek4(s + 40) & 0xFFFFFF == 0xBFBBEF;      // que des programmes de Windows écrivent au début
-    poke(r + AT, s + 40 + (if (hasMark) 3 else 0));
+    poke(r + START, s + TEXT);
+    poke(r + END, s + TEXT + textSize(s));
+    let hasMark = textSize(s) >= 3 && peek4(s + TEXT) & 0xFFFFFF == 0xBFBBEF;      // que des programmes de Windows écrivent au début
+    poke(r + AT, s + TEXT + (if (hasMark) 3 else 0));
 }
 
 // Garde le message, que le programme demande aussitôt.
@@ -182,10 +182,10 @@ private method(int) nextSign(r: int) {
 
 // Ce mot vient-il maintenant ? Le passe alors.
 private method(bool) jsonWord(r: int, word: string) {
-    let size = peek(addressOf(word) + 16);
+    let size = textSize(addressOf(word));
     nextSign(r);
     let at = peek(r + AT);
-    if (peek(r + END) - at < size || !sameBytes(at, addressOf(word) + 40, size)) { return false; }
+    if (peek(r + END) - at < size || !sameBytes(at, addressOf(word) + TEXT, size)) { return false; }
     if (isWordPart(peek1(at + size)) || peek1(at + size) >= 0x80) { return false; }
     poke(r + AT, at + size);
     return true;
@@ -254,8 +254,8 @@ private method(bool) jsonQuoted(r: int, kept: int) {
         release(peek(r + kept));
         let text = endText(start);
         poke(r + kept, text);
-        poke(r + QUOTED, text + 40);
-        poke(r + QUOTED + 8, peek(text + 16));
+        poke(r + QUOTED, text + TEXT);
+        poke(r + QUOTED + 8, textSize(text));
         return true;
     }
     poke(r + QUOTED, from);
@@ -317,8 +317,8 @@ private method(bool) jsonLeave(r: int, here: int) {     // toujours false : il n
 }
 
 private method nameStep(here: int, name: int) {
-    poke(here + LABEL, name + 40);
-    poke(here + LABEL + 8, peek(name + 16));
+    poke(here + LABEL, name + TEXT);
+    poke(here + LABEL + 8, textSize(name));
 }
 
 // Va à l'élément suivant ; false s'il n'y en a plus, ou après une erreur.
@@ -380,7 +380,7 @@ private method(int) rankOf(text: int, size: int, names: int, count: int, guess: 
     for (let i in 0..<count) { if (isNamed(text, size, peek(names + i * 8))) { return i; } }
     return -1;
 }
-private method(bool) isNamed(text: int, size: int, name: int) { return peek(name + 16) == size && sameBytes(name + 40, text, size); }
+private method(bool) isNamed(text: int, size: int, name: int) { return textSize(name) == size && sameBytes(name + TEXT, text, size); }
 
 // Le rang du champ qui vient d'être lu ; -1 s'il ne sert à rien.
 private method(int) jsonField(r: int, here: int, names: int, count: int) {
@@ -459,7 +459,7 @@ private method jsonBool(r: int, to: int) {
 private method jsonText(r: int, to: int) {
     if (!jsonExpect(r, 34, "un texte") || !jsonQuoted(r, CONTENT)) { return; }
     let text = peek(r + CONTENT);
-    if (text != 0 && peek(r + QUOTED) == text + 40) {           // déjà recopié : il est à elle
+    if (text != 0 && peek(r + QUOTED) == text + TEXT) {           // déjà recopié : il est à elle
         poke(r + CONTENT, 0);
         poke(to, text);
     } else { poke(to, textOf(peek(r + QUOTED), peek(r + QUOTED + 8))); }
@@ -685,7 +685,7 @@ private method jsonMember(o: int, here: int, name: int) {
     nameStep(here, name);
 }
 
-private method addJson(s: int) { addJsonBytes(s + 40, peek(s + 16)); }
+private method addJson(s: int) { addJsonBytes(s + TEXT, textSize(s)); }
 private method addJsonChar(c: int) { addJsonBytes(room() + 1024, writeChar(room() + 1024, c)); }
 private method addJsonBytes(start: int, count: int) {
     addChar(34);

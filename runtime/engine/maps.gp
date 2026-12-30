@@ -33,14 +33,14 @@ private method(int) mixHash(h: int, v: int) {
 private method(int) summary(h: int) { return h & 0xFFFFFFFF | 1; }        // jamais 0
 
 private method(int) hashText(s: int) {
-    let length = peek(s + 16);
+    let length = textSize(s);
     var h = length;
     var i = 0;
     while (i + 8 <= length) {
-        h = mixHash(h, peek(s + 40 + i));
+        h = mixHash(h, peek(s + TEXT + i));
         i += 8;
     }
-    return mixHash(h, peek(s + 40 + i) & (1 << 8 * (length - i)) - 1);        // ce qui reste, moins de huit octets : voir sameText
+    return mixHash(h, peek(s + TEXT + i) & (1 << 8 * (length - i)) - 1);        // ce qui reste, moins de huit octets : voir sameText
 }
 
 private method(int) searchInt(map: int, key: int, h: int) {

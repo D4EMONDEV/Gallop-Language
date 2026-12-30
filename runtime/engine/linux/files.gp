@@ -134,10 +134,10 @@ private method(bool) addRealPath(path: int) {
 // L'adresse de ce que vaut cette variable du système, ou 0.
 private method(int) findEnvironment(name: string) {
     let s = addressOf(name);
-    let size = peek(s + 16);
+    let size = textSize(s);
     var at = Shared.stack + peek(Shared.stack) * 8 + 16;
     while (peek(at) != 0) {
-        if (sameStart(peek(at), s + 40, size) && peek1(peek(at) + size) == 61) { return peek(at) + size + 1; }
+        if (sameStart(peek(at), s + TEXT, size) && peek1(peek(at) + size) == 61) { return peek(at) + size + 1; }
         at += 8;
     }
     return 0;
@@ -150,11 +150,11 @@ private method(int?) launch(program: int, args: int) {
     let count = peek(args + 16) + 2;
     let list = take(count * 8);
     var isValid = pathOf(program) != 0;
-    poke(list, program + 40);
+    poke(list, program + TEXT);
     for (let i in 1..<count - 1) {
         let arg = peek(peek(args + 32) + i * 8 - 8);
         if (pathOf(arg) == 0) { isValid = false; }
-        poke(list + i * 8, arg + 40);
+        poke(list + i * 8, arg + TEXT);
     }
     poke(list + count * 8 - 8, 0);
     let pipe = room() + SCRATCH;
@@ -212,7 +212,7 @@ private method(bool) openOutside(what: int) {
     if (isWebAddress(what)) { isReady = addAddress(what); }
     else {
         isReady = stateOf(pathOf(what)) >= 0;
-        if (peek1(what + 40) != 47) { addWords("./"); }         // « -x.jpg » ou « http:notes » ne sont que des noms de fichiers
+        if (peek1(what + TEXT) != 47) { addWords("./"); }         // « -x.jpg » ou « http:notes » ne sont que des noms de fichiers
         addText(what);
     }
     addChar(0);
@@ -252,8 +252,8 @@ private method(bool) handOver(what: int) {
 // Remplace ce programme par celui-là, cherché dans les dossiers de PATH si son nom n'en donne pas. Ne revient qu'en cas d'échec.
 private method runInstead(program: int, list: int) {
     let environment = Shared.stack + peek(Shared.stack) * 8 + 16;
-    if (containsText(program, addressOf("/"))) { system(CALL_RUN, program + 40, list, environment); return; }
-    if (peek(program + 16) == 0) { return; }
+    if (containsText(program, addressOf("/"))) { system(CALL_RUN, program + TEXT, list, environment); return; }
+    if (textSize(program) == 0) { return; }
     let path = findEnvironment("PATH");
     var at = if (path == 0) cText("/bin:/usr/bin") else path;
     while (true) {

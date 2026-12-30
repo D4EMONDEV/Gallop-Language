@@ -26,7 +26,7 @@ private class Room {
     // Écrit là ce texte par groupes de 16 bits, suivi d'un zéro. Renvoie leur nombre, sans ce zéro.
     method(int) widen(i: int, text: string) {
         let object = addressOf(text);
-        let count = askShort("MultiByteToWideChar", [65001, 0, object + 40, peek(object + 16), zone(i), ZONE / 2 - 2]);
+        let count = askShort("MultiByteToWideChar", [65001, 0, object + 24, peek4(object + 16), zone(i), ZONE / 2 - 2]);
         if (count == 0 && text != "") { throw SetupError { message: "un texte trop long pour Windows : ${text.substring(0, 60)}..." }; }
         poke4(zone(i) + count * 2, 0);
         return count;

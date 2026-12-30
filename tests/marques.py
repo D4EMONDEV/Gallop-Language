@@ -7,8 +7,10 @@ jamais : une marque en trop ou qui manque est une erreur, et rien n'est écrit p
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from cadres import cadres
@@ -27,7 +29,15 @@ def lis(chemin):
 
 
 def ecris(chemin, texte):
-    open(os.path.join(RACINE, chemin), "w", encoding="utf-8", errors="surrogateescape", newline="").write(texte)
+    """D'un seul coup : un autre programme, vérifié en même temps, importe peut-être ce fichier."""
+    if texte == lis(chemin):
+        return
+    vrai = os.path.join(RACINE, chemin)
+    neuf = f"{vrai}.{os.getpid()}-{threading.get_ident()}"
+    with open(neuf, "w", encoding="utf-8", errors="surrogateescape", newline="") as fichier:
+        fichier.write(texte)
+    shutil.copymode(vrai, neuf)
+    os.replace(neuf, vrai)
 
 
 def marque(texte, coupe):

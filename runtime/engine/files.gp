@@ -3,8 +3,8 @@
 
 // L'adresse de ce texte pour le système ; 0, qu'il refuse, si le texte contient un caractère de code 0 : le système s'y arrêterait, et
 // ouvrirait un autre fichier que celui demandé.
-private method(int) pathOf(s: int) { return if (lengthOfC(s + 40) == peek(s + 16)) s + 40 else 0; }
-private method(int) cText(text: string) { return addressOf(text) + 40; }
+private method(int) pathOf(s: int) { return if (lengthOfC(s + TEXT) == textSize(s)) s + TEXT else 0; }
+private method(int) cText(text: string) { return addressOf(text) + TEXT; }
 
 // Une adresse que l'on peut confier au navigateur ou à la messagerie. Tout le reste est le nom d'un fichier ou d'un dossier.
 private method(bool) isWebAddress(s: int) {
@@ -14,10 +14,10 @@ private method(bool) isWebAddress(s: int) {
 
 // L'écrit dans le texte en construction. Un espace ou un guillemet y couperait la commande du navigateur ; un signe invisible n'y a pas sa place.
 private method(bool) addAddress(s: int) {
-    for (let i in 0..<peek(s + 16)) {
-        let c = peek1(s + 40 + i);
+    for (let i in 0..<textSize(s)) {
+        let c = peek1(s + TEXT + i);
         if (c < 32 || c == 127) { return false; }
-        if (c == 32) { addWords("%20"); } else if (c == 34) { addWords("%22"); } else { addBytes(s + 40 + i, 1); }
+        if (c == 32) { addWords("%20"); } else if (c == 34) { addWords("%22"); } else { addBytes(s + TEXT + i, 1); }
     }
     return true;
 }
@@ -71,14 +71,14 @@ private method(int) bigText(path: int) {
     var filled = 0;
     var got = 1;
     while (filled < size && got > 0) {
-        got = readPart(file, s + 40 + filled, size - filled);
+        got = readPart(file, s + TEXT + filled, size - filled);
         filled += max(got, 0);
     }
     let isWhole = filled == size && readPart(file, room() + SCRATCH, 1) == 0;
     closeFile(file);
-    let chars = if (isWhole && markSize(s + 40, size) == 0) charsIn(s + 40, size) else -1;
+    let chars = if (isWhole && markSize(s + TEXT, size) == 0) charsIn(s + TEXT, size) else -1;
     if (chars < 0) { release(s); return 0; }
-    poke(s + 24, chars);
+    poke4(s + 20, chars);
     return s;
 }
 
@@ -94,11 +94,11 @@ private method(int) fileLines(path: int, type: int) {
 
 private method(int) endOfLine(from: int, last: int) {
     var at = from;
-    while (at + 8 <= last) {
-        let block = peek(at) ^ 10 * ONES;
-        let found = (block - ONES) & ~block & HIGHS;
-        if (found != 0) { return at + (lowestOne(found) >> 3); }
-        at += 8;
+    let tens = pairOf(10 * ONES);
+    while (at + 16 <= last) {
+        let found = foundBits(pairSame(pairAt(at), tens));
+        if (found != 0) { return foundAt(at, found); }
+        at += 16;
     }
     while (at < last && peek1(at) != 10) { at++; }
     return at;
@@ -124,7 +124,7 @@ private method(bool) saveBytesAt(path: int, from: int, count: int, isAppend: boo
     return closeFile(file) && isWritten;         // un disque plein ne se voit parfois qu'à la fermeture
 }
 
-private method(bool) saveText(path: int, text: int, isAppend: bool) { return saveBytesAt(path, text + 40, peek(text + 16), isAppend); }
+private method(bool) saveText(path: int, text: int, isAppend: bool) { return saveBytesAt(path, text + TEXT, textSize(text), isAppend); }
 
 private method(bool) saveBytes(path: int, list: int, isAppend: bool, where: string) {
     let count = peek(list + 16);
@@ -228,7 +228,7 @@ private method(int) insidePath(file: int, where: string) {
 private method(bool) prepareCarried() {
     let folder = makeTempFolder();
     if (folder == 0) { return false; }
-    let size = peek(folder + 16) + 1;
+    let size = textSize(folder) + 1;
     Shared.carried = take(size);            // un objet n'appartient pas à toutes les tâches
     copyBytes(Shared.carried, pathOf(folder), size);
     release(folder);
@@ -236,9 +236,9 @@ private method(bool) prepareCarried() {
 }
 private method(bool) putOutside(file: int, path: int) {
     let start = Engine.textTop;
-    var last = peek(path + 16) - 1;
-    while (peek1(path + 40 + last) != 47) { last--; }
-    addBytes(path + 40, last);
+    var last = textSize(path) - 1;
+    while (peek1(path + TEXT + last) != 47) { last--; }
+    addBytes(path + TEXT, last);
     addWords("\0");
     makePath(nameAt(start), 448);            // un échec se verra au fichier
     Engine.textTop = start;
@@ -249,7 +249,7 @@ private method(bool) putOutside(file: int, path: int) {
 
 // Crée ce dossier et ceux qui manquent au-dessus ; vrai aussi s'il existe déjà.
 private method(bool) makeFolder(path: int) {
-    let name = textOf(path + 40, peek(path + 16));
+    let name = textOf(path + TEXT, textSize(path));
     let isDone = makePath(pathOf(name), 511);
     release(name);
     return isDone;
@@ -293,7 +293,7 @@ private method(int) makeTempFolder() {
     }
     let size = Engine.textTop - start - 1;
     let text = if (error == 0) textFromBytes(Engine.text + start, size) else 0;
-    if (text != 0 && peek(text + 16) != size) {             // un chemin qui n'est pas de l'UTF-8 : le programme ne retrouverait pas le dossier
+    if (text != 0 && textSize(text) != size) {             // un chemin qui n'est pas de l'UTF-8 : le programme ne retrouverait pas le dossier
         removeEmpty(Engine.text + start);
         Engine.textTop = start;
         release(text);

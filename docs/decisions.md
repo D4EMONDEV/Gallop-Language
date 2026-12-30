@@ -1101,8 +1101,9 @@ method askAge() {
 - Là où `x` est un texte à chercher, un `char` convient aussi : `s.split(',')`.
 - Une chaîne n'est pas modifiable : `s[0] = 'x'` est refusé. `s += 'x'` construit une nouvelle valeur.
 - Un « caractère » est un code Unicode. Certains emojis composés en comptent donc plusieurs.
-- Lire un indice au hasard dans un long texte accentué demande de le parcourir. Un texte sans accent,
-  ou lu dans l'ordre, est toujours rapide.
+- Lire un indice au hasard dans un long texte accentué demande de le parcourir. Un texte sans accent est toujours rapide. Un texte lu dans l'ordre aussi, et même huit
+  à la fois : le programme retient où il en est dans chacun.
+- Un texte ne peut pas dépasser [4 Go](#mémoire).
 - `int(c)` donne le code d'un caractère et `char(n)` l'inverse. Les `char` se comparent par leur code.
 - Une chaîne est toujours de l'UTF-8 valide. Un octet invalide lu par `readLine`, dans un fichier ou dans un
   argument, devient `�`.
@@ -3629,6 +3630,8 @@ Le détail est dans [Null](#null).
   prend la première, le libérer l'y remet. Cette mémoire resservira au programme, mais n'est rendue au système qu'à la fin.
 - Au-delà de 1 Mo, une place libérée est gardée elle aussi, jusqu'à 32 Mo en tout (16 Mo par tâche) : un programme qui crée et oublie de grands tableaux ne redemande
   pas chaque fois de la mémoire à Linux. Au-delà, tout est rendu aussitôt.
+- Un texte prend 25 octets de plus que ses lettres, le tout arrondi à 16 : 32 pour `"Zoé"`, 48 pour un mot de douze lettres. Un seul texte ne peut pas dépasser 4 Go : le programme s'arrête, avec un message. Un
+  plus gros fichier se lit [ligne par ligne](#fichiers-et-arguments), avec `for (let ligne in readLines(chemin)!)`, ou par morceaux avec `readBytes`.
 - À partir de 4 Mo, une place est demandée à Linux en [grandes pages](#dictionnaires-textes-et-fichiers), de 2 Mo chacune.
 
 ### Trouver une fuite
@@ -3787,7 +3790,7 @@ Rien n'a changé dans le langage : les mêmes programmes vont plus vite. En mill
 - **La table d'un dictionnaire tient deux fois moins de place** : quatre octets par case au lieu de huit. Une plus grande part reste à portée du processeur. Et chaque valeur suit sa clé : la mémoire apporte les deux à la fois.
 - **Des clés qui se suivent**, comme 1, 2, 3, se dispersent mieux : presque chacune a sa case, et la trouve du premier coup.
 - **`d[k] ?? 0`** ne demande plus deux fois si la clé existe. Le compilateur le voit partout où une réponse que l'on vient de ranger est redemandée aussitôt.
-- **Les textes se lisent huit octets à la fois**, jusqu'au bout : pour trouver la fin d'une ligne, découper, comparer, chercher une clé, et changer la casse de « é », « à » ou « ç » en même temps que celle des autres lettres.
+- **Les textes se lisent huit ou seize octets à la fois**, jusqu'au bout : pour trouver la fin d'une ligne, découper, comparer, chercher une clé, et changer la casse de « é », « à » ou « ç » en même temps que celle des autres lettres.
   Les morceaux d'un texte sans accent n'en ont pas non plus : leur longueur est connue sans la compter.
 - **Un grand tableau demande de grandes pages à Linux** : 2 Mo au lieu de 4 Ko, au-delà de 4 Mo. Le processeur s'y retrouve plus vite. Linux les donne s'il en a.
 - **Le compilateur relisait tous les appels déjà écrits** pour chaque petite boucle. Plus un programme était grand, plus c'était long.
@@ -3981,8 +3984,34 @@ En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de 
   ses champs est maintenant effacé après lui : une longue chaîne disparaît maillon par maillon, en 3 ns chacun au lieu de 27. L'ordre des [destructeurs](#destructeurs) n'a pas changé.
 - **Ajouter à la fin** d'un texte ou d'un tableau vérifie seulement qu'il reste de la place. Le reste, agrandir ou recopier un texte partagé, est mis à l'écart. Un court texte écrit dans le programme
   s'ajoute en une seule fois, sans parcourir ses lettres.
-- **`replace`, `contains`, `indexOf` et `split`** cherchent à huit places à la fois, par la première et la dernière lettre du mot. `replace` connaît aussi la longueur de sa réponse sans la compter.
+- **`replace`, `contains`, `indexOf` et `split`** cherchent à plusieurs places à la fois, par la première et la dernière lettre du mot : huit alors, [trente-deux](#de-petites-boucles-et-des-textes-plus-légers) depuis. `replace` connaît aussi la longueur de sa réponse sans la compter.
 - Rust reste devant pour ajouter une lettre seule ou remplir un très grand tableau.
+
+### De petites boucles, et des textes plus légers
+
+En millisecondes, sur le même ordinateur, branché et au repos, le meilleur de plusieurs essais :
+
+| | Avant | Maintenant | Rust |
+|---|---:|---:|---:|
+| le jeu de la vie, où deux petites boucles comptent les voisins de chaque case | 629 | 243 | 327 |
+| flouter une image de 1 500 sur 1 000, six fois | 217 | 119 | 26 |
+| résoudre un sudoku difficile | 2 462 | 1 770 | 1 285 |
+| chercher 200 mots absents dans un texte de 2,8 Mo | 79 | 20 | 19 |
+| `m.contains("99")`, quatre millions de fois sur de petits mots | 37 | 29 | 19 |
+| `m.startsWith("mot1")`, de même | 25 | 15 | 8 |
+| un tableau de deux millions de petits textes, en Mo | 139 | 109 | 109 |
+
+- **Une petite boucle dont on connaît le nombre de tours disparaît.** Le compilateur écrit ses tours l'un après l'autre : dans `for (let a in -1..1)`, `a` vaut -1, puis 0, puis 1, et tout ce qui en dépend se
+  calcule d'avance. Il le fait jusqu'à neuf tours, si l'ensemble reste court. Une boucle de `main` qui n'est dans aucune autre ne se fait qu'une
+  fois : elle reste telle quelle.
+- **Rien ne change dans le programme.** `break`, `continue`, `return`, un indice hors limites ou un nombre trop grand font la même chose au même tour. Avec `--debug`, la boucle reste une boucle, que l'on suit
+  tour par tour.
+- **Une recherche regarde trente-deux places à la fois**, dans `contains`, `indexOf`, `replace` et `split`. Avant, c'était huit. Sur de petits mots, où il y a peu de places à regarder, le gain est plus petit, et Rust reste devant.
+- **Le flou reste loin de Rust**, qui y calcule plusieurs pixels à la fois. Gallop ne le fait que dans [des boucles plus simples](#deux-nombres-à-la-fois).
+- **Un texte prend 16 octets de moins en mémoire** : 25 de plus que ses lettres, arrondis à 16, au lieu de 41. En échange, un seul texte ne peut pas dépasser 4 Go. Voir [Mémoire](#mémoire).
+
+[tests/hasard_tours.py](../tests/hasard_tours.py) invente des programmes pleins de petites boucles et les compare à `--debug`. `tests/ok/cherche_au_hasard.gp` et `tests/ok/accents_au_hasard.gp` font de même pour les textes,
+avec une recherche faite lettre par lettre et un tableau de caractères.
 
 ### Sinus, logarithmes, et nombres en texte
 
@@ -4678,6 +4707,7 @@ $1 = {nom = "Zoé", score = 0, amis = {0x7ffff7fe7180}}
 | les mêmes, plus rapides | [m_optimize.gp](../compiler/m_optimize.gp) | recopie les petites fonctions à la place de leur appel, calcule ce qui est connu d'avance, met à l'écart ce qui sert rarement |
 | les récursions | [m_recursion.gp](../compiler/m_recursion.gp) | change le dernier appel d'une fonction à elle-même en boucle, et choisit combien de fois faire les autres sur place |
 | ce qui n'est pas à refaire | [m_loops.gp](../compiler/m_loops.gp) | range les petites struct dans des registres, se sert de nouveau de ce qui est déjà calculé ou lu, sort des boucles ce qui n'y change pas |
+| les petites boucles | [m_turns.gp](../compiler/m_turns.gp) | écrit leurs tours [l'un après l'autre](#de-petites-boucles-et-des-textes-plus-légers), quand leur nombre est connu |
 | ce qui n'est pas à compter | [m_counts.gp](../compiler/m_counts.gp) | enlève les [références que rien ne peut voir](#des-références-que-lon-ne-compte-plus) |
 | deux à la fois | [m_pairs.gp](../compiler/m_pairs.gp) | calcule [deux éléments en une instruction](#deux-nombres-à-la-fois) dans les petites boucles sur des tableaux |
 | bibliothèques | [m_foreign.gp](../compiler/m_foreign.gp), [bridge.gp](../compiler/bridge.gp) | donnent et reprennent les valeurs comme le font les fonctions du C sur ce processeur ; le second écrit le pont vers un `.h` ou un `.c` |
@@ -4716,6 +4746,8 @@ textes écrits dans le programme, dont toutes peuvent se servir, ne bougent jama
   doivent compter pareil.
 - [tests/hasard_paires.py](../tests/hasard_paires.py) invente des boucles sur des tableaux, parfois deux fois le même, avec des indices décalés et des arrêts en route : faites
   [deux éléments à la fois](#deux-nombres-à-la-fois) ou non, elles doivent donner les mêmes nombres.
+- [tests/hasard_tours.py](../tests/hasard_tours.py) invente de [petites boucles](#de-petites-boucles-et-des-textes-plus-légers) l'une dans l'autre, sur des grilles et de petits tableaux, d'où l'on sort en route :
+  elles doivent donner la même chose que leurs tours soient écrits l'un après l'autre ou non.
 - [tests/hasard_limites.py](../tests/hasard_limites.py) invente des calculs tout près du plus grand et du plus petit `int`, dans des boucles, des tableaux et des récursions. Python, dont les entiers
   n'ont pas de fin, dit pour chaque appel la réponse exacte, ou [l'arrêt et ses deux nombres](#un-nombre-trop-grand).
 - [tests/hasard_comptes.py](../tests/hasard_comptes.py) fait disparaître des objets au milieu de boucles qui les parcourent, les gardent ou les échangent. Leurs destructeurs doivent

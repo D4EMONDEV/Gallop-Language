@@ -39,8 +39,8 @@ private method addFrame(where: string?, message: string, margin: string) {
     addWords(" Erreur");
     addInk(PLAIN);
     if (where != null) {
-        let from = addressOf(where) + 40;
-        let end = from + peek(from - 24);
+        let from = addressOf(where) + TEXT;
+        let end = from + textSize(from - TEXT);
         var at = lineEnd(from, end);
         addBorder("", " ──");
         addChar(32);
@@ -62,13 +62,13 @@ private method addFrame(where: string?, message: string, margin: string) {
         addChar(10);
         addBorder(margin, "│");
     }
-    var at = addressOf(message) + 40;
-    let end = at + peek(at - 24);
+    var at = addressOf(message) + TEXT;
+    let end = at + textSize(at - TEXT);
     var hasBranch = false;
     while (at <= end) {
         let next = lineEnd(at, end);
-        let isWhy = next - at > 10 && sameStart(at, addressOf("Pourquoi") + 40, 8);
-        let isBranch = isWhy || next - at > 10 && sameStart(at, addressOf("Solution") + 40, 8);
+        let isWhy = next - at > 10 && sameStart(at, addressOf("Pourquoi") + TEXT, 8);
+        let isBranch = isWhy || next - at > 10 && sameStart(at, addressOf("Solution") + TEXT, 8);
         addChar(10);
         if (isBranch) {
             if (!hasBranch) { addBorder(margin, "│"); addChar(10); }
@@ -143,6 +143,6 @@ private method showFrame(where: string?, message: string) {
 
 // Seulement l'endroit, sans sa ligne.
 private method(string) placeOnly(where: string) {
-    let from = addressOf(where) + 40;
-    return textAt(textFromBytes(from, lineEnd(from, from + peek(from - 24)) - from));
+    let from = addressOf(where) + TEXT;
+    return textAt(textFromBytes(from, lineEnd(from, from + textSize(from - TEXT)) - from));
 }

@@ -8,7 +8,7 @@ let HEAD = 16;              // le compteur de références, puis l'adresse de la
 let CASE_TAG = 16;          // le numéro du cas, dans un enum avec données
 let CASE_DATA = 24;
 let LIST_LENGTH = 16; let LIST_ROOM = 24; let LIST_DATA = 32; let LIST_SIZE = 48;
-let TEXT_LENGTH = 16; let TEXT_CHARS = 24; let TEXT_CURSOR = 32; let TEXT_DATA = 40;
+let TEXT_LENGTH = 16; let TEXT_CHARS = 20; let TEXT_DATA = 24;       // les deux premiers sur quatre octets ; 0 caractère : pas encore comptés
 let CODE = 16; let CAPTURES = 24;       // d'une fonction rangée dans une valeur
 let ERROR_WHERE = 16; let ERROR_VALUE = 24;
 

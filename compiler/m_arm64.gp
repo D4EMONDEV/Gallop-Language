@@ -353,6 +353,7 @@ class Arm64 extends Machine {
     method realToBits(to: int, from: int) { word(0x9E660000 | from << 5 | to); }
     // Deux entiers à la fois.
     method applyPair(op: int, to: int, a: int, b: int) { word(op | b << 16 | a << 5 | to); }
+    method narrow(to: int, a: int) { word(0x0F0C8400 | a << 5 | to); }                  // le milieu de chaque nombre de 16 bits
     method shiftPair(isLeft: bool, to: int, a: int, n: int) { word((if (isLeft) 0x4F005400 | 64 + n << 16 else 0x6F000400 | 128 - n << 16) | a << 5 | to); }
     method second(to: int, from: int) { word(0x4E183C00 | from << 5 | to); }                    // vers un registre ordinaire
     method twice(to: int, from: int, isReal: bool) { word((if (isReal) 0x4E080400 else 0x4E080C00) | from << 5 | to); }
@@ -664,6 +665,8 @@ test "écrit les instructions comme un assembleur" {
     writes(m => m.applyPair(0x4E201C00, 1, 2, 3), "411c234e");                                   // and v1.16b, v2.16b, v3.16b
     writes(m => m.applyPair(0x4EA01C00, 1, 2, 3), "411ca34e");                                   // orr v1.16b, v2.16b, v3.16b
     writes(m => m.applyPair(0x6E201C00, 1, 2, 3), "411c236e");                                   // eor v1.16b, v2.16b, v3.16b
+    writes(m => m.applyPair(0x6E208C00, 1, 2, 3), "418c236e");                                   // cmeq v1.16b, v2.16b, v3.16b
+    writes(m => m.narrow(1, 2), "41840c0f");                                                     // shrn v1.8b, v2.8h, #4
     writes(m => m.shiftPair(true, 1, 2, 3), "4154434f");                                         // shl v1.2d, v2.2d, #3
     writes(m => m.shiftPair(false, 1, 2, 3), "41047d6f");                                        // ushr v1.2d, v2.2d, #3
     writes(m => m.shiftPair(false, 1, 2, 63), "4104416f");                                       // ushr v1.2d, v2.2d, #63

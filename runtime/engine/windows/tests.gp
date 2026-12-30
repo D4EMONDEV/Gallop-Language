@@ -20,7 +20,7 @@ private method(int) wantedTest() {
 private method(int) testApart(test: int, rank: int, run: int) {
     let name = rankName();
     let text = "${rank}";
-    let value = wideOf(addressOf(text) + 40);
+    let value = wideOf(addressOf(text) + TEXT);
     askShort("SetEnvironmentVariableW", [name, value]);
     let path = take(65536);
     let size = askShort("GetModuleFileNameW", [0, path, 32767]);

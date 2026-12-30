@@ -353,6 +353,12 @@ private method weakRelease(o: int) {
         return;
     }
     poke4(o + 4, count - ONE_WEAK);
+    if (peek(o + 8) == textType()) { giveMarked(o); }
+}
+// Ce texte n'a plus aucune référence, sauf une marque : voir placeMark, dans texts.gp.
+private method giveMarked(o: int) {
+    moveMark(o, 0);
+    weakRelease(o);
 }
 
 // Lit une référence faible : une référence forte, ou null si l'objet a disparu ou est en train de disparaître.

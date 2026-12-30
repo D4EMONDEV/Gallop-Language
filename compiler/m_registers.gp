@@ -96,7 +96,7 @@ class Allocator {
         isWide.pushAll([false; r.reals.length]);
         var isFound = false;
         for (let x in r.code) {
-            if (x.step is Pair or PairAdd or PairSubtract or PairAnd or PairOr or PairXor or PairLeft or PairRight || x.size == 16 && x.to >= 0 && r.reals[x.to]) {
+            if (x.step is Pair or PairAdd or PairSubtract or PairAnd or PairOr or PairXor or PairLeft or PairRight or PairSame || x.size == 16 && x.to >= 0 && r.reals[x.to]) {
                 isWide[x.to] = true;
                 isFound = true;
             }

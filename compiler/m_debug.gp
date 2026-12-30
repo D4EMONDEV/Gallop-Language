@@ -263,9 +263,9 @@ class DebugWriter {
         return at;
     }
     // Ce que contient l'objet dont l'adresse est ici, à `offset` octets de son début ; 0 s'il n'y a pas d'objet.
-    private method(int[]) inObject(offset: int, isRead: bool) {
-        let steps = [0x23, offset];
-        if (isRead) { steps.push(6); }
+    private method(int[]) inObject(offset: int, isRead: bool) { return inObject(offset, if (isRead) [6] else []); }
+    private method(int[]) inObject(offset: int, read: int[]) {
+        let steps = [0x23, offset] + read;
         return [0x97, 6, 0x12, 0x28, 3, 0, 0x2F, steps.length, 0] + steps;
     }
     // Le nombre rangé `offset` octets plus loin.
@@ -285,15 +285,15 @@ class DebugWriter {
             String => {
                 if (!shape.isPlain) {
                     info.push(16); info.pushLittleInt(charAt, 4); calculation(inObject(TEXT_DATA, false));
-                    info.push(17); calculation(inObject(TEXT_LENGTH, true) + [0x31, 0x1C]);
+                    info.push(17); calculation(inObject(TEXT_LENGTH, [0x94, 4]) + [0x31, 0x1C]);
                     info.push(0);
                     return;
                 }
                 openObject(name, TEXT_DATA);
-                fieldAt("length", wholeAt(), TEXT_CHARS);
+                fieldAt("length", simple("int", 7, 4), TEXT_CHARS);
                 let row = info.length;
                 info.push(16); info.pushLittleInt(charAt, 4); calculation([0x97]);
-                info.push(17); calculation(beside(TEXT_LENGTH - TEXT_DATA) + [0x31, 0x1C]);
+                info.push(17); calculation([0x97, 9, TEXT_LENGTH - TEXT_DATA & 0xFF, 0x22, 0x94, 4, 0x31, 0x1C]);           // quatre octets seulement
                 info.push(0);
                 fieldAt("text", row, TEXT_DATA);
                 info.push(0);

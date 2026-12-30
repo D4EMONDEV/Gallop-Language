@@ -32,7 +32,7 @@ method(string) plainPath(path: string) {
     return if (isDrive(plain)) plain.substring(0, 1).toUpper() + plain.substring(1) else plain;
 }
 
-private let TEXT = 40;                  // où commencent les octets d'un texte, et leur nombre
+private let TEXT = 24;                  // où commencent les octets d'un texte, et leur nombre
 private let LENGTH = 16;
 private let ROOM = 65536;
 private let INPUT = -10;
@@ -45,7 +45,7 @@ private method leavePages(at: int) { ask("VirtualFree", [at, 0, 0x8000]); }
 // Écrit là ce texte par groupes de 16 bits, comme les veut Windows.
 private method widen(text: string, to: int) {
     let object = addressOf(text);
-    let count = askShort("MultiByteToWideChar", [65001, 0, object + TEXT, peek(object + LENGTH), to, ROOM / 4]);
+    let count = askShort("MultiByteToWideChar", [65001, 0, object + TEXT, peek4(object + LENGTH), to, ROOM / 4]);
     poke4(to + count * 2, 0);
 }
 

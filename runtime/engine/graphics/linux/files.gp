@@ -5,11 +5,11 @@
 private method(int) openFunctions(files: string[], names: string[], missing: string, title: string) {
     needLibc();
     var library = 0;
-    for (let file in files) { if (library == 0) { library = callLibc(C_DLOPEN, addressOf(file) + 40, 2, 0, 0); } }
+    for (let file in files) { if (library == 0) { library = callLibc(C_DLOPEN, addressOf(file) + TEXT, 2, 0, 0); } }
     if (library == 0) { return drawFail(missing); }
     let table = take(names.length * 8);
     for (let i, name in names) {
-        let code = callLibc(C_DLSYM, library, addressOf(name) + 40, 0, 0);
+        let code = callLibc(C_DLSYM, library, addressOf(name) + TEXT, 0, 0);
         if (code == 0) {
             give(table, names.length * 8);
             return drawFail(if (title == "") "cette version de gdk-pixbuf ne convient pas" else "cette version de ${title} ne convient pas : ${name} y manque");
@@ -58,7 +58,7 @@ private method(int) readPng(path: int) {
     let table = loadPng();
     if (table == 0) { return 0; }
     let png = newPng();
-    if (callC(peek(table + PNG_START), png, path + 40, 0, 0) << 32 == 0) { return failPng(png, "de lire", path); }
+    if (callC(peek(table + PNG_START), png, path + TEXT, 0, 0) << 32 == 0) { return failPng(png, "de lire", path); }
     let i = imageNew(peek4(png + PNG_WIDTH), peek4(png + PNG_HEIGHT));
     if (i == 0) {
         callC(peek(table + PNG_FREE), png, 0, 0, 0);
@@ -105,7 +105,7 @@ private method(bool) imageSave(i: int, path: int) {
     poke4(png + PNG_WIDTH, peek(i + WIDE));
     poke4(png + PNG_HEIGHT, peek(i + TALL));
     poke4(png + PNG_FORMAT, if (isFull) 0x02 else 0x13);
-    let isWritten = callFar(peek(table + PNG_WRITE), png, path + 40, 0, plain, 0, 0, 0) << 32 != 0;
+    let isWritten = callFar(peek(table + PNG_WRITE), png, path + TEXT, 0, plain, 0, 0, 0) << 32 != 0;
     give(plain, max(count * 4, 8));
     if (isWritten) { give(png, PNG_SIZE); } else { failPng(png, "d'écrire", path); }
     return isWritten;
@@ -141,8 +141,8 @@ private method(int) readPhoto(path: int, side: int) {
     let at = room() + SCRATCH;
     poke(at, 0);
     var isLarge = false;
-    if (side > 0 && ask(PHOTO_MEASURE, path + 40, at + 8, at + 16, 0) != 0) { isLarge = peek4(at + 8) > side || peek4(at + 16) > side; }
-    let raw = if (isLarge) ask(PHOTO_READ_SMALL, path + 40, side, side, at) else ask(PHOTO_READ, path + 40, at, 0, 0);
+    if (side > 0 && ask(PHOTO_MEASURE, path + TEXT, at + 8, at + 16, 0) != 0) { isLarge = peek4(at + 8) > side || peek4(at + 16) > side; }
+    let raw = if (isLarge) ask(PHOTO_READ_SMALL, path + TEXT, side, side, at) else ask(PHOTO_READ, path + TEXT, at, 0, 0);
     if (raw == 0) {
         let error = peek(at);
         drawFail("impossible de lire l'image « ${sharedText(path)} » : ${if (error == 0) "raison inconnue" else startOfText(peek(error + 8), 150)}");

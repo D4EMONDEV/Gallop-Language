@@ -171,6 +171,7 @@ check-random: gallop
 	python3 tests/hasard_octets.py ./gallop 100
 	python3 tests/hasard_sauts.py ./gallop 100
 	python3 tests/hasard_paires.py ./gallop 100
+	python3 tests/hasard_tours.py ./gallop 100
 	python3 tests/hasard_limites.py ./gallop 100
 	python3 tests/hasard_comptes.py ./gallop 100
 	python3 tests/hasard_constantes.py ./gallop 200

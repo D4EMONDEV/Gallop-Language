@@ -30,6 +30,14 @@ extern "machine" {
     private method(double) realOf(bits: int);
     private method(int) shortBitsOf(x: double);                     // de même, pour un nombre à virgule de 32 bits
     private method(double) shortRealOf(bits: int);
+    // Seize octets à la fois, dans un registre fait pour deux nombres à virgule. Ce n'est un « double » que de nom : il ne passe pas d'une méthode à
+    // une autre, et ne se range nulle part.
+    private method(double) pairAt(at: int);                         // les 16 octets rangés là
+    private method(double) pairOf(n: int);                          // ceux de n, deux fois
+    private method(double) pairAnd(a: double, b: double);
+    private method(double) pairOr(a: double, b: double);
+    private method(double) pairSame(a: double, b: double);          // 255 là où les deux octets sont les mêmes, 0 ailleurs
+    private method(int) foundBits(a: double);                       // un bit pour chaque octet qui vaut 255 : voir foundAt, dans texts.gp
     private method(int) callWith(code: int, a: int);                // appelle la fonction qui est à cette adresse
     private method(int) callWithTwo(code: int, a: int, b: int);
     private method(int) callC(code: int, a: int, b: int, c: int, d: int);   // de même pour une fonction du C
@@ -93,6 +101,8 @@ private class Engine {
     static var text: int = 0;
     static var textTop: int = 0;        // sa longueur
     static var textRoom: int = 0;
+    static var mark: int = 0;           // la dernière marque qui a servi, et combien de fois on en a changé : voir placeMark, dans texts.gp
+    static var marks: int = 0;
     // Les objets qui attendent d'être détruits.
     static var depth: int = 0;
     static var destructors: int = 0;

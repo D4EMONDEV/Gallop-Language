@@ -16,7 +16,7 @@ private method addBytes(from: int, count: int) {
     Engine.textTop += count;
 }
 
-private method addText(s: int) { addBytes(s + 40, peek(s + 16)); }
+private method addText(s: int) { addBytes(s + TEXT, textSize(s)); }
 private method addChar(c: int) { Engine.textTop += writeChar(openText(4), c); }
 private method addBool(value: bool) { addText(addressOf(if (value) "true" else "false")); }
 
@@ -62,7 +62,7 @@ private method(int) writeInt(to: int, n: int) {
 private method closeAll(count: int) { for (let i in 0..<count) { addChar(41); } }
 
 // Un texte tel qu'on l'écrirait dans un programme, entre guillemets.
-private method addQuoted(s: int) { addQuotedBytes(s + 40, peek(s + 16), 34); }
+private method addQuoted(s: int) { addQuotedBytes(s + TEXT, textSize(s), 34); }
 private method addQuotedChar(c: int) {
     let size = writeChar(room() + 1024, c);
     addQuotedBytes(room() + 1024, size, 39);

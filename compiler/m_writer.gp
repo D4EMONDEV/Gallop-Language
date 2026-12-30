@@ -1050,10 +1050,10 @@ class Writer {
         let list = write(base, true).r;
         if (!isText(base.type)) { return Got { r: r.load(Spot { base: list, offset: if (isMap(base.type)) MAP_LENGTH else LIST_LENGTH, about: About.Head }) }; }
         // Un texte ne compte ses caractères qu'une fois.
-        let to = r.copyOf(r.load(Spot { base: list, offset: TEXT_CHARS, about: About.Head }));
+        let to = r.copyOf(r.load(Spot { base: list, offset: TEXT_CHARS, about: About.Head }, 4));
         let unknown = r.label();
         let end = r.label();
-        r.branchNumber(Test.Less, to, 0, unknown);
+        r.branchNumber(Test.Equal, to, 0, unknown);
         r.away(unknown, () => {
             r.copy(to, engine("countChars", [list]));
             r.jump(end);
@@ -1176,8 +1176,8 @@ class Writer {
         let to = r.register();
         let slow = r.label();
         let end = r.label();
-        let length = r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head });
-        r.branch(Test.NotEqual, length, r.load(Spot { base: text, offset: TEXT_CHARS, about: About.Head }), slow);
+        let length = r.load(Spot { base: text, offset: TEXT_LENGTH, about: About.Head }, 4);
+        r.branch(Test.NotEqual, length, r.load(Spot { base: text, offset: TEXT_CHARS, about: About.Head }, 4), slow);
         r.branch(Test.AboveEqual, i, length, slow);
         r.loadTo(to, Spot { base: text, index: i, offset: TEXT_DATA, about: About.Head }, 1);
         r.away(slow, () => {

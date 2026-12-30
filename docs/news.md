@@ -15,6 +15,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
   s'arrêtera maintenant à cette ligne** : il suffit d'y écrire `wrap`.
 - Cela [coûte peu](decisions.md#des-calculs-vérifiés) : rien ou presque dans la plupart des programmes, d'un à quatre dixièmes de temps en plus pour une méthode qui ne fait que s'appeler elle-même, et jusqu'à deux
   fois plus dans les petites boucles qui ne font qu'additionner ou multiplier des entiers.
+- **[Les petites boucles](decisions.md#de-petites-boucles-et-des-textes-plus-légers)** dans une grande vont jusqu'à deux fois et demie plus vite, comme celles qui comptent les voisins d'une case, et chercher dans un long texte, quatre fois.
+- **Un petit texte prend moins de mémoire** : environ un cinquième de moins pour un tableau de mots. En échange, un seul texte ne peut plus dépasser 4 Go.
 - **[Une méthode qui s'appelle sans fin](decisions.md#une-méthode-qui-sappelle-sans-fin)** est nommée, avec sa ligne. Avant, le message parlait seulement de mémoire interdite.
 - **[Ce qui est permis mais étrange](decisions.md#ce-que-gallop-trouve-étrange)** est signalé : une division entre deux `int` rangée dans un `double`, une condition toujours vraie, un élément
   retiré pendant qu'on parcourt son tableau.

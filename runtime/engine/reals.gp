@@ -326,7 +326,7 @@ private method addReal(x: double, size: int) {
     addShortest(shortest(c >> short - q, short, own == 0 && short > -149), size, v);
 }
 
-private method(double?) parseReal(s: int) { return realBetween(s + 40, s + 40 + peek(s + 16), 8); }
+private method(double?) parseReal(s: int) { return realBetween(s + TEXT, s + TEXT + textSize(s), 8); }
 
 // Le nombre écrit entre ces deux endroits. null si ce n'en est pas un, ou s'il est trop grand. `size` : 8, ou 4 pour un « float ».
 private method(double?) realBetween(from: int, end: int, size: int) {

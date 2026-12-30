@@ -4,7 +4,7 @@ private method(bool) prepareSounds() { return loadSdl(); }
 
 // Lit ce fichier .wav. Renvoie pourquoi il ne convient pas, ou null.
 private method(string?) readSoundData(path: int, s: int) {
-    let isRead = sdlTrue(SDL_WAV, path + 40, s + SOUND_KIND, s + SOUND_DATA, s + SOUND_BYTES) && peek4(s + SOUND_BYTES) < 1 << 31;
+    let isRead = sdlTrue(SDL_WAV, path + TEXT, s + SOUND_KIND, s + SOUND_DATA, s + SOUND_BYTES) && peek4(s + SOUND_BYTES) < 1 << 31;
     return if (isRead) null else sdlError(150);
 }
 private method dropSoundData(s: int) { sdl(SDL_FREE, peek(s + SOUND_DATA), 0, 0, 0); }

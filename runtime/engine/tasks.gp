@@ -325,6 +325,7 @@ private method doTasks(first: int) {
         Engine.thrown = 0;
         release(job);                       // ce qu'elle garde disparaît avant qu'on la dise finie
         if (hasStatics) { endStatics(); }
+        dropMarks();                        // un autre fil peut recevoir ses textes
         lock(TASKS);
         poke(t + IS_DONE, 1);
         wakeAll(t + WAITING);

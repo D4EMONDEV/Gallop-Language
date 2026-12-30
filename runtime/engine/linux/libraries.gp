@@ -24,7 +24,7 @@ private method printWithC(from: int, count: int) { callLibc(C_FWRITE, from, 1, c
 private method flushC() { callLibc(C_FFLUSH, peek(peek(Shared.libc + C_STDOUT)), 0, 0, 0); }
 
 private method(int) loadLibrary(name: string, where: string) {
-    let library = callLibc(C_DLOPEN, addressOf(name) + 40, 2, 0, 0);
+    let library = callLibc(C_DLOPEN, addressOf(name) + TEXT, 2, 0, 0);
     if (library != 0) { return library; }
     let at = callLibc(C_DLERROR, 0, 0, 0, 0);
     let why = if (at == 0) "" else textAt(textFromC(at));
@@ -34,7 +34,7 @@ private method(int) loadLibrary(name: string, where: string) {
 }
 
 private method(int) findSymbol(library: int, file: string, name: string, where: string) {
-    let at = callLibc(C_DLSYM, library, addressOf(name) + 40, 0, 0);
+    let at = callLibc(C_DLSYM, library, addressOf(name) + TEXT, 0, 0);
     if (at == 0) { panic("La bibliothèque « ${file} » de cet ordinateur ne contient pas « ${name} ».", where); }
     return at;
 }
@@ -44,18 +44,18 @@ private method(int) findSymbol(library: int, file: string, name: string, where: 
 private method(int) loadBridge(block: int) {
     let size = peek(block);
     let me = system(CALL_ME, 0, 0, 0);
-    var file = system(CALL_IN_MEMORY, addressOf("pont") + 40, 1, 0);       // memfd_create
+    var file = system(CALL_IN_MEMORY, addressOf("pont") + TEXT, 1, 0);       // memfd_create
     var library = 0;
-    if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf("/proc/${me}/fd/${file}") + 40, 2, 0, 0); }
+    if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf("/proc/${me}/fd/${file}") + TEXT, 2, 0, 0); }
     if (library == 0) {
         let why = lastFailure();
         let path = "/tmp/gallop-${me}.so";                      // certains systèmes refusent les programmes en mémoire
-        file = systemLong(CALL_OPEN, HERE, addressOf(path) + 40, 0x800C2, 448, 0, 0);
-        if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf(path) + 40, 2, 0, 0); }
-        if (file >= 0) { system(CALL_CLOSE, file, 0, 0); system(CALL_REMOVE, HERE, addressOf(path) + 40, 0); }
+        file = systemLong(CALL_OPEN, HERE, addressOf(path) + TEXT, 0x800C2, 448, 0, 0);
+        if (file >= 0 && writeBytesTo(file, block + 8, size)) { library = callLibc(C_DLOPEN, addressOf(path) + TEXT, 2, 0, 0); }
+        if (file >= 0) { system(CALL_CLOSE, file, 0, 0); system(CALL_REMOVE, HERE, addressOf(path) + TEXT, 0); }
         if (library == 0) { reportBridge(if (why == "") lastFailure() else why); }
     }
-    return callLibc(C_DLSYM, library, addressOf("gp_table") + 40, 0, 0);
+    return callLibc(C_DLSYM, library, addressOf("gp_table") + TEXT, 0, 0);
 }
 
 private method(string) lastFailure() {

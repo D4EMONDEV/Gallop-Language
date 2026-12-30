@@ -146,6 +146,14 @@ class Arm64Selector extends Selector {
             PairAnd => calculateReal(x, (to, a, b) => m.applyPair(0x4E201C00, to, a, b));
             PairOr => calculateReal(x, (to, a, b) => m.applyPair(0x4EA01C00, to, a, b));
             PairXor => calculateReal(x, (to, a, b) => m.applyPair(0x6E201C00, to, a, b));
+            PairSame => calculateReal(x, (to, a, b) => m.applyPair(0x6E208C00, to, a, b));
+            FoundBits => {
+                let to = target(x.to, cpu.spare);
+                m.narrow(cpu.realSpare, real(x.a, cpu.realSpare));
+                m.realToBits(to, cpu.realSpare);
+                m.applyNumber(0x92, to, to, 0x1111111111111111);
+                keep(x.to, to);
+            }
             PairLeft, PairRight => { let to = target(x.to, cpu.realSpare); m.shiftPair(x.step is PairLeft, to, real(x.a, cpu.realSpare), x.n); keepReal(x.to, to); }
             RealNegate => { let to = target(x.to, cpu.realSpare); m.negateReal(to, real(x.a, cpu.realSpare), x.size); keepReal(x.to, to); }
             RealAbsolute => { let to = target(x.to, cpu.realSpare); m.absoluteReal(to, real(x.a, cpu.realSpare), x.size); keepReal(x.to, to); }

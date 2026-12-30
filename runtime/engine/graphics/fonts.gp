@@ -264,7 +264,7 @@ private method(int) readFont(path: string) {
         give(f, FONT_SIZE);
         return drawFail("impossible de lire la police « ${path} » : ${whyUnread(error)}");
     }
-    poke(f + FONT_PATH, textOf(addressOf(path) + 40, peek(addressOf(path) + 16)));
+    poke(f + FONT_PATH, textOf(addressOf(path) + TEXT, textSize(addressOf(path))));
     let start = if (font4(f, 0) == 0x74746366) font4(f, 12) else 0;     // « ttcf » : plusieurs polices dans un fichier
     var head = 0; var lines = 0; var counts = 0; var chars = 0;
     for (let i in 0..<font2(f, start + 4)) {
@@ -422,8 +422,8 @@ private method(double) drawText(c: int, x: double, y: double, text: int, size: d
     let wide = if (c == 0) 0 else peek(c + WIDE);
     let tall = if (c == 0) 0 else peek(c + TALL);
     if (c != 0) { imageTouch(c); }
-    var at = text + 40;
-    let end = at + peek(text + 16);
+    var at = text + TEXT;
+    let end = at + textSize(text);
     while (at < end) {
         let code = readChar(at);
         at += charSize(peek1(at));

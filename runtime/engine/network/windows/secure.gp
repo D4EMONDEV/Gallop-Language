@@ -207,7 +207,7 @@ private method endTls(s: int) {
 private method netSecure(s: int, host: int) {
     let name = sharedText(host);
     poke(peek(s) + TLS, newBlock(TLS_SIZE));
-    let wide = wideOf(host + 40);
+    let wide = wideOf(host + TEXT);
     if (!loadTls()) { netFail(s, "Windows ne sait pas parler https"); }
     else if (shakeHands(s, wide)) {
         if (let why = whyRefused(peek(peek(s) + TLS), name, wide)) { netFail(s, "le certificat de ${name} est refusé : ${why}"); }

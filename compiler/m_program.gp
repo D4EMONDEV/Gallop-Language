@@ -902,8 +902,8 @@ class Generator {
         return blockOf("texte ${text}", () => {
             let bytes = text.toBytes();
             let block = fixedObject(textType(), TEXT_DATA + bytes.length + 1);
-            put(block, TEXT_LENGTH, bytes.length, 8);
-            put(block, TEXT_CHARS, text.length, 8);
+            put(block, TEXT_LENGTH, bytes.length, 4);
+            put(block, TEXT_CHARS, text.length, 4);
             for (let i, b in bytes) { block.bytes[TEXT_DATA + i] = b; }
             return add(block);
         });

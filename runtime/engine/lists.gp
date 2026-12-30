@@ -289,19 +289,19 @@ private method(int) textOfBytes(list: int, where: string) {
     let count = peek(list + 16);
     checkBytes(list, 0, count, where);
     let s = newText(count);
-    for (let i in 0..<count) { poke1(s + 40 + i, peek(peek(list + 32) + i * 8)); }
+    for (let i in 0..<count) { poke1(s + TEXT + i, peek(peek(list + 32) + i * 8)); }
     return checkedText(s);
 }
 private method(int) wholeText(from: int, count: int) {
     let s = newText(count);
-    copyWords(s + 40, from, count);
+    copyWords(s + TEXT, from, count);
     return checkedText(s);
 }
 private method(int) checkedText(s: int) {
-    let count = peek(s + 16);
+    let count = textSize(s);
     var i = 0;
     while (i < count) {
-        let n = checkChar(s + 40 + i, count - i);
+        let n = checkChar(s + TEXT + i, count - i);
         if (n == 0) { release(s); return 0; }
         i += n;
     }

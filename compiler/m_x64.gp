@@ -207,6 +207,7 @@ class X64 extends Machine {
     method compareReal(a: int, b: int, size: int) { pair(if (size == 4) 0 else 0x66, false, 0x0F2E, a, b, false); }
     method compareRealFrom(a: int, m: Memory, size: int) { at(if (size == 4) 0 else 0x66, false, 0x0F2E, a, m, false); }
     // De même avec deux entiers : décalés de n bits, 6 vers la gauche et 2 vers la droite ; le second, copié à la place du premier.
+    method topBits(to: int, from: int) { pair(0x66, false, 0x0FD7, to, from, false); }              // celui du haut de chacun des 16 octets
     method shiftPair(kind: int, r: int, n: int) { pair(0x66, false, 0x0F73, kind, r, false); code.push(n); }
     method second(to: int, from: int) { pair(0x66, false, 0x0F70, to, from, false); code.push(0xEE); }
     // and 0x54, xor 0x57 : sur les bits du registre entier ; m est à un multiple de 16
@@ -425,6 +426,8 @@ test "calcule deux nombres à la fois" {
     check(written(m => m.applyReal(0x14, 8, 14, 16)) == "66 45 0f 14 c6");
     check(written(m => m.loadReal(10, Memory { base: RSI, index: RDI, scale: 8, offset: 16 }, 16)) == "66 44 0f 10 54 fe 10");
     check(written(m => m.storeReal(Memory { base: R11, index: R8, scale: 8 }, 3, 16)) == "66 43 0f 11 1c c3");
+    check(written(m => m.topBits(11, 2)) == "66 44 0f d7 da");
+    check(written(m => m.topBits(1, 15)) == "66 41 0f d7 cf");
     check(written(m => m.shiftPair(6, 9, 3)) == "66 41 0f 73 f1 03");
     check(written(m => m.shiftPair(2, 2, 63)) == "66 0f 73 d2 3f");
     check(written(m => m.second(15, 9)) == "66 45 0f 70 f9 ee");

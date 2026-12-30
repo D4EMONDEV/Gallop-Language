@@ -224,13 +224,13 @@ private method(int) stepAt(i: int) { return Lost.waiting + Lost.length * 8 - 24 
 private method(bool) isSameStep(a: int, b: int) { return peek(peek(a) + 8) == peek(peek(b) + 8) && peek(a + 8) == peek(b + 8); }
 private method(string) nameOfStep(i: int) { return nameOfType(peek(peek(stepAt(i)) + 8)) + sharedText(peek(stepAt(i) + 8)); }
 // Un tableau ou un dictionnaire se lit dans le nom du champ où il est rangé : Dossier.enfants[...]
-private method(bool) isContent(i: int) { return peek1(peek(stepAt(i) + 8) + 40) == 91; }
+private method(bool) isContent(i: int) { return peek1(peek(stepAt(i) + 8) + TEXT) == 91; }
 // Un champ d'une classe : ni une donnée d'enum, ni ce que garde une fonction.
-private method(bool) isField(i: int) { return peek1(peek(stepAt(i) + 8) + 40) == 46 && peek(peek(peek(stepAt(i)) + 8) + 24) != 0; }
+private method(bool) isField(i: int) { return peek1(peek(stepAt(i) + 8) + TEXT) == 46 && peek(peek(peek(stepAt(i)) + 8) + 24) != 0; }
 
 // L'ordre lui-même ne compte pas, pourvu que le même rond commence toujours au même endroit.
 private method(bool) isBefore(a: string, b: string) {
-    var i = 40;         // un texte finit par un octet nul
+    var i = TEXT;       // un texte finit par un octet nul
     while (peek1(addressOf(a) + i) == peek1(addressOf(b) + i) && peek1(addressOf(a) + i) != 0) { i++; }
     return peek1(addressOf(a) + i) < peek1(addressOf(b) + i);
 }

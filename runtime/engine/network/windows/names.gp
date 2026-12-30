@@ -11,7 +11,7 @@ private method(Place[]) knownPlaces(name: string) {
 // Les adresses de ce nom : aucune s'il n'existe pas, null si personne n'a su répondre.
 private method(Place[]?) askNames(name: string) {
     startSockets();
-    let wide = wideOf(addressOf(name) + 40);
+    let wide = wideOf(addressOf(name) + TEXT);
     let about = take(56);                   // ce que l'on cherche : des adresses pour une connexion, de n'importe quelle sorte
     fillBytes(about, 0, 56);
     poke4(about + 8, 1);

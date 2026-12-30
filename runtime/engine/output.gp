@@ -56,8 +56,8 @@ private method printBytes(from: int, count: int) {
 
 private method print(s: int, isLine: bool) {
     if (hasTasks()) { startPrinting(); }
-    if (s != 0) { printBytes(s + 40, peek(s + 16)); }
-    if (isLine) { printBytes(addressOf("\n") + 40, 1); }
+    if (s != 0) { printBytes(s + TEXT, textSize(s)); }
+    if (isLine) { printBytes(addressOf("\n") + TEXT, 1); }
     if (hasTasks()) { endPrinting(); }
 }
 
@@ -71,7 +71,7 @@ private method printFrom(start: int, isLine: bool) {
     if (hasTasks()) { endPrinting(); }
 }
 
-private method showError(text: string) { writeBytesTo(ERRORS, addressOf(text) + 40, peek(addressOf(text) + 16)); }
+private method showError(text: string) { writeBytesTo(ERRORS, addressOf(text) + TEXT, textSize(addressOf(text))); }
 
 // Sur la sortie d'erreur. Ce qui a déjà été affiché passe avant, pour que l'écran garde l'ordre du programme.
 private method printError(s: int, isLine: bool) {
