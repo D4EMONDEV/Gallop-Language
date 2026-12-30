@@ -1314,7 +1314,7 @@ complémentaires », puis sur « Exécuter quand même ». [Pour Windows](decisi
 | donner son programme à quelqu'un qui a Windows | [Pour Windows](decisions.md#pour-windows) | [briques.gp](../examples/briques.gp) |
 | se servir d'une bibliothèque écrite en C | [Appeler du C](decisions.md#appeler-du-c) | [compresse.gp](../examples/compresse.gp) |
 | faire un jeu | [Fenêtres et dessin](decisions.md#fenêtres-et-dessin) | [briques.gp](../examples/briques.gp) |
-| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Ma maison](../applications/maison), [Mon site](../applications/site), [le registre](https://github.com/D4EMONDEV/Gallop-Language/tree/main/applications/registre) |
+| une application entière | [De vrais programmes](decisions.md#de-vrais-programmes) | [Mon budget](../applications/budget), [Mes photos](../applications/photos), [Ma maison](../applications/maison), [Mes échecs](../applications/echecs), [Mon site](../applications/site), [le registre](https://github.com/D4EMONDEV/Gallop-Language/tree/main/applications/registre) |
 
 Pour retrouver une méthode, ou voir tout ce qui existe : [la bibliothèque standard](library.md). Le dossier [examples](../examples) contient une cinquantaine de petits programmes, faits pour être lus et modifiés. [La référence](decisions.md) décrit chaque
 partie du langage dans le détail.

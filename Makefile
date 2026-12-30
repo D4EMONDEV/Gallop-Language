@@ -268,6 +268,7 @@ packages: gallop
 	cd applications/budget && ../../gallop packages > /dev/null
 	cd applications/photos && ../../gallop packages > /dev/null
 	cd applications/maison && ../../gallop packages > /dev/null
+	cd applications/echecs && ../../gallop packages > /dev/null
 	cd applications/site && ../../gallop packages > /dev/null
 
 # La commande pour Windows, l'extension, le guide et les exemples, dans une archive de dist/ à déballer où l'on veut. Les mêmes fichiers donnent

@@ -90,9 +90,15 @@ class DoubtFinder extends Walker {
     override method visit(block: TypedBlock) {
         let outer = isLeaving;
         if (block.statements.length > 0 && block.statements.last().kind is Break or Return or Throw) { isLeaving = true; }
+        let known = refilled.length;
+        for (let s in block.statements) {
+            if (s.kind is Evaluate(value) && value.kind is Builtin(receiver, name, _) && name == "insert" && receiver != null) { refilled.push(receiver); }
+        }
         super.visit(block);
+        while (refilled.length > known) { refilled.pop(); }
         isLeaving = outer;
     }
+    private let refilled: Value[] = [];     // les tableaux où ce bloc remet un élément : le premier passe devant, et rien n'est sauté
     private var isLeaving: bool = false;    // la boucle s'arrête à la fin de ce bloc, ou de l'un de ceux qui l'entourent
 
     // --- Valeurs ---
@@ -212,7 +218,7 @@ class DoubtFinder extends Walker {
     // --- Un tableau que l'on parcourt ---
 
     private method checkRemoved(v: Value, list: Value, place: Value) {
-        if (isLeaving) { return; }
+        if (isLeaving || refilled.any(r => sameThing(r, list))) { return; }
         for (let l in loops) {
             if (!sameThing(l.list, list)) { continue; }
             let known = l.place;

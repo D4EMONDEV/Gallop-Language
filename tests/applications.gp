@@ -3,12 +3,13 @@
 // usage : gallop run tests/applications.gp COMPILATEUR [--ecrire]
 //
 //   1. chaque projet : ses paquets, que gallop télécharge la première fois, gallop check, puis gallop test
-//   2. tests/applications/budget.gp, photos.gp et maison.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est dans
-//      budget.txt, photos.txt et maison.txt (--ecrire les refait)
+//   2. tests/applications/budget.gp, photos.gp, maison.gp et echecs.gp jouent chacun une séance au clavier et à la souris ; la sortie attendue est
+//      dans budget.txt, photos.txt, maison.txt et echecs.txt (--ecrire les refait)
 //   3. la ligne de commande de « Mon budget », avec un dossier personnel vide, un relevé et des fichiers abîmés
 //   4. celle de « Mes photos », avec quelques fausses photos
 //   5. celle de « Ma maison » : son plan en image, et ses refus
-//   6. celle de « Mon site », son aperçu tel que le demanderait un navigateur, et les liens de docs/, dont aucun ne doit être cassé
+//   6. celle de « Mes échecs » : un mat à trouver, un duel, une partie enregistrée et ses refus
+//   7. celle de « Mon site », son aperçu tel que le demanderait un navigateur, et les liens de docs/, dont aucun ne doit être cassé
 import launch;
 
 // Suivi des paquets du programme.
@@ -139,6 +140,7 @@ method(int) main(args: string[]) {
     play("budget");
     play("photos");
     play("maison");
+    play("echecs");
     checks.check("dans la corbeille", "11", "${(listFolder("${folder}/foyer/.local/share/Trash/files") ?? []).length}");
 
     // La ligne de commande.
@@ -223,6 +225,30 @@ method(int) main(args: string[]) {
     deleteFile(own);
     checks.check("ouvrir la maison", "code 124\n", shown(run(["timeout", "1", house], home)));
     checks.check("la maison d'exemple ne garde rien", "code 124\n false", "${shown(run(["timeout", "1", house, "exemple"], home))} ${fileExists(own)}");
+
+    // « Mes échecs ».
+    let chess = "${folder}/mes-echecs";
+    checks.ended("echecs se construit", "", build(chess, "${folder}/echecs"));
+    let think = (words: string[]) => run([chess] + words, home);
+    let found = think(["cherche", "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 1", "--secondes", "1"]);
+    checks.check("mat en deux", "0 true true", "${found.code} ${found.out.contains("mat en 2  Db8+ Cxb8 Td8#\n")} ${found.out.endsWith("\nDb8+\n")}");
+    checks.ended("déjà mat", "Échec et mat\n", think(["cherche", "3Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/1nK5 b k - 0 1"]));
+    checks.ended("pat", "Pat\n", think(["cherche", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"]));
+    checks.refused("pas une position", "« e4 » n'est pas une position. Celle du départ s'écrit « rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 ».\n", think(["cherche", "e4"]));
+    let match2 = think(["duel", "facile", "1", "--parties", "2"]);
+    checks.check("un duel", "0 true", "${match2.code} ${match2.out.startsWith("Facile contre Débutant, en 2 parties : ")}");
+    checks.refused("pas un niveau", "« 9 » n'est pas un niveau. Il y a : Débutant, Facile, Moyen, Bon, Fort, Très fort, Maître.\n", think(["duel", "1", "9"]));
+    checks.refused("pas une partie", "« notes.txt » n'est ni une commande, ni un fichier .pgn. « --help » montre les commandes.\n", think(["notes.txt"]));
+    checks.refused("partie absente", "Impossible de lire absente.pgn\n", think(["absente.pgn"]));
+    writeFile("${home}/faute.pgn", "1. e4 e5 2. Nf6");
+    let wrong = think(["faute.pgn"]);
+    checks.check("partie illisible", "1 true", "${wrong.code} ${wrong.out.contains("Nf6")}");
+    writeFile("${home}/bonne.pgn", "1. e4 e5 2. Nf3 *");
+    checks.check("revoir une partie", "code 124\n", shown(run(["timeout", "1", chess, "bonne.pgn"], home)));
+    checks.check("l'exemple ne garde rien", "code 124\n false", "${shown(run(["timeout", "1", chess, "exemple"], home))} ${fileExists("${home}/.local/share/echecs/partie.json")}");
+    createFolder("${home}/.local/share/echecs");
+    writeFile("${home}/.local/share/echecs/partie.json", "{");
+    checks.check("partie gardée abîmée", "code 124\n", shown(run(["timeout", "1", chess], home)));
 
     // « Mon site ».
     let maker = "${folder}/mon-site";

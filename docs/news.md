@@ -22,6 +22,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
   retiré pendant qu'on parcourt son tableau.
 - **[Les habitudes d'un autre langage](decisions.md#les-habitudes-dun-autre-langage)** donnent ce qu'il faut écrire à la place, comme `let n = 3;` pour `int n = 3;`.
 - Une accolade oubliée montre celle qui reste ouverte, et une accolade en trop le dit.
+- **Un cinquième vrai programme**, [« Mes échecs »](../applications/echecs), joue aux échecs contre vous. Il existe aussi pour Windows.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
 

@@ -2887,7 +2887,7 @@ $ gallop run moyenne.gp
 | `faits / total * 100` | de même : multiplier d'abord, `100 * faits / total` |
 | `x = x;` | la variable reçoit sa propre valeur ; il manque sans doute `this.` |
 | `if (n != 1 \|\| n != 2)`, `if (n < 0 && n > 120)` | la condition est toujours vraie, ou toujours fausse |
-| `for (let x in t) { t.removeAt(0); }` | retirer un élément pendant le parcours fait sauter le suivant |
+| `for (let x in t) { t.removeAt(0); }` | retirer un élément pendant le parcours fait sauter le suivant ; rien n'est dit s'il est remis dans le même tableau |
 | `t.map(x => x * 2);` | rien ne garde le nouveau tableau |
 
 - `double(a / b)` dit que l'on veut bien oublier la virgule. Rien n'est dit non plus d'un résultat exact, comme `6 / 2`, ni d'une division donnée à une méthode : pour placer un
@@ -4141,6 +4141,26 @@ compris : c'est le plus grand de ces programmes.
 L'écrire a ajouté au paquet scene `makeModel` avec une image, `exposure` et `traceFor`, et corrigé la souris des fenêtres : tirer vite un mur partait d'un endroit où l'on n'avait pas appuyé,
 parce que seule la dernière place de la souris était retenue. Chaque clic a maintenant [la sienne](#clavier-et-souris).
 
+### Mes échecs
+
+« Mes échecs » (`applications/echecs`) joue aux échecs contre l'ordinateur, à sept niveaux. Il compte environ 2 400 lignes de Gallop, tests compris. C'est lui qui demande le plus au processeur : au niveau
+Maître, il regarde pendant huit secondes environ un million de positions par seconde.
+
+![Une partie contre l'ordinateur](echecs.png)
+
+- **L'échiquier est un `int[]` de 128 places**, 16 par rangée, dont la moitié gauche est la vraie. Une pièce sort de l'échiquier quand `place & 0x88` n'est pas 0 : un seul calcul le dit, sans rien
+  comparer. Un coup tient lui aussi dans un seul `int` : d'où, vers où, et ce qu'il a de spécial. Jouer un coup ou le reprendre ne crée donc aucun objet.
+- **Les règles se vérifient en comptant** : combien de suites de coups y a-t-il depuis cette position ? Les réponses sont connues, jusqu'à 15,8 millions, et la moindre règle oubliée les change.
+- **Il regarde de plus en plus loin**, et garde le meilleur coup trouvé si le temps s'arrête. Une réponse qui réfute déjà un coup dispense de regarder les autres, et les positions déjà
+  vues, par d'autres chemins, sont retenues dans une table de 262 144 cases.
+- **La recherche est une [tâche](#tâches)**, qui travaille sur sa copie de la position. Elle raconte où elle en est dans un [canal](#se-parler--les-canaux), que la fenêtre lit sans l'attendre ; un nouveau coup ou un
+  coup repris l'arrête avec `cancel()`.
+- **Une seule tâche cherche à la fois.** Trois de plus, qui se disent ce qu'elles trouvent, regardaient deux fois et demie plus de positions, mais presque toujours les mêmes : elles n'allaient guère plus loin
+  dans le même temps. Elles ont été retirées.
+- **Les pièces sont dessinées** par le programme, et le bruit du bois calculé : il n'emporte ni image ni son.
+
+L'écrire a corrigé un [avertissement](#ce-que-gallop-trouve-étrange) : retirer un élément pour le remettre au début du même tableau, pendant qu'on le parcourt, ne fait rien sauter, et Gallop ne le signale plus.
+
 ### Mon site
 
 « Mon site » (`applications/site`) fait un site web à partir de textes `.md`, et le montre dans le navigateur pendant que l'on écrit. Il compte environ 800 lignes de
@@ -4508,7 +4528,7 @@ passait encore par le C. En partant de celle-là, avec un compilateur C, on doit
   hasard, qui se demandent les uns les autres, vérifient que les versions choisies suivent la règle. Un faux registre y ment de toutes les façons : fausse empreinte, archive piégée,
   réponse incompréhensible. Le vrai est lancé par `tests/registre.py`, qui lui parle avec `gallop`, avec un navigateur mal élevé, à travers Nginx, et le coupe au milieu d'un envoi.
 - Les vérifications écrites en Gallop se lancent avec `bootstrap/gallop`, une version précédente : une faute de la nouvelle ne peut pas leur faire dire que tout va bien.
-- `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget », une de « Mes photos » et une de « Ma maison ».
+- `make test` lance aussi les tests des programmes de `applications/`, avec `tests/applications.gp`, et joue sans écran une séance de « Mon budget », une de « Mes photos », une de « Ma maison » et une de « Mes échecs ».
   Il demande aussi des pages à l'aperçu de « Mon site », change un texte, et vérifie tous les liens de cette documentation.
 - `make test` compare aussi le JSON à celui de Python, avec `tests/hasard_json.py` : des types tirés au hasard, et des textes justes ou abîmés. Les valeurs lues,
   ou l'endroit de la première erreur, doivent être les mêmes.

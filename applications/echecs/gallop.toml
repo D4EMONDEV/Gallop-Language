@@ -1,0 +1,9 @@
+name = "echecs"
+version = "1.0.0"
+description = "Mes échecs : une partie contre l'ordinateur, à la force que l'on veut."
+
+[packages]
+elements = "1.0.0"
+paths = "1.0.0"
+commands = "1.0.0"
+documents = "1.0.0"

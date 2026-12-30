@@ -40,6 +40,7 @@ method main() {
     let t = [1, 2, 3, 4, 5, 6];
     for (let i in 0..<t.length) { if (i < t.length && t[i] % 2 == 0) { t.removeAt(i); } } //! Retirer un élément de « t » pendant qu'on le parcourt fait sauter le suivant.
     for (let x in t) { if (x == 5) { t.removeAt(0); break; } }
+    for (let i in 0..<t.length) { if (t[i] == 1) { let x = t.removeAt(i); t.insert(0, x); } }
     for (let i in t.length - 1..0 by -1) { if (t[i] == 3) { t.removeAt(i); } }
     println(t);
     t.map(x => x * 2); //! « map » ne change pas le tableau, elle en donne un nouveau, et personne ne le garde.

@@ -49,7 +49,7 @@ gallop build --arm64 jeu.gp      # jeu, pour Linux sur un processeur ARM64
 
 ![Mon budget, un programme écrit en Gallop](budget.png)
 
-« Mon budget », « Mes photos », « Ma maison » et ce site lui-même sont faits [en Gallop](../applications).
+« Mon budget », « Mes photos », « Ma maison », « Mes échecs » et ce site lui-même sont faits [en Gallop](../applications).
 
 ## L'essayer
 

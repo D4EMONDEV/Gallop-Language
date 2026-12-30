@@ -104,6 +104,7 @@ printf '4\nZoé8\nBonjour!3\nFin' | ./gallop run examples/messages.gp
 (cd applications/budget && ../../gallop run exemple)    # une vraie application, avec une année inventée
 (cd applications/photos && ../../gallop run exemple)    # une autre, avec des photos inventées
 (cd applications/maison && ../../gallop run exemple)    # une troisième : une maison à visiter en 3D
+(cd applications/echecs && ../../gallop run exemple)    # une partie d'échecs contre l'ordinateur, à finir en deux coups
 (cd applications/site && ../../gallop run voir ../../docs)    # la documentation de Gallop, dans le navigateur
 ```
 
@@ -143,7 +144,11 @@ Avec `run`, les options se placent avant le fichier. `--debug` permet de débogu
 
 ![L'année 2026 dans Mes photos](docs/photos.png)
 
-Les deux se compilent aussi pour Windows, sans une ligne à changer : `gallop build --windows`, dans leur dossier. Un programme est toujours un seul fichier, même avec des images et
+[« Mes échecs »](applications/echecs) joue aux échecs contre vous, à la force que vous voulez.
+
+![Une partie contre l'ordinateur dans Mes échecs](docs/echecs.png)
+
+Les trois se compilent aussi pour Windows, sans une ligne à changer : `gallop build --windows`, dans leur dossier. Un programme est toujours un seul fichier, même avec des images et
 des sons, qu'il [emporte](docs/decisions.md#emporter-des-fichiers) avec lui.
 
 [« Ma maison »](applications/maison) dessine le plan d'une maison vu de dessus, s'y promène en 3D à l'heure que l'on veut, et en tire une photo où la lumière rebondit d'un mur à
@@ -181,7 +186,7 @@ détail, et ce qu'il faut pour un autre éditeur, est dans [la référence](docs
 | `bootstrap/gallop` | une version précédente du compilateur, pour [construire celle-ci](docs/decisions.md#un-compilateur-écrit-en-gallop) |
 | `examples/`, `tests/` | exemples et tests |
 | `benchmarks/` | [dix programmes en huit langages](benchmarks), pour mesurer la vitesse |
-| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), [Ma maison](applications/maison), [Mon site](applications/site) et le [registre](applications/registre) des paquets |
+| `applications/` | de vrais programmes : [Mon budget](applications/budget), [Mes photos](applications/photos), [Ma maison](applications/maison), [Mes échecs](applications/echecs), [Mon site](applications/site) et le [registre](applications/registre) des paquets |
 | `editors/vscode/` | l'extension VS Code |
 | `logo/` | les deux dessins du logo ; `gallop run tools/logos.gp` en refait l'image du README et l'icône de l'extension |
 | `installer/` | [l'installateur](docs/decisions.md#installer) |

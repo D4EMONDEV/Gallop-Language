@@ -1,0 +1,44 @@
+au début : [] aux Blancs, *
+un clic : [] aux Blancs, *, e2 choisie
+trop loin : [] aux Blancs, *
+deux clics : [e4] aux Noirs, *
+tiré : [e4 e5] aux Blancs, *
+tiré où il ne va pas : [e4 e5] aux Blancs, *
+la pièce de l'autre : [e4 e5] aux Blancs, *
+lâchée par un second clic : [e4 e5] aux Blancs, *
+une autre pièce : [e4 e5] aux Blancs, *, b1 choisie
+    gardé : e2e4 e7e5 b1c3, ordinateur aucun, niveau 2, en bas blancs, abandon aucun
+deux fois en arrière : [e4 e5 Cc3] aux Noirs, *, vue 1
+on ne joue pas dans le passé : [e4 e5 Cc3] aux Noirs, *, vue 1
+au début, puis un coup : [e4 e5 Cc3] aux Noirs, *, vue 1
+Ctrl+Z : [e4 e5] aux Blancs, *
+retourné : [e4 e5 Cf3] aux Noirs, *, Noirs en bas
+clic dans la liste, sous les coups : [e4 e5 Cf3] aux Noirs, *, Noirs en bas
+clic sur le premier coup : [e4 e5 Cf3] aux Noirs, *, vue 1, Noirs en bas
+sur le deuxième : [e4 e5 Cf3] aux Noirs, *, vue 2, Noirs en bas
+à choisir : a7a8D a7a8T a7a8F a7a8C
+à côté, il renonce : 0
+un cavalier : [a8=C] aux Noirs, 1/2-1/2 Plus assez de pièces pour un mat
+il a répondu Cxb8
+Td8# : 1-0, Échec et mat
+reprendre : Cxd7 Db8+ Cxb8
+conseil : d1d8
+Échap : 0
+nouvelle : true
+choisi : couleur 1, niveau 0
+il a joué 1 coup, les Noirs sont en bas, nouvelle false
+abandon : 1-0, Les Noirs abandonnent
+    gardé : noirs
+annulée : 1-0
+[Event "Mes échecs"]
+[Site "?"]
+[Round "-"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
+14. Rd1 Qe6 15. Bxd7+ Nxd7 *
+rouverte : true, vue 0
+abîmée, elle reste : true
