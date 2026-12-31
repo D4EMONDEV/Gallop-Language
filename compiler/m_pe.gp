@@ -19,7 +19,10 @@ class Import {
 
 // `hasWindow` : le programme ouvre une fenêtre ; Windows ne lui donne alors pas de terminal. `left` : la fonction qu'il appelle quand celle d'une
 // bibliothèque fait une faute et ne s'en occupe pas elle-même. Il la trouve dans une table, en remontant d'un appel à l'autre jusqu'à ce programme.
-method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], first: int, left: int, imports: Import[], hasWindow: bool) {
+// `placed` est prévenue dès que tout a sa place, avec l'adresse du premier octet de code.
+method(int[]) windowsExecutable(
+    m: Machine, starts: int[], blocks: DataBlock[], first: int, left: int, imports: Import[], hasWindow: bool, placed: (int) => void
+) {
     let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: UNIT, page: PAGE, isSpread: true };
     let file = image.file;
     file.pushAll([0; UNIT * 2]);
@@ -45,6 +48,7 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
     let watch = DataBlock { isFixed: true };
     watch.bytes.pushAll([0; 12] + [9, 0, 0, 0] + [0; 4]);
     image.run([table, texts, watch]);
+    placed(image.codeAddress);
 
     let distance = (b: DataBlock) => b.place - ORIGIN;
     for (let k, i in imports) {

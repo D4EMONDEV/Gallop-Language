@@ -32,6 +32,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **[Une méthode d'une classe](decisions.md#surcharge)** ne cache plus celles qui portent le même nom ailleurs, dans Gallop ou dans le projet, si le nombre d'arguments n'est pas le même : avec sa propre méthode `start()`, une classe lance
   encore une tâche par `start(() => ...)`. S'il est le même, le message dit laquelle est cachée, et comment l'appeler.
 - **[Une bibliothèque qui plante](decisions.md#nommer-la-bibliothèque)** est nommée, avec la ligne qui l'appelle, et ce que le programme avait affiché n'est plus perdu.
+- **[Suivre un programme pas à pas](decisions.md#déboguer)** marche aussi sous Windows, dans VS Code : points d'arrêt, valeurs, tâches et erreurs, comme sous Linux.
 - Le débogueur ne s'arrête plus quand un très petit nombre se trouve sur la pile, pendant qu'une fonction du C travaille.
 - **[Une fonction dont on n'a que l'adresse](decisions.md#une-fonction-dont-on-na-que-ladresse)** s'appelle maintenant comme les autres : `extern find { ... }` annonce des fonctions que `find`, une méthode du
   programme, sait trouver par leur nom. C'est ainsi que se donnent toutes les extensions de Vulkan et d'OpenGL.

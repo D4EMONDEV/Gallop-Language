@@ -195,6 +195,7 @@ windows: gallop build/windows/gallop.exe build/windows/dll
 	python3 tests/windows.py ./gallop
 	python3 tests/hasard_bibliotheques.py ./gallop --windows 60
 	python3 tests/recursions.py ./gallop --windows
+	python3 tests/debogueur.py build/windows/gallop.exe --windows
 	python3 tests/reseau.py ./gallop --windows
 	python3 tests/fenetre.py ./gallop --windows
 	python3 tests/commande_windows.py ./gallop build/windows/gallop.exe

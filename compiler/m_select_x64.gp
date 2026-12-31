@@ -67,6 +67,7 @@ class X64Selector extends Selector {
             m.applyNumber(0x29, R11, 1);
             m.raw([0x75, again - m.code.length - 2 & 0xFF]);
             if (frame % 4096 > 0) { m.applyNumber(0x29, RSP, frame % 4096); }
+            height(frame + saved.length * 8 + 8);
         }
         else if (frame > 0) { m.applyNumber(0x29, RSP, frame); height(frame + saved.length * 8 + 8); }
         if (realsPlace == NONE) { return; }

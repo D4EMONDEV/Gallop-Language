@@ -3,6 +3,7 @@
 import debug_values;
 import m_debug;
 import m_machine;
+import system;
 import tracer;
 import tracing;
 import type;
@@ -30,7 +31,7 @@ class Debugger {
         this.map = map;
         this.tracer = tracer;
         reader = ValueReader { map: map, tracer: tracer };
-        paths = map.files.map(f => fullPath(f.path) ?? f.path);
+        paths = map.files.map(f => plainPath(fullPath(f.path) ?? f.path));
     }
 
     method(string) pathOf(file: int) { return paths[file]; }

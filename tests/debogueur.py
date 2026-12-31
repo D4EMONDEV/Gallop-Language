@@ -2,6 +2,7 @@
 """« gallop debug », vu par un faux éditeur : où le programme s'arrête, ce que contiennent ses variables, et que le suivre ne change rien à ce qu'il fait.
 
     python3 tests/debogueur.py ./gallop [n]
+    python3 tests/debogueur.py build/windows/gallop.exe --windows [n]       avec Wine, ou sous un vrai Windows
 
 D'abord les programmes de tests/debogueur, dont les lignes sont citées par leur commentaire. Ensuite, ceux de tests/ok avancent de n instructions (100 sans
 autre indication) en montrant tout à chacune, puis finissent : leur affichage doit rester le même.
@@ -10,13 +11,20 @@ import json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from cadres import a_plat
+from systeme import DISK, LINUX, ON_WINDOWS, WINE, runs_windows, seen, skipped
+
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "tests" / "debogueur"
 gallop = str(Path(sys.argv[1]).resolve())
 only = {a.split("=")[1] for a in sys.argv if a.startswith("--seul=")}
 steps = next((int(a) for a in sys.argv[2:] if a.isdigit()), 100)
-env = os.environ | {"LC_ALL": "C.UTF-8", "SDL_VIDEO_DRIVER": "dummy", "SDL_AUDIO_DRIVER": "dummy", "NO_COLOR": "1"}
-PATIENCE = 30
+FOR_WINDOWS = "--windows" in sys.argv
+command = [*WINE, gallop] if FOR_WINDOWS else [gallop]
+env = {k: v for k, v in os.environ.items() if not (FOR_WINDOWS and k == "TMPDIR")} | {
+    "LC_ALL": "C.UTF-8", "SDL_VIDEO_DRIVER": "dummy", "SDL_AUDIO_DRIVER": "dummy", "NO_COLOR": "1"}
+PATIENCE = 90 if FOR_WINDOWS else 30
+path_seen = seen if FOR_WINDOWS else str
 
 
 class Editor:
@@ -26,20 +34,19 @@ class Editor:
         self.file = Path(file).resolve()
         self.folder = Path(tempfile.mkdtemp(prefix="gallop-dap-"))
         self.output, self.errors = open(self.folder / "sortie", "wb"), open(self.folder / "erreurs", "wb")
-        address = self.folder / "porte"
-        self.process = subprocess.Popen([gallop, "debug", "--editor", str(address), str(self.file), *args], cwd=ROOT / "tests", env=env, stdin=stdin,
-                                        stdout=self.output, stderr=self.errors)
-        self.socket = socket.socket(socket.AF_UNIX)
-        self.socket.settimeout(PATIENCE)
+        door = socket.create_server(("127.0.0.1", 0))
+        self.process = subprocess.Popen([*command, "debug", "--editor", str(door.getsockname()[1]), path_seen(self.file), *args], cwd=ROOT / "tests", env=env,
+                                        stdin=stdin, stdout=self.output, stderr=self.errors)
+        door.settimeout(0.05)
         end = time.time() + PATIENCE
-        while True:
-            try:
-                self.socket.connect(str(address))
-                break
-            except (FileNotFoundError, ConnectionRefusedError):
-                if self.process.poll() is not None or time.time() > end:
-                    raise AssertionError("ne se lance pas : " + self.text())
-                time.sleep(0.005)
+        self.socket = None
+        while self.socket is None:
+            try: self.socket = door.accept()[0]
+            except TimeoutError:
+                if self.process.poll() is not None or time.time() > end: raise AssertionError("ne se lance pas : " + self.text())
+        door.close()
+        self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.socket.settimeout(PATIENCE)
         self.stream = self.socket.makefile("rb")
         self.count = 0
         self.events = []
@@ -111,7 +118,7 @@ class Editor:
 
     def comment(self, frame):
         """Le commentaire de la ligne où en est cette méthode."""
-        text = Path(frame["source"]["path"]).read_text().split("\n")[frame["line"] - 1]
+        text = Path(frame["source"]["path"].removeprefix(DISK if FOR_WINDOWS else "")).read_text().split("\n")[frame["line"] - 1]
         return text.split("// ")[-1].strip()
 
     def stop_at(self, *wanted, file=None):
@@ -120,7 +127,7 @@ class Editor:
         for w in wanted:
             where, more = w if isinstance(w, tuple) else (w, {})
             points.append({"line": where if isinstance(where, int) else self.line(where, file)} | more)
-        return self.do("setBreakpoints", source={"path": str(file or self.file)}, breakpoints=points)["breakpoints"]
+        return self.do("setBreakpoints", source={"path": path_seen(file or self.file)}, breakpoints=points)["breakpoints"]
 
     def start(self): self.do("configurationDone"); return self.wait()
 
@@ -158,6 +165,7 @@ def same(found, expected): assert found == expected, f"\n    obtenu  {found!r}\n
 
 scenarios = {}
 def scenario(action): scenarios[action.__name__] = action; return action
+def scenario_linux(action): return action if FOR_WINDOWS else scenario(action)
 
 
 # --- S'arrêter et avancer ------------------------------------------------------------
@@ -219,6 +227,21 @@ def entrer_et_sortir():
         e.stop_at()
         same(e.go("stepIn"), ("step", "constructeur"))
         same(e.go(), ("fin", 0))
+
+
+@scenario
+def une_grande_place():
+    with Editor(HERE / "place.gp") as e:
+        e.stop_at("rempli", "dedans")
+        same(e.start(), ("breakpoint", "rempli"))
+        same((e.names(), e.value("n"), e.value("n", 0)), (["grande", "main"], "21", "21"))
+        same(e.go(), ("breakpoint", "dedans"))
+        same((e.names(), e.value("cases.length", 1), e.value("cases[2999]", 1)), (["petite", "grande", "main"], "3000", "21"))
+        same(e.go("stepOut")[0], "step")
+        same(e.go("next"), ("step", "calculé"))
+        same((e.value("fois"), e.value("cases[0]")), ("42", "0"))
+        same(e.go(), ("fin", 0))
+        same(e.text(), "42\n")
 
 
 @scenario
@@ -461,7 +484,7 @@ def clavier():
         same((e.go(), e.text()), (("fin", 0), "bonjour Zoé\n2\n"))
 
 
-@scenario
+@scenario_linux
 def ctrl_c():
     with Editor(HERE / "boucle.gp") as e:
         e.do("configurationDone")
@@ -475,10 +498,10 @@ def ctrl_c():
 def l_editeur_s_en_va():
     with Editor(HERE / "boucle.gp") as e:
         e.do("configurationDone")
-        child = int(subprocess.run(["pgrep", "-P", str(e.process.pid)], stdout=subprocess.PIPE).stdout)
+        child = None if FOR_WINDOWS else int(subprocess.run(["pgrep", "-P", str(e.process.pid)], stdout=subprocess.PIPE).stdout)
         e.socket.shutdown(socket.SHUT_RDWR)
-        e.process.wait(5)
-        assert not os.path.exists(f"/proc/{child}"), "le programme tourne encore"
+        e.process.wait(PATIENCE if FOR_WINDOWS else 5)
+        assert FOR_WINDOWS or not os.path.exists(f"/proc/{child}"), "le programme tourne encore"
 
 
 @scenario
@@ -486,10 +509,11 @@ def programme_refuse():
     folder = Path(tempfile.mkdtemp(prefix="gallop-dap-"))
     try:
         (folder / "faux.gp").write_text("method main() { let x: int = \"a\"; }\n")
-        for words, wanted in [(["--editor", str(folder / "porte"), str(folder / "faux.gp")], "« string »"), ([str(folder / "faux.gp")], "C'est l'éditeur"),
-                              (["--editor", "/nulle/part/porte", str(HERE / "boucle.gp")], "Je n'arrive pas à attendre")]:
-            r = subprocess.run([gallop, "debug", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PATIENCE)
-            assert r.returncode in (1, 2) and wanted in r.stdout.decode(), r.stdout.decode()
+        for words, wanted in [(["--editor", "1", path_seen(folder / "faux.gp")], "« string »"), ([path_seen(folder / "faux.gp")], "C'est l'éditeur"),
+                              (["--editor", "porte", path_seen(HERE / "boucle.gp")], "Il manque un numéro de port"),
+                              (["--editor", "1", path_seen(HERE / "boucle.gp")], "Je n'arrive pas à joindre")]:
+            r = subprocess.run([*command, "debug", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PATIENCE)
+            assert r.returncode in (1, 2) and wanted in a_plat(r.stdout.decode()), r.stdout.decode()
     finally: shutil.rmtree(folder)
 
 
@@ -500,7 +524,7 @@ def follow(path):
     args = path.with_suffix(".args").read_text().split("\n") if path.with_suffix(".args").exists() else []
     if args and args[-1] == "": args.pop()
     folder = Path(tempfile.mkdtemp(prefix="gallop-dap-"))
-    try: return follow_with(path, [a.replace("$TMP", str(folder)) for a in args])
+    try: return follow_with(path, [a.replace("$TMP", path_seen(folder)) for a in args])
     finally: shutil.rmtree(folder)
 
 
@@ -531,24 +555,32 @@ def follow_with(path, args):
         return count
 
 
+NOT_FOR_WINDOWS = ("est une bibliothèque de Linux", "ne peut pas se servir d'un fichier C")
+
+
 def main():
-    failures = []
+    if FOR_WINDOWS and not runs_windows(): return skipped("débogueur : sauté, Wine n'est pas installé")
+    failures, skips = [], []
     def attempt(name, action):
         try: return action()
         except Exception as problem:        # un délai dépassé compte aussi
+            if FOR_WINDOWS and any(t in a_plat(str(problem)) for t in NOT_FOR_WINDOWS):
+                skips.append(name)
+                return 0
             failures.append(f"ÉCHEC {name} : {type(problem).__name__} {problem}")
             return 0
 
     start = time.time()
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(4 if FOR_WINDOWS else 8) as pool:
         chosen = {n: a for n, a in scenarios.items() if not only or n in only}
         list(pool.map(lambda n: attempt(n, chosen[n]), chosen))
         bad = len(failures)
-        programs = [p for p in sorted((ROOT / "tests" / "ok").glob("*.gp")) if p.with_suffix(".out").exists() and (not only or p.stem in only)]
+        programs = [p for p in sorted((ROOT / "tests" / "ok").glob("*.gp")) if p.with_suffix(".out").exists() and (not only or p.stem in only) and not (FOR_WINDOWS and p.stem in LINUX)]
         counts = list(pool.map(lambda p: attempt(p.stem, lambda: follow(p)), programs))
     for f in failures: print(f)
     print(f"débogueur : {len(chosen) - bad}/{len(chosen)} situations")
-    print(f"programmes suivis sans rien y changer : {len(programs) - len(failures) + bad}/{len(programs)}, {sum(counts)} pas")
+    print(f"programmes suivis sans rien y changer : {len(programs) - len(skips) - len(failures) + bad}/{len(programs) - len(skips)}, {sum(counts)} pas"
+          + (f", {len(skips)} sautés" if FOR_WINDOWS else ""))
     if "--durees" in sys.argv: print(f"{time.time() - start:.0f} s")
     sys.exit(1 if failures else 0)
 

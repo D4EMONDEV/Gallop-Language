@@ -24,6 +24,12 @@ if ON_WINDOWS:
     write_text = Path.write_text
     Path.write_text = lambda self, text, encoding=None, errors=None, newline="\n": write_text(self, text, encoding, errors, newline)
 
+# Ce qui n'existe que sous Linux, et dont ces programmes de tests/ok se servent.
+LINUX = {
+    "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",
+    "heure": "date", "liens_droits_dates": "ln", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
+}
+
 
 def runs_windows():
     """Peut-on lancer ici un programme fait pour Windows ?"""

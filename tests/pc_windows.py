@@ -29,6 +29,7 @@ FIRST = [("les fenêtres", ["fenetre.py", MAKER, "--windows"], None)]       # se
 SUITES = [
     ("les programmes", ["windows.py", MAKER], None),
     ("les récursions sans fin", ["recursions.py", MAKER, "--windows"], None),
+    ("le pas à pas", ["debogueur.py", GALLOP, "--windows", "40"], None),
     ("la commande", ["commande_windows.py", ANSWERS, GALLOP, "lui-même", "essais", "erreurs", "chemins", "DLL"], None),
     ("l'éditeur", ["commande_windows.py", ANSWERS, GALLOP, "éditeur"], None),
     ("les paquets", ["commande_windows.py", ANSWERS, GALLOP, "paquets"], "git"),

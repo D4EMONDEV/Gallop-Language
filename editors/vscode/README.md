@@ -17,7 +17,6 @@ Pour les fichiers `.gp` :
   tests du fichier et de ceux qu'il importe ;
 - **Déboguer** : un clic dans la marge y met un point d'arrêt, puis « Déboguer », au-dessus de `main`, ou F5. Le programme s'arrête à cette ligne, on
   avance pas à pas (F10, F11), et chaque variable montre sa valeur, écrite en Gallop. Il s'arrête aussi là où une erreur que rien n'attrape est lancée.
-  Sous Windows, cela n'existe pas encore ; tout le reste y marche.
 
 L'extension lance `gallop lsp`, et `gallop debug` pour déboguer. Elle cherche `gallop` dans le `PATH`, puis dans `~/.local/bin` ; le réglage `gallop.path`
 en désigne un autre. Tout se passe sur votre ordinateur.

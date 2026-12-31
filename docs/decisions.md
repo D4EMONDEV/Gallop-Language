@@ -4453,7 +4453,7 @@ qu'elle laissait ouvert :
 
 ## Pas encore disponible
 
-Gallop sur un Mac, ou sous Windows avec un processeur ARM64, son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, fichier `.h` ou `.c` dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop sur un Mac, ou sous Windows avec un processeur ARM64, son dans un autre format que `.wav`, classement alphabétique français, construire sous Windows un programme pour Linux, fichier `.h` ou `.c` dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -4584,10 +4584,10 @@ Un clic dans la marge, devant une ligne, y met un point rouge : le programme s'a
   tour pour la calculer : comptez une seconde pour 50 000 tours environ.
 - On ne peut pas changer une valeur, ni déboguer un test ou un programme lancé par `runProgram`.
 
-**Comment ?** L'éditeur lance `gallop debug`, qui compile le programme, le lance, et le tient avec `ptrace`, l'appel de Linux fait pour cela. Un point d'arrêt est un octet
-du programme, remplacé le temps qu'il faut. Le compilateur sait où il a mis chaque ligne et chaque variable : il n'a rien à écrire dans l'exécutable, et rien d'autre
-que Gallop n'est à installer. Il parle le protocole DAP, que d'autres éditeurs connaissent aussi : `gallop debug --editor ADRESSE jeu.gp`, où l'adresse est celle d'une
-« socket » de Linux, à laquelle l'éditeur se relie dès qu'elle existe.
+**Comment ?** L'éditeur lance `gallop debug`, qui compile le programme, le lance, et le tient avec ce que chaque système a fait pour cela : `ptrace` sous Linux, et les
+fonctions de débogage de `kernel32` sous Windows. Un point d'arrêt est un octet du programme, remplacé le temps qu'il faut. Le compilateur sait où il a mis chaque ligne et chaque variable : il n'a rien à écrire dans l'exécutable, et rien d'autre
+que Gallop n'est à installer. Il parle le protocole DAP, que d'autres éditeurs connaissent aussi : `gallop debug --editor PORT jeu.gp`, où PORT est le
+numéro du port de cet ordinateur où l'éditeur attend.
 
 ### Renommer
 
@@ -4688,7 +4688,7 @@ Le compilateur est lui-même un programme Gallop, dans `compiler/` :
 | `gallop new`, `add`, `publish`... s'occupent d'un projet | [commands.gp](../compiler/commands.gp) |
 | Ces étapes sont testées ensemble | [tests.gp](../compiler/tests.gp) |
 | `gallop lsp` échange des messages avec un éditeur | [lsp.gp](../compiler/lsp.gp), [json.gp](../compiler/json.gp) |
-| `gallop debug` suit un programme pas à pas | [dap.gp](../compiler/dap.gp) parle à l'éditeur, [debugger.gp](../compiler/debugger.gp) relie les adresses aux lignes et aux variables, [debug_values.gp](../compiler/debug_values.gp) montre les valeurs, [tracer.gp](../compiler/tracer.gp) tient le programme |
+| `gallop debug` suit un programme pas à pas | [dap.gp](../compiler/dap.gp) parle à l'éditeur, [debugger.gp](../compiler/debugger.gp) relie les adresses aux lignes et aux variables, [debug_values.gp](../compiler/debug_values.gp) montre les valeurs, [tracer.gp](../compiler/tracer.gp) tient le programme, et [un autre](../compiler/windows/tracer.gp) sous Windows |
 | Il analyse un fichier, même incomplet | [analysis.gp](../compiler/analysis.gp) |
 | Il refait la page de la bibliothèque standard | [library_page.gp](../compiler/library_page.gp) |
 | Il cherche ce que désigne chaque nom, et l'explique | [names.gp](../compiler/names.gp), [lookup.gp](../compiler/lookup.gp), [builtins.gp](../compiler/builtins.gp) |
@@ -4899,7 +4899,7 @@ C:\Users\Zoé\mon-jeu> gallop run
 Bonjour, tout le monde !
 ```
 
-- **Tout y est**, sauf suivre un programme pas à pas : `run`, `build`, `test`, `check`, les projets et leurs paquets, et ce que demande un éditeur. Les programmes se construisent
+- **Tout y est** : `run`, `build`, `test`, `check`, les projets et leurs paquets, suivre un programme pas à pas, et ce que demande un éditeur. Les programmes se construisent
   pour Windows sans rien ajouter : `gallop build jeu.gp` donne `jeu.exe`. En faire un pour Linux demande Linux.
 - **Un chemin s'écrit comme on veut**, `jeux\pong.gp` ou `jeux/pong.gp`. Les messages le montrent avec des `/`, et `gallop.toml` en garde aussi : le même projet marche des deux côtés.
 - **Les majuscules comptent**, alors que Windows ne les distingue pas : `import Outils;` ne prend pas `outils.gp`, et le message donne le vrai nom. Sinon, le programme ne se

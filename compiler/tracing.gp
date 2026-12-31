@@ -1,6 +1,28 @@
-// Ce que tracer.gp et debugger.gp doivent savoir du processeur, pour lequel ce « gallop » est fait : x86-64 ou ARM64.
+// Ce que tracer.gp et debugger.gp doivent savoir du processeur, pour lequel ce « gallop » est fait : x86-64 ou ARM64. Le tracer de Windows, dans
+// compiler/windows/, range les registres dans le même ordre que celui de Linux.
 
 import system;
+
+// Un des fils du programme.
+class Thread {
+    let id: int;
+    let rank: int;                  // dans l'ordre où ils sont apparus : 0 est le programme principal
+    var registers: int[] = [];      // connus seulement s'il est arrêté
+    var isStopped: bool = false;
+    var isHalting: bool = false;    // on lui a demandé de s'arrêter, et il ne l'a pas encore fait
+    var signal: int = 0;            // à lui transmettre en le relançant
+    var hasSeen: bool = false;      // on sait déjà qu'il est sur ce point d'arrêt : en le relançant, il ne doit pas y être arrêté de nouveau
+
+    method(int) at() { return registers[registerNext()]; }
+    method(int) stack() { return registers[registerStack()]; }
+}
+
+enum Event {
+    Nothing,                        // rien de neuf
+    Broke(thread: Thread),          // un fil est arrivé sur un point d'arrêt
+    Crashed(thread: Thread, signal: int),
+    Ended(code: int),
+}
 
 private method(int) either(x64: int, arm: int) { return if (host() is LinuxArm) arm else x64; }
 
@@ -36,11 +58,8 @@ method(int) callRead() { return either(0, 63); }
 method(int) callWriteAt() { return either(18, 68); }
 method(int) callReadAt() { return either(17, 67); }
 method(int) callOpen() { return either(257, 56); }
-method(int) callClose() { return either(3, 57); }
 method(int) callPages() { return either(9, 222); }
 method(int) callReturnPages() { return either(11, 215); }
-method(int) callRemove() { return either(263, 35); }
-method(int) callRename() { return either(264, 38); }
 method(int) callClone() { return either(56, 220); }
 method(int) callRun() { return either(59, 221); }
 method(int) callWait() { return either(61, 260); }
@@ -53,7 +72,6 @@ method(int) callHoldSignals() { return either(14, 135); }
 method(int) callSignalFile() { return either(289, 74); }
 method(int) callWatch() { return either(271, 73); }
 method(int) callSocket() { return either(41, 198); }
-method(int) callBind() { return either(49, 200); }
-method(int) callListen() { return either(50, 201); }
-method(int) callAccept() { return either(288, 242); }
 method(int) callSend() { return either(44, 206); }
+method(int) callConnect() { return either(42, 203); }
+method(int) callSetSocket() { return either(54, 208); }

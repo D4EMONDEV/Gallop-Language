@@ -91,7 +91,7 @@ const vscode = {
         onDidTerminateDebugSession: listen("debugEnd"),
         startDebugging: async (place, configuration) => { debugged = configuration; return true; },
     },
-    DebugAdapterNamedPipeServer: simple("path"),
+    DebugAdapterServer: simple("port", "host"),
     workspace: {
         isTrusted: true, textDocuments: documents, getWorkspaceFolder: () => null,
         openTextDocument: async (uri) => documents.find((d) => d.uri.toString() === uri.toString()),
@@ -228,7 +228,7 @@ async function debug() {
 
     const session = { id: "un", configuration: { program: file.uri.fsPath, args: ["a", "b c"], cwd: folder } };
     const server = await providers.adapters.createDebugAdapterDescriptor(session);
-    const socket = net.connect(server.path);
+    const socket = net.connect(server.port, server.host);
     let heard = "";
     socket.on("data", (data) => { heard += data; });
     const say = (command, values) => {
@@ -247,9 +247,8 @@ async function debug() {
     await until(() => started[0].code !== undefined);
     assert(heard.includes('[\\"a\\", \\"b c\\"]') && heard.includes('"terminated"'), heard);
     assert.deepStrictEqual([started[0].code, started[0].text], [0, "2\n"]);
-    const place = path.dirname(server.path);
     listeners.debugEnd(session);
-    assert(!fs.existsSync(place));
+    await new Promise((resolve) => net.connect(server.port, server.host).on("error", resolve).on("connect", () => assert.fail("la porte est restée ouverte")));
 
     const wrong = open("faux.gp", "method main() { let n: int = true; }\n");
     await assert.rejects(providers.adapters.createDebugAdapterDescriptor({ id: "deux", configuration: { program: wrong.uri.fsPath } }), /le terminal dit pourquoi/);

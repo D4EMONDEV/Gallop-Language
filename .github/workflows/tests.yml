@@ -132,6 +132,7 @@ jobs:
           - { nom: "l'éditeur", essai: commande_windows.py build/windows/reponses.json $GALLOP éditeur }
           - { nom: le réseau, essai: reseau.py $GALLOP --windows }
           - { nom: les récursions, essai: recursions.py $GALLOP --windows }
+          - { nom: le pas à pas, essai: debogueur.py $GALLOP --windows }
           - { nom: les fenêtres, essai: fenetre.py $GALLOP --windows }
           - { nom: "l'installateur", essai: installateur_windows.py dist/*-setup.exe }
     steps:

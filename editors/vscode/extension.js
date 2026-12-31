@@ -1,8 +1,10 @@
 // L'extension Gallop : relie VS Code à « gallop lsp », lance les programmes et les tests dans le terminal, et les suit pas à pas avec « gallop debug ».
 "use strict";
 const fs = require("fs");
+const net = require("net");
 const os = require("os");
 const path = require("path");
+const { pipeline } = require("stream");
 const vscode = require("vscode");
 const { Client } = require("./client");
 
@@ -39,7 +41,6 @@ async function showMissing(text) {
 }
 
 const NOT_FOUND = "Je ne trouve pas le programme « gallop ». Installe-le, ou donne son chemin.";
-const NO_DEBUG = "Suivre un programme pas à pas n'existe pas encore sous Windows. « Lancer » et « Tester » y marchent.";
 
 // --- Les réponses de gallop lsp, pour VS Code ---
 
@@ -378,33 +379,41 @@ const configurations = {
     },
 };
 
-const addresses = new Map();    // les dossiers où gallop debug attend, par session
+const doors = new Map();        // là où gallop debug et VS Code se rejoignent, par session
 
-// Le programme se lance dans un terminal, dont il garde le clavier et l'affichage. gallop debug attend VS Code à une adresse que l'on choisit ici.
+// Le programme se lance dans un terminal, dont il garde le clavier et l'affichage. gallop debug et VS Code rejoignent tous les deux le même port de cet
+// ordinateur : ce que dit l'un va à l'autre.
 const adapters = {
     async createDebugAdapterDescriptor(session) {
         const { program: file, args = [], cwd = null } = session.configuration;
-        if (IS_WINDOWS) throw new Error(NO_DEBUG);
         const program = gallopPath();
         if (!program) throw new Error(NOT_FOUND);
         if (!file || !file.endsWith(".gp")) throw new Error(`« ${file || ""} » n'est pas un fichier .gp : ouvre le programme à déboguer.`);
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), "gallop-debug-"));
-        addresses.set(session.id, folder);
-        const address = path.join(folder, "porte");
-        const execution = await launch(program, "debug", file, ["--editor", address], args.map(String), cwd);
-        while (!fs.existsSync(address)) {
-            if (![...running.values()].includes(execution)) throw new Error("Le programme ne se lance pas : le terminal dit pourquoi.");
+        const door = net.createServer();
+        doors.set(session.id, door);
+        await new Promise((resolve, reject) => { door.once("error", reject); door.listen(0, "127.0.0.1", resolve); });
+        const { port } = door.address();
+        let tracer = null;
+        door.once("connection", (socket) => { tracer = socket.setNoDelay(true); });
+        const execution = await launch(program, "debug", file, ["--editor", String(port)], args.map(String), cwd);
+        while (!tracer) {
+            if (![...running.values()].includes(execution)) {
+                forget(session);
+                throw new Error("Le programme ne se lance pas : le terminal dit pourquoi.");
+            }
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        return new vscode.DebugAdapterNamedPipeServer(address);
+        door.once("connection", (editor) => {
+            forget(session);
+            pipeline(editor.setNoDelay(true), tracer, editor, () => {});      // quand l'un s'en va, l'autre aussi
+        });
+        return new vscode.DebugAdapterServer(port, "127.0.0.1");
     },
 };
 
 function forget(session) {
-    const folder = addresses.get(session.id);
-    if (!folder) return;
-    addresses.delete(session.id);
-    fs.rmSync(folder, { recursive: true, force: true });
+    doors.get(session.id)?.close();
+    doors.delete(session.id);
 }
 
 // --- Activation ---
@@ -541,7 +550,7 @@ function activate(context) {
 function deactivate() {
     session?.stop();
     session = null;
-    for (const id of [...addresses.keys()]) forget({ id });
+    for (const id of [...doors.keys()]) forget({ id });
 }
 
 module.exports = { activate, deactivate };

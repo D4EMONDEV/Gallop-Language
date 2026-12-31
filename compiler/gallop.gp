@@ -76,7 +76,7 @@ method(string) usage() {
     ];
     return (if (ON_WINDOWS) lines.filter(l => !NOT_ON_WINDOWS.any(a => l.startsWith(a))) else lines).join("\n").trim();
 }
-private let NOT_ON_WINDOWS = ["  gallop debug", "  --debug", "  --windows", "  --arm64", "Environnement, si un bloc", "  GALLOP_CC", "  GALLOP_CFLAGS"];
+private let NOT_ON_WINDOWS = ["  --debug", "  --windows", "  --arm64", "Environnement, si un bloc", "  GALLOP_CC", "  GALLOP_CFLAGS"];
 
 // Ce que demande la ligne de commande.
 class CommandLine {
@@ -88,7 +88,7 @@ class CommandLine {
     var isLeakCheck: bool = false;
     var target: Target = host();            // la machine à laquelle le programme est destiné
     private var elsewhere: string? = null;  // l'option qui la choisit
-    var editor: string? = null;     // où « gallop debug » attend l'éditeur
+    var editor: int? = null;        // le port où l'éditeur attend « gallop debug »
 
     // Le code de fin s'il n'y a rien de plus à faire.
     method(int?) read(args: string[]) {
@@ -118,8 +118,7 @@ class CommandLine {
             }
             else if (a == "--editor" && command == "debug") {
                 i++;
-                if (i == args.length || args[i] == "") { return fail("Il manque une adresse après « --editor »."); }
-                editor = args[i];
+                editor = (if (i < args.length) args[i].toInt() else null) ?? return fail("Il manque un numéro de port après « --editor ».");
             }
             else if (a == "--stdio" && command == "lsp") { continue; }  // que beaucoup d'éditeurs ajoutent
             else if (a == "--" && isLaunched(command)) { isForProgram = true; isCut = true; }
@@ -167,7 +166,6 @@ method(int) main(args: string[]) {
         if (request.isDebug) { return fail("« --debug » n'existe pas encore pour un programme Windows."); }
     }
     if (command == "debug") {
-        if (ON_WINDOWS) { return fail("Suivre un programme pas à pas n'existe pas encore sous Windows."); }
         if (request.editor == null) {
             return fail("C'est l'éditeur qui lance « gallop debug ».\nSolution : dans VS Code, clique dans la marge devant une ligne, puis sur « Déboguer ».");
         }
@@ -339,7 +337,7 @@ method(string) defaultOutput(path: string) {
 // Range un exécutable, et le lance au besoin.
 class Build {
     var usesC: bool = false;        // il se sert de bibliothèques écrites en C
-    var editor: string? = null;     // l'éditeur qui le suit pas à pas
+    var editor: int? = null;        // l'éditeur qui le suit pas à pas
     var map: DebugMap? = null;
     let carried: Carried[] = [];    // les fichiers qu'il emporte : voir carried.gp
     let besides: string[] = [];     // les DLL qu'il faut mettre à côté de lui pour le lancer
@@ -352,7 +350,7 @@ class Build {
         let exe = "${folder}/programme${if (ON_WINDOWS) ".exe" else ""}";
         var exitCode = write(bytes, exe);
         for (let dll in besides) { copyFile(dll, "${folder}/${dll.split('/').last()}"); }
-        if (exitCode == 0) { exitCode = if (let address = editor) follow(exe, args, address) else launch(exe, args); }
+        if (exitCode == 0) { exitCode = if (let port = editor) follow(exe, args, port) else launch(exe, args); }
         // Windows garde parfois un instant le fichier d'un programme qui vient de finir.
         for (let i in 1..(if (ON_WINDOWS) 40 else 1)) { if (deleteWholeFolder(folder)) { break; } else if (ON_WINDOWS) { sleep(0.05); } }
         return exitCode;
@@ -368,8 +366,8 @@ class Build {
         return if (makeExecutable(exe)) 0 else fail("Je n'arrive pas à rendre « ${exe} » exécutable.");
     }
 
-    private method(int) follow(exe: string, args: string[], address: string) {
-        return DebugSession(map!, exe, args).run(address) ?? fail("Je n'arrive pas à attendre l'éditeur à l'adresse « ${address} ».");
+    private method(int) follow(exe: string, args: string[], port: int) {
+        return DebugSession(map!, exe, args).run(port) ?? fail("Je n'arrive pas à joindre l'éditeur : il devait attendre sur le port ${port}.");
     }
 
     method(int) launch(exe: string, args: string[]) {

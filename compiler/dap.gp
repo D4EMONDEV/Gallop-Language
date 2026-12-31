@@ -1,13 +1,15 @@
 // « gallop debug » : suit un programme pas à pas pour un éditeur, selon le protocole DAP
 // (https://microsoft.github.io/debug-adapter-protocol).
 //
-// Le programme garde le terminal où il est lancé : son clavier et son affichage ne passent pas par ici. L'éditeur, lui, parle par un fichier d'une
-// sorte à part, qu'il a choisi.
+// Le programme garde le terminal où il est lancé : son clavier et son affichage ne passent pas par ici. L'éditeur, lui, attend sur un port de cet
+// ordinateur, qu'il a choisi.
 import debug_values;
 import debugger;
 import json;
 import m_debug;
 import tracer;
+import tracing;
+import system;
 import type;
 
 private let PAGE = 100;             // les éléments d'un tableau se montrent par groupes
@@ -72,9 +74,9 @@ class DebugSession {
         debugger = Debugger(map, tracer);
     }
 
-    // Attend l'éditeur à cette adresse, puis lui obéit. Renvoie le code de fin du programme ; null s'il n'a pas pu se lancer.
-    method(int?) run(address: string) {
-        editor = tracer.open(address);
+    // Rejoint l'éditeur sur ce port, puis lui obéit. Renvoie le code de fin du programme ; null s'il n'a pas pu se lancer.
+    method(int?) run(port: int) {
+        editor = tracer.open(port);
         if (editor < 0) { return null; }
         while (!isOver) {
             if (tracer.wait(editor)) {
@@ -203,7 +205,7 @@ class DebugSession {
 
     private method(Json[string]) placeStops(a: Json) {
         let given = a.get("source").get("path").text() ?? "";
-        let path = fullPath(given) ?? given;
+        let path = plainPath(fullPath(given) ?? given);
         let answers: Json[] = [];
         change(() => {
             stops = stops.filter(s => s.path != path);

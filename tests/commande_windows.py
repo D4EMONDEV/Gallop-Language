@@ -189,7 +189,7 @@ def paths(lab):
     check("run : récursion sans fin", (101, "avant\n", "Erreur, pile.gp:1:32 : « f » s'appelle elle-même trop de fois : il n'y a plus de place pour un appel de plus. Solution : prévois un cas où elle répond sans s'appeler, ou fais-en une boucle.\n"), (code, out, err))
     check("run : une faute", (101, "", "Erreur, faute.gp:1:41 : La place 3 n'existe pas : le tableau n'a qu'un élément, à la place 0.\n"), flat(lab.wine("run", "faute.gp", where=folder)))
     check("aide", (0, [], ""), (lambda c, o, e: (c, [w for w in ("--windows", "--debug", "gdb", "GALLOP_CC") if w in o], e))(*lab.wine("--help")))
-    check("debug", (1, "", "Erreur, gallop : Suivre un programme pas à pas n'existe pas encore sous Windows.\n"), flat(lab.wine("debug", "jeu.gp", where=folder)))
+    check("debug", (1, "", "Erreur, gallop : Je n'arrive pas à joindre l'éditeur : il devait attendre sur le port 1.\n"), flat(lab.wine("debug", "--editor", "1", "jeu.gp", where=folder)))
     check("run : introuvable", (1, "", "Erreur, gallop : Je ne trouve pas le fichier « rien/a.gp ».\n"), flat(lab.wine("run", "rien\\a.gp", where=folder)))
     prefix = Path(os.environ.get("WINEPREFIX", Path.home() / ".wine"))
     left = [*((lab.folder / "provisoire").iterdir() if ON_WINDOWS else prefix.glob("drive_c/users/*/AppData/Local/Temp/gallop*"))]

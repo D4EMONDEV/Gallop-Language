@@ -43,7 +43,6 @@ Un antivirus peut aussi vérifier chaque programme que Gallop construit : le pre
 
 5. Ce qui n'existe pas encore sous Windows
 
-    - suivre un programme pas à pas dans VS Code ;
     - les programmes qui appellent une bibliothèque écrite en C, par un bloc « extern » ;
     - construire un programme pour Linux.
 

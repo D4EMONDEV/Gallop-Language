@@ -242,7 +242,7 @@ class Generator {
             m.call(START);
             // Un programme qui ouvre une fenêtre, par Gallop ou par une bibliothèque, comme SDL_CreateWindow.
             let hasWindow = functions["windows windowEvent"] != null || linked.any(f => f.name().contains("CreateWindow"));
-            return windowsExecutable(machine, starts, blocks, ENTRY, windowsEntry("faultLeft"), imports.values(), hasWindow);
+            return windowsExecutable(machine, starts, blocks, ENTRY, windowsEntry("faultLeft"), imports.values(), hasWindow, base => draw(base));
         }
         if (hasTasks) { machine.openLocals(0); }
         if (hasLibraries) {
@@ -256,15 +256,20 @@ class Generator {
     private method(((int) => Section[])?) describer() {
         if (!isDebug) { return null; }
         return base => {
-            let own = statics.keys().filter(c => !blocks[statics[c]!].isLocal);     // ceux d'une tâche ne sont pas à une adresse fixe
-            let errors: Type[int] = [];
-            for (let t in thrownTypes) { errors[blocks[errorType(t)].place] = t; }
-            map = DebugMap {
-                notes: machine.notes, shown: shown, guards: guards, files: files, layouts: layouts, code: machine.code, base: base,
-                classes: classes, errors: errors, symbols: program.symbols,
-                statics: own, places: own.map(c => blocks[statics[c]!].place)
-            };
+            draw(base);
             return DebugWriter { machine: machine, shown: shown, files: files, layouts: layouts, base: base }.run();
+        };
+    }
+    // Ce qu'il faut à « gallop debug » pour suivre ce programme, une fois que tout y a sa place.
+    private method draw(base: int) {
+        if (!isDebug) { return; }
+        let own = statics.keys().filter(c => !blocks[statics[c]!].isLocal);     // ceux d'une tâche ne sont pas à une adresse fixe
+        let errors: Type[int] = [];
+        for (let t in thrownTypes) { errors[blocks[errorType(t)].place] = t; }
+        map = DebugMap {
+            notes: machine.notes, shown: shown, guards: guards, files: files, layouts: layouts, code: machine.code, base: base,
+            classes: classes, errors: errors, symbols: program.symbols,
+            statics: own, places: own.map(c => blocks[statics[c]!].place)
         };
     }
 

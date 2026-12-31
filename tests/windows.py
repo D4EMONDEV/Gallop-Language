@@ -12,16 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from cadres import a_plat, cadres
-from systeme import ON_WINDOWS, WINE, refused, runs_windows, skipped
+from systeme import LINUX, ON_WINDOWS, WINE, refused, runs_windows, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
 # Wine 10 s'arrête s'il trouve TMPDIR ; et HOME, que Windows n'a pas, vient du terminal de git.
 ENVIRONMENT = {k: v for k, v in os.environ.items() if k != "TMPDIR" and not (ON_WINDOWS and k == "HOME")}
-# Ce qui n'existe que sous Linux, et dont ces programmes se servent.
-LINUX = {
-    "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",
-    "heure": "date", "liens_droits_dates": "ln", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
-}
 # Une fonction qui manque à une DLL : sous Windows, Gallop lit cette DLL, et le dit donc sans attendre que le programme démarre.
 SOONER = {"dll_sans_nom": "n'existe pas dans « kernel32.dll »"}
 

@@ -27,35 +27,14 @@ private let LENGTH = 16;
 private let INTERRUPTED = -4;
 private let EVERY_THREAD = 0x40000000;
 
-let SIGNAL_STOP = 19;
-let SIGNAL_TRAP = 5;
+private let SIGNAL_STOP = 19;
+private let SIGNAL_TRAP = 5;
 
 private let HERE = -100;            // un chemin qui part du dossier du programme
 private let ALL_REGISTERS = 1;      // ceux que l'on demande
 
 private method(int) pages(size: int) { return systemLong(callPages(), 0, size, 3, 0x22, -1, 0); }
 private method(int) lengthOf(text: string) { return peek4(addressOf(text) + LENGTH); }
-
-// Un des fils du programme.
-class Thread {
-    let id: int;
-    let rank: int;                  // dans l'ordre où ils sont apparus : 0 est le programme principal
-    var registers: int[] = [];      // connus seulement s'il est arrêté
-    var isStopped: bool = false;
-    var isHalting: bool = false;    // on lui a demandé de s'arrêter, et il ne l'a pas encore fait
-    var signal: int = 0;            // à lui transmettre en le relançant
-    var hasSeen: bool = false;      // on sait déjà qu'il est sur ce point d'arrêt : en le relançant, il ne doit pas y être arrêté de nouveau
-
-    method(int) at() { return registers[registerNext()]; }
-    method(int) stack() { return registers[registerStack()]; }
-}
-
-enum Event {
-    Nothing,                        // rien de neuf
-    Broke(thread: Thread),          // un fil est arrivé sur un point d'arrêt
-    Crashed(thread: Thread, signal: int),
-    Ended(code: int),
-}
 
 class Tracer {
     private let room: int;
@@ -327,23 +306,15 @@ class Tracer {
 
     // --- L'éditeur ---
 
-    // Attend l'éditeur sur cette adresse, un fichier d'une sorte à part ; -1 si c'est impossible.
-    method(int) open(path: string) {
-        let door = system(callSocket(), 1, 0x80001, 0);
-        if (door < 0 || lengthOf(path) > 100) { return -1; }
-        fillBytes(room, 0, 112);
-        poke2(room, 1);
-        let ready = path + "\0"; let early = path + "~\0";         // elle ne porte son nom qu'une fois prête
-        for (let i in 0..<lengthOf(early)) { poke1(room + 2 + i, peek1(addressOf(early) + TEXT + i)); }
-        if (system(callBind(), door, room, 110) != 0 || system(callListen(), door, 1, 0) != 0) { return -1; }
-        if (systemLong(callRename(), HERE, addressOf(early) + TEXT, HERE, addressOf(ready) + TEXT, 0, 0) != 0) { return -1; }
-        while (true) {
-            let editor = systemLong(callAccept(), door, 0, 0, 0x80000, 0, 0);
-            if (editor == INTERRUPTED) { continue; }
-            system(callClose(), door, 0, 0);
-            system(callRemove(), HERE, addressOf(ready) + TEXT, 0);
-            return editor;
-        }
+    // Rejoint l'éditeur, qui attend sur ce port de cet ordinateur ; -1 si c'est impossible.
+    method(int) open(port: int) {
+        let editor = system(callSocket(), 2, 0x80001, 0);
+        poke(room, 2 | (port & 255) << 24 | (port >> 8 & 255) << 16 | 0x0100007F << 32);       // 127.0.0.1
+        poke(room + 8, 0);
+        if (editor < 0 || system(callConnect(), editor, room, 16) != 0) { return -1; }
+        poke4(room, 1);
+        systemLong(callSetSocket(), editor, 6, 1, room, 4, 0);          // chaque message part tout de suite, aussi court soit-il
+        return editor;
     }
 
     // Attend que l'éditeur écrive, ou qu'un fil du programme s'arrête. Est-ce l'éditeur ? Si le programme est terminé, n'attend qu'une seconde.
