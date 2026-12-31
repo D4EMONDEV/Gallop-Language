@@ -7,13 +7,13 @@ extern plus_loin { method j(); } //! Je ne connais pas de méthode « plus_loin 
 extern a_choisir { method c(); } //! « a_choisir » ne peut pas trouver les fonctions de ce bloc. Pourquoi : elle doit recevoir le nom de chacune, et renvoyer son adresse. Solution : écris « method(int) a_choisir(name: string) ».
 extern texte { method d(); } //! « texte » ne peut pas trouver les fonctions de ce bloc. Pourquoi : elle doit recevoir le nom de chacune, et renvoyer son adresse. Solution : écris « method(int) texte(name: string) ».
 extern moi { method(int64) moi(name: string); } //! « moi » ne peut pas donner sa propre adresse. Solution : annonce-la dans un autre bloc.
-extern courte { method e(); } //! « courte » ne peut pas trouver les fonctions de ce bloc. Pourquoi : elle doit recevoir le nom de chacune, et renvoyer son adresse. Solution : écris « method(int64) courte(name: string); ».
+extern atoi { method e(); } //! « atoi » ne peut pas trouver les fonctions de ce bloc. Pourquoi : elle doit recevoir le nom de chacune, et renvoyer son adresse. Solution : écris « method(int64) atoi(name: string); ».
 extern println { method f(); } //! « println » fait partie de Gallop, et ne donne pas l'adresse d'une fonction. Solution : nomme une méthode à toi, qui la donne.
 extern ici { method g(x: int64[]); } //! « ici » est déclaré dans so_adresse.gp et dans so_adresse/ailleurs.gp : je ne sais pas lequel choisir. Solution : renomme le tien, ou écris « ailleurs.ici » pour l'autre.
 extern ailleurs.ici { method(int) h(); } //! Je ne connais pas la taille de ce nombre : la bibliothèque ne la dit pas. Solution : écris « int32 », le plus courant, « uint32 » s'il n'est jamais négatif, ou « int64 ».
 extern ailleurs.la { method k(); }
 extern ailleurs.rien { method l(); } //! Je ne connais pas de méthode « ailleurs.rien ». Pourquoi : so_adresse/ailleurs.gp ne déclare rien de ce nom.
-extern "libc.so.6" { method(int32) courte(name: string); } //! « courte » n'existe pas dans « libc.so.6 ».
+extern "libc.so.6" { method(int32) atoi(name: string); }
 
 method(int) a_choisir<T>(name: string) { return 0; }
 method(string) texte(name: string) { return name; }

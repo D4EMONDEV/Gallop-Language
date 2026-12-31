@@ -53,9 +53,6 @@ private let ROUNDS = 1000;
 private let ENGINE_ROOM = 8192;
 private let COMMON_ROOM = 2048;
 private let OWN_SIZE = 64;              // au début de ce qui appartient à un fil : voir runtime/engine/tasks.gp
-// Windows laisse à chaque fil, en gs:0x28, une place où le programme garde ce qu'il veut : l'adresse que contient OWNER.
-private let OWNER_TO_THREAD = [0x65, 0x4C, 0x89, 0x3C, 0x25, 0x28, 0, 0, 0];
-private let THREAD_TO_OWNER = [0x65, 0x4C, 0x8B, 0x3C, 0x25, 0x28, 0, 0, 0];
 private let SPARE_STACK = 524288;      // sous Windows, de quoi dire que la pile est pleine
 
 // Une fonction qui attend d'être écrite.
@@ -202,6 +199,7 @@ class Generator {
     private method(int[]) build() {
         machine.hasOwner = (isWindows || isArm) && hasTasks;
         if (hasTasks) { add(DataBlock { bytes: [0; OWN_SIZE], isLocal: true, align: 16 }); }
+        if (isWindows) { windowsEntry("faultLeft"); }
         var count = -1;
         var made = 0;
         var links = 0;
@@ -242,7 +240,9 @@ class Generator {
             if (hasTasks) { m.address(OWNER, Memory { block: 0 }); m.code.pushAll(OWNER_TO_THREAD); }
             m.raw([0x31, 0xFF]);                                        // rien à donner : Windows a d'autres façons de donner les arguments
             m.call(START);
-            return windowsExecutable(machine, starts, blocks, ENTRY, imports.values(), functions["windows windowEvent"] != null);
+            // Un programme qui ouvre une fenêtre, par Gallop ou par une bibliothèque, comme SDL_CreateWindow.
+            let hasWindow = functions["windows windowEvent"] != null || linked.any(f => f.name().contains("CreateWindow"));
+            return windowsExecutable(machine, starts, blocks, ENTRY, windowsEntry("faultLeft"), imports.values(), hasWindow);
         }
         if (hasTasks) { machine.openLocals(0); }
         if (hasLibraries) {
@@ -308,6 +308,7 @@ class Generator {
         let note = (id: int) => { if (id >= 0 && !isUsed[id]) { isUsed[id] = true; waiting.push(id); } };
         let open = (id: int) => { note(id); if (id >= 0) { isOpen[id] = true; } };
         isUsed[START] = true;
+        note(functions["windows faultLeft"] ?? NONE);
         let order: Routine[] = [];
         let read: int[] = [];
         while (waiting.length > 0) {
@@ -461,11 +462,7 @@ class Generator {
         for (let i in 0..9) { m.at(0, false, 0x0F11, 6 + i, Memory { base: RSP, offset: i * 16 }, false); }
         if (hasTasks) {         // un fil reçoit sa propre place, et la garde là où il la retrouvera
             if (name == "workInThread") { m.move(OWNER, RCX); m.code.pushAll(OWNER_TO_THREAD); }
-            else {
-                m.code.pushAll(THREAD_TO_OWNER);
-                m.pair(0, true, 0x85, OWNER, OWNER, false);
-                skipIf(0x75, () => m.address(OWNER, Memory { block: 0 }));       // un fil que Windows a lancé lui-même
-            }
+            else { m.findOwner(); }
         }
         for (let i, q in WINDOWS) { m.move(cpu.given[i], q); }
         m.move(RBX, RSP);
@@ -785,7 +782,7 @@ class Generator {
         r.call(NONE, finalFunction("bibliothèques", "chargement des bibliothèques", l => { writeLoading(l); l.leave(NONE); }), []);
     }
     private method writeLoading(r: Routine) {
-        writer(r, 0).run("openLibraries", [writer(r, 0).block(neededBlock())]);
+        if (!isWindows) { writer(r, 0).run("openLibraries", [writer(r, 0).block(neededBlock())]); }
         if (bridge.externs.length > 0) {
             r.store(Spot { base: blockBase(bridgeLink()) }, writer(r, 0).engine("loadBridge", [writer(r, 0).block(bridgeBlock())]));
         }
@@ -795,7 +792,7 @@ class Generator {
                 if (e.isFound) { continue; }            // chacune est cherchée au premier appel : voir m_foreign.gp
                 let used = linked.filter(f => f.decl.header! == e);
                 if (used.length == 0) { continue; }
-                let name = w.literal(e.file.text);
+                let name = w.literal((e.nameOn(isWindows) ?? e.file).text);
                 let library = w.engine("loadLibrary", [name, w.where(e.file.span)]);
                 for (let f in used) {
                     r.store(linkOf(f), w.engine("findSymbol", [library, name, w.literal(f.name()), w.where(f.decl.name.span)]));

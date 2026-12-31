@@ -3383,12 +3383,80 @@ gallop build --windows --debug bon.gp
     = 1
 
 gallop build --windows pont.gp
-    ! ╭─ Erreur ── gallop
+    ! ╭─ Erreur ── pont.gp:1:8
     ! │
-    ! │  pont.gp se sert de « sous/pont.c ».
+    ! │  extern "sous/pont.c" link "m" { method(int) double_c(x: int); }
+    ! │         ^^^^^^^^^^^^^
+    ! │  Un programme pour Windows ne peut pas se servir d'un fichier C.
     ! │
-    ! ╰─ Pourquoi : un programme pour Windows ne peut pas encore appeler une
-    !    bibliothèque écrite en C.
+    ! ├─ Pourquoi : il faudrait un compilateur C pour Windows.
+    ! ╰─ Solution : fais-en d'abord une bibliothèque, et nomme-la :
+    !    « extern "pont.dll" ».
+    !
+    ! ╭─ Erreur ── pont.gp:2:8
+    ! │
+    ! │  extern "math.h" link "m" { method(double) cbrt(x: double); }
+    ! │         ^^^^^^^^
+    ! │  Un programme pour Windows ne peut pas se servir d'un fichier C.
+    ! │
+    ! ├─ Pourquoi : il faudrait un compilateur C pour Windows.
+    ! ╰─ Solution : fais-en d'abord une bibliothèque, et nomme-la :
+    !    « extern "math.dll" ».
+    !
+    ! 2 erreurs
+    = 1
+
+gallop build fenetres.gp
+    ! ╭─ Erreur ── fenetres.gp:1:8
+    ! │
+    ! │  extern "SDL3.dll" { method(int32) SDL_Init(what: uint32); }
+    ! │         ^^^^^^^^^^
+    ! │  « SDL3.dll » est une bibliothèque de Windows, et ce programme est pour
+    ! │  Linux.
+    ! │
+    ! ╰─ Solution : ajoute son nom sous Linux, comme
+    !    « extern "libSDL3.so.1" or "SDL3.dll" » ; s'il n'est que pour Windows,
+    !    construis-le avec « gallop build --windows ».
+    !
+    ! 1 erreur
+    = 1
+
+gallop check fenetres.gp
+    = 0
+
+gallop build --windows zip.gp
+    ! ╭─ Erreur ── zip.gp:1:8
+    ! │
+    ! │  extern "libz.so.1" { method(string) zlibVersion(); }
+    ! │         ^^^^^^^^^^^
+    ! │  « libz.so.1 » est une bibliothèque de Linux, et ce programme est pour
+    ! │  Windows.
+    ! │
+    ! ╰─ Solution : ajoute son nom sous Windows, comme
+    !    « extern "libz.so.1" or "zlib1.dll" ».
+    !
+    ! 1 erreur
+    = 1
+
+gallop build --windows deux.gp
+    ! ╭─ Attention ── deux.gp:3:20
+    ! │
+    ! │  method(string) zlibAutre();
+    ! │                 ^^^^^^^^^
+    ! │  « zlibAutre » n'existe pas dans « libz.so.1 ».
+    ! ╰─
+    + deux.exe
+    = 0
+
+gallop build deux.gp
+    ! ╭─ Erreur ── deux.gp:3:20
+    ! │
+    ! │  method(string) zlibAutre();
+    ! │                 ^^^^^^^^^
+    ! │  « zlibAutre » n'existe pas dans « libz.so.1 ».
+    ! ╰─
+    !
+    ! 1 erreur
     = 1
 
 gallop build --windows faux.gp

@@ -5,7 +5,7 @@ chose que sous Linux, et rendre toute leur mémoire.
   python3 tests/windows.py ./gallop [mot...]     seulement ceux dont le nom contient l'un de ces mots ; sous Windows, avec gallop.exe
 
 Il faut Wine, ou une commande qui le remplace, donnée par WINE. Ceux qui parlent à Linux ont leur pendant dans tests/windows ; un programme qui se
-sert d'une bibliothèque écrite en C est sauté.
+sert d'un fichier C, ou d'une bibliothèque sans dire comment Windows la nomme, est sauté.
 """
 import os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -40,7 +40,7 @@ def run(gallop, source, folder):
     made = subprocess.run([gallop, "build", "--windows", "--leak-check", source, "-o", exe], capture_output=True)
     if made.returncode != 0:
         said = made.stderr.decode()
-        return "saut" if "ne peut pas encore" in a_plat(said) else said
+        return "saut" if "est une bibliothèque de Linux" in a_plat(said) or "ne peut pas se servir d'un fichier C" in a_plat(said) else said
     if problem := refused(exe):
         return problem
     own = folder / name
@@ -63,7 +63,7 @@ def run(gallop, source, folder):
         return f"Windows ne veut pas le lancer : {error}"
     done.stdout, done.stderr = out.read_bytes(), err.read_bytes()
     problems = []
-    is_panic = source.parent.name == "panique"
+    is_panic = source.parent.name == "panique" or source.parent.name == "windows" and "//! " in source.read_text()
     code = int((expected(source, ".code") or (b"101" if is_panic else b"0")).decode())
     told = [f"{path.split('/')[-1]}:{row} {text}".replace(f"{ROOT.as_posix()}/", "") for _, path, row, _, text in cadres(done.stderr.decode(errors="replace"))]
     for line in source.read_text().splitlines():

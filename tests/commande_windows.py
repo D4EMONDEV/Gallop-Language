@@ -9,13 +9,14 @@
   essais      gallop test, sur les programmes de tests/essais
   erreurs     gallop check, sur ceux de tests/erreurs : les mêmes messages, au signe près
   chemins     ce qui n'existe que sous Windows : les « \\ », les disques, « .exe », un programme qui s'arrête brusquement
+  DLL         des programmes qui appellent des bibliothèques, tirés au hasard et préparés d'avance
   paquets     tests/paquets.py ; avec Wine, git est celui de Linux
   éditeur     tests/editeur.py
   bibliothèques   les paquets du registre, tels qu'ils sont en ligne ; seulement si on la demande, comme « make check-libraries »
 
 Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE.
 """
-import hashlib, json, os, shlex, subprocess, sys, tempfile
+import hashlib, json, os, shlex, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from cadres import a_plat
 from systeme import ON_WINDOWS, WINE, runs_windows, seen, skipped
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIPPED = "un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C"
+SKIPPED = ("est une bibliothèque de Linux, et ce programme est pour Windows", "Un programme pour Windows ne peut pas se servir d'un fichier C")
 GAME = """import outils.texte;
 method(int) main(args: string[]) {
     println("${crie("été 😀")} ${args}");
@@ -34,7 +35,7 @@ method(int) main(args: string[]) {
 TEXT = """method(string) crie(t: string) { return t.toUpper(); }
 test "crie" { check(crie("été") == "ÉTÉ"); }
 """
-LINUX = {"so_ailleurs", "so_noms", "so_syntaxe", "so_types"}       # ces fautes se trouvent dans les bibliothèques de Linux, que Wine montre
+LINUX = {"so_ailleurs", "so_syntaxe", "so_types"}       # ces fautes se trouvent dans les bibliothèques de Linux, que Wine montre
 problems = []
 
 
@@ -118,7 +119,7 @@ def essais(lab):
     def one(path):
         name = f"essais/{path.name}"
         code, out, err = lab.wine("test", "--leak-check", name, where=ROOT / "tests")
-        if SKIPPED in a_plat(err):
+        if any(s in a_plat(err) for s in SKIPPED):
             return False
         wanted = path.with_suffix(".out").read_text()
         if path.stem == "echecs":       # ses deux derniers échecs viennent de signaux, que Windows n'a pas
@@ -129,10 +130,29 @@ def essais(lab):
     return compared(lab, "essais", one)
 
 
+def dlls(lab):
+    """Des programmes et leurs DLL, tirés au hasard et préparés par « make build/windows/dll ». Celle d'un programme est à côté de son fichier."""
+    sources = sorted((lab.exe.parent / "dll").glob("*.gp"))
+    if not sources:
+        sys.exit("il manque les DLL d'essai : « make build/windows/dll »")
+
+    def one(path):
+        check(f"dll/{path.name}", (0, path.with_suffix(".out").read_text(), ""), lab.wine("run", seen(path)))
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(one, sources))
+    alone = lab.folder / "seule"
+    alone.mkdir()
+    shutil.copy(sources[0], alone)
+    code, out, err = lab.wine("run", seen(alone / sources[0].name))
+    check("sans sa DLL", (101, "", f"Je ne trouve pas « hasard{sources[0].stem}.dll ». Solution : mets ce fichier dans le même dossier que le programme."),
+          (code, out, a_plat(err).split(" : ", 1)[-1].strip()))
+    return len(sources)
+
+
 def errors(lab):
     def one(path):
         name = f"erreurs/{path.name}"
-        if ON_WINDOWS and path.stem in LINUX:
+        if path.stem == "so_noms" or ON_WINDOWS and path.stem in LINUX:
             return False
         check(name, tuple(lab.wanted[name]), lab.wine("check", name, where=ROOT / "tests"))
         return True
@@ -206,7 +226,7 @@ def libraries(lab):
             print(f"    {added[2]}")
             return False
         code, out, err = lab.wine("test", "--leak-check", where=place / "essai/packages" / word)
-        if SKIPPED in a_plat(err):
+        if any(s in a_plat(err) for s in SKIPPED):
             return False
         check(f"test {name}", (0, ""), (code, "" if code == 0 else (out + err)[-1500:]))
         return True
@@ -215,7 +235,7 @@ def libraries(lab):
 
 
 ONLINE = {"bibliothèques": libraries}
-PARTS = {"lui-même": itself, "essais": essais, "erreurs": errors, "chemins": paths, "paquets": other("paquets.py"), "éditeur": other("editeur.py", "24")}
+PARTS = {"lui-même": itself, "essais": essais, "erreurs": errors, "chemins": paths, "DLL": dlls, "paquets": other("paquets.py"), "éditeur": other("editeur.py", "24")}
 
 
 def main():

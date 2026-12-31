@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Compare ce que reçoivent et renvoient des fonctions tirées au hasard, écrites en C.
 
-    tests/hasard_bibliotheques.py GALLOP [--debug] [nombre de programmes] [graine]
+    tests/hasard_bibliotheques.py GALLOP [--debug | --windows] [nombre de programmes] [graine]
 
 Chaque programme annonce des fonctions aux arguments les plus divers : nombres de toutes tailles, textes, struct données par valeur ou par
 adresse, tableaux, fonctions rappelées par le C. La bibliothèque est écrite en C ; elle note ce qu'elle a reçu. Ce script sait
 d'avance ce que le programme doit afficher. Une fois sur trois, elle est compilée ici et nommée par le bloc « extern » ; une autre, il nomme le
 fichier .c lui-même, que gallop compile ; la dernière, une méthode du programme trouve l'adresse de chaque fonction.
+
+Avec --windows, la bibliothèque est une DLL, faite par mingw, et le programme est lancé par Wine, ou par un vrai Windows.
+
+    tests/hasard_bibliotheques.py --fabriquer DOSSIER [nombre de programmes] [graine]
+
+n'y met que les programmes, leurs DLL et ce qu'ils doivent afficher, pour tests/commande_windows.py : un vrai Windows n'a pas de compilateur C.
 """
 import os
 import random
@@ -16,11 +22,24 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 from cadres import a_plat
+from systeme import ON_WINDOWS, WINE, runs_windows, skipped
 
 WHOLES = {"int8": "int8_t", "int16": "int16_t", "int32": "int32_t", "int64": "int64_t", "uint8": "uint8_t", "uint16": "uint16_t", "uint32": "uint32_t"}
 SCALARS = [*WHOLES, "bool", "float", "double"]
 WORDS = ["", "a", "Zoé", "bonjour", "un texte un peu plus long", "€"]
 FUNCTIONS = 14
+CC = os.environ.get("CC", "cc")
+WINDOWS_CC = os.environ.get("CC", "gcc" if ON_WINDOWS else "x86_64-w64-mingw32-gcc")
+# Ce qu'une fonction rappelée doit rendre comme elle l'a trouvé : le C garde ici de quoi remplir tous ces registres.
+KEEPER = ("double keeper(double (*f)(double, int64_t), double x, int64_t n) {\n"
+          + "".join(f"double d{i} = x * {i + 1}.5; int64_t n{i} = n * {i + 3};\n" for i in range(12))
+          + "double r = f(x, n);\nreturn r" + "".join(f" + d{i} * {i + 1} + (double)(n{i} ^ {i})" for i in range(12)) + ";\n}")
+# Et celle de Gallop se sert de tous.
+LETTERS = "abcdefghmopq"
+GREEDY = ("method(double) greedy(x: double, n: int) {\n    " + " ".join(f"var {c} = x + {i}.0; var {c}{c} = n + {i};" for i, c in enumerate(LETTERS))
+          + "\n    for (let i in 1..n) { " + " ".join(f"{c} += {d} * 0.5; {c}{c} ^= {d}{d} + i;" for c, d in zip(LETTERS, LETTERS[1:] + "a"))
+          + " }\n    return if (" + " + ".join(LETTERS) + " > -1.0 && (" + " | ".join(c + c for c in LETTERS) + ") > -1) x + double(n) else 0.0;\n}")
+KEPT = 0.25 + sum(0.25 * (i + 1.5) * (i + 1) + ((7 * (i + 3)) ^ i) for i in range(12)) + 7
 
 
 class Struct:
@@ -30,8 +49,8 @@ class Struct:
 
 
 class Program:
-    def __init__(self, seed, is_file=False):
-        self.r, self.is_file = random.Random(seed), is_file
+    def __init__(self, seed, is_file=False, is_windows=False):
+        self.r, self.is_file, self.is_windows = random.Random(seed), is_file, is_windows
         self.structs, self.c, self.gallop, self.main, self.expected = [], [], [], [], []
         for i in range(self.r.randint(1, 5)):
             self.structs.append(self.new_struct(f"S{i}"))
@@ -39,6 +58,11 @@ class Program:
             self.write_callback(i) if self.r.random() < 0.3 else self.write_function(i)
         for i in range(3):
             self.write_variable(i)
+        if not is_file:
+            self.c.append(KEEPER)
+            self.gallop.append("    method(double) keeper(f: (double, int64) => double, x: double, n: int);")
+            self.main.append("    println(keeper((x, n) => greedy(x, n), 0.25, 7));")
+            self.expected.append(repr(KEPT))
 
     def scalar(self, text=True):
         # Surtout des nombres à virgule et des entiers de 32 bits : ce sont eux qui se partagent les registres.
@@ -214,7 +238,7 @@ class Program:
             kinds = ", ".join("uint64_t" if k in dirty else self.c_type(t) for k, t in enumerate(params))
             body = body.replace(call, f"(({self.c_type(result) if result else 'void'} (*)({kinds}))f)({', '.join(wide)})")
         elif isinstance(result, Struct) and r.random() < 0.7:       # une grande struct : avec un x86-64, son adresse est donnée, et rendue
-            first = f"{result.name} x; if (IS_X86 && sizeof x > 16) {{ if (((void *(*)({', '.join(['void *'] + ([types] if params else []))}))f)" \
+            first = f"{result.name} x; if (IS_BIG(sizeof x)) {{ if (((void *(*)({', '.join(['void *'] + ([types] if params else []))}))f)" \
                 f"({', '.join(['&x'] + given)}) != &x) puts(\"adresse perdue\"); }} else x = {call};\n"
             body = f"{first}start();\n{self.note(result, 'x')}"
         self.c.append(f"void f{i}({self.c_type(result) if result else 'void'} (*f)({types})) {{\nstart();\n{body}}}")
@@ -240,7 +264,7 @@ class Program:
             fields = "".join(f"    {self.c_type(k)} {name}{f'[{n}]' if n else ''};\n" for name, k, n in s.fields)
             shapes.append(f"typedef struct {{\n{fields}}} {s.name};")
         return "\n".join(["#include <stdarg.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>",
-                          "#ifdef __x86_64__\n#define IS_X86 1\n#else\n#define IS_X86 0\n#endif",
+                          "#ifdef _WIN32\n#define IS_BIG(n) ((n) != 1 && (n) != 2 && (n) != 4 && (n) != 8)\n#elif defined __x86_64__\n#define IS_BIG(n) ((n) > 16)\n#else\n#define IS_BIG(n) 0\n#endif",
                           "static char text[65536];\nstatic size_t used;\nconst char *noted(void) { return text; }",
                           "static void start(void) { used = 0; text[0] = 0; }",
                           "static void note(const char *f, ...) { va_list l; va_start(l, f); used += (size_t)vsnprintf(text + used, sizeof text - used, f, l); va_end(l); }",
@@ -250,19 +274,27 @@ class Program:
         """`folder` : celui de la bibliothèque, si le programme cherche lui-même ses fonctions."""
         shapes = [f"    struct {s.name} {{ " + " ".join(f"{f}: {self.name(k)}{f'[{n}]' if n else ''};" for f, k, n in s.fields) + " }" for s in self.structs]
         start, before = f'extern "{name}" {{', []
-        if folder:
+        if self.is_windows:
+            start = f'extern "libhasard.so.1" or "{name}" {{'
+        if folder and self.is_windows:
+            start = "extern find {"
+            before = ['extern "kernel32.dll" { method(int64) LoadLibraryA(name: string); method(int64) GetProcAddress(library: int64, name: string); }',
+                      f'class Found {{ static var library: int = 0; }}\nmethod(int) find(name: string) {{\n    if (Found.library == 0) {{ Found.library = LoadLibraryA("{name}"); }}',
+                      "    return GetProcAddress(Found.library, name);\n}"]
+        elif folder:
             start = "extern find {"
             before = ['extern "libc.so.6" { method(int64) dlopen(name: string, how: int32); method(int64) dlsym(library: int64, name: string); }',
                       "class Found { static var library: int = 0; static var names: string[] = []; }",
                       f'method(int) find(name: string) {{\n    if (Found.library == 0) {{ Found.library = dlopen("{folder}/{name}", 2); }}',
                       "    if (Found.names.contains(name)) { println(\"${name} : deux fois\"); }\n    Found.names.push(name);",
                       "    return dlsym(Found.library, name);\n}"]
-        return "\n".join([*before, start, "    method(string) noted();", *shapes, *self.gallop, "}", "method main() {", *self.main, "}"]) + "\n"
+        return "\n".join([*before, start, "    method(string) noted();", *shapes, *self.gallop, "}", *([] if self.is_file else [GREEDY]), "method main() {", *self.main, "}"]) + "\n"
 
 
 def run(gallop, options, folder, seed):
-    p = Program(seed, seed % 3 == 1)
-    name = f"{seed}.c" if p.is_file else f"libhasard{seed}.so.1"
+    is_windows = "--windows" in options
+    p = Program(seed, seed % 3 == 1 and not is_windows, is_windows)
+    name = f"hasard{seed}.dll" if is_windows else f"{seed}.c" if p.is_file else f"libhasard{seed}.so.1"
     base = os.path.join(folder, str(seed))
     with open(base + ".c", "w") as f:
         f.write(p.library())
@@ -270,9 +302,19 @@ def run(gallop, options, folder, seed):
         f.write(p.source(name, folder if seed % 3 == 2 else ""))
     level = random.Random(seed).choice(["-O0", "-O2"])
     if not p.is_file:
-        subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-w", level, base + ".c", "-o", os.path.join(folder, name)], check=True)
+        more = ["-static-libgcc", "-D__USE_MINGW_ANSI_STDIO=1"] if is_windows else ["-fPIC"]
+        subprocess.run([WINDOWS_CC if is_windows else CC, "-shared", *more, "-w", level, base + ".c", "-o", os.path.join(folder, name)], check=True)
     env = {**os.environ, "LD_LIBRARY_PATH": folder}
-    done = subprocess.run([gallop, "run", *options, base + ".gp"], env=env, capture_output=True, text=True)
+    if is_windows:
+        done = subprocess.run([gallop, "build", *options, base + ".gp", "-o", base + ".exe"], capture_output=True, text=True)
+        if done.returncode == 0:
+            # Dans un fichier : le service de Wine garderait un tube ouvert après le programme.
+            with open(base + ".sortie", "w+b") as out, open(base + ".erreurs", "w+b") as err:
+                code = subprocess.run([*WINE, base + ".exe"], stdout=out, stderr=err, env={k: v for k, v in os.environ.items() if k != "TMPDIR"}, timeout=60).returncode
+                out.seek(0), err.seek(0)
+                done = subprocess.CompletedProcess([], code, out.read().decode(errors="replace"), err.read().decode(errors="replace"))
+    else:
+        done = subprocess.run([gallop, "run", *options, base + ".gp"], env=env, capture_output=True, text=True)
     wanted = "\n".join(p.expected) + "\n"
     if done.returncode == 0 and done.stdout == wanted and not done.stderr:
         return None
@@ -280,6 +322,21 @@ def run(gallop, options, folder, seed):
     line = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
     return (f"graine {seed} : code {done.returncode}, ligne {line + 1}\n  attendu : {want[line] if line < len(want) else ''}\n"
             f"  obtenu  : {got[line] if line < len(got) else ''}\n{done.stderr}")
+
+
+def prepare(folder, count, first):
+    os.makedirs(folder, exist_ok=True)
+
+    def one(seed):
+        p = Program(seed, is_windows=True)
+        name, base = f"hasard{seed}.dll", os.path.join(folder, str(seed))
+        for end, text in (".c", p.library()), (".gp", p.source(name, "")), (".out", "\n".join(p.expected) + "\n"):
+            with open(base + end, "w") as f:
+                f.write(text)
+        subprocess.run([WINDOWS_CC, "-shared", "-static-libgcc", "-D__USE_MINGW_ANSI_STDIO=1", "-w", "-s", "-O2" if seed % 2 else "-O0", base + ".c", "-o", os.path.join(folder, name)], check=True)
+        os.remove(base + ".c")
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, range(first, first + count)))
 
 
 # Un programme déjà fabriqué trouve une autre version de sa bibliothèque : un nom qui manque, puis une bibliothèque qui en demande une autre.
@@ -319,12 +376,17 @@ def check_changes(gallop, options, folder):
 def main():
     words = [a for a in sys.argv[1:] if not a.startswith("--")]
     options = [a for a in sys.argv[1:] if a.startswith("--")]
+    if "--fabriquer" in options:
+        return prepare(words[0], *map(int, words[1:3] if len(words) > 2 else (20, 1)))
     gallop = os.path.abspath(words[0])
+    if "--windows" in options and not runs_windows():
+        return skipped("bibliothèques : sauté, Wine n'est pas installé")
     count = int(words[1]) if len(words) > 1 else 40
     first = int(words[2]) if len(words) > 2 else random.randrange(10**6)
     with tempfile.TemporaryDirectory(prefix="gallop-so-") as folder, ThreadPoolExecutor(int(os.environ.get("N", "4"))) as pool:
         faults = [f for f in pool.map(lambda s: run(gallop, options, folder, s), range(first, first + count)) if f]
-        faults += check_changes(gallop, options, folder)
+        if "--windows" not in options:
+            faults += check_changes(gallop, options, folder)
         for f in faults[:3]:
             print(f)
         for seed in [f.split()[1] for f in faults if f.startswith("graine")][:1]:

@@ -1,6 +1,6 @@
 // Une erreur ne peut pas traverser le C.
 //! so_rappel_erreur.gp:9:63 Personne n'attrape cette erreur, lancée dans une fonction appelée par le C : Oups { n: 3 }
-extern "libc.so.6" {
+extern "libc.so.6" or "msvcrt.dll" {
     struct Nombre { n: int32; }
     method qsort(t: int32[], n: int, taille: int, f: (Nombre?, Nombre?) => int32);
 }

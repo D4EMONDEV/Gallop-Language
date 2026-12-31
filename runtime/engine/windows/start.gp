@@ -170,6 +170,23 @@ private method watchFaults() {
     ask("AddVectoredExceptionHandler", [1, calledByWindows("faultFound")]);
 }
 
+// De même pour une faute dans une bibliothèque, si elle ne s'en occupe pas elle-même : voir compiler/m_pe.gp. Répondre 1 laisse Windows continuer.
+private method(int) faultLeft(what: int, b: int, c: int, d: int) {
+    if ((peek4(what + 4) & 0x66) != 0) { return 1; }        // il range déjà après une autre
+    if (Engine.called == 0 || Engine.isAtFault) { stopAtOnce("il a touché à une mémoire interdite.\n╰─\n"); }
+    Engine.isAtFault = true;
+    stopOthers();
+    flushOutput();                          // ce que le programme a affiché attend peut-être encore
+    panicForeign(match (peek4(what)) {
+        0xC000001D => 4;
+        0xC0000005 => 11;
+        0xC0000006 => 7;
+        0xC000008E, 0xC0000094, 0xC0000095 => 8;
+        else => 6;
+    });
+    return 1;
+}
+
 private method(int) faultFound(what: int, b: int, c: int, d: int) {
     let kind = peek4(peek(what));
     // Les bibliothèques de Windows provoquent parfois une faute qu'elles rattrapent elles-mêmes : seules comptent celles de ce programme, qui va
@@ -188,6 +205,11 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
         0xC000001D => "le processeur ne connaît\n│  pas l'une de ses instructions.\n╰─\n";
         else => null;
     } ?? return 0;                          // Windows s'en occupe
+    stopAtOnce(why);
+    return 0;
+}
+
+private method stopAtOnce(why: string) {
     if (isTesting() && Shared.test != 0) { ask("TerminateProcess", [-1, 139]); }       // « gallop test » dira pourquoi
     // Sans créer d'objet : la mémoire du programme est peut-être abîmée.
     showError("╭─ Erreur\n│\n│  Le programme s'est arrêté d'un coup : ");
@@ -195,5 +217,4 @@ private method(int) faultFound(what: int, b: int, c: int, d: int) {
     keepOpen();
     showTrouble();
     ask("TerminateProcess", [-1, 139]);      // tout de suite, sans prévenir les bibliothèques
-    return 0;
 }

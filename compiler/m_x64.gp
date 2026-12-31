@@ -6,6 +6,9 @@ let R8 = 8; let R9 = 9; let R10 = 10; let R11 = 11; let R12 = 12; let R13 = 13; 
 
 // Sous Windows, dans un programme qui lance des tâches : ce registre donne le début de ce qui appartient à celle en cours.
 let OWNER = R15;
+// Windows laisse à chaque fil, en gs:0x28, une place où le programme garde ce qu'il veut : l'adresse que contient OWNER.
+let OWNER_TO_THREAD = [0x65, 0x4C, 0x89, 0x3C, 0x25, 0x28, 0, 0, 0];
+private let THREAD_TO_OWNER = [0x65, 0x4C, 0x8B, 0x3C, 0x25, 0x28, 0, 0, 0];
 
 let CALL = 1;                           // Hole.kind
 let SMALL_LOOP = 200;                   // en octets, avant de raccourcir les sauts
@@ -355,6 +358,17 @@ class X64 extends Machine {
     method call(number: int, site: int) { code.push(0xE8); holes.push(Hole { at: code.length, function: number, kind: CALL, site: site, depth: depth }); four(0); }
     method callAt(r: int) { pair(0, false, 0xFF, 2, r, false); }
     method leave() { code.push(0xC3); }
+
+    // Sous Windows, une fonction appelée par une bibliothèque retrouve ce qui appartient à sa tâche. Un fil que la bibliothèque a lancé elle-même n'a
+    // rien à lui : il prend ce qui est au programme.
+    method findOwner() {
+        code.pushAll(THREAD_TO_OWNER);
+        pair(0, true, 0x85, OWNER, OWNER, false);
+        let jump = code.length;
+        code.pushAll([0x75, 0]);
+        address(OWNER, Memory { block: 0 });
+        code[jump + 1] = code.length - jump - 2;
+    }
     method system() { code.push(0x0F); code.push(0x05); }
     method stop() { code.push(0x0F); code.push(0x0B); }
     method raw(bytes: int[]) { code.pushAll(bytes); }

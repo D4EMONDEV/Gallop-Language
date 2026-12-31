@@ -1,5 +1,5 @@
 //! so_taches.gp:16:40 Cette tâche n'a pas reçu ce « FILE ».
-extern "libc.so.6" {
+extern "libc.so.6" or "msvcrt.dll" {
     class FILE;
     method(FILE) fopen(chemin: string, mode: string);
     method(int32) feof(f: FILE);

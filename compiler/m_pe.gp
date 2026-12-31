@@ -17,8 +17,9 @@ class Import {
     let slots: int;                 // le bloc où Windows range leurs adresses, une tous les 8 octets
 }
 
-// `hasWindow` : le programme ouvre une fenêtre ; Windows ne lui donne alors pas de terminal.
-method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], first: int, imports: Import[], hasWindow: bool) {
+// `hasWindow` : le programme ouvre une fenêtre ; Windows ne lui donne alors pas de terminal. `left` : la fonction qu'il appelle quand celle d'une
+// bibliothèque fait une faute et ne s'en occupe pas elle-même. Il la trouve dans une table, en remontant d'un appel à l'autre jusqu'à ce programme.
+method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], first: int, left: int, imports: Import[], hasWindow: bool) {
     let image = Image { machine: m, starts: starts, blocks: blocks, base: ORIGIN, unit: UNIT, page: PAGE, isSpread: true };
     let file = image.file;
     file.pushAll([0; UNIT * 2]);
@@ -40,7 +41,10 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
         for (let n in i.names) { let at = texts.bytes.length; texts.bytes.pushAll([0, 0]); textAt(n); all.push(at); }
         names.push(all);
     }
-    image.run([table, texts]);
+    // Tout le code du programme, comme s'il n'était qu'une fonction, puis ce qu'il faut en savoir : elle a de quoi répondre à une faute.
+    let watch = DataBlock { isFixed: true };
+    watch.bytes.pushAll([0; 12] + [9, 0, 0, 0] + [0; 4]);
+    image.run([table, texts, watch]);
 
     let distance = (b: DataBlock) => b.place - ORIGIN;
     for (let k, i in imports) {
@@ -50,6 +54,10 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
         image.write(at + 16, distance(slots), 4);
         for (let j, n in names[k]) { image.write(image.placeInFile(slots) + j * 8, distance(texts) + n, 8); }
     }
+
+    let watched = [image.codeAddress - ORIGIN, image.codeAddress - ORIGIN + m.code.length, distance(watch) + 12];
+    for (let i, x in watched) { image.write(image.placeInFile(watch) + i * 4, x, 4); }
+    image.write(image.placeInFile(watch) + 16, image.codeAddress + starts[left] - ORIGIN, 4);
 
     let size = (n: int, unit: int) => (n + unit - 1) / unit * unit;
     align(file, UNIT);
@@ -72,7 +80,8 @@ method(int[]) windowsExecutable(m: Machine, starts: int[], blocks: DataBlock[], 
     put(8 * 1024 * 1024, 8); put(65536, 8);                 // la pile, comme sous Linux
     put(1024 * 1024, 8); put(4096, 8); put(0, 4); put(16, 4);
     for (let i in 0..<16) {
-        if (i == 1 && imports.length > 0) { put(distance(table), 4); put(table.bytes.length, 4); } else { put(0, 8); }
+        if (i == 1 && imports.length > 0) { put(distance(table), 4); put(table.bytes.length, 4); }
+        else if (i == 3) { put(distance(watch), 4); put(12, 4); } else { put(0, 8); }
     }
     let part = (name: string, address: int, memory: int, from: int, to: int, rights: int) => {
         let bytes = name.toBytes();

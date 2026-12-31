@@ -21,6 +21,9 @@ private struct Repair {
     by: Ins;
 }
 
+private let FIRST_KEPT = 6;             // de xmm6 à xmm15
+private let KEPT_REALS = 10;
+
 class X64Selector extends Selector {
     let m: X64;
 
@@ -33,10 +36,18 @@ class X64Selector extends Selector {
 
     protected override method(int) roomInC(x: Ins) { return if (r.isWindows) max(r.lists[x.c].length, 4) * 8 else x.scale * 8; }
 
-    protected override method(int) prepare(size: int) {
+    private var realsPlace: int = NONE;     // où sont gardés les registres à virgule que Windows veut retrouver
+
+    protected override method(int) prepare(wanted: int) {
+        var size = wanted;
         // gdb ne reconnaît le début d'une méthode que si elle range rsp dans rbp : sinon, y entrer pas à pas montrerait ses paramètres trop tôt.
         if (r.file != NONE) { saved.push(RBP); }
         for (let q in cpu.kept) { if (al.used[q]) { saved.push(q); } }
+        if (r.isWindows && r.isFromC) {
+            saved.pushAll([RDI, RSI] + (if (r.hasOwner) [OWNER] else []));
+            realsPlace = size;
+            size += KEPT_REALS * 16;
+        }
         return if ((size + saved.length * 8) % 16 != 8) size + 8 else size;
     }
 
@@ -58,26 +69,38 @@ class X64Selector extends Selector {
             if (frame % 4096 > 0) { m.applyNumber(0x29, RSP, frame % 4096); }
         }
         else if (frame > 0) { m.applyNumber(0x29, RSP, frame); height(frame + saved.length * 8 + 8); }
+        if (realsPlace == NONE) { return; }
+        eachKept(0x0F11);
+        if (r.hasOwner) { m.findOwner(); }
+    }
+    private method eachKept(op: int) {
+        for (let i in 0..<KEPT_REALS) { m.at(0, false, op, FIRST_KEPT + i, Memory { base: RSP, offset: realsPlace + i * 16 }, false); }
     }
 
     private method leave() {
         if (isBare) { m.leave(); return; }
+        if (realsPlace != NONE) { eachKept(0x0F10); }
         if (frame > 0) { m.applyNumber(0x01, RSP, frame); height(saved.length * 8 + 8); }
         for (let i in saved.length - 1..0 by -1) { m.pop(saved[i]); height(i * 8 + 8); }
         m.leave();
         height(frame + saved.length * 8 + 8);
     }
 
-    // De même pour une fonction de Windows, qui attend aussi de la place sur la pile pour ses quatre premiers arguments.
+    // De même pour une fonction de Windows : ses quatre premiers arguments vont chacun dans le registre de son rang, d'une sorte ou de l'autre, et
+    // elle veut aussi de la place pour eux sur la pile. Un nombre à virgule va dans les deux : printf et ses pareilles le cherchent dans le premier.
     private method giveWindows(args: int[]) {
         let all: Transfer[] = [];
+        let reals: Transfer[] = [];
         for (let k, v in args) {
-            if (k < WINDOWS.length) { all.push(transfer(WINDOWS[k], v)); continue; }
+            if (k < WINDOWS.length) { if (r.reals[v]) { reals.push(transfer(k, v)); } else { all.push(transfer(WINDOWS[k], v)); } continue; }
             let place = Memory { base: RSP, offset: k * 8 };
-            if (let n = r.numbers[v]) { m.set(R11, n); m.store(place, R11, 8); }
+            if (r.reals[v]) { m.storeReal(place, real(v, cpu.realSpare), 8); }
+            else if (let n = r.numbers[v]) { m.set(R11, n); m.store(place, R11, 8); }
             else { m.store(place, whole(v, R11), 8); }
         }
         carry(all, false, R11);
+        carry(reals, true, cpu.realSpare);
+        for (let t in reals) { m.pair(0x66, true, 0x0F7E, t.to, WINDOWS[t.to], false); }
     }
 
     // --- Instructions ---
@@ -215,14 +238,10 @@ class X64Selector extends Selector {
             CallC => {
                 m.move(R10, whole(x.a, R10));
                 let all = r.lists[x.c];
-                if (r.isWindows) {
-                    giveWindows(all);
-                    m.callAt(R10);
-                    receiveResult(x);
-                    return 0;
+                if (r.isWindows) { giveWindows(all); } else {
+                    give(all, x.scale, NONE);
+                    m.set(RAX, all.slice(0, all.length - x.scale).filter(v => r.reals[v]).length);  // ce que demandent printf et ses pareilles
                 }
-                give(all, x.scale, NONE);
-                m.set(RAX, all.slice(0, all.length - x.scale).filter(v => r.reals[v]).length);      // ce que demandent printf et ses pareilles
                 m.callAt(R10);
                 if (x.n > 0) {
                     let place = Memory { base: RSP, offset: slotPlaces[x.n - 1] };

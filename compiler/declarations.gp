@@ -1101,10 +1101,10 @@ class Declarations {
         if (names == null || name.text == MISSING_NAME || names[name.text] == wanted) { return; }
         if (names[name.text] == null && here.module.home.rank != 0) { return; }
         let isFunction = wanted == Exported.Function;
-        let more = if (names[name.text] == null) "n'existe pas dans « ${block.file.text} »." + (if (isFunction) "" else "\nPourquoi : ${noConstants(name.text)}")
-            else if (isFunction) "est une variable de « ${block.file.text} », pas une fonction.\nSolution : écris « let ${name.text}: type; »."
-            else "est une fonction de « ${block.file.text} », pas une variable.\nSolution : écris « method ${name.text}(); ».";
-        error(name.span, "« ${name.text} » ${more}");
+        let more = if (names[name.text] == null) "n'existe pas dans « ${block.read} »." + (if (isFunction) "" else "\nPourquoi : ${noConstants(name.text)}")
+            else if (isFunction) "est une variable de « ${block.read} », pas une fonction.\nSolution : écris « let ${name.text}: type; »."
+            else "est une fonction de « ${block.read} », pas une variable.\nSolution : écris « method ${name.text}(); ».";
+        if (block.isOther) { here.module.source.warning(name.span, "« ${name.text} » ${more}"); } else { error(name.span, "« ${name.text} » ${more}"); }
     }
 
     // Ce qu'une méthode générique ne peut pas être.

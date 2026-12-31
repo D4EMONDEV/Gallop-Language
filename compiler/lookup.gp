@@ -101,7 +101,7 @@ method(Description) describeThing(a: Analysis, thing: Thing) {
 
 private method addHeader(notes: string[], what: string, header: Extern?) {
     if (header != null && header.isFound) { notes.push("${what} du C, dont `${header.file.text}` donne l'adresse."); }
-    else if (header != null && header.isShared()) { notes.push("${what} de la bibliothèque `${header.file.text}`."); }
+    else if (header != null && header.isShared()) { notes.push("${what} de la bibliothèque `${header.file.text}`" + (if (let o = header.other) ", ou `${o.text}` sous ${if (isDll(o.text)) "Windows" else "Linux"}." else ".")); }
     else if (header != null) { notes.push("${what} du C, annoncée par `${header.file.text}`.".replace("Type du C, annoncée", "Type du C, annoncé")); }
 }
 

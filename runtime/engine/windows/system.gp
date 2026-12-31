@@ -193,7 +193,7 @@ private method sleepFor(time: double) {
 private method quit(code: int) {
     keepOpen();
     if (code & 0xFF != 0) { showTrouble(); }
-    if (Shared.isFull) { ask("TerminateProcess", [-1, code & 0xFF]); }
+    if (Shared.isFull || Engine.isAtFault) { ask("TerminateProcess", [-1, code & 0xFF]); }
     ask("ExitProcess", [code & 0xFF]);
     stop();
 }

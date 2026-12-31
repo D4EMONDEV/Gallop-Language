@@ -7,6 +7,10 @@
 // taille en prend un pour chacun ; de même les autres, morceau par morceau, si elles ont 16 octets au plus ; et d'une plus grande, seule
 // l'adresse voyage. Les fonctions de Gallop suivent déjà les mêmes règles pour le reste.
 //
+// Windows a les siennes : chacun des quatre premiers arguments a son registre, d'une sorte ou de l'autre selon ce qu'il contient, et les suivants vont
+// sur la pile. Une struct de 1, 2, 4 ou 8 octets voyage dans un registre ordinaire, même faite de nombres à virgule ; de toute autre, seule
+// l'adresse voyage.
+//
 // Un bloc qui nomme un fichier .h ou .c passe aussi par ici : le compilateur C en fait une telle bibliothèque. Voir bridge.gp.
 import ast;
 import externs;
@@ -41,12 +45,14 @@ struct Travel {
 // Ce qui prend place dans les registres, puis sur la pile, du premier argument au dernier.
 class Seats {
     let isArm: bool;
+    let isWindows: bool;            // seul le rang compte : m_select_x64.gp en fait un registre ou une place sur la pile
     let registers: int[] = [];
     let stack: int[] = [];
     private var wholes: int = 0;
     private var reals: int = 0;
 
     method(bool) hasRoom(kinds: bool[]) {
+        if (isWindows) { return true; }
         let count = kinds.filter(isReal => isReal).length;
         return reals + count <= 8 && wholes + kinds.length - count <= (if (isArm) 8 else 6);
     }
@@ -107,6 +113,10 @@ class ForeignCode {
 
     private method(Travel) travelOf(type: Type) {
         let size = sizeInC(type, null);
+        if (w.gen.isWindows) {
+            let isSmall = size is 1 or 2 or 4 or 8;
+            return Travel { size: size, isInMemory: !isSmall, parts: if (isSmall) [Part { offset: 0, size: 8, isReal: false }] else [] };
+        }
         let inside: Part[] = [];
         if (w.gen.isArm || size <= 16) { findParts(type, null, 0, inside); }
         let isSame = inside.length > 0 && inside.length <= 4 && inside.all(p => p.isReal && p.size == inside[0].size);
@@ -301,7 +311,8 @@ class ForeignCode {
     private method(Spot) roomFor(travel: Travel) { return w.slot(max(roundUp(travel.size, 8), 8)); }
 
     // Une struct trop grande, dont seule l'adresse voyage.
-    private method(bool) isLent(travel: Travel) { return w.gen.isArm && travel.isInMemory; }
+    private method(bool) isLent(travel: Travel) { return (w.gen.isArm || w.gen.isWindows) && travel.isInMemory; }
+    private method(Seats) newSeats() { return Seats { isArm: w.gen.isArm, isWindows: w.gen.isWindows }; }
 
     private method seat(seats: Seats, at: Spot, travel: Travel) {
         let r = w.r;
@@ -355,7 +366,7 @@ class ForeignCode {
         if (m.decl.header!.isFound) { code = findAddress(m, code, resultAt); }
         if (isValue && !isBridged) { finish(type, resultAt, load(type, m.decl.result, Spot { base: code }, what, where)); return; }
 
-        let seats = Seats { isArm: w.gen.isArm };
+        let seats = newSeats();
         let lent: Lent?[] = [];
         let travel = if (type.shape is Struct) travelOf(type) else null;
         let returned = if (travel != null) roomFor(travel) else Spot { base: NONE };
@@ -514,7 +525,7 @@ class ForeignCode {
         let result = elementOf(type);
         let where = w.literal(place);
         let travel = if (result.shape is Struct) travelOf(result) else null;
-        let seats = Seats { isArm: w.gen.isArm };
+        let seats = newSeats();
         let isAsked = travel != null && travel.isInMemory;      // le C dit où ranger la struct qu'il attend
         let asked = if (isAsked) r.register() else NONE;
         r.isAsked = isAsked && w.gen.isArm;

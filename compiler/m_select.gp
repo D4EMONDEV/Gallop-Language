@@ -88,7 +88,7 @@ abstract class Selector {
     // Le début de la fonction peut-il se passer de la place qu'elle prend d'habitude sur la pile ? Voir splitStart, dans m_optimize.gp.
     protected var isBare: bool = false;
     protected method(bool) canWait() {
-        if (r.entry == 0 || frame == 0 && saved.length == 0) { return false; }
+        if (r.entry == 0 || frame == 0 && saved.length == 0 || r.isWindows && r.isFromC) { return false; }
         let isFine = (v: int) => v < 0 || homeOf(v) <= NOWHERE || homeOf(v) >= 0 && (r.reals[v] || !cpu.kept.contains(homeOf(v)));
         for (let i in 0..<r.entry) {
             let x = r.code[i];
@@ -177,14 +177,15 @@ abstract class Selector {
     }
 
     protected method receive() {
-        var stack = frame + saved.length * 8 + cpu.returnRoom;
+        let isForWindows = r.isWindows && r.isFromC;
+        var stack = frame + saved.length * 8 + cpu.returnRoom + (if (isForWindows) al.windows.length * 8 else 0);
         let wholes: Transfer[] = []; let reals: Transfer[] = [];
         var w = 0; var f = 0;
         for (let k, p in r.params) {    // d'abord ceux qui vont en mémoire
             let home = homeOf(p);
             let isReal = r.reals[p];
             let isAsked = k == 0 && r.isAsked;
-            let from = if (isAsked) cpu.asked else if (k >= r.params.length - r.stacked) -1 else if (isReal) (if (f < 8) f else -1) else if (w < cpu.given.length) cpu.given[w] else -1;
+            let from = if (isForWindows) (if (k >= al.windows.length) -1 else if (isReal) k else al.windows[k]) else if (isAsked) cpu.asked else if (k >= r.params.length - r.stacked) -1 else if (isReal) (if (f < 8) f else -1) else if (w < cpu.given.length) cpu.given[w] else -1;
             if (isReal) { f++; } else if (!isAsked) { w++; }
             if (from < 0) { stack += 8; }
             if (home == NOWHERE || !al.arrives[k]) { continue; }

@@ -1,7 +1,7 @@
 // Le nom des fichiers et des bibliothèques d'un bloc « extern ».
 extern "<stdio.h>" { } //! Le nom du fichier s'écrit sans « < » ni « > ». Solution : écris « extern "stdio.h" ».
 extern "outils.gp" { } //! « extern » annonce un fichier C, pas un fichier Gallop. Solution : utilise « import ».
-extern "stdio" { } //! Je ne reconnais pas ce nom de bibliothèque. Solution : écris-le comme « libz.so.1 », ou termine un fichier C par « .h » ou « .c ».
+extern "stdio" { } //! Je ne reconnais pas ce nom de bibliothèque. Solution : écris-le comme « libz.so.1 » ou « SDL3.dll », ou termine un fichier C par « .h » ou « .c ».
 extern "a\"b.h" { } //! Ce nom contient un caractère que le C ne permet pas ici.
 extern "a${1}.h" { } //! Il faut un simple texte ici. Solution : retire « ${...} ».
 extern libz.so.1 { method f(); } //! Le nom d'un fichier s'écrit entre guillemets. Solution : écris « extern "libz.so.1" ».

@@ -250,7 +250,7 @@ class Allocator {
                 else if (x.to >= 0 && x.a >= 0 && r.reals[x.to] == r.reals[x.a] && !(x.step is Load)) { befriend(x.to, x.a); }
                 if (x.step is CallC && r.isWindows) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
-                    for (let k, v in r.lists[x.c]) { if (k < windows.length) { wishes[v] = windows[k]; } }
+                    for (let k, v in r.lists[x.c]) { if (k < windows.length) { wishes[v] = if (r.reals[v]) k else windows[k]; } }
                 }
                 else if (x.step is Call or CallAt or CallC) {
                     if (x.to >= 0) { wishes[x.to] = 0; }
@@ -275,6 +275,7 @@ class Allocator {
             if (until[p] >= 0) { occupy(p, 0); }        // lu dans la première zone seulement
             arrives.push(heads[p] >= 0 && starts[heads[p]] == 0 || isPinned[p]);        // sinon, son registre est peut-être à un autre
             if (k >= r.params.length - r.stacked) { continue; }
+            if (r.isWindows && r.isFromC) { if (k < windows.length && wishes[p] < 0) { wishes[p] = if (r.reals[p]) k else windows[k]; } continue; }
             if (k == 0 && r.isAsked) { if (wishes[p] < 0) { wishes[p] = cpu.asked; } continue; }
             if (r.reals[p]) { if (reals < 8 && wishes[p] < 0) { wishes[p] = reals; } reals++; }
             else { if (wholes < cpu.given.length && wishes[p] < 0) { wishes[p] = cpu.given[wholes]; } wholes++; }

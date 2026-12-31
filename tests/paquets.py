@@ -656,7 +656,7 @@ def graph_tests(lab):
     check("add : le nom qu'il se donne", (0, "mon_riche 1.0.0 ajouté\n"), lab.gallop("client", "add", lab.url("riche"))[:2])
     check("pas de fichier du nom du paquet", has("Je ne trouve pas le fichier « packages/mon_riche/mon_riche.gp ». Solution : importe l'un des fichiers de ce paquet, « import mon_riche.a; »."), lab.gallop("client", "run")[2])
     lab.write("client", {"main.gp": "import mon_riche.liens;\nimport mon_riche.a;\nmethod main() { println(\"${a()} ${lien()}\"); }\n"})
-    check("paquet avec du C, sans ses avertissements", (1, "", "Erreur, gallop : packages/mon_riche/a.gp se sert de « outils/un.c ». Pourquoi : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C.\n")
+    check("paquet avec du C, sans ses avertissements", (1, "", "Erreur, packages/mon_riche/a.gp:3:8 : Un programme pour Windows ne peut pas se servir d'un fichier C. Pourquoi : il faudrait un compilateur C pour Windows. Solution : fais-en d'abord une bibliothèque, et nomme-la : « extern \"un.dll\" ».\n\n1 erreur\n")
           if IS_WINDOWS else (0, "1 1\n", ""), lab.gallop("client", "run"))
     lab.write("client", {"main.gp": "import mon_riche.faux;\nmethod main() { }\n"})
     check("faute dans un paquet", has("Erreur, packages/mon_riche/faux.gp:1:14 : "), lab.gallop("client", "run")[2])

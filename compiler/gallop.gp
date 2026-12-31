@@ -305,16 +305,7 @@ method(int[]?) translate(loader: Loader, request: CommandLine, build: Build) {
             else "pour que le programme le reçoive, déclare « method main(args: string[]) »."));
         return null;
     }
-    if (request.target is Windows) {
-        for (let m in program.modules) {
-            if (m.isLibrary) { continue; }
-            for (let e in m.tree.externs) {
-                if (e.isMachine()) { continue; }
-                fail("${m.source.path} se sert de « ${e.label()} ».\nPourquoi : un programme pour Windows ne peut pas encore appeler une bibliothèque écrite en C.");
-                return null;
-            }
-        }
-    }
+    if (request.target is Windows) { build.besides.pushAll(loader.besides); }
     build.usesC = program.modules.any(m => !m.isLibrary && m.tree.externs.any(e => !e.isMachine()));
     let links = linkOptions(program.modules);
     let isDebug = request.isDebug;
@@ -346,6 +337,7 @@ class Build {
     var editor: string? = null;     // l'éditeur qui le suit pas à pas
     var map: DebugMap? = null;
     let carried: Carried[] = [];    // les fichiers qu'il emporte : voir carried.gp
+    let besides: string[] = [];     // les DLL qu'il faut mettre à côté de lui pour le lancer
 
     // `args` : les arguments à donner au programme, ou null pour seulement l'écrire dans `output`.
     method(int) run(bytes: int[], output: string, args: string[]?) {
@@ -354,6 +346,7 @@ class Build {
         if (folder == null) { return fail(NO_FOLDER); }
         let exe = "${folder}/programme${if (ON_WINDOWS) ".exe" else ""}";
         var exitCode = write(bytes, exe);
+        for (let dll in besides) { copyFile(dll, "${folder}/${dll.split('/').last()}"); }
         if (exitCode == 0) { exitCode = if (let address = editor) follow(exe, args, address) else launch(exe, args); }
         // Windows garde parfois un instant le fichier d'un programme qui vient de finir.
         for (let i in 1..(if (ON_WINDOWS) 40 else 1)) { if (deleteWholeFolder(folder)) { break; } else if (ON_WINDOWS) { sleep(0.05); } }
@@ -376,7 +369,7 @@ class Build {
 
     method(int) launch(exe: string, args: string[]) {
         let exitCode = runProgram(exe, args);
-        if (exitCode == null && usesC && !fileExists(loaderOf(host() is LinuxArm))) {
+        if (exitCode == null && usesC && !ON_WINDOWS && !fileExists(loaderOf(host() is LinuxArm))) {
             fail("Je n'arrive pas à lancer ce programme.\nPourquoi : il se sert d'une bibliothèque écrite en C, et il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas.");
             return 127;
         }

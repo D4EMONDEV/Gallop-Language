@@ -190,9 +190,10 @@ check-debuggers: gallop
 
 # Les programmes pour Windows, lancés par Wine ou par la commande $WINE. Les fenêtres demandent un écran où personne ne touche à rien, et le
 # réseau, un fichier de certificats que l'on puisse compléter : voir le début de chaque essai. Il faut aussi x86_64-w64-mingw32-gcc et xdotool.
-windows: gallop build/windows/gallop.exe
+windows: gallop build/windows/gallop.exe build/windows/dll
 	@set -- $${WINE:-wine}; command -v "$$1" > /dev/null || { echo "« make windows » demande Wine, qui lance les programmes de Windows"; exit 1; }
 	python3 tests/windows.py ./gallop
+	python3 tests/hasard_bibliotheques.py ./gallop --windows 60
 	python3 tests/recursions.py ./gallop --windows
 	python3 tests/reseau.py ./gallop --windows
 	python3 tests/fenetre.py ./gallop --windows
@@ -302,7 +303,7 @@ windows-installer: windows-archive
 # De quoi essayer tout Gallop sur un vrai PC sous Windows, sans y fabriquer quoi que ce soit : une archive à déplier, et un fichier à double-cliquer.
 # Les fins de ligne d'un .cmd, et du texte que lit le Bloc-notes, sont celles de Windows.
 WINDOWS_TESTS := build/essais-windows/gallop-essais
-windows-tests: windows-installer build/windows/reponses.json build/windows/pousse.exe build/windows/a-la-main.exe
+windows-tests: windows-installer build/windows/reponses.json build/windows/pousse.exe build/windows/a-la-main.exe build/windows/dll
 	rm -rf build/essais-windows
 	mkdir -p $(WINDOWS_TESTS)/sources/build dist
 	git ls-files -z --cached --others --exclude-standard | grep -zvE '^(bootstrap|benchmarks|logo|archive)/|^docs/.*\.(png|jpg)$$' | xargs -0 cp --parents -t $(WINDOWS_TESTS)/sources
@@ -318,6 +319,11 @@ build/windows/pousse.exe: build/windows/gallop.exe tests/fenetre/windows/pousse.
 	x86_64-w64-mingw32-gcc -O1 -static -o $@ tests/fenetre/windows/pousse.c -lws2_32 -lgdi32
 build/windows/a-la-main.exe: build/windows/gallop.exe $(wildcard tests/pc_windows/*.gp)
 	./gallop build --windows tests/pc_windows/main.gp -o $@
+
+# Des bibliothèques tirées au hasard, et les programmes qui s'en servent : un vrai Windows n'a pas de compilateur C.
+build/windows/dll: build/windows/gallop.exe tests/hasard_bibliotheques.py
+	rm -rf build/windows/dll
+	python3 tests/hasard_bibliotheques.py --fabriquer $@ 20 1
 
 # L'installe dans des dossiers personnels vides, puis le retire.
 test-installer: installer

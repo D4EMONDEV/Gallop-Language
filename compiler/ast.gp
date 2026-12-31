@@ -289,21 +289,32 @@ class TypeDecl {
 // extern "zlib.h" link "z" { ... } : ce que le programme utilise d'un fichier C. Les déclarations du bloc se rangent avec les
 // autres, et le désignent par leur `header`.
 // extern "libz.so.1" { ... } : d'une bibliothèque déjà compilée, sans passer par son fichier .h.
+// extern "libz.so.1" or "zlib1.dll" { ... } : de même, avec son nom sous Linux et sous Windows.
 class Extern {
     let file: Name;             // zlib.h, ou libz.so.1 ; ou bien, si isFound, une méthode du programme
     let isFound: bool = false;  // extern find { ... } : « find » donne l'adresse de chacune de ces fonctions, d'après son nom
+    var other: Name? = null;    // la même bibliothèque, sous l'autre système
     let libraries: Name[] = [];
     var path: string? = null;   // si ce fichier est à côté du programme ; null si le système le fournit. Voir modules.gp
     var names: Exported[string]? = null;    // ce que contient la bibliothèque, si elle est sur cet ordinateur
+    var read: string = "";                  // et le nom sous lequel on l'y a trouvée
+    var isOther: bool = false;              // c'est celle de l'autre système : elle a sans doute les mêmes noms, mais ce n'est pas sûr
 
     // Des fonctions déjà compilées, dont seul ce bloc dit la forme.
     method(bool) isShared() { return isFound || isSharedName(file.text); }
+    // Son nom sous ce système ; null si ce bloc ne le dit pas.
+    method(Name?) nameOn(isWindows: bool) {
+        if (isFound || isDll(file.text) == isWindows) { return file; }
+        return if (let o = other) (if (isDll(o.text) == isWindows) o else null) else null;
+    }
     method(string) label() { return if (isFound) "extern ${file.text}" else file.text; }
     method(bool) isMachine() { return file.text == "machine"; }     // seulement dans le moteur, et là où le compilateur parle au système
 }
 
+method(bool) isDll(name: string) { return name.toLower().endsWith(".dll"); }
+
 method(bool) isSharedName(name: string) {
-    return (name.endsWith(".so") || name.contains(".so.")) && !name.endsWith(".h") && !name.endsWith(".c");
+    return isDll(name) || (name.endsWith(".so") || name.contains(".so.")) && !name.endsWith(".h") && !name.endsWith(".c");
 }
 
 class Program {

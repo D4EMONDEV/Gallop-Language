@@ -179,6 +179,7 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 3
 | Appeler du C | `extern "zlib.h" { method(string) zlibVersion(); }` : le nom du fichier, puis ce que l'on en utilise |
 | Bibliothèque déjà installée | `extern "libz.so.1" { method(uint32) crc32(...); }` : son nom à elle, et la taille des nombres qu'elle renvoie |
 | Si elle manque sur l'ordinateur | arrêt dès le départ, avec son nom |
+| La même sous Windows | `extern "libSDL3.so.0" or "SDL3.dll" { ... }` : un seul bloc, avec le nom qu'elle a sous chaque système |
 | Fonction dont on n'a que l'adresse | `extern find { method glClear(mask: uint32); }` : la méthode `find` du programme reçoit son nom, et renvoie son adresse |
 | Bibliothèque à ajouter | dans le fichier aussi : `extern "zlib.h" link "z" { ... }` |
 | Objet que le C donne par son adresse | un type par objet : `class SDL_Window;`, que le programme rend lui-même au C |
@@ -1535,7 +1536,7 @@ donc, d'après la documentation de la bibliothèque :
 |---|---|
 | `int`, `int32_t`, un `enum` | `int32` |
 | `unsigned int`, `uint32_t` | `uint32` |
-| `long`, `size_t`, `int64_t` | `int64` |
+| `long`, `size_t`, `int64_t` | `int64` ; un `long` est un `int32` [sous Windows](#une-bibliothèque-sous-windows) |
 | `short`, `unsigned short` | `int16`, `uint16` |
 | `signed char`, `unsigned char` | `int8`, `uint8` |
 
@@ -1578,6 +1579,33 @@ mesurer, avec 200 millions d'appels à `abs`.
 - Une bibliothèque ne contient ni les constantes, ni les macros de son `.h`. Une variable se lit (`let optind: int32;`), mais ne se change pas.
 - Les noms déjà pris par Gallop, comme `printf` ou `round`, ne peuvent pas être annoncés.
 - Le programme dépend alors de la bibliothèque C du système, `libc.so.6`. Il ne se lance donc pas sur Alpine Linux, qui en a une autre.
+
+### Une bibliothèque sous Windows
+
+Une même bibliothèque ne porte pas le même nom sous Linux et sous Windows. Le bloc donne les deux, et le reste du programme ne change pas :
+
+<!-- extrait -->
+```gallop
+extern "libSDL3.so.0" or "SDL3.dll" {
+    method(bool) SDL_Init(flags: uint32);
+    method(string) SDL_GetError();
+}
+```
+
+- `gallop build` prend le premier nom, et `gallop build --windows` le second. Leur ordre est libre.
+- Un seul nom suffit à un programme qui n'est que pour un système : `extern "user32.dll" { ... }` se sert de Windows lui-même. Le construire pour l'autre est refusé, et le message dit quel nom ajouter.
+- **Où mettre la DLL.** À côté du fichier `.gp` ou de `gallop.toml` pour `gallop run`, et à côté du `.exe` quand on le donne à quelqu'un : c'est là que Windows la cherche d'abord, avant ses propres dossiers.
+  Les siennes, comme `kernel32.dll`, `user32.dll` ou `msvcrt.dll`, sont déjà là. Il faut une DLL de 64 bits.
+- **Les vérifications.** Les noms sont lus dans la DLL si elle est là, sinon dans la bibliothèque de Linux. Comme les deux peuvent différer un peu, un nom qui manque dans celle de l'autre système ne donne
+  alors qu'un avertissement.
+- **Un `long` du C a 64 bits sous Linux, et 32 sous Windows** ; un `wchar_t`, 32 et 16. Une fonction qui en renvoie un, ou qui en range dans un tableau ou une struct, ne peut donc pas être annoncée
+  dans un bloc pour les deux systèmes ; un simple paramètre, si.
+- Une DLL absente arrête le programme dès le départ : `Je ne trouve pas « SDL3.dll ». Solution : mets ce fichier dans le même dossier que le programme.` Une DLL [qui plante](#nommer-la-bibliothèque) est
+  nommée comme sous Linux.
+- Un programme pour Windows ne peut pas nommer de fichier `.h` ou `.c`, car il lui faudrait un compilateur C pour Windows. On en fait d'abord une DLL.
+
+Windows a ses propres règles pour passer des nombres et des struct à une fonction. Des programmes tirés au hasard les vérifient : chacun appelle, dans les deux sens, les fonctions d'une DLL faite par un
+compilateur C, avec toutes sortes de nombres, de tableaux et de struct, et doit trouver exactement ce que le C a reçu.
 
 ### Une fonction dont on n'a que l'adresse
 
@@ -4364,7 +4392,7 @@ qu'elle laissait ouvert :
 
 ## Pas encore disponible
 
-Gallop sur un Mac, ou sous Windows avec un processeur ARM64, 3D sous Windows (sous Linux, c'est le paquet [native](https://gallop-packages.darklash.fr/native)), son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, bibliothèque écrite en C dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
+Gallop sur un Mac, ou sous Windows avec un processeur ARM64, son dans un autre format que `.wav`, classement alphabétique français, suivre un programme pas à pas sous Windows, y construire un programme pour Linux, fichier `.h` ou `.c` dans un programme pour Windows, paquet sans version, texte affiché par un programme lancé,
 fonction du C à nombre d'arguments variable (sauf annoncée une fois par usage), fonction donnée au C qui garde des variables, plusieurs suites de tirages à la fois, dates dans d'autres fuseaux horaires, fonctions de calcul dans une constante,
 attente du premier message parmi plusieurs canaux, appel de la version d'une interface que l'on remplace, interface pour une struct ou un enum, méthode générique dans une interface, classe dont il est interdit d'hériter,
 méthode `static`, champ ou `toString` ajoutés à un type existant, `with` sur un champ d'un champ (`o with { point.x: 1 }`).
@@ -4737,14 +4765,16 @@ processeur x86-64.
 | une fin de ligne fait deux signes | un fichier garde ce que le programme y écrit ; le presse-papiers, lui, est traduit |
 
 **Lancé d'un double-clic**, un programme sans fenêtre ouvre un terminal, qui se fermerait aussitôt à la fin : il attend donc que l'on appuie sur Entrée. Un programme qui ouvre des
-fenêtres n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte, sans son cadre. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
+fenêtres, avec Gallop ou avec une bibliothèque comme SDL3, n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte, sans son cadre. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
 terminal n'attend pas sa fin : c'est la règle de Windows pour ces programmes.
 
 **Ce que Windows dira.** La première fois, il affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur de ce fichier. Il faut cliquer sur
 « Informations complémentaires », puis sur « Exécuter quand même ». Il le fait pour tout programme qui n'est pas signé avec un certificat, et un certificat s'achète.
 Certains Windows 11 récents ont un « Contrôle intelligent des applications », qui refuse tout programme non signé sans laisser le choix ; il se règle dans « Sécurité Windows ».
 
-Ce qui reste à Linux : `--debug`, [déboguer dans VS Code](#déboguer), et les programmes qui ont un bloc [`extern`](#appeler-du-c). Le compilateur le dit au lieu de
+**Une bibliothèque écrite en C** a un autre nom sous Windows : il s'ajoute au bloc [`extern`](#une-bibliothèque-sous-windows), et la DLL accompagne le programme.
+
+Ce qui reste à Linux : `--debug`, [déboguer dans VS Code](#déboguer), et les blocs `extern` qui nomment un fichier `.h` ou `.c`. Le compilateur le dit au lieu de
 faire un programme qui ne marcherait pas.
 
 - `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
@@ -4760,7 +4790,7 @@ faire un programme qui ne marcherait pas.
 - La pile a 8 Mo comme sous Linux, et une [récursion sans fin](#une-méthode-qui-sappelle-sans-fin) s'arrête avec le même message et le même code, 101.
 
 Tout cela est vérifié avec [Wine](https://www.winehq.org), qui lance des programmes Windows sous Linux : `make windows` refait les programmes de `tests/ok/` et de `tests/panique/`, ceux de
-[tests/windows](../tests/windows), qui parlent à Windows, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
+[tests/windows](../tests/windows), qui parlent à Windows, des DLL tirées au hasard, puis le réseau, les fenêtres et les sons. Les sorties doivent être les mêmes, au signe près. Wine n'est pas tout à fait
 Windows : à chaque envoi, GitHub relance donc ces mêmes programmes sur [un vrai Windows](#un-compilateur-écrit-en-gallop). Il y a trouvé cinq erreurs que Wine ne montrait pas, corrigées
 depuis : deux tâches dont la pile débordait au même moment se prenaient l'une pour l'autre, un programme qui [emporte des fichiers](#emporter-des-fichiers) ne démarrait pas, lire une image arrêtait le programme, deux serveurs pouvaient prendre le même port, et se
 connecter à `localhost` prenait deux secondes.

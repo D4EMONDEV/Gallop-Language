@@ -50,6 +50,7 @@ class Loader {
     var needsLibrary: bool = false;
     var needsEngine: bool = false;      // pour en faire un exécutable : le moteur fait aussi partie du programme
     var target: Target = Target.Linux;  // la machine à laquelle le programme est destiné
+    let besides: string[] = [];         // les DLL trouvées à côté du programme
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -123,16 +124,47 @@ class Loader {
         if (header.isMachine() || header.isFound) { return; }
         if (header.isShared()) {
             if (header.file.text.contains("/")) { return; }      // déjà signalé
-            let place = findShared(header.file.text);
-            header.names = if (place != null) exportedBy(place) else null;
-            if (place == null && m.home.rank == 0) {
-                m.source.warning(header.file.span, "« ${header.file.text} » n'est pas installée sur cet ordinateur : je ne peux pas vérifier ses noms.");
-            }
+            findNames(m, header);
+            if (needsEngine && header.nameOn(target is Windows) == null) { refuseSystem(m, header); }
+            return;
+        }
+        if (needsEngine && target is Windows) {
+            m.source.error(header.file.span, "Un programme pour Windows ne peut pas se servir d'un fichier C.\nPourquoi : il faudrait un compilateur C pour Windows.\n"
+                + "Solution : fais-en d'abord une bibliothèque, et nomme-la : « extern \"${plainName(header.file.text.split('/').last())}.dll\" ».");
             return;
         }
         let path = folderOf(m.source.path) + header.file.text;
         if (fileExists(path)) { header.path = shortPath(path); }
         else if (path.endsWith(".c")) { m.source.error(header.file.span, readProblem(path)); }
+    }
+
+    // Les noms que contient cette bibliothèque, lus dans celle de cet ordinateur : la DLL est à côté du programme ou dans Windows, et l'autre là où
+    // Linux la cherchera. Celle de l'autre système sert à défaut de la bonne.
+    private method findNames(m: Module, header: Extern) {
+        let dll = header.nameOn(true);
+        let shared = header.nameOn(false);
+        let isForWindows = ON_WINDOWS || target is Windows;
+        let beside = if (dll != null) [folderOf(m.source.path), project.folder].map(f => f + dll.text).find(p => fileExists(p)) else null;
+        let forWindows = beside ?? (if (dll != null) findDll(dll.text) else null);
+        if (beside != null && !besides.contains(beside)) { besides.push(beside); }
+        let forLinux = if (shared != null) findShared(shared.text) else null;
+        let place = if (isForWindows) forWindows ?? forLinux else forLinux ?? forWindows;
+        if (place != null) {
+            header.names = exportedBy(place);
+            header.read = place.split('/').last();
+            header.isOther = isDll(header.read) != isForWindows;
+        } else if (m.home.rank == 0 && !isForWindows && shared != null) {
+            m.source.warning(shared.span, "« ${shared.text} » n'est pas installée sur cet ordinateur : je ne peux pas vérifier ses noms.");
+        }
+    }
+
+    // Ce bloc ne nomme la bibliothèque que sous l'autre système.
+    private method refuseSystem(m: Module, header: Extern) {
+        let name = header.file.text;
+        m.source.error(header.file.span, if (target is Windows)
+            "« ${name} » est une bibliothèque de Linux, et ce programme est pour Windows.\nSolution : ajoute son nom sous Windows, comme « extern \"${name}\" or \"${dllLike(name)}\" »."
+            else "« ${name} » est une bibliothèque de Windows, et ce programme est pour Linux.\nSolution : ajoute son nom sous Linux, comme « extern \"lib${plainName(name)}.so.1\" or \"${name}\" » ; s'il n'est que pour Windows, "
+            + "construis-le avec « gallop build --windows ».");
     }
 
     method addLibrary(text: string) {

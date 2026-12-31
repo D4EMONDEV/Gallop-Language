@@ -1,0 +1,6 @@
+5 12 Division { quotient: 3, reste: 2 } -2
+24.0 1.4142135623730951 0.25 4.0
+rien
+4 true 18
+[9, 10, 11, 12]
+["true 3", "true 6", "true 10", "true 15", "true 21"]

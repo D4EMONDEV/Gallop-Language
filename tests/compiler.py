@@ -1402,7 +1402,7 @@ def execute(arguments, **options):
 def check(job):
     """None si tout va bien, sinon ce qui ne va pas."""
     command, path, *options = job
-    exes = [Path(tmp, f"exe{next(numbers)}") for _ in range(2)] if command == "build" else [None, None]
+    exes = [Path(tmp, f"exe{next(numbers)}{'.exe' if '--windows' in options else ''}") for _ in range(2)] if command == "build" else [None, None]
     try:
         r, *old = [subprocess.run([program, command, *options, path, *(["-o", exe] if exe else [])], capture_output=True, env=env, timeout=PATIENCE, cwd=ROOT)
                    for program, exe in zip([tested, before] if before else [tested], exes)]
@@ -1920,6 +1920,9 @@ interface Animal {
 }""",
     "pont.gp": 'extern "sous/pont.c" link "m" { method(int) double_c(x: int); }\nextern "math.h" link "m" { method(double) cbrt(x: double); }\n'
                'method main() { println("${double_c(21)} ${cbrt(8)}"); }\ntest "pont" { check(double_c(2) == 4); }',
+    "fenetres.gp": 'extern "SDL3.dll" { method(int32) SDL_Init(what: uint32); }\nmethod main() { println(SDL_Init(0)); }',
+    "zip.gp": 'extern "libz.so.1" { method(string) zlibVersion(); }\nmethod main() { println(zlibVersion()); }',
+    "deux.gp": 'extern "libz.so.1" or "zlib1.dll" {\n    method(string) zlibVersion();\n    method(string) zlibAutre();\n}\nmethod main() { println(zlibVersion()); }',
     "sous/pont.c": "static long double_c(long x) { return x * 2; }\n",
     "sous/pont2.gp": 'extern "pont.c" { method(int) double_c(x: int); }\nmethod main() { println("${double_c(4)}"); }',
     "sans_c.gp": 'extern "sous/pont.c" { method absente(); }\nmethod main() { absente(); }',
@@ -1959,7 +1962,8 @@ LINES = [
     (["run", "bon.gp"], {"PATH": "/absent"}), (["build", "bon.gp"], {"PATH": "/absent"}), (["check", "bon.gp"], {"PATH": "/absent"}), (["run", "bon.gp"], {"TMPDIR": "/absent"}),
     (["run", "bon.gp"], {"TMPDIR": "sous"}), (["check", "faux.gp"], {"NO_COLOR": ""}), (["test", "teste.gp"], {"PATH": "/absent"}),
     ["build", "--windows", "bon.gp"], ["build", "--windows", "bon.gp", "-o", "sous/jeu.exe"], ["build", "bon.gp", "--windows"], ["run", "--windows", "bon.gp"], ["test", "--windows", "a_tester.gp"],
-    ["build", "--windows", "--debug", "bon.gp"], ["build", "--windows", "pont.gp"], ["build", "--windows", "faux.gp"],
+    ["build", "--windows", "--debug", "bon.gp"], ["build", "--windows", "pont.gp"], ["build", "fenetres.gp"], ["check", "fenetres.gp"], ["build", "--windows", "zip.gp"], ["build", "--windows", "deux.gp"], ["build", "deux.gp"],
+    ["build", "--windows", "faux.gp"],
     ["run", "reseau.gp"], ["build", "--debug", "bon.gp"], ["run", "--debug", "bon.gp"], ["run", "--debug", "panique.gp"],
 ]
 
@@ -2160,7 +2164,8 @@ with tempfile.TemporaryDirectory() as tmp:
         jobs.append(("tree", path))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(check, jobs))
-        translated = [("build", path, *option) for path, option in
+        # Ceux de tests/windows se servent des bibliothèques de Windows.
+        translated = [("build", path, *(["--windows"] if path.parent.name == "windows" else option)) for path, option in
                       zip(sorted(accepted), itertools.cycle([[], ["--debug"], ["--leak-check"]]))]
         results += pool.map(check, translated)
         jobs += translated

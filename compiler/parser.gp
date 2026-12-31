@@ -2087,6 +2087,7 @@ class Parser {
         advance();
         let isFound = at(Kind.Name);
         let found = Extern { file: if (isFound) parseFinder() else parseFileName(), isFound: isFound };
+        while (!isFound && atWord("or")) { parseOther(found); }
         while (atWord("link") || found.libraries.length > 0 && at(Kind.Comma)) {
             if (found.isShared() && !panic) {
                 error(here(), "« link » est de trop : ce bloc nomme déjà la bibliothèque.");
@@ -2112,11 +2113,27 @@ class Parser {
         expect(Kind.RightBrace, "pour fermer le bloc « extern »");
     }
 
+    // extern "libSDL3.so.0" or "SDL3.dll" : la même bibliothèque, telle que la nomme Windows.
+    private method parseOther(block: Extern) {
+        advance();
+        let first = block.file;
+        let name = parseFileName();
+        let isKnown = first.text != MISSING_NAME && name.text != MISSING_NAME && !panic;
+        let problem = if (!isKnown || !isSharedName(first.text) && !first.text.endsWith(".h") && !first.text.endsWith(".c")) null
+            else if (!isSharedName(first.text)) "« or » donne le nom d'une bibliothèque sous un autre système, et « ${first.text} » est un fichier C.\nSolution : nomme la bibliothèque elle-même, comme « libz.so.1 »."
+            else if (block.other != null) "Une bibliothèque a deux noms au plus : un pour Linux, et un pour Windows."
+            else if (name.text.endsWith(".h") || name.text.endsWith(".c")) "« ${name.text} » est un fichier C, et il faut ici une bibliothèque.\nSolution : écris son nom sous Windows, comme « SDL3.dll »."
+            else if (isSharedName(name.text) && isDll(first.text) == isDll(name.text)) (if (isDll(name.text)) "Ces deux noms sont ceux d'une bibliothèque de Windows.\nSolution : gardes-en un, et écris l'autre pour Linux, comme « libSDL3.so.0 »."
+                else "Ces deux noms sont ceux d'une bibliothèque de Linux.\nSolution : gardes-en un, et écris l'autre pour Windows, comme « SDL3.dll ».")
+            else null;
+        if (problem != null) { error(name.span, problem); panic = false; } else { block.other = name; }
+    }
+
     // La méthode qui trouve les fonctions d'un bloc, comme find ou outils.find. Un nom de fichier sans ses guillemets lui ressemble.
     method(Name) parseFinder() {
         let start = here().start;
         let name = parseTypeName("");
-        if (!name.text.contains(".") || !(name.text.split('.').last() is "h" or "c" or "so")) { return name; }
+        if (!name.text.contains(".") || !(name.text.split('.').last() is "h" or "c" or "so" or "dll")) { return name; }
         while (!at(Kind.LeftBrace) && !at(Kind.End)) { advance(); }
         let file = source.text.substring(start, here().start).trim();
         error(name.span, "Le nom d'un fichier s'écrit entre guillemets.\nSolution : écris « extern \"${file}\" ».");
@@ -2149,7 +2166,7 @@ class Parser {
             if (!text.contains("/")) { return name; }
             error(name.span, "Une bibliothèque se nomme sans son dossier : c'est le système qui la cherche.");
         } else if (!text.endsWith(".h") && !text.endsWith(".c")) {
-            error(name.span, "Je ne reconnais pas ce nom de bibliothèque.\nSolution : écris-le comme « libz.so.1 », ou termine un fichier C par « .h » ou « .c ».");
+            error(name.span, "Je ne reconnais pas ce nom de bibliothèque.\nSolution : écris-le comme « libz.so.1 » ou « SDL3.dll », ou termine un fichier C par « .h » ou « .c ».");
         } else if (text.contains("\"") || text.contains("\\") || text.contains("\n")) {
             error(name.span, "Ce nom contient un caractère que le C ne permet pas ici.");
         } else { return name; }
