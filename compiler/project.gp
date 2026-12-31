@@ -31,6 +31,7 @@ class Package {
     var commit: string = "";        // ou l'empreinte de son archive, s'il vient du registre
     var source: Source? = null;     // son gallop.toml
     var needs: Need[] = [];
+    var shows: Shown[] = [];        // les fichiers que son import donne aussi : « shows = ["scene", "maths.space"] »
     var isMissing: bool = false;    // pas encore téléchargé
 
     // Ce que « import couleurs; » lit dans le paquet couleurs.
@@ -42,6 +43,26 @@ class Package {
     }
 
     method(Need?) need(word: string) { return needs.find(n => n.word == word); }
+
+    // Tous les fichiers que donne son import, le sien d'abord. Un paquet montré tout entier donne aussi ce qu'il montre lui-même.
+    method(string[]) given() { let paths: string[] = []; addGiven(paths); return paths; }
+    method addGiven(paths: string[]) {
+        let entry = folder + entryFile();
+        if (paths.contains(entry)) { return; }
+        paths.push(entry);
+        for (let s in shows) {
+            let words = s.name.split('.');
+            let other = need(words[0])?.home;
+            if (other != null && words.length == 1) { other.addGiven(paths); }
+            else { paths.push(if (other != null) other.pathOf(words) else "${folder}${words.join("/")}.gp"); }
+        }
+    }
+}
+
+// Un fichier de « shows », et où il y est écrit.
+struct Shown {
+    name: string;
+    span: Span;
 }
 
 // Une ligne de [packages].
@@ -53,6 +74,7 @@ class Need {
     let version: Version?;
     var isMet: bool = false;        // gallop s'en est occupé
     var rank: int? = null;          // sa place dans la liste des paquets ; null après une erreur
+    weak var home: Package? = null; // le paquet lui-même, une fois tous trouvés
 }
 
 // Un paquet de gallop.lock. `folder` : son nom dans packages/.
@@ -80,6 +102,9 @@ method(bool) isProjectName(name: string) {
     for (let c in name) { if (!isInName(c) && c != '-') { return false; } }
     return name[0] != '-';
 }
+
+// scene, outils.texte
+private method(bool) isFileName(name: string) { return name.split('.').all(word => isProjectName(word) && !word.contains("-")); }
 
 // Le dossier du projet qui contient ce fichier ou ce dossier, s'il y en a un.
 method(string?) projectAround(path: string) {
@@ -139,6 +164,13 @@ class Project {
         return if (rank != null) packages[rank].pathOf(words) else "${folder}${words.join("/")}.gp";
     }
 
+    // Tous ceux qu'il donne : voir Package.shows.
+    method(string[]) pathsOf(name: string) {
+        let path = pathOf(name);
+        let home = root().need(name.split('.')[0])?.home ?? root();
+        return if (home.shows.length > 0 && path == home.folder + home.entryFile()) home.given() else [path];
+    }
+
     // Le fichier principal : main.gp, ou celui qui porte le nom du projet.
     method(string?) mainFile() {
         return [folder + "main.gp", folder + root().entryFile()].find(path => fileExists(path));
@@ -167,6 +199,7 @@ class Project {
                 for (let n in packages[i].needs) { if (!n.isMet) { isDone = false; meet(packages[i], n); } }
             }
         }
+        for (let p in packages) { for (let n in p.needs) { if (let rank = n.rank) { n.home = packages[rank]; } } }
         if (canDownload && report.errors == before) { settle(); }
     }
 
@@ -175,6 +208,7 @@ class Project {
     method read(p: Package, source: Source) {
         let before = report.errors;
         p.source = source;
+        p.shows = [];
         let read = readToml(source);
         if (p == root()) { tables = read; }
         if (report.errors > before) { return; }
@@ -190,13 +224,24 @@ class Project {
                     if (version == null) { source.error(e.value.span, BAD_VERSION); }
                     else if (p.address == "") { p.version = version; }
                 }
+                "shows" => { readShows(p, source, e.value); }
                 "description", "author", "authors", "license" => {}
-                else => { if (p == root()) { source.warning(e.span, "« ${e.name} » ne sert à rien ici.\nPourquoi : gallop lit « name », « version » et [packages]."); } }
+                else => { if (p == root()) { source.warning(e.span, "« ${e.name} » ne sert à rien ici.\nPourquoi : gallop lit « name », « version », « shows » et [packages]."); } }
             }
         }
         for (let i, t in read) {
             if (t.name == "packages") { for (let e in t.entries) { addNeed(p, source, e); } }
             else if (i > 0 && p == root()) { source.warning(t.span, "Le titre [${t.name}] ne sert à rien ici.\nPourquoi : gallop lit [packages]."); }
+        }
+    }
+
+    // Les fichiers que l'on obtient en important ce paquet, en plus de celui qui porte son nom.
+    method readShows(p: Package, source: Source, value: TomlValue) {
+        let model = "Solution : écris leurs noms comme après « import », par exemple « shows = [\"scene\", \"outils.texte\"] ».";
+        for (let v in value.values() ?? { source.error(value.span, "« shows » est une liste de fichiers.\n${model}"); return; }) {
+            let name = v.text() ?? { source.error(v.span, "Il faut ici le nom d'un fichier.\n${model}"); continue; };
+            if (!isFileName(name)) { source.error(v.span, "« ${name} » n'est pas un nom que l'on peut importer.\n${model}"); }
+            else { p.shows.push(Shown { name: name, span: v.span }); }
         }
     }
 
@@ -543,7 +588,7 @@ test "vérifie gallop.toml" {
     check(messagesFor("name = \"mon-jeu\"\nversion = \"1.0.0\"\nlicense = \"MIT\"\n[packages]\na = { git = \"exemple.fr/a/b\", version = \"1.0.0\" }") == []);
     check(messagesFor("name = \"mon jeu\"")[0] == "\"mon jeu\" : Ce n'est pas un nom de projet.\nSolution : utilise des lettres, des chiffres et « - », comme « \"mon-jeu\" ».");
     check(messagesFor("version = 1")[0] == "1 : Une version s'écrit avec trois nombres.\nSolution : écris par exemple « \"1.2.0\" ».");
-    check(messagesFor("nom = \"a\"")[0] == "nom : « nom » ne sert à rien ici.\nPourquoi : gallop lit « name », « version » et [packages].");
+    check(messagesFor("nom = \"a\"")[0] == "nom : « nom » ne sert à rien ici.\nPourquoi : gallop lit « name », « version », « shows » et [packages].");
     check(messagesFor("[package]")[0] == "[package] : Le titre [package] ne sert à rien ici.\nPourquoi : gallop lit [packages].");
     let need = (line: string) => messagesFor("[packages]\n${line}")[0];
     check(messagesFor("[packages]\na = \"1.0.0\"") == []);

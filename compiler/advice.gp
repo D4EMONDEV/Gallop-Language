@@ -67,7 +67,7 @@ method advise(checker: Checker) {
     for (let i, module in program.modules) {
         if (!isOurs(program, module)) { continue; }
         for (let k, rank in module.imports) {
-            if (rank == null || program.scopes[i].used.contains(rank) || module.imports.slice(0, k).any(other => other == rank) || bringsTests(program, i, rank)) { continue; }
+            if (rank == null || module.given[k].any(r => program.scopes[i].used.contains(r)) || module.imports.slice(0, k).any(other => other == rank) || bringsTests(program, i, rank)) { continue; }
             let name = module.tree.imports[k];
             list.push(Advice { module: module, span: name.span, severity: Severity.Unused, text: "Tu importes « ${name.text} », mais ce fichier ne s'en sert pas." });
         }
@@ -98,11 +98,9 @@ private method(bool) actsAtEnd(program: Declarations, type: Type, seen: Type[]) 
 // Sans cet import, le programme perdrait-il des tests ? « gallop test » lance aussi ceux des fichiers importés.
 private method(bool) bringsTests(program: Declarations, from: int, rank: int) {
     // On part du fichier principal, et de ceux du projet que personne n'importe.
-    let kept = program.modules.filter(m => m.rank == 0 || m.rank != rank && !program.modules.any(o => o.imports.any(other => other == m.rank))).map(m => m.rank);
+    let kept = program.modules.filter(m => m.rank == 0 || m.rank != rank && !program.modules.any(o => o.leadsTo().contains(m.rank))).map(m => m.rank);
     for (var i = 0; i < kept.length; i++) {
-        for (let k, next in program.modules[kept[i]].imports) {
-            if (next != null && !kept.contains(next) && !(kept[i] == from && next == rank)) { kept.push(next); }
-        }
+        for (let next in program.modules[kept[i]].leadsTo()) { if (!kept.contains(next) && !(kept[i] == from && next == rank)) { kept.push(next); } }
     }
     return program.modules.any(m => !m.isLibrary && m.tree.tests.length > 0 && !kept.contains(m.rank));
 }

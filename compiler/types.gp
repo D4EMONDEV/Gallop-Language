@@ -31,9 +31,7 @@ class TypePrinter {
             let m = scope.module;
             if (m.isLibrary) { continue; }
             println("fichier ${m.file}, module ${m.name}");
-            for (let i in m.imports) {
-                if (i != null) { println("  importe ${program.modules[i].file}"); }
-            }
+            for (let given in m.given) { for (let i in given) { println("  importe ${program.modules[i].file}"); } }
             for (let t in scope.types) { println("  voit ${t.label} de ${t.module.file}"); }
             for (let c in scope.constants) { println("  voit ${c.name()} de ${c.module.file}"); }
             for (let f in scope.methods) { println("  voit ${describe(f)} de ${f.module.file}"); }

@@ -27,6 +27,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **Un cinquième vrai programme**, [« Mes échecs »](../applications/echecs), joue aux échecs contre vous. Il existe aussi pour Windows.
 - Deux sortes de lignes, qui n'étaient jamais justes, sont maintenant refusées : un calcul que personne ne garde, comme `s.trim();`, et une place négative, comme `t[-1]`.
 - **Une classe avec une méthode générique** pouvait arrêter le compilateur : il oubliait les méthodes génériques dont se servaient les méthodes écrites avant elle, comme `fromJson<Joueur>(...)`. C'est corrigé.
+- **[Un paquet rangé en plusieurs fichiers](decisions.md#un-paquet-en-plusieurs-fichiers)** s'importe d'une seule ligne : son auteur écrit `shows = ["scene", "maths.space"]` dans `gallop.toml`. Rien ne change dans le langage.
 - **`%` marche aussi entre des nombres à virgule** : `370.5 % 360` vaut `10.5`, et `angle %= 360;` ramène un angle dans un tour. [Le résultat est exact](decisions.md#calcul).
 - **[Une méthode d'une classe](decisions.md#surcharge)** ne cache plus celles qui portent le même nom ailleurs, dans Gallop ou dans le projet, si le nombre d'arguments n'est pas le même : avec sa propre méthode `start()`, une classe lance
   encore une tâche par `start(() => ...)`. S'il est le même, le message dit laquelle est cachée, et comment l'appeler.

@@ -6,7 +6,8 @@ import source;
 enum TomlKind {
     Text(text: string),
     Table(entries: TomlEntry[]),    // { nom = valeur, ... }
-    Other,                          // un nombre, une date, true, false ou une liste : gallop n'en fait rien
+    List(values: TomlValue[]),      // [valeur, ...]
+    Other,                          // un nombre, une date, true ou false : gallop n'en fait rien
 }
 
 class TomlValue {
@@ -15,6 +16,7 @@ class TomlValue {
 
     method(string?) text() { return if (kind is Text(text)) text else null; }
     method(TomlEntry[]?) entries() { return if (kind is Table(entries)) entries else null; }
+    method(TomlValue[]?) values() { return if (kind is List(values)) values else null; }
 }
 
 class TomlEntry {
@@ -125,7 +127,9 @@ private class TomlReader {
             readItems('}', () => addEntry(entries));
             kind = TomlKind.Table(entries);
         } else if (accept('[')) {
-            readItems(']', () => { readValue(); });
+            let values: TomlValue[] = [];
+            readItems(']', () => values.push(readValue()));
+            kind = TomlKind.List(values);
         } else {
             while (pos < text.length && (isInTomlName(text[pos]) || text[pos] is '.' or ':' or '+')) { pos++; }
             let word = text.substring(start, pos);

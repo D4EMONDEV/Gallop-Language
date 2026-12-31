@@ -2636,10 +2636,35 @@ dont il se sert.
   le registre, c'est le nom du paquet.
 - `private` vaut aussi pour un paquet : il ne montre que le reste.
 - Un fichier du projet et un paquet du même nom sont refusés ; il faut renommer le fichier.
-- Seuls les paquets de `gallop.toml` s'importent. Ceux dont ils ont besoin eux-mêmes sont téléchargés aussi, mais ne se voient pas.
+- Seuls les paquets de `gallop.toml` s'importent. Ceux dont ils ont besoin eux-mêmes sont téléchargés aussi, mais ne se voient pas, sauf ce qu'un paquet [choisit d'en montrer](#un-paquet-en-plusieurs-fichiers).
 - `gallop run jeu.gp` lance ce fichier du projet ; `gallop run zoé` lance `main.gp` et lui donne « zoé ». Ce qui suit `--` va toujours au programme.
 - `gallop test` ne lance pas les tests des paquets, et leurs avertissements ne s'affichent pas.
 - L'éditeur se sert des paquets déjà téléchargés, sans jamais rien télécharger lui-même.
+
+### Un paquet en plusieurs fichiers
+
+Un gros paquet est rangé en plusieurs fichiers, et ceux qui s'en servent n'ont pas à le savoir. Son auteur écrit dans `gallop.toml` lesquels se donnent avec lui :
+
+```toml
+name = "moteur"
+version = "1.0.0"
+shows = ["scene", "outils.texte", "maths.space"]
+
+[packages]
+maths = "1.1.0"
+```
+
+`import moteur;` donne alors ce que déclarent `moteur.gp`, `scene.gp`, `outils/texte.gp`, et le fichier `space.gp` du paquet `maths`, que le programme n'a pas besoin de demander lui-même.
+
+- Les noms s'écrivent comme après `import`. Celui d'un autre paquet, seul, le donne tout entier, avec ce qu'il montre lui-même.
+- Le programme voit ces noms comme s'il avait importé chaque fichier : sans rien devant, ou avec le nom du paquet, `moteur.Objet`. `private` cache toujours ce qu'il cache.
+- `import moteur.scene;` marche encore, pour ne prendre qu'un fichier.
+- Le reste du paquet ne se voit pas, mais s'importe : `import moteur.reste;`.
+- L'éditeur et les messages proposent `import moteur;`, et non chaque fichier.
+- Un fichier qui n'existe pas est signalé dans `gallop.toml`, chez l'auteur du paquet.
+- **Pourquoi pas dans le langage ?** Seuls les auteurs de paquets en ont besoin. Rien ne change dans la façon d'écrire un programme, ni dans ce que veut dire `import` entre deux fichiers d'un même projet.
+
+Un paquet qui s'en sert demande un Gallop plus récent que la 0.3.0 : avant, `shows` n'est pas lu, et ses noms manquent.
 
 ### Deux noms identiques
 

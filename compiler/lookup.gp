@@ -64,7 +64,7 @@ method(Description) describeThing(a: Analysis, thing: Thing) {
         Constant(symbol) => constantText(symbol);
         Open(open) => open.name.text;
         Builtin(builtin, type) => usageText(builtin, type);
-        File(module) => "import ${importName(a.module(), module) ?? module.name};";
+        File(module) => "import ${ownName(a.module(), module) ?? module.name};";
     };
     match (thing) {
         Variable(variable, type) => {

@@ -197,6 +197,7 @@ private let AIDE = """
 
     - `gallop.toml` contient `name`, `version`, `description`, et de préférence `license`. Le nom est fait de lettres de a à z, de chiffres et de « - ».
     - Le fichier qui porte ce nom est celui que lit `import` : `mon_outil.gp` pour `mon-outil`.
+    - S'il est rangé en plusieurs fichiers, `shows = ["scene", "outils.texte"]`, dans `gallop.toml`, les donne tous par le même `import`.
     - Un paquet du registre ne dépend que d'autres paquets du registre.
     - `README.md` présente le paquet sur sa page. Les images du paquet y sont montrées, pas celles d'autres sites.
     - L'archive contient ce que git retient sous l'étiquette de la version, 10 Mo au plus. `.gitattributes` peut en écarter des fichiers : `essais export-ignore`.

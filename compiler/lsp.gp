@@ -310,7 +310,7 @@ private class Server {
             for (var next = 0; next < seen.length; next++) {
                 let m = a.program.modules[seen[next]];
                 if (m.source.path == path) { return module.tree.imports[i].span; }
-                for (let other in m.imports) { if (other != null && !seen.contains(other)) { seen.push(other); } }
+                for (let other in m.leadsTo()) { if (!seen.contains(other)) { seen.push(other); } }
             }
         }
         return null;

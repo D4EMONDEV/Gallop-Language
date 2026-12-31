@@ -164,7 +164,7 @@ private class Links {
             projects[home] = project;
         }
         let project = projects[home]!;
-        return file.imports.map(name => project.pathOf(name));
+        return file.imports.map(name => project.pathsOf(name)).flatten();
     }
 
     // Ces fichiers, et tous ceux qui les importent, directement ou non.

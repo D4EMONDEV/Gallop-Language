@@ -38,7 +38,18 @@ class Module {
     let source: Source;
     var tree: Program = Program { };
     let imports: int?[] = [];   // pour chaque import, le rang du fichier ; null s'il est introuvable
+    let given: int[][] = [];    // et celui de tous les fichiers qu'il donne : un paquet peut en montrer plusieurs
+    let shows: int[] = [];      // ceux que celui-ci donne à qui l'importe : il porte le nom de son paquet
     let isLibrary: bool = false;    // ce que le langage fournit, et que tous les fichiers voient
+
+    method(bool) sees(rank: int) { return given.any(list => list.contains(rank)); }
+
+    // Ceux dont il a besoin : ce qu'il importe, et ce qu'il montre.
+    method(int[]) leadsTo() {
+        let list = shows.copy();
+        for (let rank in imports) { if (rank != null) { list.push(rank); } }
+        return list;
+    }
 }
 
 class Loader {
@@ -91,8 +102,10 @@ class Loader {
             let source = if (isBroken) Source { path: m.source.path, text: m.source.text } else m.source;
             m.tree = Parser { source: source, tokens: tokens, program: m.tree }.run();
             for (let name in m.tree.imports) { m.imports.push(find(m, name)); }
+            findShown(m);
             for (let e in m.tree.externs) { locate(m, e); }
         }
+        for (let m in modules) { for (let rank in m.imports) { m.given.push(if (rank != null) givenBy(rank) else []); } }
         let used = providedNames.filter(name => !modules.any(m => declares(m.tree, name)));
         let usesNetwork = used.any(isNetwork);
         let usesGraphics = used.any(isGraphics);
@@ -107,6 +120,24 @@ class Loader {
             + (if (needsEngine && usesNetwork) engineNetworkText() + (if (target is Windows) engineNetworkWindowsText() else engineNetworkLinuxText()) else "") + (if (needsEngine && usesGraphics) engineGraphicsText() + (if (target is Windows) engineGraphicsWindowsText() else engineGraphicsLinuxText()) else "");
         if (text != "") { addLibrary(text); }
         return modules;
+    }
+
+    // Les fichiers que le gallop.toml d'un paquet montre à qui importe celui qui porte son nom.
+    private method findShown(m: Module) {
+        let source = m.home.source ?? return;
+        if (m.source.path != m.home.folder + m.home.entryFile()) { return; }
+        for (let s in m.home.shows) {
+            let name = Name { text: s.name, span: s.span };
+            let place = placeOf(m, source, name) ?? continue;
+            let rank = open(m, source, place, name) ?? continue;
+            if (rank != m.rank && !m.shows.contains(rank)) { m.shows.push(rank); }
+        }
+    }
+
+    private method(int[]) givenBy(rank: int) {
+        let list = [rank];
+        for (var i = 0; i < list.length; i++) { for (let r in modules[list[i]].shows) { if (!list.contains(r)) { list.push(r); } } }
+        return list;
     }
 
     // La moitié du moteur qui parle au système, avec les numéros que lui donne ce processeur.
@@ -177,9 +208,8 @@ class Loader {
 
     // Le rang du fichier importé, chargé si c'est la première fois.
     method(int?) find(from: Module, name: Name) {
-        let place = placeOf(from, name) ?? return null;
-        let path = place.path;
-        if (path == from.source.path) {
+        let place = placeOf(from, from.source, name) ?? return null;
+        if (place.path == from.source.path) {
             from.source.error(name.span, "Un fichier ne s'importe pas lui-même.\nSolution : retire cette ligne.");
             return null;
         }
@@ -189,6 +219,12 @@ class Loader {
                 return from.imports[i];
             }
         }
+        return open(from, from.source, place, name);
+    }
+
+    // `source` : là où ce nom est écrit, ce fichier ou le gallop.toml de son paquet.
+    private method(int?) open(from: Module, source: Source, place: ImportPlace, name: Name) {
+        let path = place.path;
         for (let i, module in modules) {
             if (module.source.path == path) { return i; }
         }
@@ -199,24 +235,24 @@ class Loader {
             add(place.home, Source { path: path, text: text, report: report, isSilent: place.home.address != "" });
             return modules.length - 1;
         }
-        from.source.error(name.span, if (text == null && exists(path)) readProblem(path)
+        source.error(name.span, if (text == null && exists(path)) readProblem(path)
             else "Je ne trouve pas le fichier « ${path} ».${suggest(from, place.home, name.text)}");
         return null;
     }
 
     // Où se trouve ce que désigne cet import : un fichier du même projet, ou celui d'un paquet. null après un message.
-    method(ImportPlace?) placeOf(from: Module, name: Name) {
+    method(ImportPlace?) placeOf(from: Module, source: Source, name: Name) {
         let own = from.home.folder + fileOf(name.text);
         let words = name.text.split('.');
         let need = from.home.need(words[0]) ?? return ImportPlace { home: from.home, path: own };
         if (exists(own)) {
-            from.source.error(name.span, "« ${own} » porte le même nom qu'un paquet de ${PROJECT_FILE}.\nSolution : renomme ce fichier.");
+            source.error(name.span, "« ${own} » porte le même nom qu'un paquet de ${PROJECT_FILE}.\nSolution : renomme ce fichier.");
             return null;
         }
         let rank = need.rank ?? return null;       // déjà signalé dans gallop.toml
         let home = project.packages[rank];
         if (home.isMissing) {
-            from.source.error(name.span, "Le paquet « ${need.word} » n'est pas encore téléchargé.\nSolution : lance « gallop packages ».");
+            source.error(name.span, "Le paquet « ${need.word} » n'est pas encore téléchargé.\nSolution : lance « gallop packages ».");
             return null;
         }
         return ImportPlace { home: home, path: home.pathOf(words) };
@@ -249,8 +285,10 @@ class Loader {
         if (exists(home.folder + fileOf(near))) {
             return "\nPourquoi : les imports partent du dossier de ${if (isProject) PROJECT_FILE else rootName}.\nSolution : écris « import ${near}; ».";
         }
-        return if (isProject && home == project.root() && !name.contains(".")) "\nSolution : si c'est un paquet, ajoute-le avec « gallop add ${name} »."
-            else "";
+        if (!isProject || home != project.root()) { return ""; }
+        if (!name.contains(".")) { return "\nSolution : si c'est un paquet, ajoute-le avec « gallop add ${name} »."; }
+        let first = name.split('.')[0];
+        return if (folderExists(home.folder + first)) "" else "\nSolution : si « ${first} » est un paquet, ajoute-le avec « gallop add ${first} ».";
     }
 }
 
@@ -261,6 +299,14 @@ struct ImportPlace {
 
 // Ce qui s'écrit après « import » dans ce fichier pour obtenir l'autre ; null s'il est dans un paquet que rien ici ne demande.
 method(string?) importName(here: Module, other: Module) {
+    if (here.home != other.home) {
+        for (let n in here.home.needs) { if (let p = n.home) { if (p.given().contains(other.source.path)) { return n.word; } } }
+    }
+    return ownName(here, other);
+}
+
+// De même, mais pour ce fichier seulement, et non pour tout ce que montre son paquet.
+method(string?) ownName(here: Module, other: Module) {
     if (here.home == other.home) { return other.name; }
     let need = here.home.needs.find(n => n.rank != null && n.rank! == other.home.rank) ?? return null;
     return if (other.name + ".gp" == other.home.entryFile()) need.word else "${need.word}.${other.name}";

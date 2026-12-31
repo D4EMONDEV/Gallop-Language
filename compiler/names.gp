@@ -223,7 +223,7 @@ class Names {
         for (let k, n in module.tree.imports) {
             let rank = if (k < module.imports.length) module.imports[k] else null;
             if (rank == null || !module.tree.isMeant(n, words)) { continue; }
-            if (from != null && from.module.rank == rank) { return k; }
+            if (from != null && module.given[k].contains(from.module.rank)) { return k; }
             first ??= k;
         }
         return first;

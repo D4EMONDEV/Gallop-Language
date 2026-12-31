@@ -100,8 +100,8 @@ private class Fixer {
             let words = wordsAt(tokens(), last);
             let name = tokens()[last + 2].text;
             for (let f in files) {
-                let items = if (isCalled(f.name, words)) workspace.file(f.path)?.outline() ?? [] else [];
-                if (items.any(item => item.name == name && !item.isPrivate)) { addImport(m, f.name); }
+                let items = if (isCalled(f.name, words) || isCalled(f.own, words)) workspace.file(f.path)?.outline() ?? [] else [];
+                if (items.any(item => item.name == name && !item.isPrivate)) { addImport(m, if (isCalled(f.name, words)) f.name else f.own); }
             }
         }
     }

@@ -123,6 +123,27 @@ class Lab:
         text = self.read(f"{name}/gallop.lock") or ""
         return dict(re.findall(r'^\[(.+)\]\ngit = .+\nversion = "(.+)"$', text, re.M))
 
+    def ask(self, path, requests, changed=()):
+        """Ouvre ce fichier, et renvoie ses erreurs puis la réponse à chaque question. `changed` : des fichiers qui changent ensuite."""
+        text = self.read(path)
+        uri = uri_of(self.folder / path)
+        messages = [{"id": 0, "method": "initialize", "params": {"capabilities": {}}}, {"method": "initialized", "params": {}},
+                    {"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "gallop", "version": 1, "text": text}}}]
+        for name in changed:
+            messages.append({"method": "workspace/didChangeWatchedFiles", "params": {"changes": [{"uri": uri_of(self.folder / name), "type": 2}]}})
+        for i, (method, mark) in enumerate(requests, 1):
+            before = text[:text.index(mark) + len(mark)]
+            at = {"line": before.count("\n"), "character": len(before) - before.rfind("\n") - 1}
+            messages.append({"id": i, "method": "textDocument/" + method, "params": {"textDocument": {"uri": uri}, "position": at}})
+        messages += [{"id": 99, "method": "shutdown"}, {"method": "exit"}]
+        data = b"".join(b"Content-Length: %d\r\n\r\n%s" % (len(m), m) for m in (json.dumps({"jsonrpc": "2.0"} | m).encode() for m in messages))
+        out = subprocess.run([self.gallop_path, "lsp"], input=data, env=self.env, capture_output=True, timeout=60).stdout.decode()
+        answers = [json.loads(part.split("\r\n\r\n", 1)[1]) for part in out.split("Content-Length: ")[1:]]
+        errors = [[d["message"] for d in a["params"]["diagnostics"]] for a in answers if a.get("method") == "textDocument/publishDiagnostics" and a["params"]["uri"] == uri]
+        if changed:
+            return len(errors)
+        return errors[0], [next(a.get("result") for a in answers if a.get("id") == i) for i in range(1, len(requests) + 1)]
+
 
 def new_tests(lab):
     check("new", (0, "mon-jeu créé ; pour le lancer :\n  cd mon-jeu\n  gallop run\n", ""), lab.gallop(".", "new", "mon-jeu"))
@@ -841,27 +862,7 @@ def editor_tests(lab):
     lab.release("cartes", "1.1.0", {"aide/texte.gp": "method(int) aide() { return 1; }\n"})
     lab.project("jeu", lab.need("cartes", "cartes", "1.1.0"), {"main.gp": main, "a/b.gp": "import cartes.aide.texte;\nmethod f() { texte.aide(); }\n"})
 
-    def ask(path, requests, changed=()):
-        """Ouvre ce fichier, et renvoie ses erreurs puis la réponse à chaque question. `changed` : des fichiers qui changent ensuite."""
-        text = lab.read(path)
-        uri = uri_of(lab.folder / path)
-        messages = [{"id": 0, "method": "initialize", "params": {"capabilities": {}}}, {"method": "initialized", "params": {}},
-                    {"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "gallop", "version": 1, "text": text}}}]
-        for name in changed:
-            messages.append({"method": "workspace/didChangeWatchedFiles", "params": {"changes": [{"uri": uri_of(lab.folder / name), "type": 2}]}})
-        for i, (method, mark) in enumerate(requests, 1):
-            before = text[:text.index(mark) + len(mark)]
-            at = {"line": before.count("\n"), "character": len(before) - before.rfind("\n") - 1}
-            messages.append({"id": i, "method": "textDocument/" + method, "params": {"textDocument": {"uri": uri}, "position": at}})
-        messages += [{"id": 99, "method": "shutdown"}, {"method": "exit"}]
-        data = b"".join(b"Content-Length: %d\r\n\r\n%s" % (len(m), m) for m in (json.dumps({"jsonrpc": "2.0"} | m).encode() for m in messages))
-        out = subprocess.run([lab.gallop_path, "lsp"], input=data, env=lab.env, capture_output=True, timeout=60).stdout.decode()
-        answers = [json.loads(part.split("\r\n\r\n", 1)[1]) for part in out.split("Content-Length: ")[1:]]
-        errors = [[d["message"] for d in a["params"]["diagnostics"]] for a in answers if a.get("method") == "textDocument/publishDiagnostics" and a["params"]["uri"] == uri]
-        if changed:
-            return len(errors)
-        return errors[0], [next(a.get("result") for a in answers if a.get("id") == i) for i in range(1, len(requests) + 1)]
-
+    ask = lab.ask
     check("éditeur : pas encore téléchargé", "Le paquet « cartes » n'est pas encore téléchargé.\nSolution : lance « gallop packages ».", ask("jeu/main.gp", [])[0][0])
     check("éditeur : n'écrit rien", (None, []), (lab.read("jeu/gallop.lock"), lab.packages("jeu")))
     lab.gallop("jeu", "packages")
@@ -881,6 +882,58 @@ def editor_tests(lab):
     check("éditeur : dans un paquet, n'écrit rien", "", lab.git("jeu/packages/cartes", "status", "--porcelain"))
     lab.write("jeu", {"gallop.toml": lab.read("jeu/gallop.toml") + "x = 1\n"})
     check("éditeur : gallop.toml faux", ["« gallop.toml » contient 1 erreur"], ask("jeu/main.gp", [])[0])
+
+
+def shows_tests(lab):
+    """« shows » : ce que l'import d'un paquet donne en plus du fichier qui porte son nom."""
+    lab.release("calculs", "1.0.0", {"gallop.toml": 'name = "calculs"\nshows = ["aide"]\n', "calculs.gp": "method(int) double2(n: int) { return n * 2; }\n",
+                                     "espace.gp": "// Un vecteur.\nstruct Vec { x: int; }\nprivate method cache() { }\n", "aide.gp": "method(int) aide() { return 7; }\n"})
+    toml = 'name = "moteur"\nversion = "1.0.0"\nshows = ["scene", "outils.texte", "calculs.espace"]\n\n[packages]\n' + lab.need("calculs", "calculs", "1.0.0")
+    files = {"moteur.gp": 'let NOM = "moteur";\n', "outils/texte.gp": 'method string.crie() { println(this + "!"); }\n', "reste.gp": "let AUTRE = 1;\n",
+             "scene.gp": "import calculs.espace;\n// Une chose.\nclass Objet { var place: Vec = Vec { x: 1 }; static var compte: int = 5; }\nprivate method secret() { }\n"}
+    lab.release("moteur", "1.0.0", {"gallop.toml": toml} | files)
+    main = 'import moteur;\n\nmethod main() {\n    let o = Objet { };\n    o.place = moteur.Vec { x: 3 };\n    println("${NOM} ${o.place.x} ${moteur.Objet.compte}");\n    "ici".crie();\n}\n'
+    lab.project("jeu", lab.need("moteur", "moteur", "1.0.0"), {"main.gp": main, "seul.gp": "import moteur;\nmethod vide() { }\n", "sans.gp": "method f() {\n    let o = Obje;\n}\n"})
+    check("shows : run", (0, "moteur 3 5\nici!\n"), lab.gallop("jeu", "run")[:2])
+    check("shows : conseil", has("Tu importes « moteur », mais ce fichier ne s'en sert pas."), lab.gallop("jeu", "check", "seul.gp")[2])
+    for text, why in [("println(AUTRE);", "Je ne connais pas le nom « AUTRE »."), ("println(double2(2));", "Je ne connais pas la méthode « double2 »."),
+                      ("moteur.secret();", "Je ne connais pas la méthode « moteur.secret ». Pourquoi : ce nom est « private » dans packages/moteur/scene.gp."),
+                      ("moteur.rien();", "Je ne connais pas la méthode « moteur.rien ». Pourquoi : « moteur » ne montre rien de ce nom.")]:
+        lab.write("jeu", {"faux.gp": f"import moteur;\nmethod main() {{ {text} println(NOM); }}\n"})
+        check(f"shows : {text}", has(why), lab.gallop("jeu", "run", "faux.gp")[2])
+    lab.write("jeu", {"faux.gp": "import moteur.reste;\nmethod main() { println(AUTRE); println(Objet { }); }\n", "b.gp": "import moteur;\nmethod g() { println(NOM); }\n"})
+    check("shows : l'import à ajouter", has("Pourquoi : ce nom vient de packages/moteur/scene.gp. Solution : ajoute « import moteur; »."), lab.gallop("jeu", "check")[2])
+    (lab.folder / "jeu/faux.gp").unlink()
+    # Un paquet montré tout entier donne aussi ce qu'il montre ; et l'on s'en sert depuis ses propres essais.
+    lab.write("dossier", {"gallop.toml": 'name = "dossier"\nshows = ["calculs", "dossier"]\n[packages]\n' + lab.need("calculs", "calculs", "1.0.0"), "dossier.gp": "",
+                          "tests/a.gp": 'import dossier;\ntest "tout" { check(aide() + double2(2) == 11); }\n'})
+    check("shows : un paquet entier", (0, "1 test réussi"), ((r := lab.gallop("dossier", "test"))[0], r[1].splitlines()[-1]))
+    lab.project("deux", 'dossier = { path = "../dossier" }\n', {"main.gp": "import dossier;\nmethod main() { println(aide() + double2(1)); }\n"})
+    check("shows : d'un paquet à l'autre", (0, "9\n"), lab.gallop("deux", "run")[:2])
+    # Deux paquets qui se montrent l'un l'autre.
+    for a, b in ("un", "deux2"), ("deux2", "un"):
+        lab.write(a, {"gallop.toml": f'name = "{a}"\nshows = ["{b}"]\n[packages]\n{b} = {{ path = "../{b}" }}\n', f"{a}.gp": f"method(int) f_{a}() {{ return 1; }}\n"})
+    lab.project("rond", 'un = { path = "../un" }\n', {"main.gp": "import un;\nmethod main() { println(f_un() + f_deux2()); }\n"})
+    check("shows : en rond", (0, "2\n", ""), lab.gallop("rond", "run"))
+    # Un nom que deux fichiers montrent
+    lab.write("double", {"gallop.toml": 'name = "double"\nshows = ["a", "b"]\n', "double.gp": "", "a.gp": "let X = 1;\n", "b.gp": "let X = 2;\n"})
+    lab.project("trois", 'double = { path = "../double" }\n', {"main.gp": "import double.a;\nimport double;\nmethod main() { println(a.X); println(X); }\n"})
+    check("shows : deux fois le même nom", has("« X » est déclaré dans ../double/a.gp et dans ../double/b.gp : je ne sais pas lequel choisir. Solution : écris « a.X », ou ajoute « import double.b; » et écris « b.X »."), lab.gallop("trois", "run")[2])
+    for shows, why in [('"scene"', "« shows » est une liste de fichiers. Solution : écris leurs noms comme après « import », par exemple « shows = [\"scene\", \"outils.texte\"] »."),
+                       ("[3]", "Il faut ici le nom d'un fichier."), ('["mes-trucs"]', "« mes-trucs » n'est pas un nom que l'on peut importer."), ('["a..b"]', "« a..b » n'est pas un nom que l'on peut importer."),
+                       ('["absent"]', "Je ne trouve pas le fichier « absent.gp ». Solution : si c'est un paquet, ajoute-le avec « gallop add absent »."),
+                       ('["maths.espace"]', "Je ne trouve pas le fichier « maths/espace.gp ». Solution : si « maths » est un paquet, ajoute-le avec « gallop add maths ».")]:
+        lab.write("faux", {"gallop.toml": f'name = "faux"\nshows = {shows}\n', "faux.gp": ""})
+        check(f"shows = {shows}", has(why), lab.gallop("faux", "check")[2])
+
+    errors, (hover, where, items) = lab.ask("jeu/main.gp", [("hover", "o = Obj"), ("definition", "moteur.Ve"), ("completion", "= moteur.")])
+    check("shows, éditeur : sans erreur", [], errors)
+    check("shows, éditeur : survol", has("Une chose."), hover["contents"]["value"])
+    check("shows, éditeur : définition", uri_of(lab.folder / "jeu/packages/calculs/espace.gp"), where["uri"])
+    check("shows, éditeur : complétion", ["NOM", "Objet", "Vec"], sorted(i["label"] for i in items))
+    _, (items,) = lab.ask("jeu/sans.gp", [("completion", "= Obje")])
+    check("shows, éditeur : l'import ajouté", [["import moteur;\n\n"]], [[e["newText"] for e in i.get("additionalTextEdits", [])] for i in items if i["label"] == "Objet"])
+    check("shows, éditeur : d'un autre paquet", [["import moteur;\n\n"]], [[e["newText"] for e in i.get("additionalTextEdits", [])] for i in items if i["label"] == "Vec"])
 
 
 def example_tests(lab):
@@ -948,7 +1001,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if k not in ("GALLOP_KEY", "XDG_CONFIG_HOME")} | {"NO_COLOR": "1"}
     with tempfile.TemporaryDirectory(prefix="gallop-paquets-") as name:
         folder = Path(name).resolve()
-        parts = [new_tests, add_tests, registry_tests, trap_tests, key_tests, graph_tests, trust_tests, update_tests, folder_tests, publish_tests, editor_tests, example_tests]
+        parts = [new_tests, add_tests, registry_tests, trap_tests, key_tests, graph_tests, trust_tests, update_tests, folder_tests, publish_tests, editor_tests, shows_tests, example_tests]
         with ThreadPoolExecutor(4) as pool:
             for job in [pool.submit(part, Lab(gallop, env, folder / part.__name__)) for part in parts]:
                 job.result()

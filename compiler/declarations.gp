@@ -52,9 +52,7 @@ class Scope {
         let short = shortName(name);
         let words = name.substring(0, name.length - short.length - 1);
         let ranks: int[] = [];
-        for (let i, rank in module.imports) {
-            if (rank != null && module.tree.isMeant(module.tree.imports[i], words)) { ranks.push(rank); }
-        }
+        for (let i, given in module.given) { if (module.tree.isMeant(module.tree.imports[i], words)) { ranks.pushAll(given); } }
         return Wanted { name: short, from: ranks };
     }
 
@@ -95,14 +93,20 @@ class Scope {
 
     // Ce nom, précédé de l'import qui mène à ce fichier. Vide s'il n'y en a pas.
     method(string) qualified(other: Module, name: string) {
-        for (let i, rank in module.imports) {
-            if (rank == null || rank != other.rank) { continue; }
+        for (let i, given in module.given) {
+            if (!given.contains(other.rank) || given.any(r => r != other.rank && isFrom(r, shortName(name)))) { continue; }
             let path = module.tree.imports[i].text;
             let last = shortName(path);
             let isAlone = module.tree.imports.filter(o => isCalled(o.text, last)).length == 1;
             return "${if (isAlone) last else path}.${shortName(name.split('(')[0])}";
         }
         return "";
+    }
+
+    // Un paquet peut montrer deux fichiers qui ont un même nom.
+    private method(bool) isFrom(rank: int, name: string) {
+        return typeIndex.called(name).any(t => t.module.rank == rank) || constantIndex.called(name).any(c => c.module.rank == rank)
+            || methodIndex.called(name).any(m => m.module.rank == rank);
     }
 
     // Le type de ce nom déclaré dans le fichier lui-même.
@@ -281,7 +285,7 @@ class Declarations {
     method addStaticVars(m: Module, seen: Module[], found: ConstantSymbol[]) {
         if (seen.contains(m)) { return; }
         seen.push(m);
-        for (let i in m.imports) { if (i != null) { addStaticVars(modules[i], seen, found); } }
+        for (let i in m.leadsTo()) { addStaticVars(modules[i], seen, found); }
         for (let d in m.tree.types) {
             for (let c in symbols.find(s => s.decl == d)!.statics) { if (c.isVar()) { found.push(c); } }
         }
@@ -322,7 +326,7 @@ class Declarations {
 
     method(bool) isVisible(scope: Scope, from: Module, isPrivate: bool) {
         if (from == scope.module) { return true; }
-        return !isPrivate && scope.module.imports.any(i => i != null && i == from.rank);
+        return !isPrivate && scope.module.sees(from.rank);
     }
 
     method listTypes() {
@@ -414,11 +418,21 @@ class Declarations {
         }
         doubts.push(Doubt { module: here.module, at: at, choices: choices });
         let full = [a, b].map(m => here.qualified(m, name)).filter(text => text != "");
-        error(at, "« ${name} » est déclaré dans ${a.file} et dans ${b.file} : je ne sais pas lequel choisir.\nSolution : "
-            + (if (full.length == 2) "écris « ${full[0]} » ou « ${full[1]} »."
-            else "renomme le tien, ou écris « ${full.join("")} » pour l'autre."));
+        let ways = [a, b].filter(m => m != here.module).map(m => wayTo(m, name)).filter(text => text != "");
+        error(at, "« ${name} » est déclaré dans ${a.file} et dans ${b.file} : je ne sais pas lequel choisir."
+            + (if (full.length == 2) "\nSolution : écris « ${full[0]} » ou « ${full[1]} »."
+            else if (a == here.module || b == here.module) "\nSolution : renomme le tien, ou ${ways.join("")} pour l'autre."
+            else if (ways.length > 0) "\nSolution : ${ways.join(", ou ")}." else "\nPourquoi : un même import donne les deux."));
         a.source.note(first, "Dans ${a.file}");
         b.source.note(second, "Dans ${b.file}");
+    }
+
+    // Que faire pour désigner le nom de ce fichier-là, et pas un autre.
+    private method(string) wayTo(m: Module, name: string) {
+        let text = here.qualified(m, name);
+        if (text != "") { return "écris « ${text} »"; }
+        let path = ownName(here.module, m) ?? return "";
+        return "ajoute « import ${path}; » et écris « ${shortName(path)}.${shortName(name)} »";
     }
 
     // Les méthodes de ce nom que l'on peut utiliser ici, même avant leur analyse.
@@ -473,10 +487,10 @@ class Declarations {
         if (ranks.length == 0) {
             return if (here.module.tree.hasImport(words)) "" else "\nPourquoi : « ${words} » n'est pas un fichier importé ici.";
         }
-        let m = modules[ranks[0]];
-        let isPrivate = m.tree.types.any(t => t.name.text == wanted.name) || m.tree.methods.any(f => f.name.text == wanted.name)
-            || m.tree.constants.any(c => c.name.text == wanted.name);
-        return if (isPrivate) "\nPourquoi : ce nom est « private » dans ${m.file}." else "\nPourquoi : ${m.file} ne déclare rien de ce nom.";
+        let hidden = ranks.map(r => modules[r]).find(m => m.tree.types.any(t => t.name.text == wanted.name)
+            || m.tree.methods.any(f => f.name.text == wanted.name) || m.tree.constants.any(c => c.name.text == wanted.name));
+        return if (hidden != null) "\nPourquoi : ce nom est « private » dans ${hidden.file}."
+            else if (ranks.length > 1) "\nPourquoi : « ${words} » ne montre rien de ce nom." else "\nPourquoi : ${modules[ranks[0]].file} ne déclare rien de ce nom.";
     }
 
     // Fin de message pour un type que d'autres langages fournissent.

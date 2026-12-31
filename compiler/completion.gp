@@ -128,8 +128,8 @@ private class Completer {
         let start = if (kindAt(at - 1) == Kind.Dot) wordsAt(tokens, at - 2) + "." else "";
         let end = if (kindAt(at + 1) is Semicolon or Dot) "" else ";";
         for (let f in importables(workspace, path, otherImports())) {
-            if (!f.name.startsWith(start)) { continue; }
-            let label = f.name.substring(start.length);
+            if (f.own == "" || !f.own.startsWith(start)) { continue; }
+            let label = f.own.substring(start.length);
             let isProgram = workspace.file(f.path)?.outline()?.any(i => i.name == "main" && i.entry == Entry.Function) ?? false;
             add(label, if (f.isPackage) Sort.Package else Sort.File, "", f.path, label + end, if (isProgram) 1 else 0);
         }
