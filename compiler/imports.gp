@@ -20,6 +20,7 @@ struct Importable {
     own: string;            // pour ce fichier seulement : engine.scene ; vide si l'on ne peut pas l'écrire ici
     path: string;
     isPackage: bool;        // le fichier principal d'un paquet
+    isInner: bool;          // son paquet dit ce qu'il montre, et ce fichier n'en est pas : il s'importe, mais ne se propose pas
 }
 
 // Tous ceux que le fichier `path` peut importer, et n'importe pas encore. `imports` : ceux qu'il importe déjà.
@@ -27,13 +28,13 @@ method(Importable[]) importables(w: Workspace, path: string, imports: string[]) 
     let list: Importable[] = [];
     let around = projectAround(path);
     let folder = around ?? w.rootFor(path, imports);
-    let propose = (word: string, folder: string, path: string, isPackage: bool, isShown: bool) => {
+    let propose = (word: string, folder: string, path: string, isPackage: bool, isShown: bool, isInner: bool) => {
         let name = path.substring(folder.length, path.length - 3).split('/').join(".");
         let own = if (isPackage) word else if (word != "") "${word}.${name}" else name;
         let full = if (isShown) word else own;
-        if (!imports.contains(full) && !imports.contains(own) && isImportName(own)) { list.push(Importable { name: full, own: own, path: path, isPackage: isPackage }); }
+        if (!imports.contains(full) && !imports.contains(own) && isImportName(own)) { list.push(Importable { name: full, own: own, path: path, isPackage: isPackage, isInner: isInner }); }
     };
-    for (let other in w.filesIn(folder)) { if (other != path) { propose("", folder, other, false, false); } }
+    for (let other in w.filesIn(folder)) { if (other != path) { propose("", folder, other, false, false, false); } }
     if (around == null) { return list; }
     let project = Project { folder: folder, report: Report { }, canDownload: false };
     project.load();
@@ -43,10 +44,10 @@ method(Importable[]) importables(w: Workspace, path: string, imports: string[]) 
         let home = project.packages[rank];
         let given = home.given();
         let files = w.filesIn(home.folder);
-        for (let other in files) { propose(need.word, home.folder, other, other == given[0], given.contains(other)); }
+        for (let other in files) { propose(need.word, home.folder, other, other == given[0], given.contains(other), home.shows.length > 0 && !given.contains(other)); }
         // Ceux qu'il montre d'un autre paquet
         if (imports.contains(need.word)) { continue; }
-        for (let other in given) { if (!files.contains(other)) { list.push(Importable { name: need.word, own: "", path: other, isPackage: false }); } }
+        for (let other in given) { if (!files.contains(other)) { list.push(Importable { name: need.word, own: "", path: other, isPackage: false, isInner: false }); } }
     }
     return list;
 }

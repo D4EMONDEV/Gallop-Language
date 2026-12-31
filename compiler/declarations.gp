@@ -473,7 +473,8 @@ class Declarations {
             }
         }
         if (from == null || name == "main") { return ""; }
-        if (isPrivate) { return "\nPourquoi : ce nom est « private » dans ${from.file}."; }
+        // Ce qu'un paquet cache ne regarde que lui : le même nom n'y est qu'un hasard.
+        if (isPrivate) { return if (from.home == here.module.home) "\nPourquoi : ce nom est « private » dans ${from.file}." else ""; }
         let path = importName(here.module, from);
         return "\nPourquoi : ce nom vient de ${from.file}"
             + (if (path != null) ".\nSolution : ajoute « import ${path}; »." else ", dans un paquet que ${PROJECT_FILE} ne demande pas.");

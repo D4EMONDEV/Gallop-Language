@@ -48,6 +48,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **[`?? exit(1)`](decisions.md#null)** arrête le programme quand une valeur est `null`, comme `?? return` quitte une méthode. Avant, il fallait un bloc.
 - Une variable qui s'appelle `new` ou `lambda` peut être suivie de `is`, `by` ou `with`, comme les autres : `if (new is Chat)`. Avant, Gallop croyait lire la création d'un objet.
 - `t.insertAt(0, 5)` donne la bonne méthode : `insert`.
+- **Dans un éditeur**, un paquet rangé en plusieurs fichiers ne propose plus que les noms qu'il montre. Et un nom inconnu qui en rappelle un, « private », d'un paquet n'est plus expliqué par lui : ce n'était qu'un hasard.
+- `gallop run jeu.gp -- x` donne seulement « x » au programme, comme `gallop run -- x`. Avant, il recevait aussi le « -- ».
 - `enum Vue { Pres; Loin; }` dit d'écrire une virgule entre deux cas ; avant, le message disait de retirer le « ; », ce qui donnait une autre erreur.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
 - Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.

@@ -92,10 +92,15 @@ class CommandLine {
 
     // Le code de fin s'il n'y a rien de plus à faire.
     method(int?) read(args: string[]) {
-        var isForProgram = false;   // la suite va au programme
+        var isForProgram = false;   // la suite va au programme,
+        var isCut = false;          // et « -- » l'a déjà dit
         for (var i = 0; i < args.length; i++) {
             let a = args[i];
-            if (isForProgram) { programArgs.push(a); continue; }
+            if (isForProgram) {
+                // « gallop run x.gp -- a » donne « a », comme « gallop run -- a ».
+                if (a == "--" && !isCut && programArgs.length == 0) { isCut = true; } else { programArgs.push(a); }
+                continue;
+            }
             if (a is "-h" or "--help" or "help") { println(usage()); return 0; }
             if (a == "--version") { println(VERSION); return 0; }
             if (a == "--debug") { isDebug = true; }
@@ -117,7 +122,7 @@ class CommandLine {
                 editor = args[i];
             }
             else if (a == "--stdio" && command == "lsp") { continue; }  // que beaucoup d'éditeurs ajoutent
-            else if (a == "--" && isLaunched(command)) { isForProgram = true; }
+            else if (a == "--" && isLaunched(command)) { isForProgram = true; isCut = true; }
             else if (a.startsWith("-")) { return fail("Je ne connais pas l'option « ${a} ».\nSolution : « gallop --help » les montre toutes."); }
             else if (command == "") { command = a; }
             else {

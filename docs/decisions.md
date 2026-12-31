@@ -1301,7 +1301,8 @@ method(int) main(args: string[]) {      // gallop run copy.gp notes.txt
 - `moveFile`, `copyFile` et `replaceFile` refusent les dossiers ; `moveFolder` et `copyFolder` refusent les fichiers. La destination est le nom complet de ce qui sera créé, pas celui du dossier où le mettre.
 - Un nom de fichier qui n'est pas du texte UTF-8 est abîmé dans la liste : le programme ne peut pas ouvrir ce fichier.
 - `args` contient ce qui suit le fichier `.gp`, sans le nom du programme. Les options de `gallop run` se
-  placent donc avant le fichier : `gallop run --leak-check x.gp notes.txt`.
+  placent donc avant le fichier : `gallop run --leak-check x.gp notes.txt`. Un `--` juste après le fichier ne sert à rien, et n'est pas donné au programme ; pour lui
+  en donner un, il en faut deux.
 
 ### Dossiers entiers
 
@@ -2664,6 +2665,8 @@ maths = "1.1.0"
 - L'éditeur et les messages proposent `import moteur;`, et non chaque fichier.
 - Un fichier qui n'existe pas est signalé dans `gallop.toml`, chez l'auteur du paquet.
 - **Pourquoi pas dans le langage ?** Seuls les auteurs de paquets en ont besoin. Rien ne change dans la façon d'écrire un programme, ni dans ce que veut dire `import` entre deux fichiers d'un même projet.
+
+Un éditeur ne propose alors, d'un paquet, que ce qu'il montre : ses autres fichiers s'importent toujours, mais leurs noms ne viennent plus se mêler aux vôtres.
 
 Un paquet qui s'en sert demande un Gallop plus récent que la 0.3.0 : avant, `shows` n'est pas lu, et ses noms manquent.
 

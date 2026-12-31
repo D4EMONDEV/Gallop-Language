@@ -135,10 +135,13 @@ private class Completer {
         }
     }
 
+    // Les fichiers dont on peut proposer les noms.
+    private method(Importable[]) others() { return importables(workspace, path, importsOf(tokens)).filter(f => !f.isInner); }
+
     // Ce que déclarent les fichiers que l'on n'importe pas encore. Le choisir écrit aussi l'import. `isPattern` : dans un match, où
     // seule une classe ou une interface convient.
     method addOffers(isPattern: bool) {
-        for (let o in offers(workspace, importables(workspace, path, importsOf(tokens)))) {
+        for (let o in offers(workspace, others())) {
             let i = o.item;
             let sort = match (i.entry) {
                 Class => Sort.Class; Struct => Sort.Struct; Enum => Sort.Enum; Interface => Sort.Interface;
@@ -236,7 +239,7 @@ private class Completer {
         }
         let extra = Added { program: analysis!.program };
         for (let m in scope().added) { if (extra.fits(m.host!, type)) { addMethod(m, Sort.Method, 1); } }
-        for (let o in offers(workspace, importables(workspace, path, importsOf(tokens)))) { if (o.suits(type)) { addOffer(o, Sort.Method); } }
+        for (let o in offers(workspace, others())) { if (o.suits(type)) { addOffer(o, Sort.Method); } }
     }
 
     method addMethods(owner: TypeSymbol, home: TypeSymbol?) {

@@ -225,7 +225,7 @@ moyenne : 12.2
 - `t.slice(début: int, fin: int)` → `T[]`  
   Une copie du début inclus à la fin exclue ; sans la fin, jusqu'au bout.
 - `t.copy()` → `T[]`  
-  Une copie du tableau.
+  Une copie du tableau. Les tableaux et les objets qu'il contient restent partagés, même au fond d'une struct.
 - `t.flatten()` → `T`  
   Un nouveau tableau, où les éléments de tous ces tableaux se suivent.
 - `t.join(séparateur: string)` → `string`  
@@ -317,7 +317,7 @@ figues : 1
 - `d.values()` → `T[]`  
   Un nouveau tableau des valeurs.
 - `d.copy()` → `T[K]`  
-  Une copie du dictionnaire.
+  Une copie du dictionnaire. Les tableaux et les objets qu'il contient restent partagés, même au fond d'une struct.
 <!-- fin -->
 
 `d[clé]` donne la valeur, ou `null` si la clé manque ; `d[clé] = valeur;` l'ajoute ou la remplace. `d[clé] ?? 0` donne la même chose que `d.get(clé, 0)`, et `(d[clé] ?? 0) += 1`

@@ -175,6 +175,8 @@ def new_tests(lab):
     check("run : arguments", (0, '["a", "b.gp"]\n', ""), lab.gallop("args", "run", "a", "b.gp"))
     check("run : --", (0, '["-x", "--debug"]\n', ""), lab.gallop("args", "run", "--leak-check" if IS_WINDOWS else "--debug", "--", "-x", "--debug"))
     check("run : un fichier", (0, 'autre ["a"]\n', ""), lab.gallop("args", "run", "autre.gp", "a"))
+    check("run : un fichier, puis --", (0, 'autre ["-x", "--"]\n', ""), lab.gallop("args", "run", "autre.gp", "--", "-x", "--"))
+    check("run : -- deux fois", (0, '["--", "a"]\n', ""), lab.gallop("args", "run", "--", "--", "a"))
     check("run : un fichier absent", (1, "", "Erreur, gallop : Je ne trouve pas le fichier « absent.gp ».\n"), lab.gallop("args", "run", "absent.gp"))
     check("test : aucun", (1, "", "Erreur, gallop : Il n'y a aucun test dans ce projet. Solution : ajoute « test \"ce qu'il vérifie\" { check(...); } ».\n"), lab.gallop("args", "test"))
     check("tokens", has("println"), lab.gallop("args", "tokens")[1])
@@ -901,6 +903,8 @@ def shows_tests(lab):
                       ("moteur.rien();", "Je ne connais pas la méthode « moteur.rien ». Pourquoi : « moteur » ne montre rien de ce nom.")]:
         lab.write("jeu", {"faux.gp": f"import moteur;\nmethod main() {{ {text} println(NOM); }}\n"})
         check(f"shows : {text}", has(why), lab.gallop("jeu", "run", "faux.gp")[2])
+    lab.write("jeu", {"faux.gp": "import moteur;\nmethod main() { secret(); println(NOM); }\n"})
+    check("shows : ce qu'il cache ne regarde que lui", (1, True, False), ((r := lab.gallop("jeu", "run", "faux.gp"))[0], "« secret »" in r[2], "private" in r[2]))
     lab.write("jeu", {"faux.gp": "import moteur.reste;\nmethod main() { println(AUTRE); println(Objet { }); }\n", "b.gp": "import moteur;\nmethod g() { println(NOM); }\n"})
     check("shows : l'import à ajouter", has("Pourquoi : ce nom vient de packages/moteur/scene.gp. Solution : ajoute « import moteur; »."), lab.gallop("jeu", "check")[2])
     (lab.folder / "jeu/faux.gp").unlink()
@@ -934,6 +938,10 @@ def shows_tests(lab):
     _, (items,) = lab.ask("jeu/sans.gp", [("completion", "= Obje")])
     check("shows, éditeur : l'import ajouté", [["import moteur;\n\n"]], [[e["newText"] for e in i.get("additionalTextEdits", [])] for i in items if i["label"] == "Objet"])
     check("shows, éditeur : d'un autre paquet", [["import moteur;\n\n"]], [[e["newText"] for e in i.get("additionalTextEdits", [])] for i in items if i["label"] == "Vec"])
+    check("shows, éditeur : rien de ce qu'il ne montre pas", False, any(i["label"] == "AUTRE" for i in items))
+    lab.write("jeu", {"sans.gp": "import moteur.res\n"})
+    _, (items,) = lab.ask("jeu/sans.gp", [("completion", "moteur.res")])
+    check("shows, éditeur : mais un import le propose encore", ["reste"], [i["label"] for i in items if i["label"] == "reste"])
 
 
 def example_tests(lab):

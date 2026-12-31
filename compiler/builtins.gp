@@ -521,7 +521,7 @@ method(Builtin[]) builtins() {
             "Assemble un tableau de string en un seul texte.",
             "println([\"a\", \"b\"].join(\", \"));"),
         entry(Home.List, "copy", "method(T[]) copy()",
-            "Une copie du tableau.",
+            "Une copie du tableau. Les tableaux et les objets qu'il contient restent partagés, même au fond d'une struct.",
             "let copie = [1, 2].copy();"),
 
         entry(Home.Map, "length", "length: int",
@@ -549,7 +549,7 @@ method(Builtin[]) builtins() {
             "Un nouveau tableau des valeurs.",
             "println([\"Zoé\": 12].values());"),
         entry(Home.Map, "copy", "method(T[K]) copy()",
-            "Une copie du dictionnaire.",
+            "Une copie du dictionnaire. Les tableaux et les objets qu'il contient restent partagés, même au fond d'une struct.",
             "let copie = [\"Zoé\": 12].copy();")
     ];
 }
