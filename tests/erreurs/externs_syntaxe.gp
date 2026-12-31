@@ -20,12 +20,12 @@ extern "stdio.h" {
     import r; //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
     s: int; //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
     method t(x); //! Il manque « : » après le nom du paramètre. Solution : écris « nom: type ».
-    exception U { }
-    ;
-    protected method v();
-    constructor() { }
+    exception U { } //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
+    ; //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
+    protected method v(); //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
+    constructor() { } //! Je ne comprends pas ce que tu annonces dans ce bloc « extern ». Solution : commence par « method », « let », « class » ou « struct ».
     struct W { x: int = 1; }
 }
-method main() { extern "stdio.h" { } }
+method main() { extern "stdio.h" { } } //! « extern » n'a rien à faire dans une méthode. Solution : il manque sans doute « } » un peu plus haut. | Cette accolade est de trop : elle ne ferme rien. Solution : retire-la, ou retire celle qui a fermé trop tôt un peu plus haut.
 let extern = 3;
 method link(extern: int) { println(extern); let link = 3; }

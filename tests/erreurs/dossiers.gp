@@ -19,7 +19,11 @@ method main() {
     exit("1"); //! Ce code ne sera jamais exécuté. | Pour le code de « exit », j'attendais un « int », et tu donnes un « string ».
     exit(1.5); //! Pour le code de « exit », j'attendais un « int », et tu donnes un « double ». Solution : convertis-le avec « int(...) ».
     let x = exit(1); //! Cet appel ne renvoie aucune valeur.
-    let y = readLine() ?? exit(1); //! Cet appel ne renvoie aucune valeur.
+    let y = readLine() ?? exit(1);
+    let z = readLine() ?? exit(); //! « exit » attend 1 argument, et tu n'en donnes pas. Solution : écris « exit(code) ».
+    let u = readLine() ?? exit(1) + "a"; //! Cet appel ne renvoie aucune valeur.
+    let v = readLine() ?? println("a"); //! Cet appel ne renvoie aucune valeur.
+    let w = "a" ?? exit(1); //! « ?? » ne sert à rien ici : « string » n'est jamais null.
     exit(1);
     let complet: string = fullPath("a"); //! Pour la variable « complet », j'attendais un « string », mais cette valeur, de type « string? », est peut-être null. Solution : teste-la en la nommant, « if (let x = ...) », ou utilise « ?? » ou « ! ».
     fullPath("a", "b"); //! « fullPath » attend 1 argument, et tu en donnes 2. Solution : écris « fullPath(chemin) ».

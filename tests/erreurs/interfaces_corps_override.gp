@@ -16,7 +16,7 @@ class Seule { override method f() {} } //! « f » ne remplace rien : « Seule �
 class Resultat implements A { method nom() {} override method(int) salut() { return 1; } } //! Dans l'interface « A », « salut() » renvoie un « string », et ici, elle renvoie un « int ».
 class Inconnue implements A, Zut { method nom() {} override method zut() {} } //! Je ne connais pas le type « Zut ».
 class Faux implements A { method nom() {} override method(Absent) salut() { return ""; } } //! Je ne connais pas le type « Absent ».
-interface Fausse { method f(x: Absent) {} method(Absent) g() {} } //! Je ne connais pas le type « Absent ». | Je ne connais pas le type « Absent ».
+interface Fausse { method f(x: Absent) {} method(Absent) g() {} } //! Je ne connais pas le type « Absent ».
 class Suite implements Fausse { override method f(x: int) {} method(int) g() { return 1; } }
 class Faux2 implements A { method nom() {} override method(string) salut(x: Absent) { return ""; } } //! Je ne connais pas le type « Absent ».
 interface Deux { private method t(x: int) {} method t(); }

@@ -2,9 +2,20 @@
 import re
 
 
+PAREIL = re.compile(r" Pareil (?:à la ligne (\d+)|aux lignes ([\d, ]+) et (\d+)(?: autres)?|ailleurs sur cette ligne)\.")
+
+
 def cadres(sortie):
-    """[(titre, chemin, ligne, colonne, texte)] ; le texte est sur une seule ligne, sans les autres endroits que montre le cadre."""
-    return [cadre[:5] for cadre in avec_notes(sortie)]
+    """[(titre, chemin, ligne, colonne, texte)] ; le texte est sur une seule ligne, sans les autres endroits que montre le cadre. Une erreur
+    qui revient sur d'autres lignes compte une fois pour chacune."""
+    trouves = []
+    for titre, chemin, ligne, colonne, texte, _ in avec_notes(sortie):
+        pareil = PAREIL.search(texte)
+        texte = PAREIL.sub("", texte)
+        trouves.append((titre, chemin, ligne, colonne, texte))
+        if pareil:
+            trouves += [(titre, chemin, int(rang), 0, texte) for rang in re.findall(r"\d+", pareil[0])]
+    return trouves
 
 
 def avec_notes(sortie):
@@ -59,7 +70,7 @@ def a_plat(sortie):
         fin = next(j for j in range(i, len(reste)) if reste[j].startswith("╰─"))
         while fin + 1 < len(reste) and reste[fin + 1].startswith("   "):      # la suite de la solution
             fin += 1
-        (titre, chemin, ligne, colonne, texte), = cadres("\n".join(reste[i:fin + 1]) + "\n")
+        (titre, chemin, ligne, colonne, texte, _), = avec_notes("\n".join(reste[i:fin + 1]) + "\n")
         place = ":".join(str(p) for p in (chemin, ligne, colonne) if p)
         lignes.append(f"{titre}{", " if place else ""}{place} : {texte}")
         i = fin + 1

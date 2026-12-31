@@ -9,7 +9,7 @@ class G { }
 class H extends G { }
 method f(a: A, c: C, e: E, n: A?, i: I) {
     match (a) { B => { } } //! Un « match » sur un « A » doit se terminer par « else ».
-    match (a) { B => { } C => { } B => { } else => { } } //! Ce cas est déjà traité plus haut. | Ce cas est déjà traité plus haut.
+    match (a) { B => { } C => { } B => { } else => { } } //! Ce cas est déjà traité plus haut.
     match (a) { E => { } else => { } } //! Ce cas n'arrive jamais : « E » n'hérite pas de « A ».
     match (a) { A => { } else => { } } //! Cette valeur est toujours de type « A ». Solution : écris « else ».
     match (a) { I => { } else => { } } //! Ce cas n'arrive jamais : aucune classe n'est à la fois « A » et « I ».

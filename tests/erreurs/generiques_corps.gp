@@ -13,7 +13,7 @@ class Pile<T> {
 }
 method(T) grand<T>(a: T, b: T) { return if (a > b) a else b; } //! « > » ne s'applique pas à un « string » et un « string ». Solution : pour ranger des textes dans l'ordre, mets-les dans un tableau, et utilise « sort() ».
 method(int) longueur<T>(x: T) { return x.length; } //! « int » n'a pas de champs.
-method cree<T>(x: T) { let y = T { }; let z = T(); println(T); T.zut(); } //! « T » n'a pas de constructeur. Solution : écris « T { } ». | « T » est un type, pas une valeur. | « Pile » n'a pas de membre « static » « zut ». | « T » est ici « int », qui ne se crée pas avec des accolades. | « T » est un type, pas une valeur.
+method cree<T>(x: T) { let y = T { }; let z = T(); println(T); T.zut(); } //! « T » n'a pas de constructeur. Solution : écris « T { } ». | « T » est un type, pas une valeur. | « T » est un type, pas une valeur. | « Pile » n'a pas de membre « static » « zut ». | « T » est ici « int », qui ne se crée pas avec des accolades.
 method jamais<T>(x: T) { let a: T[] = x; zut(); x.foo(); } //! Je ne connais pas la méthode « zut ».
 method(T) rien<T>() { return null; } //! Pour la valeur renvoyée, j'attendais un « int », et tu donnes null. Solution : pour accepter null, déclare le type « int? ».
 method interne<T>(x: T) { grand(x, x); }

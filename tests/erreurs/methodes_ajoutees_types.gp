@@ -1,6 +1,6 @@
 // À quel type une méthode peut s'ajouter, et sous quel nom.
 class Pile<T> { let e: T[] = []; private var n: int = 0; method pose(x: T) { e.push(x); } }
-class Rare extends Pile<int> { method f() { n = 1; println(n); } } //! « n » est « private » : seules les méthodes de « Pile » peuvent s'en servir. | « n » est « private » : seules les méthodes de « Pile » peuvent s'en servir.
+class Rare extends Pile<int> { method f() { n = 1; println(n); } } //! « n » est « private » : seules les méthodes de « Pile » peuvent s'en servir.
 enum Dir { Nord, Sud }
 
 method(int) string.length() { return 1; } //! « string » a déjà un champ « length ». Solution : donne un autre nom à ta méthode.

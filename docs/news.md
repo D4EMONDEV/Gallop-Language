@@ -43,6 +43,11 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
   montraient une petite partie, sont retirés.
 - Un programme est **plus petit** quand il se sert d'un grand paquet : il n'emporte plus les méthodes des classes dont il ne crée aucun objet, et ne demande à une bibliothèque que les fonctions qu'il appelle.
 - `let u = t.sort();` explique que `sort` trie le tableau lui-même, `max(1, 2, 3)` et `texte.slice(0, 3)` montrent ce qu'il faut écrire à la place.
+- **[Une erreur qui revient](decisions.md#messages-derreur)** plusieurs fois dans un fichier n'est montrée qu'une fois, avec les lignes où elle se trouve : « Pareil aux lignes 5, 6 et 12. » Un nom mal écrit partout
+  ne cache donc plus les autres erreurs. Un éditeur souligne toujours chaque endroit.
+- **[`?? exit(1)`](decisions.md#null)** arrête le programme quand une valeur est `null`, comme `?? return` quitte une méthode. Avant, il fallait un bloc.
+- Une variable qui s'appelle `new` ou `lambda` peut être suivie de `is`, `by` ou `with`, comme les autres : `if (new is Chat)`. Avant, Gallop croyait lire la création d'un objet.
+- `t.insertAt(0, 5)` donne la bonne méthode : `insert`.
 - `enum Vue { Pres; Loin; }` dit d'écrire une virgule entre deux cas ; avant, le message disait de retirer le « ; », ce qui donnait une autre erreur.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
 - Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.

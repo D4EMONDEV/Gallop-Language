@@ -19,7 +19,7 @@ Les choix du langage, sur une ligne chacun, confirmés par son auteur du 22 au 3
 | `printf` | n'ajoute pas de retour à la ligne, comme en C ; `println` en ajoute un |
 | `null` | interdit par défaut ; `T?` autorise `null` et oblige à le tester, pour tous les types |
 | Valeur si `null` | `ages["Max"] ?? 0` ; la partie de droite n'est calculée que si besoin |
-| Sortir si c'est `null` | `let texte = readFile(chemin) ?? return null;`, et de même `?? throw ...`, `?? continue`, `?? break` |
+| Sortir si c'est `null` | `let texte = readFile(chemin) ?? return null;`, et de même `?? throw ...`, `?? continue`, `?? break`, `?? exit(1)` |
 | Dire quelque chose avant de sortir | `let n = texte.toInt() ?? { println("Pas un nombre."); continue; };` ; ce bloc s'en va, ou donne une valeur avec `give` |
 | Accès si non `null` | `ami?.nom` est un `string?` ; `ami?.salue();` ne fait rien si `ami` est `null` |
 | Suite d'un accès | `?.` s'écrit une seule fois : `ami?.nom.length`, `ami?.photos[0].nom` ; si `ami` est `null`, tout le reste est sauté |
@@ -2303,7 +2303,8 @@ method(int) main() {
   nombre de 0 à 255 : `exit(256)` devient 0.
 - `exit` ne lance pas les destructeurs, comme un arrêt sur une erreur. Ce qui est déjà affiché n'est pas perdu.
 - Rien ne s'exécute après `exit`, et Gallop en tient compte : après `if (texte == null) { exit(2); }`, `texte` n'est plus `null`,
-  et une méthode qui finit par `exit` n'a pas besoin de `return`. Le code écrit juste après donne un avertissement.
+  et une méthode qui finit par `exit` n'a pas besoin de `return`. Le code écrit juste après donne un avertissement. De même, après
+  `let texte = readFile(chemin) ?? exit(2);`, `texte` est un `string`.
 - Dans un test, `exit` fait échouer ce test, même avec 0. Les autres se lancent quand même.
 - `runProgram` attend la fin de l'autre programme. Celui-ci affiche et lit directement dans le terminal : son
   texte n'est pas récupéré.
@@ -2898,9 +2899,40 @@ $ gallop check joueur.gp
 - Une ligne trop longue est coupée autour de l'endroit fautif. Les autres endroits utiles, comme une déclaration, sont montrés sous la phrase.
 - Une erreur est rouge ; un [avertissement](#ce-que-gallop-trouve-étrange) (`Attention`) et un [conseil](#conseils) (`Conseil`) sont jaunes et n'empêchent rien. Les couleurs disparaissent dans un
   fichier, ou si la variable `NO_COLOR` existe.
-- Un éditeur montre la même phrase sous le code, sans le cadre.
+- **Une erreur qui revient n'est montrée qu'une fois**, avec les autres lignes où elle se trouve : voir juste après.
+- Un éditeur montre la même phrase sous le code, sans le cadre, à chaque endroit.
 - `make messages` rassemble toutes ces phrases dans une page, `build/messages.html`, où l'on peut les relire et noter des corrections. Quand l'une d'elles a changé
   dans le compilateur, `python3 tests/marques.py ./gallop` met les vérifications d'accord avec elle.
+
+Un nom mal écrit l'est souvent partout. Le même message, dans le même fichier, tient alors dans un seul cadre :
+
+<!-- fichier: points.gp -->
+```gallop
+method main() {
+    let score = 3;
+    println(scroe);
+    println(scroe + 1);
+    if (scroe > 2) { println("Gagné !"); }
+}
+```
+
+```console
+$ gallop check points.gp
+╭─ Erreur ── points.gp:3:13
+│
+│  println(scroe);
+│          ^^^^^
+│  Je ne connais pas le nom « scroe ».
+│
+│  Pareil aux lignes 4 et 5.
+╰─
+
+1 erreur
+```
+
+- Seules les erreurs se regroupent, et seulement quand tout est pareil : la phrase, le fichier, et les autres endroits que montre le cadre.
+- Au-delà de neuf autres lignes, les huit premières sont écrites, puis leur nombre : « Pareil aux lignes 5, 6, 7, 8, 9, 10, 11, 12 et 35 autres. » Sur la même ligne : « Pareil ailleurs sur cette ligne. »
+- Gallop s'arrête à vingt erreurs. La même ne compte qu'une fois : elle ne cache donc plus les autres.
 
 Un programme qui s'arrête en route le dit de la même façon. Avec `gallop run` et `gallop test`, la ligne est là aussi :
 
@@ -3639,6 +3671,7 @@ method card(p: Player?, ages: int[string]) {
 |---|---|
 | `a ?? b` | `a`, ou `b` si `a` est `null` |
 | `a ?? return x` | `a`, ou quitte la méthode si `a` est `null` ; de même `?? throw e`, `?? continue`, `?? break` |
+| `a ?? exit(1)` | `a`, ou arrête tout le programme si `a` est `null` |
 | `a ?? { ... }` | `a`, ou ce bloc si `a` est `null` : il s'en va, ou donne une valeur avec `give` |
 | `a?.nom`, `a?.f(x)` | le champ ou le résultat de l'appel, ou `null` si `a` est `null` |
 | `a?.b.c[0].d(x)` | de même : `?.` protège tout ce qui le suit |
@@ -3710,7 +3743,7 @@ virgule y serait trompeuse, car `is` s'écrit au milieu d'un calcul : dans `f(d 
 |---|---|
 | s'en servir seulement si elle est là | `if (let x = y) { ... }`, pour un champ, un appel ou une clé ; `if (x != null) { ... }`, pour une variable |
 | une valeur de remplacement | `y ?? 0` |
-| ne pas continuer sans elle | `let x = y ?? return;`, et de même `?? continue`, `?? break`, `?? throw ...` |
+| ne pas continuer sans elle | `let x = y ?? return;`, et de même `?? continue`, `?? break`, `?? throw ...`, `?? exit(1)` |
 | dire quelque chose d'abord | `let x = y ?? { println("Il manque y."); return; };` |
 | son champ, ou l'une de ses méthodes, si elle est là | `y?.nom` |
 | la remplir une fois pour toutes | `y ??= 0;` |

@@ -1021,6 +1021,7 @@ class Calls {
                 "add", "append", "addLast", "push_back" => if (isWhole) "\nSolution : utilise « pushAll(tableau) »." else "\nSolution : utilise « push(valeur) ».";
                 "addAll", "appendAll", "addRange", "extend", "pushRange" => "\nSolution : utilise « pushAll(tableau) ».";
                 "concat", "plus" => "\nSolution : écris « a + b » pour un nouveau tableau, ou « a.pushAll(b) » pour l'ajouter au même.";
+                "insertAt", "addAt" => "\nSolution : utilise « insert(position, valeur) ».";
                 "insertRange", "splice" => "\nSolution : utilise « insertAll(position, tableau) ».";
                 "flat", "flatMap", "chain" => "\nSolution : utilise « flatten() ».";
                 "remove" => "\nSolution : utilise « removeAt(position) ».";

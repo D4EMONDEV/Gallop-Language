@@ -625,11 +625,12 @@ class Parser {
             PlusPlus, MinusMinus => error(span, "${kindName(token.kind)} se met après la variable, et sur sa propre ligne.\nSolution : écris « i${written(span, "")}; ».");
             Name => {
                 advance();
-                if (at(Kind.Name) && token.text == "new") {
+                let isBeforeName = at(Kind.Name) && !atJoint();
+                if (isBeforeName && token.text == "new") {
                     correct(span, "« new » est de trop : le nom de la classe suffit.\nSolution : écris « ${current().text}${if (peek(1) == Kind.LeftBrace) " { ... }" else "(...)"} ».");
                     return parsePrimary();
                 }
-                if (at(Kind.Name) && token.text == "lambda") { error(span, "Une fonction courte s'écrit avec « => ».\nSolution : écris « ${current().text} => ... »."); }
+                if (isBeforeName && token.text == "lambda") { error(span, "Une fonction courte s'écrit avec « => ».\nSolution : écris « ${current().text} => ... »."); }
                 if (at(Kind.StringStart) && token.text == "f" && tokens[pos].start == token.start + 1) {
                     correct(span, "« f » est de trop devant un texte.\nSolution : retire-le : « \${...} » suffit pour y mettre une valeur.");
                     return parseString();
@@ -821,6 +822,9 @@ class Parser {
 
     // De même pour « or », après un motif et devant un autre.
     private method(bool) atOr() { return atWord("or") && startsPattern(peek(1)); }
+
+    // Un mot qui prolonge la valeur d'avant : dans « new is Vide » ou « 1..new by 2 », « new » est donc une variable.
+    private method(bool) atJoint() { return atIs() || atWord("by") || atWord("and") || atWord("or") || atWord("with") && peek(1) == Kind.LeftBrace; }
 
     private method(bool) startsPattern(kind: Kind) {
         return match (kind) { Name, Integer, Decimal, Character, StringStart, True, False, Null, Minus => true; else => false; };

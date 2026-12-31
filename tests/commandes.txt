@@ -716,145 +716,176 @@ gallop check attention.gp
 gallop check pleins.gp
     ! ╭─ Erreur ── pleins.gp:2:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent0();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent0 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:3:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent1();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent1 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:4:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent2();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent2 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:5:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent3();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent3 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:6:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent4();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent4 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:7:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent5();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent5 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:8:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent6();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent6 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:9:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent7();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent7 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:10:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent8();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent8 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:11:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent9();
+    ! │  ^^^^^^^
+    ! │  Je ne connais pas la méthode « absent9 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:12:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent10();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent10 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:13:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent11();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent11 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:14:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent12();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent12 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:15:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent13();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent13 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:16:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent14();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent14 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:17:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent15();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent15 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:18:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent16();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent16 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:19:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent17();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent17 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:20:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent18();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent18 ».
     ! ╰─
     !
     ! ╭─ Erreur ── pleins.gp:21:5
     ! │
-    ! │  absent();
-    ! │  ^^^^^^
-    ! │  Je ne connais pas la méthode « absent ».
+    ! │  absent19();
+    ! │  ^^^^^^^^
+    ! │  Je ne connais pas la méthode « absent19 ».
     ! ╰─
     !
     ! 20 erreurs, et je m'arrête là : corrige d'abord celles-ci.
+    = 1
+
+gallop check pareils.gp
+    ! ╭─ Erreur ── pareils.gp:2:5
+    ! │
+    ! │  absent();
+    ! │  ^^^^^^
+    ! │  Je ne connais pas la méthode « absent ».
+    ! │
+    ! │  Pareil aux lignes 3, 4, 5, 6, 7, 8, 9, 10 et 4 autres.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pareils.gp:3:24
+    ! │
+    ! │  println(absent() + scroe);
+    ! │                     ^^^^^
+    ! │  Je ne connais pas le nom « scroe ».
+    ! │
+    ! │  Pareil aux lignes 4, 5, 6, 7, 8, 9, 10, 11 et 3 autres.
+    ! ╰─
+    !
+    ! ╭─ Erreur ── pareils.gp:15:11
+    ! │
+    ! │  autre(autre());
+    ! │        ^^^^^
+    ! │  Je ne connais pas la méthode « autre ».
+    ! │
+    ! │  Pareil ailleurs sur cette ligne.
+    ! ╰─
+    !
+    ! 3 erreurs
     = 1
 
 gallop check fige.gp
@@ -1193,6 +1224,8 @@ gallop check null.gp
     ! │          ^^^^^^^
     ! │  Je ne sais pas afficher un « int? ».
     ! │
+    ! │  Pareil à la ligne 12.
+    ! │
     ! ╰─ Solution : teste d'abord qu'il n'est pas null, ou donne une autre valeur
     !    avec « ?? ».
     !
@@ -1214,38 +1247,20 @@ gallop check null.gp
     ! │  « R » n'a pas de champ « absent ».
     ! ╰─
     !
-    ! ╭─ Erreur ── null.gp:12:13
-    ! │
-    ! │  println(t?.trim().length);
-    ! │          ^^^^^^^^^^^^^^^^
-    ! │  Je ne sais pas afficher un « int? ».
-    ! │
-    ! ╰─ Solution : teste d'abord qu'il n'est pas null, ou donne une autre valeur
-    !    avec « ?? ».
-    !
     ! ╭─ Erreur ── null.gp:4:8
     ! │
     ! │  q?.avance();
     ! │     ^^^^^^
     ! │  « avance » modifie la struct, mais « ?. » donne ici une copie.
     ! │
-    ! ├─ null.gp:1:39 ── « avance » la modifie ici
-    ! │  struct Q { x: int?; method avance() { x ??= 1; } }
-    ! │                                        ^
-    ! ╰─ Solution : range-la dans une « var », change-la, puis remets-la à sa place.
-    !
-    ! ╭─ Erreur ── null.gp:5:11
-    ! │
-    ! │  r?.q?.avance();
-    ! │        ^^^^^^
-    ! │  « avance » modifie la struct, mais « ?. » donne ici une copie.
+    ! │  Pareil à la ligne 5.
     ! │
     ! ├─ null.gp:1:39 ── « avance » la modifie ici
     ! │  struct Q { x: int?; method avance() { x ??= 1; } }
     ! │                                        ^
     ! ╰─ Solution : range-la dans une « var », change-la, puis remets-la à sa place.
     !
-    ! 9 erreurs
+    ! 7 erreurs
     = 1
 
 gallop check suites.gp
@@ -1312,6 +1327,8 @@ gallop check suites.gp
     ! │  match (n) { 1..5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' =>  …
     ! │                                      ^^^^
     ! │  Cette suite ne contient rien : son début dépasse sa fin.
+    ! │
+    ! │  Pareil à la ligne 11.
     ! ╰─
     !
     ! ╭─ Erreur ── suites.gp:10:52
@@ -1328,21 +1345,8 @@ gallop check suites.gp
     ! │                                                ^^^
     ! │  Cette borne est de type « char », mais la valeur examinée est de type
     ! │  « int ».
-    ! ╰─
-    !
-    ! ╭─ Erreur ── suites.gp:10:70
     ! │
-    ! │  … 5 => {} 4..DIX => {} 8..7 => {} n..20 => {} 'a'..<'c' => {} else => {} }
-    ! │                                                      ^^^
-    ! │  Cette borne est de type « char », mais la valeur examinée est de type
-    ! │  « int ».
-    ! ╰─
-    !
-    ! ╭─ Erreur ── suites.gp:11:32
-    ! │
-    ! │  match (c) { 'à'..'é' => {} 'é'..'z' => {} 'ç' => {} else => {} }
-    ! │                             ^^^^^^^^
-    ! │  Cette suite ne contient rien : son début dépasse sa fin.
+    ! │  Pareil ailleurs sur cette ligne.
     ! ╰─
     !
     ! ╭─ Erreur ── suites.gp:11:47
@@ -1352,7 +1356,7 @@ gallop check suites.gp
     ! │  Ce cas est déjà traité plus haut.
     ! ╰─
     !
-    ! 10 erreurs
+    ! 8 erreurs
     = 1
 
 gallop check egal.gp
@@ -1362,6 +1366,8 @@ gallop check egal.gp
     ! │                                                                ^^^^^^
     ! │  Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ
     ! │  « valeur » est de type « double ».
+    ! │
+    ! │  Pareil à la ligne 12.
     ! ╰─
     !
     ! ╭─ Erreur ── egal.gp:10:13
@@ -1379,14 +1385,6 @@ gallop check egal.gp
     ! │  et « char ».
     ! ╰─
     !
-    ! ╭─ Erreur ── egal.gp:12:14
-    ! │
-    ! │  println([m: 1].length);
-    ! │           ^
-    ! │  Un « Mesure » ne peut pas servir de clé de dictionnaire : le champ
-    ! │  « valeur » est de type « double ».
-    ! ╰─
-    !
     ! ╭─ Erreur ── egal.gp:13:13
     ! │
     ! │  println(m < m);
@@ -1394,7 +1392,7 @@ gallop check egal.gp
     ! │  « < » ne s'applique pas à un « Mesure » et un « Mesure ».
     ! ╰─
     !
-    ! 5 erreurs
+    ! 4 erreurs
     = 1
 
 gallop check affiche.gp
@@ -1600,6 +1598,8 @@ gallop check calcul.gp
     ! │  println(max("a", 2));
     ! │          ^^^^^^^^^^^
     ! │  Cet appel ne renvoie aucune valeur.
+    ! │
+    ! │  Pareil à la ligne 9.
     ! ╰─
     !
     ! ╭─ Erreur ── calcul.gp:6:13
@@ -1636,13 +1636,6 @@ gallop check calcul.gp
     ! │
     ! ╰─ Solution : utilise « string(...) » ou « "${...}" ».
     !
-    ! ╭─ Erreur ── calcul.gp:9:13
-    ! │
-    ! │  println(log(2.0));
-    ! │          ^^^^^^^^
-    ! │  Cet appel ne renvoie aucune valeur.
-    ! ╰─
-    !
     ! ╭─ Erreur ── calcul.gp:10:17
     ! │
     ! │  println(tan("a"));
@@ -1667,7 +1660,7 @@ gallop check calcul.gp
     ! ╰─ Solution : les fonctions de calcul s'écrivent directement, comme
     !    « sqrt(2.0) ».
     !
-    ! 11 erreurs
+    ! 10 erreurs
     = 1
 
 gallop check heure.gp

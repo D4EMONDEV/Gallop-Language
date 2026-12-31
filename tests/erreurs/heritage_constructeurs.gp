@@ -10,7 +10,7 @@ class I extends A { constructor(x: int) { let s = super(1); super.f(); } } //! �
 class J { private constructor() { } }
 class K extends J { } //! « K » ne peut pas hériter de « J ». Pourquoi : le constructeur de « J » est « private », et aucune autre classe ne peut l'appeler. Solution : rends-le « protected ».
 class L extends J { constructor() { super(); } } //! Le constructeur de « J » est « private » : seules les méthodes de « J » peuvent s'en servir.
-class M { constructor() { super(); } method f() { super.f(); } } //! « M » n'hérite d'aucune classe : « super » ne désigne rien. | « M » n'hérite d'aucune classe : « super » ne désigne rien.
+class M { constructor() { super(); } method f() { super.f(); } } //! « M » n'hérite d'aucune classe : « super » ne désigne rien.
 class N { let a: int; protected var w: int; }
-class O extends N { constructor() { super(); } } //! « N » n'a pas de constructeur. Solution : donne directement leur valeur à ses champs.
-class P extends N { constructor() { a = 2; } }
+class O extends N { constructor() { super(); } } //! « N » n'a pas de constructeur. Solution : donne directement leur valeur à ses champs. | Ce constructeur peut se terminer sans donner de valeur à : a, w.
+class P extends N { constructor() { a = 2; } } //! Ce constructeur peut se terminer sans donner de valeur à : w.

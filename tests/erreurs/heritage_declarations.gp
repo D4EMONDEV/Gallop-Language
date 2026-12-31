@@ -10,7 +10,7 @@ class B extends A {
     method x() { } //! « A », dont « B » hérite, a déjà un champ « x ». Solution : donne un autre nom.
     let f: int = 1; //! « A » donne déjà une méthode « f » à « B ». Solution : donne un autre nom à ce champ.
     let s: int = 1; //! « A », dont « B » hérite, a déjà un membre « static » « s ». Solution : donne un autre nom.
-    method g() { println(t); u(); t = 3; } //! Je ne connais pas le nom « t ». Pourquoi : celui de « A » est « private ». | « u » est « private » : seules les méthodes de « A » peuvent s'en servir. | Je ne connais pas le nom « t ». Pourquoi : celui de « A » est « private ».
+    method g() { println(t); u(); t = 3; } //! Je ne connais pas le nom « t ». Pourquoi : celui de « A » est « private ». | « u » est « private » : seules les méthodes de « A » peuvent s'en servir.
 }
 class C extends C { } //! « C » ne peut pas hériter d'elle-même.
 class D extends E { }

@@ -22,6 +22,6 @@ method f(t: int[], s: string[], fixe: int[4], n: int) {
     println(fixe.littleDoubleAt(0, 4) + 1);
     makeExecutable(); //! « makeExecutable » attend 1 argument, et tu n'en donnes pas. Solution : écris « makeExecutable(chemin) ».
     makeExecutable(3); //! Pour le chemin de « makeExecutable », j'attendais un « string », et tu donnes un « int ». Solution : utilise « string(...) » ou « "${...}" ».
-    let b: string = makeExecutable("a");
+    let b: string = makeExecutable("a"); //! Pour la variable « b », j'attendais un « string », et tu donnes un « bool ». Solution : utilise « string(...) » ou « "${...}" ».
 }
 method main() { }

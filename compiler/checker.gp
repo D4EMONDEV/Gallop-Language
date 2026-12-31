@@ -999,6 +999,14 @@ class Checker {
         return result;
     }
 
+    // Cette valeur, ou s'en aller par `exit` si elle est null.
+    private method(Value) orLeave(span: Span, value: Value, exit: TypedStmt) {
+        let known = knownPart(value);
+        known.isTaken = true;
+        let values = [newValue(value.span, known.type, ValueKind.Local(known))];
+        return newValue(span, known.type, ValueKind.OrLeave(known, value, values, exit));
+    }
+
     // valeur ?? autre
     method(Value) checkOtherwise(span: Span, first: Expr, second: Expr) {
         let hint = groupHint(first);
@@ -1017,14 +1025,16 @@ class Checker {
                 error(block.close, "Ce bloc peut finir sans donner de valeur.\nSolution : termine ce chemin par « give valeur; », ou va-t'en avec « return », "
                     + "« throw », « break » ou « continue ».");
             }
-            if (!isValid) { return invalid(span); }
-            let known = knownPart(value);
-            known.isTaken = true;
-            let values = [newValue(value.span, known.type, ValueKind.Local(known))];
-            return newValue(span, known.type, ValueKind.OrLeave(known, value, values, typed));
+            return if (isValid) orLeave(span, value, typed) else invalid(span);
         }
         let before = flow.save();
-        let other = checkValue(second);
+        let given = check(second);
+        // « ?? exit(0) » s'en va aussi, sans rien donner.
+        if (given.kind is Builtin(receiver, name, _) && receiver == null && name == "exit" && given.type == types.voidType) {
+            flow.restore(before);
+            return if (isValid) orLeave(span, value, TypedStmt { span: given.span, kind: TypedStmtKind.Evaluate(given), ends: true }) else invalid(span);
+        }
+        let other = expectValue(given);
         flow.interrupt(before);
         if (!isValid || other.type == types.error) { return invalid(span); }
         if (isNullLiteral(other)) {

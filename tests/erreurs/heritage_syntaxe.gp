@@ -10,6 +10,6 @@ abstract method f() { } //! Il manque « class » après « abstract ».
 abstract struct F { } //! Il manque « class » après « abstract ».
 abstract class G { abstract method f() { } } //! « f » est « abstract » : elle n'a pas de corps. Pourquoi : ce sont les classes qui héritent de « G » qui l'écrivent. Solution : termine par « ; », ou retire « abstract ».
 class H { abstract method f(); } //! « H » n'est pas « abstract » : elle ne peut rien demander aux classes qui en héritent. Solution : écris « abstract class H ».
-abstract class J { private abstract method f(); static abstract method g(); abstract static method h(); } //! Cette méthode est « private » : aucune classe ne pourrait l'écrire. Solution : utilise « protected ». | Une méthode « static » ne peut pas être « abstract ». Pourquoi : elle n'appartient à aucun objet. | Une méthode « static » ne peut pas être « abstract ». Pourquoi : elle n'appartient à aucun objet.
+abstract class J { private abstract method f(); static abstract method g(); abstract static method h(); } //! Cette méthode est « private » : aucune classe ne pourrait l'écrire. Solution : utilise « protected ». | Une méthode « static » ne peut pas être « abstract ». Pourquoi : elle n'appartient à aucun objet.
 interface K { abstract method f(); protected method g(); } //! « abstract » est de trop. Pourquoi : une classe écrit toujours les méthodes sans corps d'une interface. | « protected » ne sert que dans une classe, pour celles qui en héritent. Solution : retire-le.
 abstract //! Il manque « class » après « abstract ».

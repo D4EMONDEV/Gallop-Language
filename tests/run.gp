@@ -104,6 +104,12 @@ struct Runner {
         return if (r.code != 1) "code ${r.code} au lieu de 1\n${r.err}" else checkMarks(path, r.err);
     }
 
+    // Où revient une erreur : « Pareil aux lignes 5, 6 et 12. »
+    private static method(string) whereAgain(text: string) {
+        let from = text.indexOf(" Pareil à la ligne ") ?? text.indexOf(" Pareil aux lignes ") ?? text.indexOf(" Pareil ailleurs ") ?? return "";
+        return text.substring(from).split(".")[0] + ".";
+    }
+
     // Chaque ligne marquée « //! texte » a-t-elle ce message, et aucune autre ?
     method(string?) checkMarks(path: string, err: string) {
         let missing = marksIn("${path}.gp");
@@ -112,9 +118,13 @@ struct Runner {
         for (let f in framesIn(err)) {
             let words = f.place.split(':');     // « dossier/fichier.gp:12:5 »
             if (words.length < 3) { continue; }
-            let found = Mark { line: "${words[0].split('/').pop()}:${words[words.length - 2]}", text: near(f.text) };
-            let known = missing.find(m => m.line == found.line && found.text.contains(m.text));
-            if (known == null) { extra.push(found); } else { missing.removeAt(missing.indexOf(known)!); }
+            let again = whereAgain(f.text);
+            let others = again.replace(",", " ").replace(".", "").split(" ").filter(w => w.toInt() != null);
+            for (let line in [words[words.length - 2]] + others) {
+                let found = Mark { line: "${words[0].split('/').pop()}:${line}", text: near(if (again == "") f.text else f.text.replace(again, "")) };
+                let known = missing.find(m => m.line == found.line && found.text.contains(m.text));
+                if (known == null) { extra.push(found); } else { missing.removeAt(missing.indexOf(known)!); }
+            }
         }
         return if (missing.length + extra.length == 0) null else "manquantes : ${missing}\nen trop : ${extra}";
     }

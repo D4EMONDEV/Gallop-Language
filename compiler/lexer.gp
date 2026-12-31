@@ -430,7 +430,7 @@ class Lexer {
     // 'a', '\n', 'é'
     method readCharacter() {
         let start = pos;
-        let errorsBefore = source.report.errors;
+        let errorsBefore = source.report.found;
         pos++;
         var first: char? = null;
         var count = 0;
@@ -451,7 +451,7 @@ class Lexer {
         let code = if (first != null) int(first) else 0;
         tokens.push(Token { kind: Kind.Character, start: start, length: pos - start, integer: code });
 
-        if (source.report.errors > errorsBefore) { return; }
+        if (source.report.found > errorsBefore) { return; }
         if (!closed) {
             source.error(start, 1, "Il manque « ' » pour fermer ce caractère.");
         } else if (count == 0) {

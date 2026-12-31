@@ -1,5 +1,5 @@
 method main() {
-    let a = “texte”; //! Ces guillemets ne sont pas ceux de Gallop. Solution : écris les textes entre | Ces guillemets ne sont pas ceux de Gallop. Solution : écris les textes entre
+    let a = “texte”; //! Ces guillemets ne sont pas ceux de Gallop. Solution : écris les textes entre
     let b = 12abc; //! est pas un nombre.
     let c = 99999999999999999999; //! Ce nombre est trop grand pour un
     let d = "\q"; //! Je ne connais pas ce signe après

@@ -3,7 +3,7 @@ enum Seul { Un; } //! Il n'y a pas de « ; » après les cas d'un enum. Solution
 enum Apres { Un method f() {} Deux, Trois } //! Il manque « method ». Solution : si c'est un cas de l'enum, place-le avant les méthodes.
 enum Virgule { Un method f() { let x = 1; }, method g() {} } //! Il manque « method ». Solution : si c'est un cas de l'enum, place-le avant les méthodes.
 enum Cache { Un, private Deux private method f() {} } //! Un cas d'enum ne peut pas être « private ». Pourquoi : « match » doit pouvoir les traiter tous.
-enum Double { private Un, private Deux(x: int) } //! Un cas d'enum ne peut pas être « private ». Pourquoi : « match » doit pouvoir les traiter tous. | Un cas d'enum ne peut pas être « private ». Pourquoi : « match » doit pouvoir les traiter tous.
+enum Double { private Un, private Deux(x: int) } //! Un cas d'enum ne peut pas être « private ». Pourquoi : « match » doit pouvoir les traiter tous.
 enum Construit { Un constructor(x: int) {} } //! Un enum n'a pas de constructeur. Solution : une de ses valeurs s'écrit « Construit.Cas ».
 enum Oubli { Un Deux method f() { let y = 2; } method g() {} } //! Il manque « } » ou « , » après un cas d'enum.
 enum Donnee { Un(x int), Deux method f() {} } //! Il manque « : » après le nom de la donnée. Solution : écris « nom: type ».

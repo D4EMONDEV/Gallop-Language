@@ -57,6 +57,13 @@ class Frame {
         branches.pushAll(reasons + fixes);
     }
 
+    // Un mot de plus, sous la phrase.
+    method add(text: string) {
+        if (text == "") { return; }
+        edge("│", "");
+        for (let line in cutLines(text, ROOM)) { edge("│", line); }
+    }
+
     // Un autre endroit, juste sous la phrase : ├─ jeu.gp:2:9 ── Déclaré ici
     method note(place: string, text: string, shown: string[]) {
         branches.insert(branches.length - branches.filter(b => b.code.length == 0).length, Branch { text: "${place} ── ${text}", code: shown });

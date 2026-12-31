@@ -7,7 +7,7 @@ method f(m: int, s: string, c: char, b: bool) {
         9..7 => {} //! Cette suite ne contient rien : son début dépasse sa fin.
         1..<1 => {} //! Cette suite ne contient rien : son début dépasse sa fin.
         m..9 => {} //! Cette borne doit être connue d'avance. Solution : utilise un nombre, un caractère ou une constante.
-        'a'..'b' => {} //! Cette borne est de type « char », mais la valeur examinée est de type « int ». | Cette borne est de type « char », mais la valeur examinée est de type « int ».
+        'a'..'b' => {} //! Cette borne est de type « char », mais la valeur examinée est de type « int ».
         DIX..20 => {}
         20 => {} //! Ce cas est déjà traité plus haut.
         21, 21..23 => {} //! « 21 » est déjà traité plus haut.

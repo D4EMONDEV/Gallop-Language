@@ -78,6 +78,8 @@ def marquees(gallop, chemin, coupe):
             if len(notes) != len(dits):
                 return f"{fichier}:{i + 1} : {len(notes)} marques, et {len(dits)} messages {dits}", {}
             if notes:
+                # Une erreur qui revient est dite avec la première : l'ordre d'une ligne ne vient donc pas toujours d'ici.
+                dits.sort(key=lambda d: next((k for k, n in enumerate(notes) if n.strip() in d), len(notes)))
                 fin = "\r" if ligne.endswith("\r") else ""
                 lignes[i] = ligne.split("//!", 1)[0] + "//! " + " | ".join(marque(d, coupe) for d in dits) + fin
         nouveaux[fichier] = "\n".join(lignes)

@@ -519,22 +519,46 @@ def expected_messages(path, text):
             found.append(("Erreur" if title == "Erreur" else "Attention", message, row, units(content[:before]), notes))
         elif title == "Erreur":
             others[Path(file).name] = others.get(Path(file).name, 0) + 1
-    summaries = [f"« {name} » contient {number} erreur{'s' if number > 1 else ''}" for name, number in others.items()]
-    return found, summaries, any(m[1].startswith("Je ne trouve pas le fichier") for m in found)
+    return found, others, any(m[1].startswith("Je ne trouve pas le fichier") for m in found)
+
+
+def grouped(found):
+    """Comme « gallop check », qui ne montre qu'une fois une erreur qui revient, et dit où. L'éditeur, lui, souligne chaque endroit."""
+    shown, again = [], {}
+    for kind, message, row, column, notes in found:
+        key = (message, str(notes))
+        if kind == "Erreur" and key in again:
+            again[key].add(row + 1)
+            continue
+        if kind == "Erreur":
+            again[key] = set()
+        shown.append((kind, message, row, column, notes))
+    result = []
+    for kind, message, row, column, notes in shown:
+        rows = again.get((message, str(notes)), set()) if kind == "Erreur" else set()
+        others = sorted(rows - {row + 1})
+        place = ("" if not rows else " Pareil ailleurs sur cette ligne." if not others else f" Pareil à la ligne {others[0]}." if len(others) == 1
+                 else f" Pareil aux lignes {', '.join(map(str, others[:-1]))} et {others[-1]}." if len(others) < 10
+                 else f" Pareil aux lignes {', '.join(map(str, others[:8]))} et {len(others) - 8} autres.")
+        cut = min([message.find(word) for word in (" Pourquoi : ", " Solution : ") if word in message] or [len(message)])
+        result.append((kind, message[:cut] + place + message[cut:], row, column, [text for text, _ in notes]))
+    return result
 
 
 def same_messages(server, paths):
     e = Editor(server)
     for path in paths:
         text = path.read_bytes().decode("utf-8", errors="strict")
-        expected, summaries, is_missing = expected_messages(path, text)
+        expected, others, is_missing = expected_messages(path, text)
         uri = uri_of(path)
         e.open(uri, text)
         found = [("Erreur" if m["severity"] == 1 else "Attention", m["message"].replace("\n", " "), m["range"]["start"]["line"],
-                  m["range"]["start"]["character"], [r["message"] for r in m["relatedInformation"]]) for m in e.errors(uri)]
-        cut = len(found) - len(summaries)
-        equal((path, [m[1] for m in found[cut:]]), (path, summaries))
-        found = found[:cut]
+                  m["range"]["start"]["character"], [(r["message"], str(r["location"])) for r in m["relatedInformation"]]) for m in e.errors(uri)]
+        # Un fichier importé se résume à son nombre d'erreurs, où chaque endroit compte.
+        cut = len(found) - len(others)
+        told = [re.fullmatch(r"« (.*) » contient (\d+) erreurs?", m[1]) for m in found[cut:]]
+        assert all(told) and [t[1] for t in told] == list(others) and all(int(t[2]) >= others[t[1]] for t in told), (path, found[cut:], others)
+        found = grouped(found[:cut])
         # Il cherche les imports aussi dans les dossiers qui contiennent celui-ci.
         is_better = is_missing and not any(m[1].startswith("Je ne trouve pas le fichier") for m in found)
         if found != expected and not is_better:

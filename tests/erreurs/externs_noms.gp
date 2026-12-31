@@ -9,7 +9,7 @@ extern "stdio.h" {
     method main(); //! « main » s'écrit en Gallop, pas en C. Pourquoi : c'est elle qui lance le programme.
     method println(s: string); //! « println » est déjà une méthode de Gallop. Solution : choisis un autre nom.
     method(int) ouvre(chemin: string, n: int); //! « ouvre(string, int) » existe déjà avec ces paramètres. Pourquoi : le type de retour ne suffit pas à distinguer deux méthodes.
-    method(Inconnu) ailleurs(x: Inconnu); //! Je ne connais pas le type « Inconnu ». | Je ne connais pas le type « Inconnu ».
+    method(Inconnu) ailleurs(x: Inconnu); //! Je ne connais pas le type « Inconnu ».
     method FILE(); //! « FILE » est déjà le nom d'un type.
     method NOMBRE();
     method generique(p: Boite<int>); //! « Boite<int> » ne passe pas en C : ce type n'existe que dans Gallop.

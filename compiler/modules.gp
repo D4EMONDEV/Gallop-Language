@@ -93,9 +93,9 @@ class Loader {
     method(Module[]) run() {
         for (var i = 0; i < modules.length; i++) { // la liste s'allonge au fil des imports
             let m = modules[i];
-            let errorsBefore = report.errors;
+            let errorsBefore = report.found;
             let tokens = Lexer(m.source).run();
-            let isBroken = report.errors > errorsBefore;
+            let isBroken = report.found > errorsBefore;
             if (isBroken && !isTolerant) { continue; }
             if (usesLibrary(tokens)) { needsLibrary = true; }
             providedNames.pushAll(provided(tokens));
