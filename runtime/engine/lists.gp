@@ -91,6 +91,7 @@ private method(int) copyList(type: int, list: int, size: int) {
 }
 
 private method(int) sliceList(type: int, list: int, from: int, to: int, size: int, where: string) {
+    if (0 <= to && to < from && from <= peek(list + 16)) { panicBackwards("slice", from, to, peek(list + 16), "élément", where); }
     if (from < 0 || to < from || to > peek(list + 16)) { panic("« slice(${from}, ${to}) » sort du tableau, qui ${sizeText(peek(list + 16), "élément")}.", where); }
     let part = newList(type, to - from, size);
     copyWords(peek(part + 32), peek(list + 32) + from * size, (to - from) * size);

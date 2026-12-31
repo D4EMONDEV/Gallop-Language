@@ -289,7 +289,14 @@ private method(int) lastCharOf(s: int, where: string) {
     return readChar(s + TEXT + at);
 }
 
+// « slice(12, 5) » et « substring(12, 5) » : les deux nombres sont bons, mais pas dans ce sens. Souvent, 5 devait dire combien.
+private method panicBackwards(name: string, from: int, to: int, length: int, one: string, where: string) {
+    let advice = if (to > 0 && to <= length - from) "pour ${to} ${one}${plural(to)} à partir de ${from}, écris « ${name}(${from}, ${from + to}) »." else "donne le début, puis la fin.";
+    panic("« ${name}(${from}, ${to}) » finit avant de commencer.\nPourquoi : le second nombre est la place où s'arrêter, et non combien de ${one}s prendre.\nSolution : ${advice}", where);
+}
+
 private method(int) substring(s: int, start: int, end: int, where: string) {
+    if (0 <= end && end < start && start <= lengthOf(s)) { panicBackwards("substring", start, end, lengthOf(s), "caractère", where); }
     if (start < 0 || end < start || end > lengthOf(s)) { panic("« substring(${start}, ${end}) » sort du texte, qui ${sizeText(lengthOf(s), "caractère")}.", where); }
     let from = placeOfChar(s, start);
     return partOf(s, from, placeOfChar(s, end) - from);
