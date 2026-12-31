@@ -238,6 +238,10 @@ def libraries(lab):
             tests = (place / "essai/packages" / word / "tests.gp").read_text(encoding="utf-8")
             (place / "essai/essais.gp").write_text(from_outside(tests, word), encoding="utf-8")
             code, out, err = lab.wine("test", "essais.gp", "--leak-check", where=place / "essai")
+        # Windows n'a pas SDL3.dll : elle vient avec un jeu. Sans elle, il reste à voir que le paquet se construit.
+        if "Je ne trouve pas « SDL3.dll »." in a_plat(err):
+            (place / "essai/vide.gp").write_text(f"import {word};\nmethod main() {{ println(1); }}\n", encoding="utf-8")
+            code, out, err = lab.wine("run", "vide.gp", where=place / "essai")
         check(f"test {name}", (0, ""), (code, "" if code == 0 else (out + err)[-1500:]))
         return True
     with ThreadPoolExecutor(3) as pool:
