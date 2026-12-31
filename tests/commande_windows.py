@@ -16,7 +16,7 @@
 
 Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE.
 """
-import hashlib, json, os, shlex, shutil, subprocess, sys, tempfile
+import hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -207,6 +207,11 @@ def other(name, *more):
     return part
 
 
+def from_outside(tests, package):
+    """Les tests d'un paquet, écrits comme ceux d'un programme qui s'en sert."""
+    return re.sub(r"^import (\w+);", lambda m: m[0] if m[1] == package else f"import {package}.{m[1]};", tests, flags=re.M)
+
+
 def libraries(lab):
     """Ajoute chaque paquet du registre à un projet vide, et lance ses tests. Ceux qui appellent une bibliothèque du C ne servent que sous Linux."""
     code, out, err = lab.wine("search")
@@ -228,6 +233,11 @@ def libraries(lab):
         code, out, err = lab.wine("test", "--leak-check", where=place / "essai/packages" / word)
         if any(s in a_plat(err) for s in SKIPPED):
             return False
+        # Le pilote de cet ordinateur est plus ancien que le paquet : un programme s'en sert quand même, tant qu'il n'appelle pas ce qui manque.
+        if "n'existe pas dans" in a_plat(err):
+            tests = (place / "essai/packages" / word / "tests.gp").read_text(encoding="utf-8")
+            (place / "essai/essais.gp").write_text(from_outside(tests, word), encoding="utf-8")
+            code, out, err = lab.wine("test", "essais.gp", "--leak-check", where=place / "essai")
         check(f"test {name}", (0, ""), (code, "" if code == 0 else (out + err)[-1500:]))
         return True
     with ThreadPoolExecutor(3) as pool:

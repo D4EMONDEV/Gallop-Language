@@ -22,6 +22,8 @@ LINUX = {
     "chemin_debut": "la racine", "corbeille": "sh", "dossier_provisoire": "sh", "dossiers": "ln", "dossiers_entiers": "sh", "executable": "sh",
     "heure": "date", "liens_droits_dates": "ln", "octets": "mkfifo", "systeme": "sh", "taches_copies": "/etc", "taches_hasard": "/proc", "taches_programmes": "sh",
 }
+# Une fonction qui manque à une DLL : sous Windows, Gallop lit cette DLL, et le dit donc sans attendre que le programme démarre.
+SOONER = {"dll_sans_nom": "n'existe pas dans « kernel32.dll »"}
 
 
 def expected(source, end):
@@ -40,6 +42,8 @@ def run(gallop, source, folder):
     made = subprocess.run([gallop, "build", "--windows", "--leak-check", source, "-o", exe], capture_output=True)
     if made.returncode != 0:
         said = made.stderr.decode()
+        if ON_WINDOWS and name in SOONER and SOONER[name] in a_plat(said):
+            return None
         return "saut" if "est une bibliothèque de Linux" in a_plat(said) or "ne peut pas se servir d'un fichier C" in a_plat(said) else said
     if problem := refused(exe):
         return problem

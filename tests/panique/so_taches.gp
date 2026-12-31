@@ -16,7 +16,7 @@ class Fichier {
 method(bool) fini(f: Fichier) { return feof(f.donne()) != 0; }
 
 method main() {
-    let f = Fichier("/dev/null");
+    let f = Fichier(if (getEnv("OS") == "Windows_NT") "NUL" else "/dev/null");
     println(fini(f));
     start(() => { println("rien"); }).wait();
     start(() => fini(f)).wait();
