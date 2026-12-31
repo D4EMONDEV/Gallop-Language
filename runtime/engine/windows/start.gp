@@ -12,14 +12,24 @@ private method begin(stack: int) {
 // Windows ne donne pas de terminal à un programme qui ouvre des fenêtres : voir compiler/m_pe.gp. Lancé depuis un terminal, il s'y raccroche.
 // Sinon, ce qu'il affiche est perdu, mais ses messages d'erreur sont gardés pour showTrouble.
 private method findTerminal() {
+    let input = directedTo(IN);
+    let output = directedTo(OUT);
+    let errors = directedTo(ERRORS);
     let hasTerminal = askShort("AttachConsole", [-1]) != 0;
     for (let file in [IN, OUT, ERRORS]) {
-        if (askShort("GetFileType", [handleOf(file)]) != 0) { continue; }           // déjà dirigé vers un fichier, ou un autre programme
+        let own = if (file == IN) input else if (file == OUT) output else errors;
+        if (own != 0) { ask("SetStdHandle", [file, own]); continue; }               // ce terminal a pris sa place
         if (file == ERRORS && !hasTerminal) { Shared.trouble = newBlock(TROUBLE_SIZE); continue; }
         let name = wideOf(cText(if (!hasTerminal) "NUL" else if (file == IN) "CONIN$" else "CONOUT$"));
         ask("SetStdHandle", [file, ask("CreateFileW", [name, 0xC0000000, 3, 0, 3, 0, 0])]);
         dropWide(name);
     }
+}
+
+// Le fichier, ou l'autre programme, vers lequel celui-ci est déjà dirigé ; 0 si ce n'est nulle part.
+private method(int) directedTo(file: int) {
+    let own = handleOf(file);
+    return if (askShort("GetFileType", [own]) == 0) 0 else own;
 }
 
 private let MOST_TROUBLE = 3000;            // des octets, après leur nombre ; puis le même texte pour Windows, et le nom du programme

@@ -250,7 +250,7 @@ $ gallop run notes.gp
 
 - **Il est tout jeune.** Il est né le 22 décembre 2026. Il a très peu servi en dehors de ses propres programmes, et le langage peut encore changer avant la version 1.
 - **Il a quinze [paquets](https://gallop-packages.darklash.fr).** Python ou Rust en ont des centaines de milliers. Ce qui manque est à écrire, ou à prendre [en C](decisions.md#appeler-du-c).
-- **Il ne marche pas partout** : ni sur un Mac, ni sur un téléphone, ni dans une page web. Sous Windows, il manque la 3D, SQLite et le débogueur.
+- **Il ne marche pas partout** : ni sur un Mac, ni sur un téléphone, ni dans une page web. Sous Windows, il manque SQLite et le débogueur, et la 3D passe par le paquet `native`, qui demande `SDL3.dll` à côté du programme.
 - **Peu de réponses à trouver en ligne** : pas de livre, pas de forum. Il reste ce site, les [exemples](../examples) et les [vrais programmes](../applications).
 
 La liste précise de ce qui manque est dans [Pas encore disponible](decisions.md#pas-encore-disponible).

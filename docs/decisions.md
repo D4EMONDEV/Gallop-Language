@@ -2705,7 +2705,7 @@ Ce qui est utile à presque tous les programmes est dans le langage, sans `impor
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français : `euros(123450)`, `count(3, "photo")`, `jour.longDate()` |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub : `toHtml(text)`, ou `parseMarkdown(text)` pour en voir les titres et les blocs |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, polynômes, Fourier, équations et statistiques : `Matrix([[2, 1], [1, 3]]).solve([3, 5])`, `integral(x => sin(x), 0, PI)` |
-| [native](https://gallop-packages.darklash.fr/native) | tout Vulkan, tout OpenGL et tout SDL3, sous leurs vrais noms : `import native.vulkan;`, puis `vkCreateInstance(...)` ; pour écrire un moteur de jeu ou se servir directement de la carte graphique ; Linux seulement |
+| [native](https://gallop-packages.darklash.fr/native) | tout Vulkan, tout OpenGL et tout SDL3, sous leurs vrais noms : `import native.vulkan;`, puis `vkCreateInstance(...)` ; pour écrire un moteur de jeu ou se servir directement de la carte graphique ; Linux et Windows |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur : `folderOf(path)`, `dataFolder("budget")` |
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder des données dans une base, un seul fichier que l'on interroge : `db.query<Score>("select * from scores")` ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal : `"Touché !".red()`, `askInt("Ligne : ", 0, 9)`, `table(rows)` |
@@ -4765,7 +4765,7 @@ processeur x86-64.
 | une fin de ligne fait deux signes | un fichier garde ce que le programme y écrit ; le presse-papiers, lui, est traduit |
 
 **Lancé d'un double-clic**, un programme sans fenêtre ouvre un terminal, qui se fermerait aussitôt à la fin : il attend donc que l'on appuie sur Entrée. Un programme qui ouvre des
-fenêtres, avec Gallop ou avec une bibliothèque comme SDL3, n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte, sans son cadre. Lancé depuis un terminal, il y écrit comme d'habitude, mais le
+fenêtres, avec Gallop ou avec une bibliothèque comme SDL3, n'a pas de terminal du tout ; s'il s'arrête sur une erreur, le message s'affiche dans une petite boîte, sans son cadre. Lancé depuis un terminal, il y écrit comme d'habitude, ou dans le fichier demandé par « > », mais le
 terminal n'attend pas sa fin : c'est la règle de Windows pour ces programmes.
 
 **Ce que Windows dira.** La première fois, il affiche souvent « Windows a protégé votre ordinateur », car il ne connaît pas l'auteur de ce fichier. Il faut cliquer sur

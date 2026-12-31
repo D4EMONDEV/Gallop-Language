@@ -1329,7 +1329,7 @@ Ces bibliothèques-là s'ajoutent à un [projet](decisions.md#projets-et-paquets
 | [french](https://gallop-packages.darklash.fr/french) | nombres, montants, pluriels et dates en français |
 | [markdown](https://gallop-packages.darklash.fr/markdown) | faire une page web d'un texte écrit comme sur GitHub |
 | [maths](https://gallop-packages.darklash.fr/maths) | matrices, nombres complexes, Fourier, équations et statistiques |
-| [native](https://gallop-packages.darklash.fr/native) | Vulkan, OpenGL et SDL3 entiers, tels que le C les donne ; Linux seulement |
+| [native](https://gallop-packages.darklash.fr/native) | Vulkan, OpenGL et SDL3 entiers, tels que le C les donne ; Linux et Windows |
 | [paths](https://gallop-packages.darklash.fr/paths) | nom, dossier et extension d'un fichier, et dossiers de l'utilisateur |
 | [sqlite](https://gallop-packages.darklash.fr/sqlite) | garder beaucoup de données dans un fichier, et l'interroger ; Linux seulement |
 | [terminal](https://gallop-packages.darklash.fr/terminal) | couleurs, questions et tableaux dans un terminal |
