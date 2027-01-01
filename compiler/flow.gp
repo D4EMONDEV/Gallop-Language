@@ -320,6 +320,12 @@ class Flow {
         return if (names.length > 0) names.join(", ") else null;
     }
 
+    // Fait comme si l'objet était complet, après une erreur qui l'a déjà dit.
+    method fillAll() {
+        needsSuper = false;
+        for (let f in owner!.fields) { isSet[f.index] = true; }
+    }
+
     // Ce qu'il faut faire avant de pouvoir se servir de l'objet ; null s'il est complet.
     method(string?) whatMissing() {
         if (needsSuper) { return "\nSolution : appelle d'abord le constructeur de « ${owner!.parent!.name()} », « super(...) »."; }

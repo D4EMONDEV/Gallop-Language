@@ -25,6 +25,9 @@ private method(bool) isDrive(path: string) {
 // La racine d'un disque : aucun dossier ne la contient.
 method(bool) isTopFolder(folder: string) { return folder == "/" || folder.length == 3 && isWholePath(folder); }
 
+// Le programme que lance « gallop run » s'arrête avec lui. Sous Windows, fermer le terminal ferme déjà les deux.
+method stopTogether() { }
+
 // Un chemin donné sur la ligne de commande, avec des « / ». La lettre du disque s'écrit toujours de la même façon : c:\jeux et C:/jeux sont le même
 // dossier.
 method(string) plainPath(path: string) {

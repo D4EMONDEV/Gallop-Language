@@ -39,6 +39,8 @@ class P {
 
     constructor(autre: int) { nom = ""; pv = 0; ami = null; } //! « P(int) » existe déjà avec ces paramètres.
 
+    constructor(x: int[]) { this("a"); } //! Un constructeur ne peut pas en appeler un autre de la même classe. Solution : donne ici une valeur à chaque champ, ou remplace ce constructeur par une méthode « static » : « static method(P) nom(...) { return P(...); } ».
+
     method salue() {
         nom = "b"; //! Tu ne peux plus changer « nom » : il est déclaré avec « let ». Solution : déclare-le avec « var ».
     }

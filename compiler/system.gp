@@ -3,9 +3,15 @@
 
 import target;
 
-extern "machine" { private method(bool) onArm(); }
+extern "machine" {
+    private method(bool) onArm();
+    private method(int) common();
+    private method poke(at: int, value: int);
+}
 
 let ON_WINDOWS = false;
+
+private let TIED = 392;             // de même dans runtime/engine/machine.gp
 
 // La machine où tourne cette commande : c'est pour elle que sont les programmes, sauf demande contraire.
 method(Target) host() { return if (onArm()) Target.LinuxArm else Target.Linux; }
@@ -18,6 +24,9 @@ method(bool) isTopFolder(folder: string) { return folder == "/"; }
 
 // Un chemin donné sur la ligne de commande, avec des « / ».
 method(string) plainPath(path: string) { return path; }
+
+// Le programme que lance « gallop run » s'arrête avec lui, même si l'on tue gallop : « timeout 5 gallop run x.gp » ne laisse rien derrière.
+method stopTogether() { poke(common() + TIED, 1); }
 
 // Les messages d'erreur vont-ils sur un écran, qui peut les montrer en couleur ?
 method(bool) areErrorsShown() { return runProgram("test", ["-t", "2"]) == 0; }

@@ -33,6 +33,7 @@ private let CALL_ADVISE = 233;
 private let CALL_PROTECT = 226;
 private let CALL_CLONE = 220;               // un double de ce programme
 private let CALL_RUN = 221;                 // devenir un autre programme
+private let CALL_CONTROL = 167;             // régler ce programme-ci
 private let CALL_WAIT = 260;                // attendre la fin d'un programme
 private let CALL_QUIT = 94;
 private let CALL_ME = 172;                  // le numéro de ce programme, puis celui de l'utilisateur

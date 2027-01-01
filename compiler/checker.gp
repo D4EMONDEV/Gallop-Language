@@ -671,7 +671,10 @@ class Checker {
             Field(base, name) => checkField(e, base, name);
             Access(base, name, args) => checkAccess(e, base, name, args, span, v => v);
             Call(receiver, name, args) => Calls { checker: this }.check(span, receiver, name, args);
-            Apply(callee, args) => Calls { checker: this }.apply(span, checkValue(callee), checkAll(args));
+            Apply(callee, args) => {
+                if (callee.kind is This && flow.inConstructor()) { return anotherConstructor(callee.span, args); }
+                return Calls { checker: this }.apply(span, checkValue(callee), checkAll(args));
+            }
             List(elements) => checkList(span, elements);
             Repeat(value, count) => checkRepeat(span, value, count);
             Map(keys, values) => checkMap(span, keys, values);
@@ -1422,6 +1425,16 @@ class Checker {
     method reportNoObject(span: Span, word: string) {
         error(span, if (isInStatic()) "Une méthode « static » n'a pas de « ${word} ».\nPourquoi : elle appartient au type, pas à un objet."
             else "« ${word} » n'existe que dans les méthodes d'${if (word == "super") "une classe" else "un type"}.");
+    }
+
+    // « this(x, 0) », dans un constructeur. Une seule erreur : les champs passent pour remplis, comme le croit celui qui l'écrit.
+    private method(Value) anotherConstructor(span: Span, args: Expr[]) {
+        let name = flow.owner!.name();
+        checkAll(args);
+        error(span, "Un constructeur ne peut pas en appeler un autre de la même classe.\nSolution : donne ici une valeur à chaque champ, ou remplace ce constructeur par une méthode "
+            + "« static » : « static method(${name}) nom(...) { return ${name}(...); } ».");
+        flow.fillAll();
+        return invalid(span);
     }
 
     method(Value) checkThis(span: Span) {

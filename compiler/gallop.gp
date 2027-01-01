@@ -371,6 +371,7 @@ class Build {
     }
 
     method(int) launch(exe: string, args: string[]) {
+        stopTogether();
         let exitCode = runProgram(exe, args);
         if (exitCode == null && usesC && !ON_WINDOWS && !fileExists(loaderOf(host() is LinuxArm))) {
             fail("Je n'arrive pas à lancer ce programme.\nPourquoi : il se sert d'une bibliothèque écrite en C, et il lui faut aussi celle du système, glibc, que cet ordinateur n'a pas.");

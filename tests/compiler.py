@@ -2022,6 +2022,35 @@ def command_lines():
                 pass
         return (p.returncode, err, sorted(f.name for f in folder.iterdir())) == (130, b"", ["130", "x.gp"])
 
+    def killed():
+        """Tué net, gallop emporte le programme qu'il avait lancé, et les tests aussi."""
+        return all(ends_together(command, start + ' { writeFile("ici", ""); while (true) { sleep(0.1); } }') for command, start in (("run", "method main()"), ("test", 'test "sans fin"')))
+
+    def ends_together(command, text):
+        folder = Path(tmp, "tué " + command)
+        folder.mkdir()
+        (folder / "x.gp").write_text(text)
+        p = subprocess.Popen([tested, command, "x.gp"], cwd=folder, env=env | {"TMPDIR": str(folder)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        alive = lambda: [f for f in Path("/proc").glob("[0-9]*/stat") if f.exists() and (w := f.read_text().rsplit(")", 1)[1].split()) and w[3] == str(p.pid) and w[0] != "Z"]
+        try:
+            for _ in range(200):
+                if (folder / "ici").exists():
+                    break
+                time.sleep(0.05)
+            seen = len(alive())
+            p.kill()
+            p.wait()
+            for _ in range(100):
+                if not alive():
+                    break
+                time.sleep(0.05)
+            return seen == (2 if command == "run" else 3) and not alive()
+        finally:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
     def on_terminal():
         """Sur un terminal, les messages sont en couleur, sauf si NO_COLOR existe."""
         folder = Path(tmp, "terminal")
@@ -2103,7 +2132,7 @@ def command_lines():
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(run, range(len(LINES)), LINES))
-        others = [(test.__doc__, pool.submit(test)) for test in (interrupted, on_terminal, tests_on_terminal, other_compilers, in_order, before_pause)]
+        others = [(test.__doc__, pool.submit(test)) for test in (interrupted, killed, on_terminal, tests_on_terminal, other_compilers, in_order, before_pause)]
     problems = [f"ce n'est plus vrai : {what}" for what, result in others if not result.result()]
     reviewed = ROOT / "tests/commandes.txt"
     on_arm = platform.machine() == "aarch64"        # « --arm64 » y donne un programme pour l'ordinateur où l'on est

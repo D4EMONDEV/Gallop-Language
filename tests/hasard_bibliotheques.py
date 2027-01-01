@@ -314,7 +314,14 @@ def run(gallop, options, folder, seed):
                 out.seek(0), err.seek(0)
                 done = subprocess.CompletedProcess([], code, out.read().decode(errors="replace"), err.read().decode(errors="replace"))
     else:
-        done = subprocess.run([gallop, "run", *options, base + ".gp"], env=env, capture_output=True, text=True)
+        # Il arrive que GCC s'arrête lui-même sur un programme juste, puis l'accepte : une seconde chance, à lui seulement.
+        for _ in range(2):
+            done = subprocess.run([gallop, "run", *options, base + ".gp"], env=env, capture_output=True, text=True)
+            if "internal compiler error" not in done.stderr:
+                break
+        else:
+            print(f"graine {seed} : laissée, GCC s'arrête lui-même (« internal compiler error »)")
+            return None
     wanted = "\n".join(p.expected) + "\n"
     if done.returncode == 0 and done.stdout == wanted and not done.stderr:
         return None

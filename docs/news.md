@@ -54,6 +54,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - `enum Vue { Pres; Loin; }` dit d'écrire une virgule entre deux cas ; avant, le message disait de retirer le « ; », ce qui donnait une autre erreur.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
 - `t.slice(12, 5)` et `s.substring(12, 5)` disaient sortir du tableau ou du texte. Le message dit maintenant que la fin vient avant le début, et ce qu'il faut écrire pour en prendre 5 : `t.slice(12, 17)`.
+- Arrêter `gallop run` ou `gallop test` de l'extérieur, comme le fait `timeout 5 gallop run jeu.gp`, arrête aussi le programme qu'il avait lancé. Sous Linux, celui-ci continuait tout seul.
+- Un constructeur qui en appelle un autre de sa classe, `this(x, 0);`, donnait trois erreurs sans rapport. Il n'y en a plus qu'une, qui dit quoi écrire à la place.
 - Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.
 - **[Forces et faiblesses](strengths.md)** : une nouvelle page dit ce que Gallop fait bien et moins bien, surtout pour la mémoire et la vitesse, avec des mesures.

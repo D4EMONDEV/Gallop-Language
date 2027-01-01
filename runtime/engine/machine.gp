@@ -80,6 +80,7 @@ private let OUTPUT = 128;                   // ce que l'on affiche
 private let INPUT = 192;                    // ce que l'on lit au clavier
 private let SIGNALS = 256;                  // les réglages du système que change runProgram ; puis ce qu'ils étaient
 private let STOPPING = 384;                 // un fil arrête le programme
+private let TIED = 392;                     // 1 : ce que lance runProgram s'arrête avec ce programme. La commande gallop l'écrit : voir compiler/system.gp
 private let ENDING = 400;                   // le programme principal, qui attend ses tâches
 private let SECRETS = 416;                  // ce que l'on charge pour https
 private let CARRIED = 424;                  // les fichiers que le programme emporte, et qu'il sort dans un dossier provisoire

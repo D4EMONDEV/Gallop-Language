@@ -143,6 +143,9 @@ private method(int) findEnvironment(name: string) {
     return 0;
 }
 
+// Ce programme-ci recevra SIGTERM quand s'arrêtera celui qui l'a lancé, même tué net.
+private method stopWithParent() { system(CALL_CONTROL, 1, 15, 0); }
+
 // Lance un programme et attend sa fin. Renvoie son code, ou 128 + le numéro du signal qui l'a arrêté, comme le font les terminaux ; rien s'il
 // n'a pas pu être lancé.
 private method(int?) launch(program: int, args: int) {
@@ -182,6 +185,7 @@ private method(int?) launch(program: int, args: int) {
             fillBytes(none, 0, 32);
             if (peek(old + i * 32) != 1) { systemLong(CALL_SIGNAL, i + 2, none, 0, 8, 0, 0); }
         }
+        if (peek(common() + TIED) != 0) { stopWithParent(); }
         runInstead(program, list);
         writeBytesTo(writing, list, 1);     // seulement s'il n'a pas pu être lancé
         system(CALL_QUIT, 127, 0, 0);         // sans rien terminer de ce qui appartient au programme
