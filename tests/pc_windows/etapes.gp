@@ -37,6 +37,8 @@ method(double) paragraphe(w: Window, x: double, y: double, large: double, texte:
 class Ecran extends Etape {
     private var images: int = 0;
     private var debut: double = 0.0;
+    private var fin: double = 0.0;              // la dernière image : le rapport s'écrit bien après
+    private var estQuittee: bool = false;
     private var vues: string[] = [];
 
     constructor() { super("L'écran", "Le texte et les traits sont nets, et l'on voit en entier les quatre coins rouges. Agrandissez la fenêtre, puis le bouton la met en plein écran et l'en sort : le dessin suit, sans trembler."); }
@@ -50,8 +52,9 @@ class Ecran extends Etape {
         // Une bille qui va et vient : à 60 images par seconde, elle glisse.
         let t = clock();
         w.circle(700 + 120 * sin(t * 2), y + 110, 12, vert());
-        if (images == 0) { debut = t; }
+        if (images == 0 || estQuittee) { debut = t; images = 0; estQuittee = false; }
         images++;
+        fin = t;
         let taille = "${w.realWidth()} x ${w.realHeight()}";
         if (!vues.contains(taille) && vues.length < 8) { vues.push(taille); }
         if (w.button(40, y + 190, "Plein écran")) { w.isFullScreen = !w.isFullScreen; }
@@ -60,8 +63,8 @@ class Ecran extends Etape {
         if (w.wasPressed(Key.Escape)) { w.isFullScreen = false; }
     }
 
-    override method(string) bilan() { return "${round(double(images) / max(clock() - debut, 0.001))} images par seconde, tailles en pixels ${vues.join(", ")}"; }
-    override method finit(w: Window) { w.isFullScreen = false; }
+    override method(string) bilan() { return "${round(double(images) / max(fin - debut, 0.001))} images par seconde, tailles en pixels ${vues.join(", ")}"; }
+    override method finit(w: Window) { w.isFullScreen = false; estQuittee = true; }
 }
 
 class Souris extends Etape {
@@ -69,6 +72,7 @@ class Souris extends Etape {
     private let touchees: bool[] = [false; 5].copy();
     private var rates: int = 0;
     private var crans: double = 0.0;
+    private var aTourne: bool = false;          // monter puis redescendre ramène les crans à zéro
 
     constructor() { super("La souris", "Cliquez au milieu de chaque croix : elle devient verte, et le point bleu suit exactement la pointe de la souris. La molette, ou deux doigts sur le pavé tactile, fait monter et descendre le nombre."); }
 
@@ -82,11 +86,12 @@ class Souris extends Etape {
         }
         if (w.wasClicked() && !surUne && w.mouseY > y && w.mouseY < 470) { rates++; }
         crans += w.wheel;
+        if (w.wheel != 0) { aTourne = true; }
         w.text(430, 400, "${round(crans * 10) / 10.0}".replace(".", ","), 24, encre());
         w.circle(w.mouseX, w.mouseY, 3, rgb(45, 98, 214));
     }
 
-    override method(string) bilan() { return "${touchees.filter(t => t).length} croix sur 5, ${rates} clics à côté, molette ${if (crans == 0.0) "immobile" else "vue"}"; }
+    override method(string) bilan() { return "${touchees.filter(t => t).length} croix sur 5, ${rates} clics à côté, molette ${if (aTourne) "vue" else "immobile"}"; }
 }
 
 class Clavier extends Etape {

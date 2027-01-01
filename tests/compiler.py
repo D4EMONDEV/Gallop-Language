@@ -58,6 +58,7 @@ env = dict(os.environ, NO_COLOR="1", LC_ALL="C.UTF-8")
 # Une boucle sans fin dans le compilateur ne doit pas remplir la mémoire.
 PATIENCE = 60       # secondes pour un fichier ; le plus long en prend 4, mais tous se lancent ensemble
 resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+WORKERS = min(8, os.cpu_count())       # chaque fil prend sa part de cette mémoire : 28 n'y tiennent pas
 
 # Morceaux choisis pour tomber sur les cas limites : chaînes imbriquées, nombres, échappements...
 PIECES = """method class let var weak if else import throw été _x x1 日本 a × ÷ ’ “ » € # @ ~ & | \\ ' " " " ${ ${ } } { { ( ) [ ]
@@ -2130,7 +2131,7 @@ def command_lines():
             p.kill()
         return seen == b"a" and is_waiting
 
-    with ThreadPoolExecutor(os.cpu_count()) as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(run, range(len(LINES)), LINES))
         others = [(test.__doc__, pool.submit(test)) for test in (interrupted, killed, on_terminal, tests_on_terminal, other_compilers, in_order, before_pause)]
     problems = [f"ce n'est plus vrai : {what}" for what, result in others if not result.result()]
@@ -2192,7 +2193,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, f"limite{i}.gp")
         path.write_text(text)
         jobs.append(("tree", path))
-    with ThreadPoolExecutor(os.cpu_count()) as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(check, jobs))
         # Ceux de tests/windows se servent des bibliothèques de Windows.
         translated = [("build", path, *(["--windows"] if path.parent.name == "windows" else option)) for path, option in

@@ -61,7 +61,7 @@ class Loader {
     var needsLibrary: bool = false;
     var needsEngine: bool = false;      // pour en faire un exécutable : le moteur fait aussi partie du programme
     var target: Target = Target.Linux;  // la machine à laquelle le programme est destiné
-    let besides: string[] = [];         // les DLL trouvées à côté du programme
+    let besides: string[] = [];         // les DLL trouvées à côté du programme, ou dans ses paquets
     let providedNames: string[] = [];   // ceux des autres fichiers de runtime/ que le programme écrit
     let isTolerant: bool;       // pour un éditeur : lit aussi l'arbre d'un fichier mal découpé, sans rien signaler de plus
 
@@ -169,13 +169,14 @@ class Loader {
         else if (path.endsWith(".c")) { m.source.error(header.file.span, readProblem(path)); }
     }
 
-    // Les noms que contient cette bibliothèque, lus dans celle de cet ordinateur : la DLL est à côté du programme ou dans Windows, et l'autre là où
-    // Linux la cherchera. Celle de l'autre système sert à défaut de la bonne.
+    // Les noms que contient cette bibliothèque, lus dans celle de cet ordinateur : la DLL est à côté du programme, dans un de ses paquets ou dans
+    // Windows, et l'autre là où Linux la cherchera. Celle de l'autre système sert à défaut de la bonne.
     private method findNames(m: Module, header: Extern) {
         let dll = header.nameOn(true);
         let shared = header.nameOn(false);
         let isForWindows = ON_WINDOWS || target is Windows;
-        let beside = if (dll != null) [folderOf(m.source.path), project.folder].map(f => f + dll.text).find(p => fileExists(p)) else null;
+        let places = [folderOf(m.source.path), project.folder] + project.packages.map(p => p.folder);
+        let beside = if (dll != null) places.map(f => f + dll.text).find(p => fileExists(p)) else null;
         let forWindows = beside ?? (if (dll != null) findDll(dll.text) else null);
         if (beside != null && !besides.contains(beside)) { besides.push(beside); }
         let forLinux = if (shared != null) findShared(shared.text) else null;

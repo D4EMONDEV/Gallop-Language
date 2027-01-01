@@ -1596,6 +1596,7 @@ extern "libSDL3.so.0" or "SDL3.dll" {
 - `gallop build` prend le premier nom, et `gallop build --windows` le second. Leur ordre est libre.
 - Un seul nom suffit à un programme qui n'est que pour un système : `extern "user32.dll" { ... }` se sert de Windows lui-même. Le construire pour l'autre est refusé, et le message dit quel nom ajouter.
 - **Où mettre la DLL.** À côté du fichier `.gp` ou de `gallop.toml` pour `gallop run`, et à côté du `.exe` quand on le donne à quelqu'un : c'est là que Windows la cherche d'abord, avant ses propres dossiers.
+  Un paquet peut aussi apporter la sienne, à côté de son `gallop.toml` : qui s'en sert n'a rien à recopier pour `gallop run`. Celle du projet passe avant.
   Les siennes, comme `kernel32.dll`, `user32.dll` ou `msvcrt.dll`, sont déjà là. Il faut une DLL de 64 bits.
 - **Les vérifications.** Les noms sont lus dans la DLL si elle est là, sinon dans la bibliothèque de Linux. Comme les deux peuvent différer un peu, un nom qui manque dans celle de l'autre système ne donne
   alors qu'un avertissement.
@@ -4835,9 +4836,11 @@ Certains Windows 11 récents ont un « Contrôle intelligent des applications »
 
 **Une bibliothèque écrite en C** a un autre nom sous Windows : il s'ajoute au bloc [`extern`](#une-bibliothèque-sous-windows), et la DLL accompagne le programme.
 
-Ce qui reste à Linux : `--debug`, [déboguer dans VS Code](#déboguer), et les blocs `extern` qui nomment un fichier `.h` ou `.c`. Le compilateur le dit au lieu de
+Ce qui reste à Linux : `--debug`, et les blocs `extern` qui nomment un fichier `.h` ou `.c`. Le compilateur le dit au lieu de
 faire un programme qui ne marcherait pas.
 
+- Un programme dont la mémoire est abîmée, par une DLL qui écrit trop loin par exemple, est tué par Windows avant d'avoir pu s'expliquer : `gallop run` le dit à sa place. Lancé autrement, il s'arrête sans un mot, et ce
+  qui attendait encore d'être affiché est perdu. `runProgram` donne alors 134, comme sous Linux, et c'est aussi sa réponse pour les autres arrêts par Windows qui n'ont pas d'équivalent.
 - `moveToTrash` se sert de la corbeille de Windows, et seulement si le disque en a une : sur une clé USB, il répond `false` au lieu d'effacer pour de bon.
 - `makeExecutable` n'a rien à faire, puisque c'est le nom d'un fichier qui dit s'il se lance. `isExecutable` répond donc `true` pour `.exe`, `.com`, `.bat` et `.cmd`.
 - `setFileDate` refuse une date d'avant 1601, que Windows ne sait pas noter.

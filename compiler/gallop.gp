@@ -378,35 +378,12 @@ class Build {
             return 127;
         }
         if (exitCode == null) { fail("Je n'arrive pas à lancer « ${exe} ».\nSolution : si ce dossier n'accepte pas les programmes, choisis-en un autre avec TMPDIR."); return 127; }
-        let reason = if (ON_WINDOWS) null else stopReason(exitCode);        // sous Windows, il l'a déjà dit lui-même
-        if (reason != null) { showProblem("Erreur", "Le programme s'est arrêté d'un coup : ${reason}"); }
+        if (let reason = stopReason(exitCode)) { showProblem("Erreur", "Le programme s'est arrêté d'un coup : ${reason}"); }
         return exitCode;
-    }
-
-    // Pourquoi un programme s'est arrêté brusquement ; null si cela ne mérite pas de message, comme Ctrl-C.
-    method(string?) stopReason(exitCode: int) {
-        return match (exitCode - 128) { // le numéro du signal qui l'a arrêté
-            4 => "le processeur ne connaît pas l'une de ses instructions.";
-            6 => "c'est lui qui l'a demandé.";
-            7 => "il a voulu lire une mémoire qui n'existe pas.";
-            8 => "il a fait un calcul impossible.";
-            9 => "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire.";
-            11 => "il a touché à une mémoire interdite.\nPourquoi : cela vient sans doute d'une fonction d'un bloc « extern », à qui l'on a donné une mauvaise valeur.";
-            15 => "un autre programme l'a demandé.";
-            else => null;
-        };
     }
 }
 
 test "nomme l'exécutable d'après le fichier" {
     check(defaultOutput("jeux/pong.gp") == "pong");
     check(defaultOutput("a.b.gp") == "a.b");
-}
-
-test "n'explique que les arrêts brutaux" {
-    let build = Build { };
-    check(build.stopReason(0) == null);
-    check(build.stopReason(1) == null);
-    check(build.stopReason(130) == null);           // Ctrl-C
-    check(build.stopReason(139) != null);
 }

@@ -16,7 +16,7 @@
 
 Sous Linux, il faut Wine, ou une commande qui le remplace, donnée par WINE.
 """
-import hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile
+import hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -146,7 +146,71 @@ def dlls(lab):
     code, out, err = lab.wine("run", seen(alone / sources[0].name))
     check("sans sa DLL", (101, "", f"Je ne trouve pas « hasard{sources[0].stem}.dll ». Solution : mets ce fichier dans le même dossier que le programme."),
           (code, out, a_plat(err).split(" : ", 1)[-1].strip()))
+    # Un moteur de jeu apporte la sienne : un jeu qui s'en sert n'a pas à la recopier.
+    for name, needs in ("moteur", ""), ("jeu", '[packages]\nmoteur = { path = "../moteur" }\n'):
+        (lab.folder / name).mkdir()
+        (lab.folder / name / "gallop.toml").write_text(f'name = "{name}"\n{needs}')
+    (lab.folder / "moteur/moteur.gp").write_text("")
+    shutil.copy(sources[0].with_name(f"hasard{sources[0].stem}.dll"), lab.folder / "moteur")
+    shutil.copy(sources[0], lab.folder / "jeu/main.gp")
+    check("la DLL d'un paquet", (0, sources[0].with_suffix(".out").read_text(), ""), lab.wine("run", where=lab.folder / "jeu"))
     return len(sources)
+
+
+HEART = """method bat(fichier: string) { for (let n in 1..60) { writeFile(fichier, "${n}"); sleep(0.05); } }
+method main(args: string[]) {
+    if (args.length == 0) { bat("seul"); return; }
+    let _ = start(() => runProgram(args[0], []));       // un autre programme, qui n'a pas à finir avec celui-ci
+    while (readFile("seul") == null) { sleep(0.02); }
+    exit(0);
+}
+test "bat" { bat("essai"); }
+"""
+
+
+def endings(lab):
+    """Comment finit le programme que lance gallop : arrêté par Windows, tué avec gallop, ou de lui-même."""
+    stops(lab)
+    place = lab.folder / "ensemble"
+    place.mkdir()
+    (place / "coeur.gp").write_text(HEART)
+    check("fabrique le cœur", (0, "", ""), lab.wine("build", "coeur.gp", "-o", "coeur.exe", where=place))
+
+    def beats(name):
+        """Écrit-il encore ? Il le fait vingt fois par seconde, pendant trois secondes au moins."""
+        before = (place / name).read_text()
+        time.sleep(0.5)
+        return before != (place / name).read_text()
+
+    for command, name in ("run", "seul"), ("test", "essai"):
+        p = subprocess.Popen([str(lab.script), command, "coeur.gp"], cwd=place, env=lab.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        end = time.time() + 60
+        while not (place / name).exists() and time.time() < end: time.sleep(0.02)
+        p.kill()
+        p.wait()
+        time.sleep(0.3)
+        check(f"tuer « gallop {command} » arrête tout", False, beats(name))
+    (place / "seul").unlink()
+    check("ce qu'ouvre un programme lui survit", ((0, "", ""), True), (lab.wine("run", "coeur.gp", seen(place / "coeur.exe"), where=place), beats("seul")))
+    end = time.time() + 20
+    while (place / "seul").read_text() != "60" and time.time() < end: time.sleep(0.1)       # il finit, et rend son dossier
+    time.sleep(0.5)
+    return 11
+
+
+def stops(lab):
+    """Une DLL peut arrêter le programme, ou Windows le tuer, sans qu'il ait pu dire pourquoi : « gallop run » le dit à sa place. Un code qu'il a choisi ne veut rien dire."""
+    source = lab.folder / "arret.gp"
+    source.write_text('extern "kernel32.dll" { method ExitProcess(code: uint32); }\nmethod main(args: string[]) { ExitProcess(args[0].toInt()!); }\n')
+
+    def one(job):
+        code, ending, why = job
+        said = f"Erreur, gallop : Le programme s'est arrêté d'un coup : {why}" if why else ""
+        got = lab.wine("run", seen(source), code)
+        check(f"arrêt 0x{code:X}", (ending, "", said), (*got[:2], a_plat(got[2]).split(" Pourquoi : ")[0].strip()))
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(one, [(0xC0000374, 134, "sa mémoire est abîmée."), (0xC0000005, 139, "il a touché à une mémoire interdite."), (0xC0000095, 136, "il a fait un calcul impossible."),
+                            (0xC0000100, 134, "Windows l'a arrêté, avec le code 0xC0000100."), (0xC000013A, 130, ""), (0xFFFFFFFF, 255, ""), (139, 139, ""), (7, 7, "")]))
 
 
 def errors(lab):
@@ -249,7 +313,7 @@ def libraries(lab):
 
 
 ONLINE = {"bibliothèques": libraries}
-PARTS = {"lui-même": itself, "essais": essais, "erreurs": errors, "chemins": paths, "DLL": dlls, "paquets": other("paquets.py"), "éditeur": other("editeur.py", "24")}
+PARTS = {"lui-même": itself, "essais": essais, "erreurs": errors, "chemins": paths, "DLL": dlls, "arrêts": endings, "paquets": other("paquets.py"), "éditeur": other("editeur.py", "24")}
 
 
 def main():

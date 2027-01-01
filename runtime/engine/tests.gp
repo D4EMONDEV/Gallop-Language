@@ -74,6 +74,7 @@ private method(int) runTests(tests: int, count: int, run: int) {
         explain(test, null, "Ce test s'est arrêté d'un coup : ${if (signal == 11) "il a touché à une mémoire interdite.\nPourquoi : cela vient "
             + "sans doute d'une fonction d'un bloc « extern », à qui l'on a donné une mauvaise valeur."
             else if (signal == 9) "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire."
+            else if (signal == 6) "une faute a été trouvée, dans sa mémoire ou par une bibliothèque."
             else if (signal > 0) "le système lui a envoyé le signal ${signal}." else "son code de fin est ${code}."}");
     }
     let passed = count - failed;

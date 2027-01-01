@@ -6,6 +6,7 @@ extern "machine" {
     private method(int) ask(name: string, args: int[]);
     private method(int) askShort(name: string, args: int[]);
     private method(int) addressOf(text: string);
+    private method(int) common();
     private method(int) peek(at: int);
     private method(int) peek4(at: int);
     private method poke(at: int, value: int);
@@ -25,8 +26,30 @@ private method(bool) isDrive(path: string) {
 // La racine d'un disque : aucun dossier ne la contient.
 method(bool) isTopFolder(folder: string) { return folder == "/" || folder.length == 3 && isWholePath(folder); }
 
-// Le programme que lance « gallop run » s'arrête avec lui. Sous Windows, fermer le terminal ferme déjà les deux.
-method stopTogether() { }
+// Le programme que lance « gallop run » s'arrête avec lui, même si l'on tue gallop depuis le gestionnaire des tâches ou un éditeur.
+method stopTogether() { poke(common() + TIED, 1); }
+private let TIED = 392;                 // de même dans runtime/engine/machine.gp
+
+// Pourquoi le programme que l'on vient de lancer s'est arrêté brusquement ; null si cela ne mérite pas de message, comme Ctrl-C. Un programme en Gallop
+// explique lui-même presque toutes ses fautes. Mais quand sa mémoire est abîmée, ou qu'une bibliothèque se trompe dans un fil à elle, Windows
+// l'arrête sans le laisser parler.
+method(string?) stopReason(exitCode: int) { return if (exitCode < 128) null else silentReason(peek(common() + ENDED)); }
+private let ENDED = 408;                // de même dans runtime/engine/machine.gp
+
+private method(string?) silentReason(code: int) {
+    if (code >> 28 != 0xC) { return null; }         // ce n'est pas un code de Windows : le programme l'a choisi
+    return match (code) {
+        0xC000013A => null;                         // Ctrl-C
+        0xC0000005 => "il a touché à une mémoire interdite.\nPourquoi : cela vient sans doute d'une bibliothèque, à qui l'on a donné une mauvaise valeur.";
+        0xC0000006 => "il a voulu lire une mémoire qui n'existe pas.";
+        0xC000001D => "le processeur ne connaît pas l'une de ses instructions.";
+        0xC000008E, 0xC0000094, 0xC0000095 => "il a fait un calcul impossible.";
+        0xC00000FD => "il n'y avait plus de place pour un appel de plus.";
+        0xC0000374 => "sa mémoire est abîmée.\nPourquoi : une bibliothèque a sans doute écrit trop loin, ou libéré deux fois la même chose.";
+        0xC0000409 => "il a trouvé une faute, et s'est arrêté exprès.\nPourquoi : cela vient sans doute d'une bibliothèque.";
+        else => "Windows l'a arrêté, avec le code 0x${code.toHex().toUpper()}.";
+    };
+}
 
 // Un chemin donné sur la ligne de commande, avec des « / ». La lettre du disque s'écrit toujours de la même façon : c:\jeux et C:/jeux sont le même
 // dossier.
@@ -107,4 +130,10 @@ test "reconnaît un chemin de Windows" {
     check(["jeux", "../a", "C:", "C:jeux", "1:/a", ""].all(p => !isWholePath(p)));
     check(plainPath("c:\\jeux\\pong.gp") == "C:/jeux/pong.gp" && plainPath("..\\a/b") == "../a/b");
     check(isTopFolder("C:/") && isTopFolder("/") && !isTopFolder("C:/a/") && !isTopFolder("../"));
+}
+
+test "n'explique que les arrêts que Windows a voulus" {
+    check([0, 1, 101, 139, 0xFFFFFFFF, 0xC000013A].all(c => silentReason(c) == null));
+    check([0xC0000005, 0xC0000374, 0xC0000409].all(c => silentReason(c) != null));
+    check(silentReason(0xC0000135) == "Windows l'a arrêté, avec le code 0xC0000135.");
 }

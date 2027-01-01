@@ -405,6 +405,28 @@ def sans_fin():
         same(e.go()[0], "fin")
 
 
+@scenario
+def memoire_abimee():
+    """Un vrai Windows arrête lui-même un programme qui rend deux fois la même mémoire ; Wine et Linux font autrement."""
+    if not (FOR_WINDOWS and ON_WINDOWS): return
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder, "abime.gp")
+        file.write_text("""extern "kernel32.dll" {
+    method(int64) GetProcessHeap();
+    method(int64) HeapAlloc(heap: int64, flags: uint32, size: int64);
+    method(int32) HeapFree(heap: int64, flags: uint32, at: int64);
+}
+method main() {
+    let at = HeapAlloc(GetProcessHeap(), 0, 64);
+    for (let _ in 0..<2) { HeapFree(GetProcessHeap(), 0, at); }
+}
+""", encoding="utf-8")
+        with Editor(file) as e:
+            same(e.start()[0], "exception")
+            same(e.body["text"], "arrêt d'urgence")
+            same(e.go(), ("fin", 134))
+
+
 # --- Plusieurs tâches ----------------------------------------------------------------
 
 @scenario

@@ -25,6 +25,7 @@ private method(int) testApart(test: int, rank: int, run: int) {
     let path = take(65536);
     let size = askShort("GetModuleFileNameW", [0, path, 32767]);
     let line = wideOf(cText("test"));
+    if (peek(common() + TIED) == 0) { poke(common() + TIED, 1); }       // arrêter les tests arrête celui qui est en cours
     let code = if (size > 0 && size < 32767) startProgram(path, line) else -1;
     askShort("SetEnvironmentVariableW", [name, 0]);
     dropWide(line);

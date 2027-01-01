@@ -37,7 +37,7 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - **[Une fonction dont on n'a que l'adresse](decisions.md#une-fonction-dont-on-na-que-ladresse)** s'appelle maintenant comme les autres : `extern find { ... }` annonce des fonctions que `find`, une méthode du
   programme, sait trouver par leur nom. C'est ainsi que se donnent toutes les extensions de Vulkan et d'OpenGL.
 - **[Une bibliothèque écrite en C sous Windows](decisions.md#une-bibliothèque-sous-windows)** : `extern "libSDL3.so.0" or "SDL3.dll" { ... }` donne ses deux noms, et le même programme se fait pour les deux systèmes. Avant, un
-  programme pour Windows ne pouvait appeler aucune bibliothèque.
+  programme pour Windows ne pouvait appeler aucune bibliothèque. Un paquet peut apporter sa DLL : `gallop run` la trouve chez lui.
 - Sous Windows, ce qu'affiche un programme à fenêtre va bien dans le fichier demandé, comme dans `jeu.exe > journal.txt`. Avant, il partait parfois dans le terminal, et le fichier restait vide.
 - `gallop test`, dans un projet, donnait 0 aux champs `static` de certains fichiers au lieu de leur valeur de départ : ceux que le premier fichier du projet n'importait pas. C'est corrigé.
 - **Un paquet de plus, [native](https://gallop-packages.darklash.fr/native)**, donne tout Vulkan, tout OpenGL et tout SDL3 sous leurs vrais noms, pour écrire un moteur de jeu ou se servir directement de la carte graphique. `scene` et `game`, qui en
@@ -54,7 +54,8 @@ Gallop aide mieux celui qui se trompe, et un calcul entre des `int` ne donne plu
 - `enum Vue { Pres; Loin; }` dit d'écrire une virgule entre deux cas ; avant, le message disait de retirer le « ; », ce qui donnait une autre erreur.
 - `toJson` accepte une classe `abstract` dont le seul champ est `weak`, et un objet qui n'a que des champs `weak` s'écrit `{}`.
 - `t.slice(12, 5)` et `s.substring(12, 5)` disaient sortir du tableau ou du texte. Le message dit maintenant que la fin vient avant le début, et ce qu'il faut écrire pour en prendre 5 : `t.slice(12, 17)`.
-- Arrêter `gallop run` ou `gallop test` de l'extérieur, comme le fait `timeout 5 gallop run jeu.gp`, arrête aussi le programme qu'il avait lancé. Sous Linux, celui-ci continuait tout seul.
+- Arrêter `gallop run` ou `gallop test` de l'extérieur, comme le fait `timeout 5 gallop run jeu.gp`, arrête aussi le programme qu'il avait lancé, sous Linux comme sous Windows. Avant, celui-ci continuait tout seul.
+- Sous Windows, `gallop run` dit pourquoi un programme s'est arrêté quand Windows l'a tué sans le laisser parler, comme quand une bibliothèque abîme sa mémoire. Avant, il rendait 116, sans un mot.
 - Un constructeur qui en appelle un autre de sa classe, `this(x, 0);`, donnait trois erreurs sans rapport. Il n'y en a plus qu'une, qui dit quoi écrire à la place.
 - Changer la variable d'un parcours, comme `p` dans `for (let p in points)`, donne un meilleur conseil : `p` est une copie, et le message montre comment changer `points[i]`.
 - Sur un ordinateur ARM64, un programme qui lançait des tâches pouvait s'arrêter sans raison, en lisant une mauvaise adresse. C'est corrigé.

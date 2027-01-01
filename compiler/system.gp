@@ -28,6 +28,20 @@ method(string) plainPath(path: string) { return path; }
 // Le programme que lance « gallop run » s'arrête avec lui, même si l'on tue gallop : « timeout 5 gallop run x.gp » ne laisse rien derrière.
 method stopTogether() { poke(common() + TIED, 1); }
 
+// Pourquoi un programme s'est arrêté brusquement ; null si cela ne mérite pas de message, comme Ctrl-C.
+method(string?) stopReason(exitCode: int) {
+    return match (exitCode - 128) { // le numéro du signal qui l'a arrêté
+        4 => "le processeur ne connaît pas l'une de ses instructions.";
+        6 => "c'est lui qui l'a demandé.";
+        7 => "il a voulu lire une mémoire qui n'existe pas.";
+        8 => "il a fait un calcul impossible.";
+        9 => "c'est le système qui l'a arrêté.\nPourquoi : il n'y avait peut-être plus assez de mémoire.";
+        11 => "il a touché à une mémoire interdite.\nPourquoi : cela vient sans doute d'une fonction d'un bloc « extern », à qui l'on a donné une mauvaise valeur.";
+        15 => "un autre programme l'a demandé.";
+        else => null;
+    };
+}
+
 // Les messages d'erreur vont-ils sur un écran, qui peut les montrer en couleur ?
 method(bool) areErrorsShown() { return runProgram("test", ["-t", "2"]) == 0; }
 
@@ -47,4 +61,11 @@ private let SCRIPT = """
 // dépôt : il ne le reçoit pas. 127 s'il est introuvable.
 method(int) runInto(folder: string, program: string, args: string[]) {
     return runProgram("sh", ["-c", SCRIPT, "gallop", folder, program] + args) ?? 127;
+}
+
+test "n'explique que les arrêts brutaux" {
+    check(stopReason(0) == null);
+    check(stopReason(1) == null);
+    check(stopReason(130) == null);           // Ctrl-C
+    check(stopReason(139) != null);
 }

@@ -326,8 +326,10 @@ class Tracer {
                 return Event.Ended(match (code) {
                     0xC0000005, 0xC00000FD => 139;      // les mêmes que pour un programme que l'on ne suit pas
                     0xC000001D => 132;
+                    0xC0000006 => 135;
+                    0xC000008E, 0xC0000094, 0xC0000095 => 136;
                     0xC000013A => 130;
-                    else => code & 0xFF;
+                    else => if (code >> 28 == 0xC) 134 else code & 0xFF;
                 });
             }
             if (kind != FAULT) { learn(kind); release(); continue; }
@@ -345,7 +347,7 @@ class Tracer {
             answer = REFUSE;
             // Une bibliothèque fait parfois exprès une faute, qu'elle rattrape : seules comptent celles du programme, et celles que rien n'a rattrapées.
             let isOurs = at >= PROGRAM && at < end || fault == IS_DEEP || peek4(room + NEWS + 168) == 0;
-            let signal = match (fault) { 0xC0000005, 0xC00000FD => 11; 0xC000001D => 4; 0xC0000006 => 7; 0xC0000094, 0xC0000095 => 8; else => 0; };
+            let signal = match (fault) { 0xC0000005, 0xC00000FD => 11; 0xC000001D => 4; 0xC0000006 => 7; 0xC0000094, 0xC0000095 => 8; 0xC0000374 => 6; else => 0; };
             if (t == null || !isOurs || signal == 0) { release(); continue; }
             readRegisters(t);
             t.isStopped = true;

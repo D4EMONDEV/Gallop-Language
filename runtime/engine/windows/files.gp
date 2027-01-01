@@ -166,6 +166,21 @@ private method(int?) launch(program: int, args: int) {
     return if (code < 0) null else code;
 }
 
+// Ce qui réunit ce programme à ceux qu'il lance, si la place TIED de common() le demande : quand il s'arrête, même tué net, Windows ferme ce « job » et
+// les arrête aussi. Eux seuls : ce qu'ils lancent à leur tour n'en est pas, et leur survit, comme sous Linux. 0 s'ils ne sont pas liés.
+private method(int) tiedJob() {
+    let known = peek(common() + TIED);
+    if (known != 1) { return known; }
+    let job = ask("CreateJobObjectW", [0, 0]);
+    let limits = take(144);
+    fillBytes(limits, 0, 144);
+    poke4(limits + 16, 0x3000);
+    askShort("SetInformationJobObject", [job, 9, limits, 144]);
+    give(limits, 144);
+    poke(common() + TIED, job);             // un seul sert à tous, et reste ouvert jusqu'à la fin
+    return job;
+}
+
 // `path` : le chemin complet du programme, ou 0 s'il est à chercher d'après le premier mot de cette ligne. Un nombre négatif s'il ne se lance pas.
 private method(int) startProgram(path: int, line: int) {
     let about = take(136);                  // 104 octets sur la façon de le lancer, puis 24 sur ce qui a été lancé
@@ -181,10 +196,16 @@ private method(int) startProgram(path: int, line: int) {
     // Ctrl-C s'adresse à l'autre programme : celui-ci continue, pour pouvoir finir son travail.
     let ignore = calledByWindows("ignoreStop");
     askShort("SetConsoleCtrlHandler", [ignore, 1]);
-    let flags = if (askShort("GetConsoleCP", []) == 0) 0x08000000 else 0;        // sans terminal ici, il n'en ouvre pas un
+    let job = tiedJob();
+    // Sans terminal ici, il n'en ouvre pas un. Et s'il doit s'arrêter avec ce programme, il attend d'y être lié pour commencer.
+    let flags = (if (askShort("GetConsoleCP", []) == 0) 0x08000000 else 0) | (if (job != 0) 4 else 0);
     let isStarted = askShort("CreateProcessW", [path, line, 0, 0, 1, flags, 0, 0, about, about + 104]) != 0;
     var code = 0;
     if (isStarted) {
+        if (job != 0) {
+            askShort("AssignProcessToJobObject", [job, peek(about + 104)]);
+            askShort("ResumeThread", [peek(about + 112)]);
+        }
         closeFile(peek(about + 112));
         askShort("WaitForSingleObject", [peek(about + 104), 0xFFFFFFFF]);
         askShort("GetExitCodeProcess", [peek(about + 104), room() + SCRATCH]);
@@ -194,11 +215,15 @@ private method(int) startProgram(path: int, line: int) {
     askShort("SetConsoleCtrlHandler", [ignore, 0]);
     give(about, 136);
     if (!isStarted) { return -1; }
+    poke(common() + ENDED, code);
     return match (code) {
         0xC0000005, 0xC00000FD => 139;      // accès interdit à la mémoire, ou pile pleine
         0xC000001D => 132;
+        0xC0000006 => 135;
+        0xC000008E, 0xC0000094, 0xC0000095 => 136;
         0xC000013A => 130;                  // Ctrl-C
-        else => code & 0xFF;
+        // Un autre arrêt par Windows, comme une mémoire abîmée. Son dernier octet ne dirait rien, et 0xC0000100 passerait pour une réussite.
+        else => if (code >> 28 == 0xC) 134 else code & 0xFF;
     };
 }
 // Ouvre ce fichier, ce dossier ou cette adresse avec le programme habituel de l'utilisateur, comme un double-clic.
